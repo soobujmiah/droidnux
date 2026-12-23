@@ -72,6 +72,7 @@ Risk classification is assigned by the policy broker, not by the model or extens
 - Read-only by default; writes confined to approved workspace paths.
 - No unrestricted shell tool exposed to agents by default.
 - No raw Binder handles, Shizuku shell strings or root shell handed to models.
+- AccessibilityService is not an autonomous agent tool. Do not use it to let an AI agent initiate, plan or execute UI actions; prefer narrower public Android APIs. Any future non-assistive use requires policy review, prominent in-app disclosure and affirmative consent.
 - User-selected SAF access only; no background shared-storage or SD-card scan.
 - No secrets in prompts, command arguments, environment dumps, shell history, notifications or routine logs.
 - Model/tool output is untrusted and must be escaped/validated before reuse.
