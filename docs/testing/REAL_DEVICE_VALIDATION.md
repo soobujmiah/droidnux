@@ -6,6 +6,10 @@ An Android CI build is not proof of device behavior. Every platform, lifecycle, 
 
 First reference target: Redmi Turbo 4 Pro (Snapdragon 8s Gen 4 / SM8735, Adreno 825, Android 16). This is one qualification target, not a universal compatibility claim.
 
+## M0 feasibility runbook
+
+The source-based M0 feasibility assessment is in ../research/M0_FEASIBILITY_AND_RISK_REPORT.md. The controlled physical-device experiment procedure is in M0_DEVICE_SPIKE_RUNBOOK.md. The runbook is prepared but has not been executed. It explicitly separates read-only device inventory from tests requiring an APK installation or permission changes.
+
 ## Test environments
 
 Clean install, upgrade, app data retained/cleared, network on/off, battery saver, Doze/App Standby, screen on/off, locked/unlocked, backgrounded, process-killed, force-stopped, rebooted, OEM autostart allowed/denied, notification permission granted/denied, Shizuku absent/shell/root-if-available/revoked/restarted, Accessibility disabled/enabled/revoked.
