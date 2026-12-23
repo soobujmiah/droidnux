@@ -9,7 +9,6 @@ Consequential choices are recorded as sequential ADRs. A proposal remains propos
 | ADR-0003 | Independent terminal, shell and userspace scope | PROPOSED |
 | ADR-0004 | CPU/GPU/NPU capability model and runtime broker | PROPOSED |
 | ADR-0005 | Local AI engine and model lifecycle | PROPOSED |
-| ADR-0006 | Background services, boot restoration and scheduler | PROPOSED |
 | ADR-0007 | Workspace filesystem, storage and backup | PROPOSED |
 | ADR-0008 | Package registry, signing and installation trust | PROPOSED |
 | ADR-0009 | Local API, IPC authentication and optional Ternux adapter | PROPOSED |
@@ -32,7 +31,3 @@ Use the format in the SKB repository research and ADR standard. Include context,
 | ADR-0005 | Local AI agent tool authority | proposed | How are model plans separated from privileged and destructive authority? |
 
 All five ADRs require owner acceptance. Their proposals do not constitute accepted architectural decisions.
-
-| ADR-0006 | LAI runtime reuse and cross-project ownership | proposed | What stable artifact/API lets DroidNux reuse LAI inference without copying code or requiring the LAI app? |
-
-ADR-0006 is cross-project and requires explicit owner acceptance. It does not authorize implementation until LAI current-build CPU correctness, API stability, artifact provenance and licence review pass.
