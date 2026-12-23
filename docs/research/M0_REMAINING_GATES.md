@@ -2,7 +2,8 @@
 
 - Date: 2026-12-24
 - Status: architecture baselines accepted; M0 is still IN_PROGRESS.
-- Purpose: separate work that can be completed from repository research from evidence and owner actions that cannot be fabricated.
+- Delivery decision: cloud/GitHub-based builds and owner-tested milestone APKs. Local builds and local agent-run device tests are not required in the current phase.
+- Purpose: separate documentation/owner decisions from runtime evidence that will be collected against the relevant milestone APK.
 
 ## 1. Decisions already accepted
 
@@ -12,7 +13,9 @@ The owner accepted the 13 active architecture decision baselines (ADR-0001–ADR
 
 ### SKB membership
 
-The canonical SKB membership standard requires explicit owner confirmation. The current repository is planning/documentation-only, with no application source, build/test signal or generated state. The proposed outcome remains `SYNC_NOT_REQUIRED`. Do not bootstrap `.repo/`, add a participation approval, or register DroidNux until the owner explicitly confirms this outcome.
+The canonical SKB membership standard requires explicit owner confirmation. The current repository is planning/documentation-only, with no application source, build/test signal or generated state. The proposed outcome remains `SYNC_NOT_REQUIRED`. The owner's latest cloud-build direction does not itself approve or reject this separate SKB membership proposal.
+
+Do not bootstrap `.repo/`, add a participation approval, or register DroidNux until the owner explicitly confirms this outcome. This is a separate governance item, not a blocker for the product milestone delivery workflow.
 
 ### Android support range
 
@@ -38,20 +41,29 @@ The Google Play Accessibility API policy is a material constraint for DroidNux:
 
 These constraints refine ADR-0001 and ADR-0014; they do not grant any new runtime capability.
 
-## 4. Device validation boundary
+## 4. Cloud milestone delivery and owner acceptance
 
-The reference-device spike is prepared but not executed. This ChatGPT session has no authorized live ADB/device execution channel. The owner-controlled Android workflow remains authoritative:
-1. Android APK/AAB builds are produced by GitHub Actions/CI, not locally on the phone.
-2. The owner manually downloads the intended CI artifact into `/sdcard/Download` and explicitly reports that it is ready.
-3. Only then may the authorized workflow inspect that exact artifact; do not download CI artifacts autonomously or scan unrelated storage.
-4. The owner performs application interaction. The agent may collect scoped diagnostics/evidence under the applicable authorization, but must not autonomously interact with the app.
-5. No APK installation, permission grant, ADB-mode change, reboot, service restart, security-control change or data deletion is authorized by this document.
+The current development workflow is:
+1. Implement one milestone (or a clearly scoped increment) at a time.
+2. Build APK in GitHub Actions/CI; no local build is required.
+3. Publish APK with source commit, CI run, version/build metadata and SHA-256.
+4. Owner downloads, installs and tests the exact artifact.
+5. APK provides user-initiated, privacy-preserving diagnostic export.
+6. Owner reviews and shares the diagnostic bundle plus test report.
+7. Engineering triages findings and iterates; milestone closes only after acceptance criteria pass.
 
-Read-only inventory commands and the execution-engine/inference test matrix are in `docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md`.
+A CI green check is not device/runtime acceptance. Device testing is milestone-scoped and performed by the owner against CI-generated APKs. Local build/test is deferred unless a later concrete need justifies it.
 
-## 5. Accessibility and device evidence are release blockers, not paperwork
+## 5. Diagnostic export contract
 
-Do not mark Accessibility as implemented or available until a specific use case passes policy review. Do not mark Linux execution, GPU compute or NPU inference as verified based on source research, hardware specifications, library presence or successful delegate initialization.
+Every milestone APK must include diagnostic export for the features implemented in that milestone. Minimum baseline:
+- app version, versionCode, build variant, source commit and CI run/build identifier;
+- Android API, device model/ABI summary and relevant runtime capability state;
+- subsystem/provider/runtime versions where applicable;
+- structured error codes, operation state and bounded app-owned logs;
+- test/diagnostic schema version and export timestamp.
+
+The export must be explicit and user-initiated, bounded, app-private by default and reviewable before sharing. Never include secrets, tokens, credentials, private message/content data, unrelated files or unrestricted storage contents. Redact unnecessary device/user identifiers. Feature-specific measurements (latency, memory, thermal state, backend placement) are added only when relevant and available with clear provenance.
 
 ## 6. M0 exit checklist
 
@@ -59,16 +71,12 @@ Do not mark Accessibility as implemented or available until a specific use case 
 - [x] 13 active ADR baselines accepted by owner.
 - [x] Android lifecycle, Linux-engine, CPU/GPU/NPU and Shizuku source research recorded.
 - [x] Threat model and R0–R4 authority baseline documented.
-- [x] Device spike runbook prepared.
+- [x] Device/release validation runbook prepared for future milestone APKs.
 - [x] Google Play Accessibility policy constraints recorded.
-- [ ] Owner confirms or revises SKB `SYNC_NOT_REQUIRED` outcome.
 - [ ] Owner confirms or revises provisional Android `minSdk` recommendation before M1 freezes SDK configuration.
+- [ ] Final M0 documentation consistency review.
 - [ ] Any concrete Accessibility use case passes policy review, or Accessibility remains excluded from the agent tool surface.
-- [ ] Redmi Turbo 4 Pro read-only baseline captured under the owner-controlled workflow.
-- [ ] At least one Linux execution candidate completes rootfs, dynamic loader, PTY, process/signal and bounded build tests on the physical device.
-- [ ] CPU baseline correctness and resource measurements captured.
-- [ ] GPU compute independently proves actual compute placement and correctness, or is explicitly recorded unsupported.
-- [ ] NPU independently proves exact SM8735 model/operator placement, correctness and sustained stability, or is explicitly recorded unsupported.
-- [ ] Security adversarial tests are completed when their corresponding implementation exists.
 
-M0 remains `IN_PROGRESS` until the applicable exit gates are satisfied. If hardware paths are unsupported, M0 may close only after the unsupported status, fallback behavior and product-scope consequence are explicitly accepted and documented by the owner.
+Physical-device execution, Linux engine qualification, CPU/GPU/NPU tests, lifecycle tests and security adversarial tests are not required to close documentation-only M0. They remain acceptance gates for the milestones that implement those capabilities. No runtime capability may be marked VERIFIED before the owner tests the relevant CI-generated APK and supplies evidence.
+
+M0 remains `IN_PROGRESS` until its documentation and applicable owner decisions are complete. Hardware limitations, fallback behavior and backend support must be documented and accepted in their respective milestones.
