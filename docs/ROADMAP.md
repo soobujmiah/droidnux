@@ -27,7 +27,7 @@ The roadmap uses broad milestone gates. Tasks may be decomposed inside each mile
 The following requirements span multiple milestones and must not be hidden inside a single feature:
 - Android capability broker, Shizuku fork adapter and Accessibility policy: M0 research, M1 integration foundation, M5 lifecycle use, M8 qualification.
 - Linux userspace engine and rootfs lifecycle: M0 spike/ADR, M2 implementation, M6 package/workspace integration, M8 compatibility qualification.
-- Local AI agent orchestration and tool authority: M0 threat model, M4 local model integration, M5 automation, M6 developer tools, M7 integrations.
+- Multi-domain local AI agents: M0 tool-domain threat model, M1 native capability broker, M2 workstation tool adapters, M4 local inference, M5 Android/workstation automation, M6 AI-assisted developer workflows, M7 optional adapters and hosting.
 - CPU/GPU/NPU compute and media rendering: M0 provider research, M3 backends, M4 AI and generation workloads, M8 sustained qualification.
 - Hosting and service exposure: M1 security foundation, M5 lifecycle supervision, M7 LAN/remote adapters, M8 security qualification.
 
