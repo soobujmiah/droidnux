@@ -39,13 +39,11 @@ The reference device is Android 16 / API 36. Provisional engineering recommendat
 
 - Owner action: ACCEPT minSdk 29 / DEFER final choice / REVISE.
 
-- Owner action: specify minimum supported Android version or defer selection to M1 after market/API matrix review.
-
 ### Shizuku provider
 
-The historical ADT device audit identifies thedjchi/Shizuku. Its latest repository notice says maintenance is paused. DroidNux does not require it. If another fork is intended, provide its exact repository before the adapter audit is finalized.
+The historical ADT device audit identifies thedjchi/Shizuku, whose repository says maintenance is paused. No Shizuku provider is required for M0 or core operation. Provider selection is therefore deferred; reopen only when a concrete privileged use case requires it and a maintained provider can be audited.
 
-- Owner action: DEFER provider selection. No Shizuku provider is required for M0 or core operation. Reopen only when a concrete privileged use case requires it and a maintained provider can be audited.
+- Owner action: no action required for M0; provider choice remains deferred.
 
 ### Accessibility policy boundary
 
