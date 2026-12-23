@@ -90,3 +90,13 @@ DroidNux will evaluate public Android APIs, special app access and optional Shiz
 The Linux environment is an app-owned Linux-compatible userspace sharing the Android kernel. It is not a replacement OS, full privileged container or Android root environment. The execution engine remains open pending physical-device comparison. No Termux application or Termux filesystem is a core dependency.
 
 Local AI agents may orchestrate approved computing, development, rendering, hosting and automation tools. Tool authority is separate from model output and enforced through typed capabilities, user consent, risk classes, audit and cancellation. See the architecture documents for detailed requirements.
+
+## Multi-domain AI agents and developer environment
+
+DroidNux includes one local AI agent platform with two first-class tool domains: Android Native and DroidNux Workstation. Agents may combine approved Android capabilities with Linux userspace, terminal, package, filesystem, Git, build, service, hosting and compute tools in a bounded workflow. Android and Workstation permissions remain independent and are enforced by a central typed tool/permission broker.
+
+The native app supports built-in agents, user-defined agent profiles and signed/versioned agent or Tool Packs. Extensions require declared schemas, capabilities, licences, compatibility, integrity and sandbox policy. Arbitrary APK/Dex/native code is not loaded into the host process; Android package installation remains user-mediated.
+
+The developer environment targets a broad, distribution-aware toolchain: shells and base utilities; zlib/OpenSSL/ncurses/readline/libffi/SQLite libraries; Git/OpenSSH/curl; Clang/LLVM/CMake/Ninja/Make/pkg-config; and language runtimes such as Python, Node.js, Java/Kotlin, Rust, Go and PHP where supported. Compatibility is qualified per distribution, architecture and runtime. Android Bionic and Linux glibc/musl are not assumed interchangeable.
+
+CPU/GPU/NPU may accelerate local inference and other qualified workloads. NPU use is conditional on actual model/operator support and physical-device qualification; it does not grant extra tool authority. See [Multi-Domain AI Agents, Tool Calling and Extensions](architecture/AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md).
