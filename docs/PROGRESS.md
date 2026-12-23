@@ -74,11 +74,9 @@ No milestone has been closed by this documentation expansion. M0 remains IN_PROG
 - Proposed architecture decisions: 5 (ADR-0001–ADR-0006; none owner-accepted yet).
 - Dedicated architecture/research/testing/security documents: Android capability stack, Linux userspace, local AI agents, M0 research register, physical-device validation and SECURITY.md.
 
-## Cross-project dependency gate
+## Independence policy
 
-- LAI reuse audit and proposed ownership matrix documented.
-- ADR-0006 proposes LAI runtime reuse; owner acceptance pending.
-- DroidNux does not build a parallel AI inference engine.
-- Current LAI CPU correctness/device gate must pass before embedding.
-- LAI AAR/API extraction, ABI, artifact digest, dependency/NOTICE/SBOM and lifecycle contract are not implemented.
-- LAI Linux/Developer AI roadmap overlap remains unresolved until owner decision.
+- DroidNux implementation, testing, release and support must remain self-contained.
+- Local AI runtime, model lifecycle and hardware qualification are DroidNux-owned capabilities.
+- Optional external integrations may save effort but cannot block core development or operation.
+- Any external adapter requires explicit versioning, licence/security review and a standalone fallback.
