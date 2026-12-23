@@ -94,3 +94,20 @@ Test provider absent/stopped/revoked/upgraded/restarted; shell versus root; part
 - Persistent work: https://developer.android.com/develop/background-work/background-tasks/persistent
 
 Recheck against the target SDK and Android release selected for each release.
+
+## Existing LAI and Ternux integration precedent
+
+The owner's LAI repository already documents a useful separation of authority:
+- platform-level Shizuku module with ShizukuController, PrivilegedUserService and ElevatedShell;
+- typed argv-only elevated operations rather than raw shell strings;
+- AgentRuntime dispatch through policy;
+- approval-before-authority, replay guard and hash-chained ToolAuditRepository;
+- separate AccessibilityGateway/AccessibilityAutomationService.
+
+DroidNux should reuse these architectural lessons through its own contracts, not copy LAI modules blindly. LAI's current third-party register records Shizuku API/provider 13.1.5 under Apache-2.0; that is evidence of the LAI integration, not proof of a separate owner-maintained Shizuku fork. Ternux documentation references Shizuku rish for shell operations. The exact fork repository, commit, patch set and licence remain to be identified and audited before DroidNux pins or embeds it.
+
+References:
+- https://github.com/soobujmiah/lai/blob/main/docs/ARCHITECTURE.md
+- https://github.com/soobujmiah/lai/blob/main/THIRD_PARTY_NOTICES.md
+- https://github.com/soobujmiah/lai/blob/main/docs/DEVICE_TESTING.md
+- https://github.com/soobujmiah/ternux/blob/main/CHANGELOG.md
