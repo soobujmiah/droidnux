@@ -1,14 +1,14 @@
 # ADR-0009: Local API, IPC Authentication and Optional Ternux Adapter
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** android-app / security
 
 ## Context
 
 DroidNux components need authenticated communication between the Android UI, runtime supervisor, Linux userspace tools, agent broker and optional external integrations. Localhost is not automatically a trusted boundary: other apps may attempt to connect to local sockets or exposed ports.
 
-## Decision proposal
+## Decision
 
 Use narrow, versioned IPC contracts for in-app components and authenticated local management APIs for any network-reachable endpoint. Prefer OS-mediated IPC and app-private Unix-domain sockets where supported. Bind network listeners to loopback by default. Require per-install credentials or cryptographic session authentication for management operations, with rotation and revocation.
 
@@ -46,4 +46,10 @@ Define IPC identity, session lifecycle, API version negotiation, replay protecti
 - https://developer.android.com/privacy-and-security/security-best-practices
 - https://owasp.org/www-project-api-security/
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
