@@ -11,7 +11,7 @@ The product concept is technically plausible as an Android application with an a
 
 The safest architecture is a normal Android application using public SDK capabilities first, a replaceable userspace execution engine, separate CPU/GPU/NPU providers, and a local agent policy broker. Shizuku, root, OEM APIs, external execution engines and network exposure remain optional adapters.
 
-The source-based research has narrowed several options, but it does not replace a real device prototype or owner approval.
+The source-based research has narrowed several options. The owner accepted all 13 active ADR baselines on 2026-12-24; that approval does not replace a real device prototype or the remaining owner decisions.
 
 ## 2. Android platform and lifecycle
 
@@ -20,7 +20,7 @@ The source-based research has narrowed several options, but it does not replace 
 - WorkManager is the recommended default for most persistent deferrable work. JobScheduler remains system-controlled.
 - Foreground services are restricted, must be user-noticeable and require an appropriate service type and notification. They do not guarantee survival.
 - Exact alarms require a justified exact-time use case and applicable special access. Inexact scheduling should be preferred where possible.
-- Android 16 changes job execution quotas in some app states. Battery restrictions and OEM policy remain relevant.
+- Android 16 (API 36) applies runtime quotas to jobs started from Foreground Services as well as direct JobScheduler jobs and WorkManager jobs. Long-running WorkManager workers can exhaust the app's job quota; user-initiated data transfer jobs are the preferred candidate for network transfers explicitly initiated by the user. Battery restrictions and OEM policy remain relevant.
 - AVF provides a VM framework in Android, but the public framework API is a restricted System API requiring MANAGE_VIRTUAL_MACHINE; it is not a general third-party app API. DroidNux must not assume it can create AVF VMs on ordinary retail devices.
 
 ### Architecture recommendation
@@ -136,20 +136,19 @@ Proposed membership disposition: SYNC_NOT_REQUIRED for the current planning-only
 | Linux engine feasibility | PRoot, zproot and AVF compared from source documentation | RESEARCHED; physical-device prototype pending |
 | CPU/GPU/NPU feasibility | Qualcomm, LiteRT and NNAPI sources reviewed | RESEARCHED; SM8735 execution qualification pending |
 | Agent/security threat model | Threat model and policy controls documented | DOCUMENTED; adversarial tests pending |
-| Critical ADRs | 13 proposals exist | OWNER APPROVAL PENDING |
+| Critical ADRs | 13 active ADR baselines owner-accepted on 2026-12-24 | ACCEPTED; implementation/evidence gates remain |
 | SKB membership | SYNC_NOT_REQUIRED proposal and rationale documented | OWNER CONFIRMATION PENDING |
 | Real-device validation | Redmi Turbo 4 Pro / Android 16 qualification plan | NOT RUN |
 | Build/test evidence | No source/build/test workflow exists | UNKNOWN / NOT APPLICABLE AT M0 |
 
 ## 10. Required owner decisions and remaining experiments
 
-1. Approve, reject or revise the 13 proposed ADRs before treating the architecture as accepted.
-2. Confirm whether thedjchi/Shizuku is the intended optional provider, or identify another exact fork.
-3. Confirm the proposed SYNC_NOT_REQUIRED membership disposition for the current planning-only repository.
-4. Approve the minimum supported Android version range before M1 SDK selection.
-5. Run the Linux engine spike on the Redmi Turbo 4 Pro, recording build fingerprint, Android API, engine commit, rootfs digest, PTY/process/package/build results, memory, battery and thermals.
-6. Run CPU/GPU/NPU inference tests with a fixed model, digest, test set and backend-placement evidence.
-7. Complete Accessibility distribution-policy review for each actual use case before shipping any such capability.
+1. Confirm whether thedjchi/Shizuku is the intended optional provider, or identify another exact fork.
+2. Confirm the proposed SYNC_NOT_REQUIRED membership disposition for the current planning-only repository.
+3. Approve or defer the minimum supported Android version range before M1 SDK selection.
+4. Run the Linux engine spike on the Redmi Turbo 4 Pro, recording build fingerprint, Android API, engine commit, rootfs digest, PTY/process/package/build results, memory, battery and thermals.
+5. Run CPU/GPU/NPU inference tests with a fixed model, digest, test set and backend-placement evidence.
+6. Complete Accessibility distribution-policy review for each actual use case before shipping any such capability.
 
 ## 11. Sources
 
@@ -180,4 +179,4 @@ Proposed membership disposition: SYNC_NOT_REQUIRED for the current planning-only
 - https://developers.googleblog.com/en/smaller-apps-and-faster-gpu-inference-with-litert-in-google-play-services/
 
 ---
-This report is a research and planning artifact. It is not an owner-approved architecture decision, a security certification, a device test report or a release qualification.
+This report is a research and planning artifact. The 13 active ADR baselines are owner-accepted, but this report is not a security certification, a device test report or a release qualification.
