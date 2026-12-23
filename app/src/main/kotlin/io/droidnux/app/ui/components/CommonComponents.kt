@@ -112,11 +112,11 @@ fun LogLevelBadge(level: LogLevel) {
 fun InfoBanner(
     title: String,
     body: String,
+    modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Surface(
         color = containerColor,

@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Backup policy for Android 10–11 (API 29–30) per ADR-0007.
-  Includes only small durable app settings and workspace metadata.
-  Excludes caches, ephemeral files, reserved runtime assets, user project/import payloads,
-  and generated diagnostic exports.
+  Allowlist-only: includes ONLY small durable app settings and workspace metadata.
+  Everything else (workspace/projects/, workspace/imports/, workspace/cache/,
+  workspace/ephemeral/, workspace/runtime/, and diagnostics/) is excluded by omission.
 -->
 <full-backup-content>
     <include domain="file" path="datastore/" />
     <include domain="file" path="workspace/metadata/" />
-    <exclude domain="file" path="workspace/projects/" />
-    <exclude domain="file" path="workspace/imports/" />
-    <exclude domain="file" path="workspace/cache/" />
-    <exclude domain="file" path="workspace/ephemeral/" />
-    <exclude domain="file" path="workspace/runtime/" />
-    <exclude domain="file" path="diagnostics/" />
 </full-backup-content>
