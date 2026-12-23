@@ -17,7 +17,11 @@ Record evidence required before architecture choices are accepted. This is a res
 | R-07 | Agent safety | Permission-broker design documented | Threat model, prompt-injection tests and tool allow-list proof | M0/M4 |
 | R-08 | Hosting/network | Local-first and loopback default defined | Validate Android network lifecycle, TLS, LAN exposure and carrier constraints | M0/M7 |
 | R-09 | Storage and backup | App-private storage and user-selected SAF access specified | Rootfs/model quota, backup exclusion and restore design | M0/M1 |
-| R-10 | Build and supply chain | Kotlin/Rust direction proposed | Pin toolchains, dependency licences, native artifact provenance | M0/M1 |\n| R-11 | Multi-domain agent tools | Android and Workstation tool domains specified | Prove independent grants, cross-domain data handoff, cancellation, prompt-injection resistance and audit | M0/M4/M5 |\n| R-12 | Agent extensions and Tool Packs | Signed/versioned Tool Pack model proposed | Compare sandbox runtimes, manifest/signature format, revocation and host isolation | M0/M6 |\n| R-13 | Linux package and developer toolchain | Common package/library/runtime families inventoried | Qualify Bionic vs glibc/musl, ELF ABI, dynamic linker, rootfs and package compatibility per engine | M0/M2/M6 |\n| R-14 | NPU local inference | NPU treated as optional qualified backend | Verify provider access, operator/model support, actual placement, correctness, thermal and sustained behavior | M0/M3/M4 |
+| R-10 | Build and supply chain | Kotlin/Rust direction proposed | Pin toolchains, dependency licences, native artifact provenance | M0/M1 |
+| R-11 | Multi-domain agent tools | Android and Workstation tool domains specified | Prove independent grants, cross-domain data handoff, cancellation, prompt-injection resistance and audit | M0/M4/M5 |
+| R-12 | Agent extensions and Tool Packs | Signed/versioned Tool Pack model proposed | Compare sandbox runtimes, manifest/signature format, revocation and host isolation | M0/M6 |
+| R-13 | Linux package and developer toolchain | Common package/library/runtime families inventoried | Qualify Bionic vs glibc/musl, ELF ABI, dynamic linker, rootfs and package compatibility per engine | M0/M2/M6 |
+| R-14 | NPU local inference | NPU treated as optional qualified backend | Verify provider access, operator/model support, actual placement, correctness, thermal and sustained behavior | M0/M3/M4 |
 
 ## Key research conclusions
 
