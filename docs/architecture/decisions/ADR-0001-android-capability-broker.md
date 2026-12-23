@@ -43,6 +43,7 @@ Define capability IDs, schemas, risk classes, permission states, provider health
 - https://github.com/thedjchi/Shizuku/releases/tag/v13.7.0-thedjchi
 - Historical device audit: soobujmiah/adt/docs/ON_DEVICE_ADB_SHIZUKU_OPERATIONAL_DEPENDENCY.md
 - https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+- https://support.google.com/googleplay/android-developer/answer/10964491
 
 
 
