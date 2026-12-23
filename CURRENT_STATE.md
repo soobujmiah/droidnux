@@ -41,7 +41,8 @@ Current milestone: M0 — Product and architecture baseline (**IN_PROGRESS**).
 - Product feature catalogue: 132 planned feature IDs; all remain NOT_STARTED.
 - Roadmap: 9 milestone gates (M0–M8); M0 remains IN_PROGRESS.
 - Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all 13 baselines were owner-accepted on 2026-12-24.
-- M0 research and threat-model documents are committed.
+- M0 research, threat-model, owner-decision and remaining-gates documents are committed.
+- M0 remaining-gates plan: [docs/research/M0_REMAINING_GATES.md](docs/research/M0_REMAINING_GATES.md).
 - Formal SKB membership confirmation remains outstanding; no SKB bootstrap or registry registration has been performed.
 - Provisional M1 SDK recommendation: minSdk 29, pending owner acceptance; targetSdk 36+ for Google Play under current policy.
 
