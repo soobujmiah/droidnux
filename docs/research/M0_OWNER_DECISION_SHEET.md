@@ -2,6 +2,7 @@
 
 - Date: 2026-12-24
 - Purpose: make the remaining M0 owner decisions explicit.
+- Execution plan: [M0_REMAINING_GATES.md](M0_REMAINING_GATES.md).
 - Status: 13 ADR baselines accepted by repository owner on 2026-12-24; other owner decisions remain pending.
 
 ## Recommended ADR disposition
