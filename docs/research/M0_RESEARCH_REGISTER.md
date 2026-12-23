@@ -2,15 +2,15 @@
 
 ## Purpose and evidence policy
 
-This register tracks research required before architecture choices are accepted. Source research, historical device observations, owner decisions and new physical-device measurements are separate evidence classes. A source-based finding is not device qualification.
+This register tracks research and qualification required for the architecture baseline. The owner accepted all 13 active ADR baselines on 2026-12-24; source research and owner acceptance do not replace device qualification. Source research, historical device observations, owner decisions and new physical-device measurements are separate evidence classes. A source-based finding is not device qualification.
 
 ## Research tracks
 
 | ID | Topic | Current evidence | Remaining work | Gate |
 |---|---|---|---|---|
-| R-01 | Android lifecycle and boot | Official WorkManager, foreground-service, alarm and AVF documentation reviewed | Select min/target SDK; test Android 16/OEM behavior on device | M0 |
-| R-02 | Shizuku integration | Exact historical fork identified as thedjchi/Shizuku; Apache-2.0; latest repo notice says maintenance paused | Owner confirms intended provider or supplies another exact fork; adapter compatibility tests | M0 |
-| R-03 | Accessibility | API and sensitive-capability boundaries documented | Choose actual user-directed use cases; complete distribution-policy review | M0 |
+| R-01 | Android lifecycle and boot | Official WorkManager, foreground-service, alarm and AVF documentation reviewed; Android 16 job quotas researched | Owner accepts/revises provisional minSdk 29; targetSdk 36+ for Google Play; test Android 16/OEM behavior on device | M0 |
+| R-02 | Shizuku integration | Exact historical fork identified as thedjchi/Shizuku; Apache-2.0; latest repo notice says maintenance paused | Deferred; no provider required for M0/core. Reopen only for a concrete privileged use case and maintained-provider audit | Deferred / future adapter |
+| R-03 | Accessibility | Google Play policy reviewed; autonomous AI-agent AccessibilityService control prohibited | AccessibilityService excluded from autonomous agent tools; any separate concrete use case requires policy review, declaration, disclosure and affirmative consent | M0 policy boundary recorded |
 | R-04 | Linux userspace | PRoot, zproot and AVF options compared from public sources | Build and test a pinned engine prototype on Redmi Turbo 4 Pro | M0 |
 | R-05 | CPU/GPU/NPU | Snapdragon 8s Gen 4 product capability, QNN, LiteRT and NNAPI lifecycle reviewed | Verify SM8735 provider/model/operator access and actual placement on device | M0/M3 |
 | R-06 | Local AI | Model provenance and runtime broker requirements defined | Select first models/runtime after device memory and thermal tests | M0/M4 |
@@ -27,20 +27,26 @@ This register tracks research required before architecture choices are accepted.
 
 1. Shizuku is an optional Binder-based provider. ADB shell identity (normally UID 2000) is not root (UID 0); provider permission and identity must be checked for every operation.
 2. The historical device setup used thedjchi/Shizuku v13.6.0.r1318-thedjchi. Its repository later published v13.7.0-thedjchi and then explicitly paused maintenance. Do not treat this fork as a currently maintained dependency.
-3. WorkManager is the default for most persistent deferrable work. Foreground services are restricted and user-visible; exact alarms require a justified use case and special access.
+3. WorkManager is the default for most persistent deferrable work. Android 16 applies job runtime quotas to jobs started from Foreground Services; long-running Workers can exhaust the app's quota. Foreground services are restricted and user-visible; exact alarms require a justified use case and special access.
 4. AVF is not a general third-party app VM API: the public Java framework surface is a restricted System API requiring MANAGE_VIRTUAL_MACHINE.
 5. A PRoot-style tracer can provide a Linux-compatible userspace but does not create a stronger kernel isolation boundary than the Android app sandbox.
 6. zproot is a recent MIT-licensed clean-room candidate, but its own project status still marks end-to-end dynamic guest execution/device verification pending.
 7. Snapdragon 8s Gen 4 advertises a Hexagon NPU, but silicon presence is not proof that a public app can execute a given model on it. NNAPI is deprecated from Android 15.
 8. GPU graphics, GPU compute and NPU inference are separate qualification paths.
 9. Model output never grants tool authority. Android and Workstation grants remain separate.
-10. No app source/build/test pipeline exists yet; build/test status is unknown, not passed.
+10. Google Play requires target API 36+ for new apps and updates from 2026-08-31; this does not set minSdk. A provisional minSdk 29 is recommended for M1, pending owner acceptance.
+11. Google Play prohibits general-purpose AI agents from using AccessibilityService to autonomously initiate, plan and execute actions; DroidNux excludes that capability from the agent tool registry.
+12. No app source/build/test pipeline exists yet; build/test status is unknown, not passed.
 
 ## Source and device evidence
 
 ### Android platform
 - https://developer.android.com/develop/background-work/background-tasks
 - https://developer.android.com/develop/background-work/services/alarms
+- https://support.google.com/googleplay/android-developer/answer/11926878
+- https://developer.android.com/about/dashboards/
+- https://support.google.com/googleplay/android-developer/answer/10964491
+- https://support.google.com/googleplay/android-developer/answer/18977446
 - https://source.android.com/docs/core/virtualization/architecture
 - https://android.googlesource.com/platform/packages/modules/Virtualization/
 
@@ -66,7 +72,7 @@ This register tracks research required before architecture choices are accepted.
 
 ## M0 research disposition
 
-Source-based research for R-01, R-02, R-04 and R-05 has been synthesized in docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md. The remaining experiments and owner decisions are listed there. Research is not considered fully closed until the required device evidence and owner review exist.
+Source-based research for R-01, R-02, R-04 and R-05 has been synthesized in `docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md`. Remaining decisions and experiments are tracked in `docs/research/M0_REMAINING_GATES.md`. Research is not considered fully closed until the required device evidence and owner review exist.
 
 ## Multi-domain agent validation
 
