@@ -61,3 +61,13 @@ DroidNux follows the owner's SKB repository standards. Human-authored product an
 ## Scope boundary
 
 DroidNux does not promise unrestricted background execution, guaranteed process survival, unrestricted boot-time startup, universal NPU access, or public network hosting on every Android device. These capabilities depend on Android version, target SDK, permissions, OEM firmware, hardware drivers, thermal/power policy, and network environment. The product must expose capability and limitation status honestly.
+
+## Expanded architecture documentation
+
+- Android capabilities, Shizuku, Accessibility and background lifecycle: [ANDROID_CAPABILITY_STACK.md](docs/architecture/ANDROID_CAPABILITY_STACK.md)
+- Independent Linux userspace environment: [LINUX_ENVIRONMENT.md](docs/architecture/LINUX_ENVIRONMENT.md)
+- Local AI agents and tool authority: [LOCAL_AI_AGENTS.md](docs/architecture/LOCAL_AI_AGENTS.md)
+- M0 research register: [M0_RESEARCH_REGISTER.md](docs/research/M0_RESEARCH_REGISTER.md)
+- Physical-device qualification plan: [REAL_DEVICE_VALIDATION.md](docs/testing/REAL_DEVICE_VALIDATION.md)
+- Security and privacy policy: [SECURITY.md](SECURITY.md)
+- Canonical repository manifest/classification: [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml), [PROJECT_CLASSIFICATION.yaml](PROJECT_CLASSIFICATION.yaml)
