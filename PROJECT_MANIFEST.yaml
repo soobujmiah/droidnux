@@ -1,0 +1,64 @@
+schema_version: 1
+standard_version: "1.0.0"
+template_version: "1.0.0"
+project:
+  id: droidnux
+  repository: soobujmiah/droidnux
+  name: DroidNux
+  owner: soobujmiah
+  description: Independent Android-native personal computing, Linux userspace, local AI and automation platform.
+product:
+  problem: Android devices lack an integrated native workstation combining local execution, hardware-aware computing, local AI and automation.
+  primary_users:
+    - Android power users
+    - mobile developers
+    - local-AI and automation users
+  platform: Android
+  scope:
+    - native Android application
+    - app-owned Linux-compatible userspace
+    - terminal and process supervision
+    - CPU/GPU/NPU runtime broker
+    - local AI and permissioned agents
+    - Android lifecycle and automation
+    - developer workspace and package management
+    - optional local hosting and integrations
+  non_goals:
+    - replacement operating system
+    - mandatory root access
+    - mandatory Termux or Termux PRoot dependency
+    - guaranteed always-alive background process
+    - unrestricted public hosting by default
+architecture:
+  overview: docs/architecture/OVERVIEW.md
+  current_state: CURRENT_STATE.md
+  decisions: docs/architecture/decisions/
+  technology_direction:
+    android: Kotlin, Jetpack Compose
+    systems_core: Rust candidate pending ADR
+    native_engines: C/C++ where justified
+    bridge: JNI or UniFFI pending ADR
+constraints:
+  offline_first: true
+  privacy_first: true
+  root_required: false
+  termux_dependency: false
+  proot_app_dependency: false
+  ternux_integration: optional
+quality:
+  milestone_gated: true
+  device_evidence_required: true
+  security_review_required: true
+  feature_catalogue: docs/FEATURE_CATALOG.md
+  roadmap: docs/ROADMAP.md
+  progress: docs/PROGRESS.md
+security:
+  policy: SECURITY.md
+  network_default: loopback_only
+  agent_privilege: explicit_capability_broker
+  sdcard_access: user_selected_only
+ai:
+  current_state: CURRENT_STATE.md
+  local_first: true
+  remote_inference_default: false
+  model_provenance_required: true
