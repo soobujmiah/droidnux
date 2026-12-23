@@ -1,14 +1,14 @@
 # ADR-0012: Update, Migration, Signing and Rollback
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** android-app / security
 
 ## Context
 
 DroidNux will eventually update its Android application, runtime components, rootfs images, packages, models and extension packs. These artifacts have different compatibility, signing, size and rollback properties. Interrupted updates must not corrupt user workspaces.
 
-## Decision proposal
+## Decision
 
 Define separate update channels and manifests for the Android app and managed userspace assets. Verify artifact signatures or trusted digests, version compatibility and licence metadata before activation. Use staged download, integrity verification and atomic activation where feasible. Preserve the previous known-good version until health checks pass.
 
@@ -46,4 +46,10 @@ Define signing identity, update manifest, channel policy, compatibility matrix, 
 - https://theupdateframework.io/
 - https://reproducible-builds.org/docs/
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner on 2026-12-24.
+- The documented architecture baseline and constraints are approved for implementation planning.
+- Physical-device qualification, security testing, licensing review and release acceptance criteria remain mandatory.
