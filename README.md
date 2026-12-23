@@ -34,7 +34,7 @@ DroidNux aims to make an Android device behave like a capable personal workstati
 
 ## Current status
 
-DroidNux is in **product definition and architecture planning**. No runtime, hardware backend, or production feature is claimed as implemented or device-qualified.
+DroidNux is in **product definition and architecture planning**. The initial documentation baseline is merged into `main`; no runtime, hardware backend, or production feature is claimed as implemented or device-qualified.
 
 - Product requirements and long-term roadmap: [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md)
 - Complete feature catalogue: [docs/FEATURE_CATALOG.md](docs/FEATURE_CATALOG.md)
