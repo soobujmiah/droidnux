@@ -53,7 +53,7 @@ No application implementation or device-validation evidence has been recorded.
 
 ## Expanded scope baseline
 
-The feature catalogue now also tracks Android capability adapters (including Shizuku and Accessibility), app-owned Linux userspace, local agent orchestration and permission broker, CPU/GPU/NPU compute, rendering/media, service health, hosting exposure controls, and security/qualification requirements. These additions are requirements only; all new feature IDs remain NOT_STARTED.
+The feature catalogue also tracks Android capability adapters, app-owned Linux userspace, local AI agents, CPU/GPU/NPU compute, media, hosting, multi-domain Android/Workstation tool calling, installable agent/Tool Packs, extension isolation and a full developer toolchain. These additions are requirements only; all new feature IDs remain NOT_STARTED.
 
 ## M0 research and governance blockers
 
@@ -69,9 +69,9 @@ No milestone has been closed by this documentation expansion. M0 remains IN_PROG
 
 ## Documentation baseline snapshot
 
-- Stable feature catalogue entries: 119 (all NOT_STARTED).
+- Stable feature catalogue entries: 132 (all NOT_STARTED).
 - Long-term milestone gates: 9 (M0–M8; M0 IN_PROGRESS).
-- Proposed architecture decisions: 5 (ADR-0001–ADR-0006; none owner-accepted yet).
+- Proposed architecture decisions: 6 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014; none owner-accepted yet).
 - Dedicated architecture/research/testing/security documents: Android capability stack, Linux userspace, local AI agents, M0 research register, physical-device validation and SECURITY.md.
 
 ## Independence policy
