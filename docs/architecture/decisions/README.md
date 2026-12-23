@@ -20,3 +20,15 @@ Consequential choices are recorded as sequential ADRs. A proposal remains propos
 
 ## ADR rules
 Use the format in the SKB repository research and ADR standard. Include context, decision, alternatives, rationale, trade-offs, consequences and evidence. Cite official documentation and measurements. Owner approval is required for consequential decisions. Supersede accepted ADRs rather than rewriting history.
+
+## Proposed decisions
+
+| ADR | Topic | Status | Key question |
+|---|---|---|---|
+| ADR-0001 | Android capability broker and Shizuku adapter | proposed | How are public SDK, special access and Shizuku providers mediated? |
+| ADR-0002 | Independent Linux userspace engine | proposed | Which engine best satisfies compatibility, independence, security and performance? |
+| ADR-0003 | Android background lifecycle | proposed | How are jobs, foreground services, boot restoration and user-visible persistence coordinated? |
+| ADR-0004 | CPU/GPU/NPU runtime broker | proposed | How is actual backend capability and qualification established? |
+| ADR-0005 | Local AI agent tool authority | proposed | How are model plans separated from privileged and destructive authority? |
+
+All five ADRs require owner acceptance. Their proposals do not constitute accepted architectural decisions.
