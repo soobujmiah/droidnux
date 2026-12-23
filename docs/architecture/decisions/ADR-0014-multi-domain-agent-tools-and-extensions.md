@@ -14,7 +14,7 @@ Users also need a safe way to add agent profiles and tool capabilities without l
 
 Adopt one shared local agent orchestrator with two first-class, independently permissioned tool domains:
 
-1. Android Native Domain: public Android SDK, user-granted SAF/share URIs, user-approved package flows, notifications, scoped Accessibility and optional narrow Shizuku operations.
+1. Android Native Domain: public Android SDK, user-granted SAF/share URIs, user-approved package flows, notifications and optional narrow Shizuku operations. AccessibilityService is excluded from autonomous agent tools; any separate non-assistive use requires a narrow policy-approved purpose, Play Console declaration, prominent disclosure and affirmative consent.
 2. DroidNux Workstation Domain: Linux PTY/shell, app-owned files, package manager, Git, developer toolchain, build/test runner, services, hosting and qualified compute tools.
 
 Use a central tool registry and permission broker with versioned schemas, per-agent/per-tool scopes, risk classes, just-in-time approval, quotas, deadlines, cancellation and redacted audit. Cross-domain workflows require explicit data handoff and preserve the source domain's permission boundaries.
@@ -44,6 +44,7 @@ CPU/GPU/NPU selection remains a separate inference/compute decision. NPU inferen
 
 - One local agent can call approved tools from both domains.
 - Grants do not transfer between Android and Workstation.
+- AccessibilityService is never used by an AI agent to autonomously initiate, plan or execute actions.
 - Cross-domain file transfer is explicit, scoped, cancellable and audited.
 - Untrusted extensions cannot gain undeclared permissions or load arbitrary host code.
 - Prompt injection cannot expand tool authority.
