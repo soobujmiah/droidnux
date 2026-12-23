@@ -21,3 +21,14 @@ The roadmap uses broad milestone gates. Tasks may be decomposed inside each mile
 4. Unsupported behavior is documented, never hidden.
 5. Scope changes update the feature catalogue, roadmap, progress and relevant ADRs.
 6. M0 must close before architecture-baselined implementation is treated as approved.
+
+## Cross-cutting workstreams
+
+The following requirements span multiple milestones and must not be hidden inside a single feature:
+- Android capability broker, Shizuku fork adapter and Accessibility policy: M0 research, M1 integration foundation, M5 lifecycle use, M8 qualification.
+- Linux userspace engine and rootfs lifecycle: M0 spike/ADR, M2 implementation, M6 package/workspace integration, M8 compatibility qualification.
+- Local AI agent orchestration and tool authority: M0 threat model, M4 local model integration, M5 automation, M6 developer tools, M7 integrations.
+- CPU/GPU/NPU compute and media rendering: M0 provider research, M3 backends, M4 AI and generation workloads, M8 sustained qualification.
+- Hosting and service exposure: M1 security foundation, M5 lifecycle supervision, M7 LAN/remote adapters, M8 security qualification.
+
+These workstreams do not change the milestone order. M0 exit criteria must include owner-reviewed ADRs, security/privacy boundaries, engine feasibility evidence and measurable acceptance criteria.
