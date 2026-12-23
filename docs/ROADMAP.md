@@ -16,26 +16,26 @@ The roadmap uses broad milestone gates. Tasks may be decomposed inside each mile
 
 ## Milestone rules
 1. Code merged does not by itself complete a milestone.
-2. Each milestone is built in GitHub Actions/CI and delivered as an identifiable APK; local builds are not required in the current phase. The owner tests the exact APK and returns a diagnostic export and acceptance report.
+2. Each implementation milestone is built in GitHub Actions/CI and delivered as an identifiable APK; local builds are not required in the current phase. The owner tests the exact APK and returns a diagnostic export and acceptance report.
 3. CI success proves buildability, not device/runtime acceptance.
-2. Exit gates require tests and evidence appropriate to the capability.
-3. Device evidence records model, Android build/API, OEM firmware, method and date.
-4. Unsupported behavior is documented, never hidden.
-5. Scope changes update the feature catalogue, roadmap, progress and relevant ADRs.
-6. M0 must close before architecture-baselined implementation is treated as approved.
+4. Exit gates require tests and evidence appropriate to the capability.
+5. Device evidence records model, Android build/API, OEM firmware, method and date.
+6. Unsupported behavior is documented, never hidden.
+7. Scope changes update the feature catalogue, roadmap, progress and relevant ADRs.
+8. M0 must close before architecture-baselined implementation is treated as approved; M0 is now closed.
 
 ## Cross-cutting workstreams
 
 The following requirements span multiple milestones and must not be hidden inside a single feature:
 - Android capability broker, Shizuku fork adapter and Accessibility policy: M0 research, M1 integration foundation, M5 lifecycle use, M8 qualification.
-- Linux userspace engine and rootfs lifecycle: M0 spike/ADR, M2 implementation, M6 package/workspace integration, M8 compatibility qualification.
+- Linux userspace engine and rootfs lifecycle: M0 feasibility research/ADR, M2 implementation and owner APK acceptance, M6 package/workspace integration, M8 compatibility qualification.
 - Multi-domain local AI agents: M0 tool-domain threat model, M1 native capability broker, M2 workstation tool adapters, M4 local inference, M5 Android/workstation automation, M6 AI-assisted developer workflows, M7 optional adapters and hosting.
 - CPU/GPU/NPU compute and media rendering: M0 provider research, M3 backends, M4 AI and generation workloads, M8 sustained qualification.
 - Hosting and service exposure: M1 security foundation, M5 lifecycle supervision, M7 LAN/remote adapters, M8 security qualification.
 
-These workstreams do not change the milestone order. M0 exit criteria must include owner-reviewed ADRs, security/privacy boundaries, engine feasibility evidence and measurable acceptance criteria.
+These workstreams do not change the milestone order. M0 exit criteria include owner-reviewed ADRs, security/privacy boundaries, source-based engine feasibility evidence and measurable acceptance criteria; runtime qualification is performed in the implementing milestones.
 
 ## Standalone implementation policy
 
-DroidNux owns its complete local AI and workstation stack. M0–M8 milestones must deliver independently buildable, testable and operable capabilities. Do not introduce mandatory dependencies on another app, repository or runtime. Optional adapters may be evaluated only when they provide measurable time or maintenance savings, remain replaceable, and do not block the standalone implementation. The default plan is to implement and qualify DroidNux-owned components.
+DroidNux owns its complete local AI and workstation stack. Implementation milestones M1–M8 must deliver independently buildable, testable and operable capabilities. Do not introduce mandatory dependencies on another app, repository or runtime. Optional adapters may be evaluated only when they provide measurable time or maintenance savings, remain replaceable, and do not block the standalone implementation. The default plan is to implement and qualify DroidNux-owned components.
 
