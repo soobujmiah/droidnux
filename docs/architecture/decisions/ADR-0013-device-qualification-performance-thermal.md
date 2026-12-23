@@ -1,14 +1,14 @@
 # ADR-0013: Device Qualification, Performance and Thermal Acceptance
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** android-app / ai-ml
 
 ## Context
 
 Android device capabilities vary by SoC, GPU, NPU, drivers, firmware, Android API level, target SDK, memory and thermal policy. Hardware discovery or successful initialization does not prove correct or sustained execution.
 
-## Decision proposal
+## Decision
 
 Use an evidence ladder for every device/backend combination: discovered, initialized, correct execution, sustained stability and release-qualified. Maintain a qualification matrix keyed by device model, build fingerprint, Android/API level, provider/driver version, runtime version, model/workload and test date.
 
@@ -46,4 +46,10 @@ Create benchmark harnesses, fixed correctness datasets, thermal/soak tests, devi
 - https://developer.android.com/ndk/guides/neuralnetworks
 - https://developer.android.com/ndk/guides/vulkan
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner on 2026-12-24.
+- The documented architecture baseline and constraints are approved for implementation planning.
+- Physical-device qualification, security testing, licensing review and release acceptance criteria remain mandatory.
