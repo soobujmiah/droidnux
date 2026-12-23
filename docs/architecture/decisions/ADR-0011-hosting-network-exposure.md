@@ -1,14 +1,14 @@
 # ADR-0011: Hosting, Network Exposure and Remote Access
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** android-app / security
 
 ## Context
 
 DroidNux may host local development previews, APIs, SSH/SFTP and user-managed services. Android background limits, changing network interfaces, carrier NAT, Wi-Fi isolation and OEM battery policy affect availability. Public exposure creates material security risk.
 
-## Decision proposal
+## Decision
 
 Keep all network services disabled until explicitly enabled. Default listeners to loopback. LAN or public exposure requires a separate user action, clear bind-address/port/peer visibility, authentication, TLS where applicable, resource limits and a visible stop control. Public exposure adapters such as tunnels or reverse proxies are optional and must be independently configured and revocable.
 
@@ -46,4 +46,10 @@ Implement service inventory, authentication, TLS, firewall/bind controls, port c
 - https://developer.android.com/privacy-and-security/security-best-practices
 - https://owasp.org/www-project-api-security/
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
