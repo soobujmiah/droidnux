@@ -9,7 +9,7 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 - Completed milestones: None
 - Verified product features: None
 - Reference device: Redmi Turbo 4 Pro / Android 16; target for future qualification only
-- Next gate: SKB membership disposition, Android support-range decision and physical-device feasibility experiments.
+- Next gate: owner confirmation of SKB membership and provisional minSdk recommendation, then owner-controlled physical-device feasibility experiments.
 
 ## Milestone tracker
 
@@ -56,11 +56,12 @@ For each meaningful implementation change:
 | Feature catalogue structure | VERIFIED (catalogue only) | 132 unique IDs; all NOT_STARTED |
 | Roadmap | DOCUMENTED | M0–M8 and exit gates |
 | Android lifecycle research | RESEARCHED | Official docs synthesized; Android 16 job quotas and long-running Worker caveats recorded; target SDK and OEM/device test pending |
-| Shizuku fork research | RESEARCHED | Historical fork identified; maintenance pause found; intended provider confirmation pending |
+| Shizuku fork research | RESEARCHED / DEFERRED | Historical fork identified; maintenance pause found; no provider required for core/M0 |
 | Linux engine research | RESEARCHED | PRoot, zproot and AVF compared; device prototype pending |
 | CPU/GPU/NPU research | RESEARCHED | Qualcomm, QNN, LiteRT and NNAPI sources reviewed; SM8735 qualification pending |
 | Threat model | DOCUMENTED | Assets, trust boundaries, R0–R4 and mandatory controls |
 | ADR decisions | ACCEPTED | All 13 active ADR baselines owner-accepted on 2026-12-24; evidence gates remain open |
+| Google Play Accessibility policy | RESEARCHED | AI-agent autonomous AccessibilityService control prohibited; no Accessibility tool surface planned |
 | SKB membership | OWNER_PENDING | Proposed SYNC_NOT_REQUIRED; no bootstrap or registration performed |
 | Physical-device validation | NOT_RUN | Redmi Turbo 4 Pro / Android 16 |
 | Build/test evidence | UNKNOWN | No application source or authoritative build/test workflow |
@@ -70,7 +71,7 @@ For each meaningful implementation change:
 - Owner confirmation of proposed SKB membership outcome.
 - Physical-device engine prototype and Linux compatibility measurements.
 - Confirm actual Shizuku provider if it differs from the historical thedjchi fork.
-- Define minimum supported Android version range and target SDK before M1.
+- Owner accepts or revises provisional minSdk 29 recommendation before M1; targetSdk 36+ for Google Play submissions under current policy.
 - Complete Accessibility use-case and distribution-policy review.
 - Validate QNN/LiteRT/NPU access and model placement on SM8735.
 - Adversarial agent/tool and extension sandbox tests remain future implementation gates.
@@ -84,6 +85,7 @@ No milestone has been closed. M0 remains IN_PROGRESS.
 - Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all owner-accepted on 2026-12-24.
 - M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md.
 - M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.
+- M0 remaining gates: docs/research/M0_REMAINING_GATES.md.
 - Threat model: docs/security/THREAT_MODEL.md.
 - Device spike runbook: docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md.
 
