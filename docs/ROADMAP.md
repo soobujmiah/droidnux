@@ -32,3 +32,15 @@ The following requirements span multiple milestones and must not be hidden insid
 - Hosting and service exposure: M1 security foundation, M5 lifecycle supervision, M7 LAN/remote adapters, M8 security qualification.
 
 These workstreams do not change the milestone order. M0 exit criteria must include owner-reviewed ADRs, security/privacy boundaries, engine feasibility evidence and measurable acceptance criteria.
+
+## LAI runtime reuse policy
+
+M3 and M4 must not create a second AI inference stack. LAI owns the canonical AI runtime, model lifecycle, inference scheduler and CPU/GPU/NPU AI backend evidence. DroidNux consumes LAI through a versioned embedded Android library/API after the LAI current-build CPU correctness gate passes.
+
+- M0: accept the LAI/DroidNux ownership boundary and integration ADR.
+- M1: define the runtime consumer interface and packaging/ABI/licence requirements; no model engine rewrite.
+- M3: implement DroidNux's general system-compute capability model only where it is distinct from LAI inference; consume LAI AI backend capabilities.
+- M4: integrate LAI model/inference runtime; verify model load, streaming, cancellation, release, offline operation and app independence.
+- M8: qualify the combined product on declared device/API targets.
+
+A standalone DroidNux install must work without the LAI app installed. A companion LAI service is optional only. LAI's Linux/Developer AI roadmap overlap is an open cross-repository owner decision; until reconciled, DroidNux is the proposed canonical owner of the general workstation/Linux runtime.
