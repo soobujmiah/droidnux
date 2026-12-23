@@ -71,3 +71,7 @@ DroidNux does not promise unrestricted background execution, guaranteed process 
 - Physical-device qualification plan: [REAL_DEVICE_VALIDATION.md](docs/testing/REAL_DEVICE_VALIDATION.md)
 - Security and privacy policy: [SECURITY.md](SECURITY.md)
 - Canonical repository manifest/classification: [PROJECT_MANIFEST.yaml](PROJECT_MANIFEST.yaml), [PROJECT_CLASSIFICATION.yaml](PROJECT_CLASSIFICATION.yaml)
+
+## LAI runtime reuse
+
+DroidNux reuses LAI as its canonical local-AI runtime rather than maintaining a second inference engine or model store. See [cross-project ownership](docs/architecture/CROSS_PROJECT_OWNERSHIP.md), [LAI runtime integration](docs/architecture/LAI_RUNTIME_INTEGRATION.md), and the [LAI reuse audit](docs/research/LAI_DROIDNUX_REUSE_AUDIT.md).
