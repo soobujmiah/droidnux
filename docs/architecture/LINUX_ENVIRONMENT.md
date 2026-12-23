@@ -10,7 +10,7 @@ Expected user experience: installable ARM64 distributions/root filesystems, isol
 
 ## Independence contract
 
-Core operation must not require the Termux app, Termux repositories/bootstrap/home paths, Termux:Boot, Termux:X11 or a separately installed PRoot app. Reusable open-source components may be evaluated or embedded if licence-reviewed, version-pinned, tested and replaceable behind an internal interface. Whether DroidNux embeds/forks PRoot, develops a compatible engine, uses another userspace execution layer or offers a VM remains an ADR question.
+Core operation must not require the Termux app, Termux repositories/bootstrap/home paths, Termux:Boot, Termux:X11 or a separately installed PRoot app. Reusable open-source components may be evaluated or embedded if licence-reviewed, version-pinned, tested and replaceable behind an internal interface. The execution engine remains a DroidNux-owned abstraction; no external engine is a mandatory runtime dependency.
 
 ## Android runtime reality
 
@@ -23,6 +23,23 @@ Android uses the Linux kernel but differs from a conventional GNU/Linux distribu
 - A simulated root user inside a userspace compatibility layer is not Android UID 0.
 
 The runtime must publish compatibility levels instead of claiming every Linux program works.
+
+## Execution-engine research snapshot
+
+| Candidate | Advantages | Constraints | Current status |
+|---|---|---|---|
+| Android-native Bionic tools | Lowest overhead and best Android SDK fit | Limited compatibility with GNU/Linux/glibc packages | Baseline for native tools |
+| PRoot-compatible syscall/path tracer | Enables many ARM64 GNU/Linux userlands without root | ptrace overhead, seccomp/SELinux/W^X issues; not a stronger security boundary | Reference architecture to prototype |
+| zproot | MIT-licensed clean-room Zig tracer; active recent development; no Termux dependency | M9/M10 guest execution and device verification still pending; Android frontend is not yet a usable full Linux environment | First candidate for controlled device spike only |
+| Android Virtualization Framework | VM isolation potential | Public VM API requires restricted MANAGE_VIRTUAL_MACHINE permission; unavailable to ordinary third-party apps by default | Not the baseline |
+
+The zproot core HEAD inspected during M0 research was 12de5d196953dfd1bb7918db49dc6da999af6fb8 (2026-12-22). Its own documentation states that end-to-end Alpine installation and dynamically linked guest execution remain pending device/emulator verification. The Android frontend states its terminal UI and foreground service are not started and warns that it is not yet a usable Linux container. This is a research candidate, not an adopted dependency.
+
+## M0 recommendation
+
+Keep the ExecutionEngine interface and rootfs lifecycle owned by DroidNux. Run a time-boxed prototype comparing a pinned zproot revision with an upstream PRoot reference on the Redmi Turbo 4 Pro. Record license, ABI, rootfs digest, package installation, PTY, process/signal behavior, build workload, memory, battery, thermal behavior, seccomp/SELinux/W^X failures and recovery. Do not vendor either engine until source, licence, security and device evidence are reviewed.
+
+AVF is not assumed available to ordinary third-party apps. Revisit only if the device exposes a supported public API or an explicit OEM/system integration.
 
 ## Proposed subsystems
 
@@ -60,10 +77,6 @@ Linux GUI rendering and GPU compute are distinct paths. A compositor may render 
 ## Resource and lifecycle policy
 
 Rootfs install/update is resumable and atomic. Multiple distributions have separate quotas. Process state is not assumed to survive process death. Persistent workloads are represented as durable jobs and supervised Android services. CPU, memory, storage, battery and thermal budgets are enforced. Stop-all, pause, per-session stop and cleanup are available. Uninstall/data-clear and backup exclusions are explicit.
-
-## Required engine spike
-
-Compare Android-native Bionic tools, embedded PRoot-compatible execution, alternative ptrace/syscall translation and VM. Measure ptrace, seccomp, SELinux, W^X, rootfs compatibility, package installation, process spawning, signals, PTY, builds, GUI, GPU/NPU access, battery, thermal, memory, licensing and maintenance. Record failures and physical-device evidence.
 
 ## Acceptance criteria
 
