@@ -8,31 +8,46 @@ strategic_priority: null
 maturity: product definition and architecture planning
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: initial product documentation committed; no application implementation or device runtime verification
+evidence_level: documentation baseline merged; no application implementation or device runtime verification
 active_blockers:
   - M0 architecture research and owner-approved ADRs are incomplete
   - SKB onboarding, membership record and deterministic state tooling are pending
 next_gate: complete M0 research, architecture decisions, repository governance onboarding and owner review
 ```
 
-DroidNux is an independent Android-native personal computing and automation platform in planning. The repository currently contains product requirements, feature inventory, roadmap, progress tracking and initial architecture documentation.
+DroidNux is an independent Android-native personal computing and automation platform in planning. The repository contains its product requirements, feature inventory, roadmap, progress ledger, architecture proposals, security baseline, research register and physical-device validation plan.
 
-No application source, runtime, terminal, CPU/GPU/NPU backend, scheduler, boot restoration or hosting feature is claimed as implemented.
+No application source, runtime, terminal, CPU/GPU/NPU backend, scheduler, boot restoration or hosting feature is claimed as implemented or device-qualified.
 
-Current milestone: M0 — Product and architecture baseline.
+Current milestone: M0 — Product and architecture baseline (**IN_PROGRESS**).
 
-Scope constraints: no core Termux/PRoot/root/Ternux dependency; Android remains the host OS; hardware backends require independent qualification; background execution is subject to Android/OEM policy; network hosting is opt-in and secure by default.
+## Scope constraints
 
-Next gate: complete platform/runtime research, threat model, architecture alternatives and owner-approved ADRs; then define M1 implementation acceptance criteria.
+- No core dependency on Termux, PRoot, root or Ternux.
+- Android remains the host operating system.
+- Local AI, model lifecycle, inference engines and hardware backends are DroidNux-owned capabilities.
+- CPU, GPU and NPU require separate capability and execution qualification.
+- Android background execution is subject to platform and OEM policy.
+- Network hosting is opt-in, authenticated and secure by default.
+- Shared storage and SD-card access require explicit user selection and authorization.
+
+## Documentation baseline
+
+- Pull request #1 was squash-merged into `main` on 2026-12-24.
+- Merge commit: `a1346703b079fe8d436d5e53bca094e87085c545`.
+- Product feature catalogue: 132 planned feature IDs; all remain NOT_STARTED.
+- Roadmap: 9 milestone gates (M0–M8); M0 remains IN_PROGRESS.
+- Architecture decisions: 13 proposed ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); none is owner-accepted.
+- Formal SKB onboarding and deterministic repository-state synchronization remain outstanding.
 
 ## Expanded product requirements
 
-The planning baseline now includes optional Shizuku integration (including UserService), user-directed Accessibility workflows, Android special-access adapters, persistent service notifications, boot/background diagnostics, app-owned Linux rootfs/runtime, local AI agents with a permission broker, compute/rendering pipelines and local hosting controls.
+The planning baseline includes optional Shizuku integration (including UserService), user-directed Accessibility workflows, Android special-access adapters, background lifecycle diagnostics, app-owned Linux rootfs/runtime, local AI agents with a permission broker, compute/rendering pipelines, local hosting controls, signed Tool Packs, isolated extension execution and an AI-assisted developer environment.
 
-These are planned capabilities, not implemented features. Thirteen active architecture ADRs are proposed, not accepted. The Linux execution engine and maintained Shizuku fork have not yet been audited against their exact source repositories. M0 remains open.
+These are planned requirements, not implemented features. The Linux execution engine and the owner's maintained Shizuku fork have not yet been audited against their exact source repositories.
 
-Documentation baseline snapshot: 132 planned feature IDs, 9 milestone gates, and 13 active proposed ADRs. All product features remain NOT_STARTED; M0 remains IN_PROGRESS. The documentation branch is under Draft PR #1 review and has not been merged.
+## Multi-domain agent and developer environment
 
-## Multi-domain agent and developer environment scope
+The product plan includes one local agent orchestrator with independently permissioned Android Native and DroidNux Workstation tool domains, explicit cross-domain data handoff, built-in/user-defined agent profiles, signed Tool Packs, isolated extension execution, AI-assisted development workflows and distribution-aware developer tooling. Package/library families include zlib, OpenSSL, ncurses, readline, libffi and SQLite, plus native build tools and language runtimes where compatible.
 
-The product plan now includes a single local agent orchestrator with independently permissioned Android Native and DroidNux Workstation tool domains, cross-domain workflows, built-in/user-defined agent profiles, signed Tool Packs, isolated extension execution, AI-assisted development workflows and a distribution-aware developer toolchain. Package/library families include zlib, OpenSSL, ncurses, readline, libffi and SQLite, plus native build tools and language runtimes where compatible. These remain planned requirements; no feature is implemented or qualified. See docs/architecture/AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md and proposed ADR-0014.
+All capabilities remain planned until implementation and acceptance evidence exists.
