@@ -13,15 +13,15 @@ This register tracks research and qualification required for the architecture ba
 | R-03 | Accessibility | Google Play policy reviewed; autonomous AI-agent AccessibilityService control prohibited | AccessibilityService excluded from autonomous agent tools; any separate concrete use case requires policy review, declaration, disclosure and affirmative consent | M0 policy boundary recorded |
 | R-04 | Linux userspace | PRoot, zproot and AVF options compared from public sources | Select and validate a pinned engine using the owner-tested milestone APK | M2 / M8 |
 | R-05 | CPU/GPU/NPU | Snapdragon 8s Gen 4 product capability, QNN, LiteRT and NNAPI lifecycle reviewed | Verify provider/model/operator access and actual placement using owner-tested APK evidence | M3 / M4 / M8 |
-| R-06 | Local AI | Model provenance and runtime broker requirements defined | Select first models/runtime after device memory and thermal tests | M0/M4 |
-| R-07 | Agent safety | Threat model, trust boundaries and R0–R4 risk tiers documented | Prompt-injection, tool-abuse, cancellation and authorization tests | M0/M4 |
-| R-08 | Hosting/network | Loopback-only default and opt-in exposure policy documented | Prototype authenticated API; validate LAN/TLS and Android lifecycle | M0/M7 |
-| R-09 | Storage and backup | App-private storage and user-selected SAF access specified | Define quotas, backup exclusions, atomic migrations and restore drill | M0/M1 |
-| R-10 | Build and supply chain | Kotlin/Compose direction and native toolchain concerns recorded | Choose SDK/toolchains; configure authoritative build/test in M1 | M0/M1 |
-| R-11 | Multi-domain agent tools | Android and Workstation domains and explicit handoff specified | Prove non-inheriting grants, cancellation and audit | M0/M4/M5 |
-| R-12 | Agent extensions and Tool Packs | Signed/versioned Tool Pack model and fail-closed sandbox policy documented | Select and adversarially test an isolated extension runtime | M0/M6 |
-| R-13 | Linux package and developer toolchain | Bionic/glibc/musl, ABI, linker and package-family concerns inventoried | Qualify packages per engine, distribution and architecture | M0/M2/M6 |
-| R-14 | NPU local inference | NNAPI deprecation and Qualcomm QNN/LiteRT routes reviewed | Confirm SM8735 support and test real model placement/correctness | M0/M3/M4 |
+| R-06 | Local AI | Model provenance and runtime broker requirements defined | Select first models/runtime after device memory and thermal tests | M4 |
+| R-07 | Agent safety | Threat model, trust boundaries and R0–R4 risk tiers documented | Prompt-injection, tool-abuse, cancellation and authorization tests | M4–M6 |
+| R-08 | Hosting/network | Loopback-only default and opt-in exposure policy documented | Prototype authenticated API; validate LAN/TLS and Android lifecycle | M7 |
+| R-09 | Storage and backup | App-private storage and user-selected SAF access specified | Define quotas, backup exclusions, atomic migrations and restore drill | M1 / M6 |
+| R-10 | Build and supply chain | Kotlin/Compose direction and native toolchain concerns recorded | Choose SDK/toolchains; configure authoritative build/test in M1 | M1 |
+| R-11 | Multi-domain agent tools | Android and Workstation domains and explicit handoff specified | Prove non-inheriting grants, cancellation and audit | M4 / M5 |
+| R-12 | Agent extensions and Tool Packs | Signed/versioned Tool Pack model and fail-closed sandbox policy documented | Select and adversarially test an isolated extension runtime | M6 |
+| R-13 | Linux package and developer toolchain | Bionic/glibc/musl, ABI, linker and package-family concerns inventoried | Qualify packages per engine, distribution and architecture | M2 / M6 |
+| R-14 | NPU local inference | NNAPI deprecation and Qualcomm QNN/LiteRT routes reviewed | Confirm SM8735 support and test real model placement/correctness | M3 / M4 |
 
 ## Key research conclusions
 
