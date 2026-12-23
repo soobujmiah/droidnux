@@ -4,11 +4,11 @@ Consequential choices are recorded as sequential ADRs. A proposal remains propos
 
 | ADR | Topic | Status |
 |---|---|---|
-| ADR-0001 | Native application architecture and module boundaries | PROPOSED |
-| ADR-0002 | Kotlin/Rust boundary and FFI strategy | PROPOSED |
-| ADR-0003 | Independent terminal, shell and userspace scope | PROPOSED |
+| ADR-0001 | Android capability broker and Shizuku adapter | PROPOSED |
+| ADR-0002 | Independent Linux userspace execution engine | PROPOSED |
+| ADR-0003 | Android background lifecycle and persistence | PROPOSED |
 | ADR-0004 | CPU/GPU/NPU capability model and runtime broker | PROPOSED |
-| ADR-0005 | Local AI engine and model lifecycle | PROPOSED |
+| ADR-0005 | Local AI agent tool authority and safety | PROPOSED |
 | ADR-0007 | Workspace filesystem, storage and backup | PROPOSED |
 | ADR-0008 | Package registry, signing and installation trust | PROPOSED |
 | ADR-0009 | Local API, IPC authentication and optional Ternux adapter | PROPOSED |
@@ -19,17 +19,13 @@ Consequential choices are recorded as sequential ADRs. A proposal remains propos
 | ADR-0014 | Multi-domain agent tools and extension architecture | PROPOSED |
 
 ## ADR rules
-Use the format in the SKB repository research and ADR standard. Include context, decision, alternatives, rationale, trade-offs, consequences and evidence. Cite official documentation and measurements. Owner approval is required for consequential decisions. Supersede accepted ADRs rather than rewriting history.
 
-## Proposed decisions
+Every ADR records context, decision proposal, alternatives, rationale, trade-offs, consequences, acceptance criteria and evidence. Cite authoritative documentation and measurements where available. Owner approval is required for consequential decisions. Supersede accepted ADRs rather than rewriting history.
 
-| ADR | Topic | Status | Key question |
-|---|---|---|---|
-| ADR-0001 | Android capability broker and Shizuku adapter | proposed | How are public SDK, special access and Shizuku providers mediated? |
-| ADR-0002 | Independent Linux userspace engine | proposed | Which engine best satisfies compatibility, independence, security and performance? |
-| ADR-0003 | Android background lifecycle | proposed | How are jobs, foreground services, boot restoration and user-visible persistence coordinated? |
-| ADR-0004 | CPU/GPU/NPU runtime broker | proposed | How is actual backend capability and qualification established? |
-| ADR-0005 | Local AI agent tool authority | proposed | How are model plans separated from privileged and destructive authority? |
-| ADR-0014 | Multi-domain agent tools and extension architecture | proposed | How can one agent safely call Android and Workstation tools and load isolated Tool Packs? |
+## Proposal status
 
-All five ADRs require owner acceptance. Their proposals do not constitute accepted architectural decisions.
+All 13 listed ADRs are proposed and await owner acceptance. None is an accepted implementation decision. ADR-0006 is intentionally unassigned; do not reuse that identifier without an explicit owner decision.
+
+## M0 decision gates
+
+Before M0 closes, the owner must review the proposals and record accepted, rejected or deferred outcomes. Unresolved research questions remain open and must not be presented as settled architecture.
