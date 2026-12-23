@@ -1,14 +1,14 @@
 # ADR-0004: Capability-Aware CPU GPU NPU Runtime Broker
 
 - Date: 2026-12-24
-- Status: proposed
+- Status: accepted
 - Type: ai-ml
 
 ## Context
 
 DroidNux must use CPU, GPU and NPU for appropriate local computing workloads. Android hardware presence does not guarantee a usable compute API or accessible driver. The reference device is a Redmi Turbo 4 Pro with Snapdragon 8s Gen 4 / SM8735 and Adreno 825, but no DroidNux backend has been run or qualified on it.
 
-## Decision proposal
+## Decision
 
 Use separate CPU, GPU and NPU provider interfaces behind a capability-aware broker. Each provider declares supported operations, data types, precision, memory, concurrency, driver/API version and evidence state. Broker selection uses qualified capabilities, not marketing names.
 
@@ -47,4 +47,10 @@ For SM8735, investigate QNN/AI Engine Direct and LiteRT only after confirming ex
 - https://developer.android.com/ndk/guides/graphics
 - https://developer.android.com/ndk/guides/vulkan
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
