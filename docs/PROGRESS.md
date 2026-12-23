@@ -66,7 +66,7 @@ For each meaningful implementation change:
 3. Record evidence, supported scope, date and remaining gaps.
 4. Update milestone status only after its full exit criteria pass and owner test evidence is reviewed.
 5. Update CURRENT_STATE.md for strategic state, blockers and next gate.
-6. Never hand-edit generated commit/build/test fields in .repo; verify deterministic sync if SKB membership is later approved.
+6. Never hand-edit generated commit/build/test fields in `.repo/`; do not create generated state while membership is `SYNC_NOT_REQUIRED`. If membership is later re-evaluated as eligible and explicitly approved, verify deterministic sync through the canonical SKB process.
 7. Add or supersede ADRs when architecture decisions change.
 
 ## M0 execution snapshot — 2026-12-24 (closed)
@@ -76,7 +76,7 @@ For each meaningful implementation change:
 | Product intent, scope and non-goals | DOCUMENTED | Product blueprint and catalogue |
 | Feature catalogue structure | VERIFIED (catalogue only) | 132 unique IDs; all NOT_STARTED |
 | Roadmap | DOCUMENTED | M0–M8 and exit gates |
-| Android lifecycle research | RESEARCHED | Official docs synthesized; Android 16 job quotas and long-running Worker caveats recorded; target SDK and owner APK acceptance pending |
+| Android lifecycle research | RESEARCHED | Official docs synthesized; Android 16 job quotas and long-running Worker caveats recorded; final minSdk deferred to M1; runtime behavior tested by owner against applicable milestone APK |
 | Shizuku fork research | RESEARCHED / DEFERRED | Historical fork identified; maintenance pause found; no provider required for core/M0 |
 | Linux engine research | RESEARCHED | PRoot, zproot and AVF compared; implementation/owner APK validation deferred to execution milestone |
 | CPU/GPU/NPU research | RESEARCHED | Qualcomm, QNN, LiteRT and NNAPI sources reviewed; implementation/owner APK validation deferred to hardware milestones |
@@ -96,7 +96,7 @@ M0 is COMPLETE as a documentation/research/architecture baseline. No runtime cap
 ## Documentation baseline snapshot
 
 - Stable feature catalogue entries: 132 (all NOT_STARTED).
-- Long-term milestone gates: 9 (M0–M8; M0 IN_PROGRESS).
+- Long-term milestone gates: 9 (M0–M8; M0 COMPLETE, M1 NOT_STARTED).
 - Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all owner-accepted on 2026-12-24.
 - M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md (baseline complete; runtime tests deferred).
 - M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.
