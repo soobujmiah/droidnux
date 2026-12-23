@@ -86,6 +86,7 @@ No milestone has been closed. M0 remains IN_PROGRESS.
 - M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md.
 - M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.
 - M0 remaining gates: docs/research/M0_REMAINING_GATES.md.
+- M0 remaining gates: docs/research/M0_REMAINING_GATES.md.
 - Threat model: docs/security/THREAT_MODEL.md.
 - Device spike runbook: docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md.
 
