@@ -10,11 +10,10 @@ technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
 evidence_level: documentation baseline merged; M0 source research and threat model recorded; no application implementation or device runtime verification
 active_blockers:
-  - owner approval of critical ADRs and product scope
   - owner confirmation of proposed SKB membership disposition
   - physical-device Linux engine and hardware backend qualification
   - minimum supported Android version and target SDK selection
-next_gate: owner review and Redmi Turbo 4 Pro M0 feasibility experiments
+next_gate: SKB membership disposition, Android support-range decision and Redmi Turbo 4 Pro M0 feasibility experiments
 ```
 
 DroidNux is an independent Android-native personal computing and automation platform in planning. The repository contains its product requirements, feature inventory, roadmap, progress ledger, architecture proposals, security baseline, research register, M0 feasibility report, threat model and physical-device validation plan.
@@ -35,11 +34,13 @@ Current milestone: M0 — Product and architecture baseline (**IN_PROGRESS**).
 
 ## Documentation baseline
 
+- Owner acceptance: 13 architecture decision baselines recorded as accepted on 2026-12-24. This does not claim implementation or device qualification.
+
 - Pull request #1 was squash-merged into main on 2026-12-24.
 - Merge commit: a1346703b079fe8d436d5e53bca094e87085c545.
 - Product feature catalogue: 132 planned feature IDs; all remain NOT_STARTED.
 - Roadmap: 9 milestone gates (M0–M8); M0 remains IN_PROGRESS.
-- Architecture decisions: 13 proposed ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); none is owner-accepted.
+- Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all 13 baselines were owner-accepted on 2026-12-24.
 - M0 research and threat-model documents are committed.
 - Formal SKB membership confirmation and deterministic repository-state synchronization remain outstanding.
 
