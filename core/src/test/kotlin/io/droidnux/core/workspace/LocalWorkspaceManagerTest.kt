@@ -24,7 +24,7 @@ class LocalWorkspaceManagerTest {
     private val fixedClock = Clock { 1_766_520_000_000L } // 2025-12-23T20:00:00Z
 
     private fun newManager(
-        root: Path = tempFolder.newFolder("ws").toPath(),
+        root: Path = tempFolder.newFolder().toPath(),
         freeSpace: Long = 2L * 1024L * 1024L * 1024L,
     ) = LocalWorkspaceManager(
         workspaceRoot = root,
