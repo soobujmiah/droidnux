@@ -14,7 +14,7 @@ DroidNux hosts local models and user-controlled agents that can reason over appr
 4. Agent orchestrator: plans, tool calls, task state, bounded loops and resumability.
 5. Tool registry: typed schemas, capability requirements, risk class and audit metadata.
 6. Permission broker: consent, scope, expiry, confirmation and revocation.
-7. Execution adapters: terminal/Linux runtime, Git, files, Android APIs, Shizuku, Accessibility workflows, scheduler, hosting and integrations.
+7. Execution adapters: terminal/Linux runtime, Git, files, public Android APIs, optional Shizuku, scheduler, hosting and integrations. AccessibilityService is not an agent execution adapter.
 8. Evaluation/observability: deterministic tests, tool traces, safety tests, performance and failure attribution.
 
 ## Authority model
@@ -24,7 +24,7 @@ DroidNux hosts local models and user-controlled agents that can reason over appr
 - Each tool declares capability, data scope, network scope, risk and confirmation requirements.
 - Destructive operations, credential access, public exposure, system changes and external transmission require explicit confirmation.
 - Shizuku calls use a narrow capability allow-list; agents never receive raw Binder handles.
-- Accessibility workflows are user-authored, disclosed and package/action-scoped.
+- AccessibilityService is not exposed as an AI-agent tool. Any separate non-assistive integration requires a narrow policy-reviewed use case, declaration, prominent disclosure and affirmative consent.
 - No hidden automation, permission-dialog automation, security challenge bypass or credential/OTP extraction.
 - User can pause all agents, revoke a tool, cancel a run and inspect the action log.
 
@@ -62,7 +62,7 @@ DroidNux owns its model catalogue, model import/download and integrity checks, i
 
 The agent platform exposes two first-class domains through one orchestrator:
 
-- Android Native tools: public Android SDK capabilities, user-granted SAF/share URIs, package metadata and user-approved install flows, notifications, narrowly scoped Accessibility workflows and optional Shizuku-backed operations.
+- Android Native tools: public Android SDK capabilities, user-granted SAF/share URIs, package metadata and user-approved install flows, notifications, optional narrow Shizuku-backed operations. AccessibilityService is excluded from autonomous agent tools under current Google Play policy.
 - Workstation tools: Linux shell/PTY, app-owned files, package manager, Git, build/test toolchain, services, local hosting and qualified compute/rendering pipelines.
 
 Agents may compose tools across domains in one task graph. Each tool call is independently authorized by the central broker; an Android grant never implies Linux access and a Linux grant never implies Android authority. Data crossing domains requires explicit URI/copy scope and audit. Tools have versioned schemas, risk labels, deadlines, cancellation and quotas.
