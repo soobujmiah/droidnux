@@ -90,6 +90,8 @@ NNAPI must not be the only planned path because it is deprecated from Android 15
 Use a test build with explicit test controls. Record outcomes for:
 - normal background and screen-off;
 - WorkManager constraints and delayed execution;
+- Android 16 job quota behavior, including long-running WorkManager workers and jobs launched from a Foreground Service;
+- user-initiated data transfer job behavior for explicitly user-started network transfers;
 - foreground service type and notification controls;
 - notification permission denied;
 - app process killed;
