@@ -32,11 +32,13 @@ DroidNux hosts local models and user-controlled agents that can reason over appr
 
 | Class | Example | Policy |
 |---|---|---|
-| R0 Read-only | inspect app-owned project metadata | allowed within declared scope |
-| R1 Reversible | create branch, generate build output | bounded and logged |
-| R2 External effect | network request, push branch | explicit integration grant and confirmation policy |
-| R3 Sensitive | secrets, private files, privileged system APIs | just-in-time consent and narrow scope |
-| R4 Destructive/high impact | delete data, change system state, public exposure | per-action confirmation; no autonomous execution by default |
+| R0 Read-only | inspect explicitly selected workspace data or public metadata | allowed within declared scope; audit metadata |
+| R1 Reversible | write inside an approved workspace, create a branch or generate build output | bounded; diff/snapshot and audit |
+| R2 Elevated local change | install a package, mutate rootfs, configure a service or run a broad build | explicit confirmation and bounded execution |
+| R3 Sensitive capability | access secrets, invoke a privileged Android provider or use a sensitive special permission | just-in-time consent, exact typed operation and audit |
+| R4 Destructive/high impact | delete data, perform irreversible migration, publish externally or expose a public network service | per-action confirmation; no autonomous execution |
+
+Risk classification is assigned by the policy broker, not by the model or extension. This table is aligned with docs/security/THREAT_MODEL.md.
 
 ## Local-first data handling
 
@@ -55,7 +57,6 @@ Local model deterministic smoke test passes per qualified backend. Tool schemas 
 ## DroidNux-owned AI and agent boundary
 
 DroidNux owns its model catalogue, model import/download and integrity checks, inference runtime, CPU/GPU/NPU backend qualification, inference scheduling, agent orchestration and tool interfaces. These components must be independently buildable, testable and releasable. Optional provider or runtime adapters may be introduced behind stable interfaces, but the built-in local path must remain functional without external applications or services.
-
 
 ## Dual-domain tool execution
 
