@@ -35,7 +35,9 @@ Recommended outcome for the current documentation-only repository: SYNC_NOT_REQU
 
 ### Android support range
 
-The reference device is Android 16 / API 36. This does not determine the minimum supported Android version. Select the intended support range before M1 finalizes minSdk/targetSdk.
+The reference device is Android 16 / API 36. Provisional engineering recommendation for M1: `minSdk = 29` (Android 10), subject to the feature/API matrix and audience evidence. For Google Play submissions from 2026-08-31, use `targetSdk = 36` (Android 16) or higher. Target SDK policy does not dictate minSdk. Google's public distribution dashboard snapshot surfaced in this review ends 2025-11-24; do not infer exact late-2026 coverage from it. Reassess minSdk using Play Console Reach and devices when app audience data exists.
+
+- Owner action: ACCEPT minSdk 29 / DEFER final choice / REVISE.
 
 - Owner action: specify minimum supported Android version or defer selection to M1 after market/API matrix review.
 
@@ -43,7 +45,11 @@ The reference device is Android 16 / API 36. This does not determine the minimum
 
 The historical ADT device audit identifies thedjchi/Shizuku. Its latest repository notice says maintenance is paused. DroidNux does not require it. If another fork is intended, provide its exact repository before the adapter audit is finalized.
 
-- Owner action: CONFIRM thedjchi/Shizuku as optional compatibility target / PROVIDE another repository / DEFER Shizuku adapter.
+- Owner action: DEFER provider selection. No Shizuku provider is required for M0 or core operation. Reopen only when a concrete privileged use case requires it and a maintained provider can be audited.
+
+### Accessibility policy boundary
+
+Google Play prohibits using AccessibilityService for an app that autonomously initiates, plans and executes actions or decisions. DroidNux must not expose AccessibilityService as an AI-agent tool. Prefer public Android APIs and narrower scopes. Any future non-assistive use requires a narrow documented purpose, Play Console declaration, prominent in-app disclosure and affirmative consent. Do not claim `isAccessibilityTool=true` unless disability support is the app's primary purpose and it meets Play policy.
 
 ## What acceptance does not mean
 
