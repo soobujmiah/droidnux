@@ -55,7 +55,7 @@ For each meaningful implementation change:
 | Product intent, scope and non-goals | DOCUMENTED | Product blueprint and catalogue |
 | Feature catalogue structure | VERIFIED (catalogue only) | 132 unique IDs; all NOT_STARTED |
 | Roadmap | DOCUMENTED | M0–M8 and exit gates |
-| Android lifecycle research | RESEARCHED | Official docs synthesized; target SDK and OEM/device test pending |
+| Android lifecycle research | RESEARCHED | Official docs synthesized; Android 16 job quotas and long-running Worker caveats recorded; target SDK and OEM/device test pending |
 | Shizuku fork research | RESEARCHED | Historical fork identified; maintenance pause found; intended provider confirmation pending |
 | Linux engine research | RESEARCHED | PRoot, zproot and AVF compared; device prototype pending |
 | CPU/GPU/NPU research | RESEARCHED | Qualcomm, QNN, LiteRT and NNAPI sources reviewed; SM8735 qualification pending |
