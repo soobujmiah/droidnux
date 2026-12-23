@@ -1,14 +1,14 @@
 # ADR-0007: Workspace Filesystem, Storage and Backup
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** android-app / security
 
 ## Context
 
 DroidNux must manage workspaces, Linux rootfs instances, source trees, models, caches, credentials and generated artifacts on Android devices with limited and variable storage. Shared storage and SD-card content must not be scanned implicitly. SAF grants may be temporary or revoked.
 
-## Decision proposal
+## Decision
 
 Use app-private storage as the default authority for runtime state, rootfs metadata, databases, secrets and workspace data. Separate data classes into durable user data, reproducible environments, large model assets, caches and ephemeral build artifacts. Expose user-selected documents and directories only through explicit SAF grants or share intents. Record grant scope and handle revocation.
 
@@ -46,4 +46,10 @@ Implement storage-class inventory, quota manager, low-space handling, integrity 
 - https://developer.android.com/training/data-storage/shared/documents-files
 - https://developer.android.com/privacy-and-security/keystore
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
