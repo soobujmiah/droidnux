@@ -9,7 +9,7 @@ DroidNux uses the broadest useful set of Android-native capabilities while remai
 ## Capability layers
 
 1. Public Android SDK: preferred for lifecycle, storage, notifications, jobs, networking, package visibility and UI.
-2. Special app access: Accessibility, notification listener, usage access, overlay, VPN, media projection, exact alarms or battery-optimization exemption only for a justified feature.
+2. Special app access: notification listener, usage access, overlay, VPN, media projection, exact alarms or battery-optimization exemption only for a justified feature. AccessibilityService is excluded from agent tools and requires a separate policy-approved use case.
 3. Shizuku adapter: optional IPC bridge for supported system APIs with ADB or root identity.
 4. Root backend: optional and separately detected; never a core requirement.
 5. OEM adapters: optional, versioned and capability-probed.
@@ -37,9 +37,9 @@ Each privileged operation declares capability ID, required identity, supported A
 
 ## Accessibility Service
 
-Accessibility is an optional assistive and user-directed UI automation capability, not a generic privilege or persistence workaround.
+AccessibilityService is not a general-purpose automation capability. Google Play prohibits using it for an app that autonomously initiates, plans and executes actions or decisions. DroidNux must not expose AccessibilityService as an AI-agent tool, including through a proxy or Tool Pack.
 
-Permitted scope: user-requested UI assistance, DroidNux's own accessible interaction and clearly disclosed user-configured workflows. It is disabled by default, purpose-explained before enabling, visibly active, scoped to approved packages/actions, immediately stoppable and revocable. Raw accessibility trees and screen content are not retained by default. It must not automate consent, permission dialogs, security challenges, payment approvals, credential/OTP extraction or unrelated app scraping. Distribution policy must be reviewed before shipping any use case.
+Any future non-assistive use must have a narrow, clearly understood, human-defined purpose; be disabled by default; explain the purpose before enabling; remain visibly active, scoped to approved packages/actions, immediately stoppable and revocable; and satisfy Play Console declaration, prominent in-app disclosure and affirmative consent requirements. Do not claim `isAccessibilityTool=true` unless disability support is the app's primary purpose and it meets the policy definition. Prefer public Android APIs and narrower capabilities. Never automate consent, permission dialogs, security challenges, payment approvals, credential/OTP extraction or unrelated app scraping. Raw accessibility trees and screen content are not retained by default.
 
 Accessibility must never be used merely to keep DroidNux alive.
 
@@ -99,6 +99,8 @@ Test provider absent/stopped/revoked/upgraded/restarted; shell versus root; part
 - Shizuku API: https://github.com/RikkaApps/Shizuku-API
 - Historical fork: https://github.com/thedjchi/Shizuku
 - AccessibilityService: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
+- Google Play Accessibility API policy: https://support.google.com/googleplay/android-developer/answer/10964491
+- Google Play Developer Program Policy: https://support.google.com/googleplay/android-developer/answer/18977446
 - Foreground services: https://developer.android.com/develop/background-work/services/fgs
 - Foreground service types: https://developer.android.com/develop/background-work/services/fgs/service-types
 - Background optimization: https://developer.android.com/topic/performance/background-optimization
