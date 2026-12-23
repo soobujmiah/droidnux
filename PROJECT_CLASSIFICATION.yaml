@@ -1,0 +1,42 @@
+schema_version: 1
+standard_version: "1.0.0"
+template_version: "1.0.0"
+classification:
+  primary: android-app
+  secondary:
+    - ai-ml
+  risk_level: consequential
+platform:
+  primary: android
+  minimum_api: undecided
+  target_api: selected_at_M1
+data:
+  default: local_private
+  personal_data: possible_user_workspace_content
+  secrets: excluded_from_repository
+  public_projection: owner_review_required
+capabilities:
+  - native_android
+  - linux_userspace
+  - terminal_execution
+  - cpu_compute
+  - gpu_compute
+  - npu_compute
+  - local_ai
+  - agent_tool_execution
+  - privileged_android_integration
+  - accessibility_automation
+  - background_scheduling
+  - local_hosting
+required_reviews:
+  - android_platform_security
+  - privileged_api_and_shizuku
+  - accessibility_policy
+  - ai_agent_tool_safety
+  - local_network_security
+  - model_and_dependency_licensing
+selected_standards:
+  - standards/new-repository-standard.md
+  - standards/repository-types/android-app.md
+  - standards/repository-types/ai-ml.md
+  - standards/repository-security-baseline.md

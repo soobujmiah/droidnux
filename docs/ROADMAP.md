@@ -1,0 +1,39 @@
+# DroidNux Long-Term Roadmap
+
+The roadmap uses broad milestone gates. Tasks may be decomposed inside each milestone, but milestones are not replaced by arbitrary micro-phases. The next milestone begins only after the current exit gate is accepted.
+
+| Milestone | Scope | Exit gate |
+|---|---|---|
+| M0 — Product and architecture baseline | Product definition, feature inventory, Android/runtime research, threat model, architecture alternatives, ADRs, governance and measurable requirements | Owner-approved scope; critical ADRs accepted; risks and acceptance criteria recorded |
+| M1 — Native platform foundation | Kotlin/Compose shell, lifecycle, persistence, app-owned workspace, permissions, diagnostics, design system and CI | Clean install/upgrade tests pass; stable native foundation; no Termux/PRoot dependency |
+| M2 — Independent execution and terminal | Process supervisor, PTY, terminal UI, shell/userspace decision, sessions, task execution and cancellation | Interactive terminal and process lifecycle verified on reference device |
+| M3 — Hardware runtime platform | Capability discovery, CPU/GPU/NPU backends, broker, resource policy, benchmarks and fallback | Each available backend passes correctness and stability gates on named devices |
+| M4 — Local AI and model platform | Model registry/import, inference sessions, text/embedding/vision/audio capabilities and engine adapters | Repeatable offline AI workflow; model provenance and resource limits verified |
+| M5 — Automation and persistent services | Scheduler, cron-like UX, WorkManager/JobScheduler/AlarmManager, foreground services, boot restoration and power management | Persistent jobs and reboot behavior tested within Android policy; restrictions visible |
+| M6 — Developer workspace and software ecosystem | Git, build/test runner, package registry, software centre, extensions, backup and update foundations | Secure repository and package lifecycle pass; recovery tested |
+| M7 — Hosting, networking and integrations | Local services, authenticated APIs, SSH/SFTP, LAN access, optional remote exposure, Ternux and MCP adapters | Services off by default, authenticated and independently removable |
+| M8 — Production hardening and release | Performance/thermal tuning, compatibility, security, accessibility, localization, recovery, signing and staged release | Security review, device qualification, rollback rehearsal and owner acceptance pass |
+
+## Milestone rules
+1. Code merged does not by itself complete a milestone.
+2. Exit gates require tests and evidence appropriate to the capability.
+3. Device evidence records model, Android build/API, OEM firmware, method and date.
+4. Unsupported behavior is documented, never hidden.
+5. Scope changes update the feature catalogue, roadmap, progress and relevant ADRs.
+6. M0 must close before architecture-baselined implementation is treated as approved.
+
+## Cross-cutting workstreams
+
+The following requirements span multiple milestones and must not be hidden inside a single feature:
+- Android capability broker, Shizuku fork adapter and Accessibility policy: M0 research, M1 integration foundation, M5 lifecycle use, M8 qualification.
+- Linux userspace engine and rootfs lifecycle: M0 spike/ADR, M2 implementation, M6 package/workspace integration, M8 compatibility qualification.
+- Multi-domain local AI agents: M0 tool-domain threat model, M1 native capability broker, M2 workstation tool adapters, M4 local inference, M5 Android/workstation automation, M6 AI-assisted developer workflows, M7 optional adapters and hosting.
+- CPU/GPU/NPU compute and media rendering: M0 provider research, M3 backends, M4 AI and generation workloads, M8 sustained qualification.
+- Hosting and service exposure: M1 security foundation, M5 lifecycle supervision, M7 LAN/remote adapters, M8 security qualification.
+
+These workstreams do not change the milestone order. M0 exit criteria must include owner-reviewed ADRs, security/privacy boundaries, engine feasibility evidence and measurable acceptance criteria.
+
+## Standalone implementation policy
+
+DroidNux owns its complete local AI and workstation stack. M0–M8 milestones must deliver independently buildable, testable and operable capabilities. Do not introduce mandatory dependencies on another app, repository or runtime. Optional adapters may be evaluated only when they provide measurable time or maintenance savings, remain replaceable, and do not block the standalone implementation. The default plan is to implement and qualify DroidNux-owned components.
+
