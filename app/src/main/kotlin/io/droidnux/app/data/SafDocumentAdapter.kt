@@ -159,12 +159,18 @@ class SafDocumentAdapter(
     }
 
     internal fun sanitizeFileName(raw: String): String {
-        val stripped = raw
-            .replace('\\', '_')
-            .replace('/', '_')
-            .replace('\u0000', '_')
+        val baseName = raw
+            .replace('\u0000', ' ')
+            .replace('\\', '/')
+            .substringAfterLast('/')
+        val collapsed = baseName
+            .replace(Regex("\\.{2,}"), "_")
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
-            .trim('.', ' ')
-        return if (stripped.isEmpty()) "imported_file" else stripped.take(80)
+            .trim('.', '_', '-', ' ')
+        return if (collapsed.isEmpty() || collapsed.none { it.isLetterOrDigit() }) {
+            "imported_file"
+        } else {
+            collapsed.take(80)
+        }
     }
 }
