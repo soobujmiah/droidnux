@@ -63,7 +63,7 @@ The feature catalogue now also tracks Android capability adapters (including Shi
 - Complete the Android capability threat model and agent tool authority review.
 - Select the target/minimum SDK only after API and distribution research.
 - Complete formal SKB membership, approval, bootstrap and deterministic verification using the canonical SKB workflow.
-- Obtain owner decisions for proposed ADR-0001 through ADR-0005 before treating architecture as accepted.
+- Obtain owner decisions for proposed ADR-0001 through ADR-0006 before treating architecture as accepted.
 
 No milestone has been closed by this documentation expansion. M0 remains IN_PROGRESS.
 
@@ -71,7 +71,7 @@ No milestone has been closed by this documentation expansion. M0 remains IN_PROG
 
 - Stable feature catalogue entries: 119 (all NOT_STARTED).
 - Long-term milestone gates: 9 (M0–M8; M0 IN_PROGRESS).
-- Proposed architecture decisions: 5 (ADR-0001–ADR-0005; none owner-accepted yet).
+- Proposed architecture decisions: 5 (ADR-0001–ADR-0006; none owner-accepted yet).
 - Dedicated architecture/research/testing/security documents: Android capability stack, Linux userspace, local AI agents, M0 research register, physical-device validation and SECURITY.md.
 
 ## Cross-project dependency gate
