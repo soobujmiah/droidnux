@@ -1,14 +1,14 @@
 # ADR-0010: Extension Sandbox and Permission Model
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** security / android-app
 
 ## Context
 
 DroidNux may support agent profiles, Tool Packs, workflow definitions and third-party extensions. Declarative profiles and tool schemas have different risk from executable extension code. Arbitrary APK, DEX or native code loaded into the host process could inherit host permissions and compromise the application.
 
-## Decision proposal
+## Decision
 
 Separate declarative agent profiles and tool manifests from executable extensions. Profiles declare model preferences, roles, schemas and requested capabilities but cannot grant themselves authority. Tool Packs must be versioned, signed, integrity-checked and reviewed for licence and compatibility.
 
@@ -46,4 +46,10 @@ Research WebAssembly or another isolated runtime; define manifests, signing, tru
 - https://webassembly.org/
 - https://developer.android.com/privacy-and-security/security-best-practices
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
