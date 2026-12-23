@@ -1,52 +1,72 @@
 # M0 Research Register
 
-## Purpose
+## Purpose and evidence policy
 
-Record evidence required before architecture choices are accepted. This is a research register, not a claim that every question has been experimentally resolved.
+This register tracks research required before architecture choices are accepted. Source research, historical device observations, owner decisions and new physical-device measurements are separate evidence classes. A source-based finding is not device qualification.
 
 ## Research tracks
 
-| ID | Topic | Current evidence | Open question / required experiment | Gate |
+| ID | Topic | Current evidence | Remaining work | Gate |
 |---|---|---|---|---|
-| R-01 | Android lifecycle and boot | Official Android background/FGS documentation reviewed | Validate target SDK and OEM behavior on reference device | M0 |
-| R-02 | Shizuku integration | Upstream Shizuku and API docs reviewed | Audit maintained fork, API compatibility, licence, UID behavior and service lifecycle | M0 |
-| R-03 | Accessibility | Android API reference reviewed | Define allowed use cases and distribution-policy review | M0 |
-| R-04 | Linux userspace | Android/Bionic and PRoot architecture research reviewed | Compare embedded engine options with device experiments | M0 |
-| R-05 | CPU/GPU/NPU | Distinct backend architecture specified | Determine accessible compute APIs/providers and actual execution on SM8735 | M0/M3 |
-| R-06 | Local AI | AI-ML profile requirements reviewed | Benchmark model/runtime candidates with provenance and fixed test set | M0/M4 |
-| R-07 | Agent safety | Permission-broker design documented | Threat model, prompt-injection tests and tool allow-list proof | M0/M4 |
-| R-08 | Hosting/network | Local-first and loopback default defined | Validate Android network lifecycle, TLS, LAN exposure and carrier constraints | M0/M7 |
-| R-09 | Storage and backup | App-private storage and user-selected SAF access specified | Rootfs/model quota, backup exclusion and restore design | M0/M1 |
-| R-10 | Build and supply chain | Kotlin/Rust direction proposed | Pin toolchains, dependency licences, native artifact provenance | M0/M1 |
-| R-11 | Multi-domain agent tools | Android and Workstation tool domains specified | Prove independent grants, cross-domain data handoff, cancellation, prompt-injection resistance and audit | M0/M4/M5 |
-| R-12 | Agent extensions and Tool Packs | Signed/versioned Tool Pack model proposed | Compare sandbox runtimes, manifest/signature format, revocation and host isolation | M0/M6 |
-| R-13 | Linux package and developer toolchain | Common package/library/runtime families inventoried | Qualify Bionic vs glibc/musl, ELF ABI, dynamic linker, rootfs and package compatibility per engine | M0/M2/M6 |
-| R-14 | NPU local inference | NPU treated as optional qualified backend | Verify provider access, operator/model support, actual placement, correctness, thermal and sustained behavior | M0/M3/M4 |
+| R-01 | Android lifecycle and boot | Official WorkManager, foreground-service, alarm and AVF documentation reviewed | Select min/target SDK; test Android 16/OEM behavior on device | M0 |
+| R-02 | Shizuku integration | Exact historical fork identified as thedjchi/Shizuku; Apache-2.0; latest repo notice says maintenance paused | Owner confirms intended provider or supplies another exact fork; adapter compatibility tests | M0 |
+| R-03 | Accessibility | API and sensitive-capability boundaries documented | Choose actual user-directed use cases; complete distribution-policy review | M0 |
+| R-04 | Linux userspace | PRoot, zproot and AVF options compared from public sources | Build and test a pinned engine prototype on Redmi Turbo 4 Pro | M0 |
+| R-05 | CPU/GPU/NPU | Snapdragon 8s Gen 4 product capability, QNN, LiteRT and NNAPI lifecycle reviewed | Verify SM8735 provider/model/operator access and actual placement on device | M0/M3 |
+| R-06 | Local AI | Model provenance and runtime broker requirements defined | Select first models/runtime after device memory and thermal tests | M0/M4 |
+| R-07 | Agent safety | Threat model, trust boundaries and R0–R4 risk tiers documented | Prompt-injection, tool-abuse, cancellation and authorization tests | M0/M4 |
+| R-08 | Hosting/network | Loopback-only default and opt-in exposure policy documented | Prototype authenticated API; validate LAN/TLS and Android lifecycle | M0/M7 |
+| R-09 | Storage and backup | App-private storage and user-selected SAF access specified | Define quotas, backup exclusions, atomic migrations and restore drill | M0/M1 |
+| R-10 | Build and supply chain | Kotlin/Compose direction and native toolchain concerns recorded | Choose SDK/toolchains; configure authoritative build/test in M1 | M0/M1 |
+| R-11 | Multi-domain agent tools | Android and Workstation domains and explicit handoff specified | Prove non-inheriting grants, cancellation and audit | M0/M4/M5 |
+| R-12 | Agent extensions and Tool Packs | Signed/versioned Tool Pack model and fail-closed sandbox policy documented | Select and adversarially test an isolated extension runtime | M0/M6 |
+| R-13 | Linux package and developer toolchain | Bionic/glibc/musl, ABI, linker and package-family concerns inventoried | Qualify packages per engine, distribution and architecture | M0/M2/M6 |
+| R-14 | NPU local inference | NNAPI deprecation and Qualcomm QNN/LiteRT routes reviewed | Confirm SM8735 support and test real model placement/correctness | M0/M3/M4 |
 
 ## Key research conclusions
 
-1. Shizuku exposes selected system APIs through an ADB/root-started server, but ADB shell privileges are not root and vary by OS/OEM.
-2. Shizuku UserService has a distinct process identity and does not behave as a normal Android application context.
-3. Accessibility is a sensitive assistive API; it must not be used as a generic persistence or privilege workaround.
-4. A persistent notification is not a process lock. Foreground services and scheduled work remain subject to Android policy.
-5. Android's Linux kernel does not make an app a conventional GNU/Linux host. Bionic, SELinux, seccomp and app UID boundaries matter.
-6. GPU graphics support is not GPU compute qualification; NPU detection is not NPU execution evidence.
-7. Local AI agents require a separate permission broker. Model output never grants tool authority.
+1. Shizuku is an optional Binder-based provider. ADB shell identity (normally UID 2000) is not root (UID 0); provider permission and identity must be checked for every operation.
+2. The historical device setup used thedjchi/Shizuku v13.6.0.r1318-thedjchi. Its repository later published v13.7.0-thedjchi and then explicitly paused maintenance. Do not treat this fork as a currently maintained dependency.
+3. WorkManager is the default for most persistent deferrable work. Foreground services are restricted and user-visible; exact alarms require a justified use case and special access.
+4. AVF is not a general third-party app VM API: the public Java framework surface is a restricted System API requiring MANAGE_VIRTUAL_MACHINE.
+5. A PRoot-style tracer can provide a Linux-compatible userspace but does not create a stronger kernel isolation boundary than the Android app sandbox.
+6. zproot is a recent MIT-licensed clean-room candidate, but its own project status still marks end-to-end dynamic guest execution/device verification pending.
+7. Snapdragon 8s Gen 4 advertises a Hexagon NPU, but silicon presence is not proof that a public app can execute a given model on it. NNAPI is deprecated from Android 15.
+8. GPU graphics, GPU compute and NPU inference are separate qualification paths.
+9. Model output never grants tool authority. Android and Workstation grants remain separate.
+10. No app source/build/test pipeline exists yet; build/test status is unknown, not passed.
 
-## Primary sources
+## Source and device evidence
 
+### Android platform
+- https://developer.android.com/develop/background-work/background-tasks
+- https://developer.android.com/develop/background-work/services/alarms
+- https://source.android.com/docs/core/virtualization/architecture
+- https://android.googlesource.com/platform/packages/modules/Virtualization/
+
+### Shizuku
 - https://github.com/RikkaApps/Shizuku
 - https://github.com/RikkaApps/Shizuku-API
-- https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
-- https://developer.android.com/develop/background-work/services/fgs
-- https://developer.android.com/topic/performance/background-optimization
-- https://developer.android.com/training/monitoring-device-state/doze-standby
-- https://github.com/termux/termux-packages/wiki/Termux-execution-environment
-- https://localdesktop.github.io/docs/developer/understanding-the-architecture/
+- https://github.com/thedjchi/Shizuku
+- https://github.com/thedjchi/Shizuku/releases/tag/v13.7.0-thedjchi
+- Historical device evidence: soobujmiah/adt/docs/ON_DEVICE_ADB_SHIZUKU_OPERATIONAL_DEPENDENCY.md (2026-09-13; not revalidated on the current device)
 
-## Exit condition
+### Linux execution
+- https://github.com/proot-me/proot
+- https://github.com/zproot/zproot
+- https://github.com/zproot/zproot-android
+- https://source.android.com/docs/core/virtualization/usecases
 
-Each consequential choice has an ADR with alternatives, evidence, trade-offs and explicit owner acceptance. Unknowns remain open rather than being presented as solved.
+### Compute and AI
+- https://www.qualcomm.com/smartphones/products/8-series/snapdragon-8s-gen-4-mobile-platform
+- https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk
+- https://developer.android.com/ndk/guides/neuralnetworks/migration-guide
+- https://developers.google.com/edge/litert/android/npu/qualcomm
+- https://developers.googleblog.com/en/smaller-apps-and-faster-gpu-inference-with-litert-in-google-play-services/
+
+## M0 research disposition
+
+Source-based research for R-01, R-02, R-04 and R-05 has been synthesized in docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md. The remaining experiments and owner decisions are listed there. Research is not considered fully closed until the required device evidence and owner review exist.
 
 ## Multi-domain agent validation
 
