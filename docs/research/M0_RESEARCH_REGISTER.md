@@ -8,11 +8,11 @@ This register tracks research and qualification required for the architecture ba
 
 | ID | Topic | Current evidence | Remaining work | Gate |
 |---|---|---|---|---|
-| R-01 | Android lifecycle and boot | Official WorkManager, foreground-service, alarm and AVF documentation reviewed; Android 16 job quotas researched | Owner accepts/revises provisional minSdk 29; targetSdk 36+ for Google Play; test Android 16/OEM behavior on device | M0 |
+| R-01 | Android lifecycle and boot | Official WorkManager, foreground-service, alarm and AVF documentation reviewed; Android 16 job quotas researched | Finalize minSdk from API-feature matrix before M1 SDK freeze; owner APK acceptance of lifecycle behavior belongs to the milestone implementing it | M1 / M5 |
 | R-02 | Shizuku integration | Exact historical fork identified as thedjchi/Shizuku; Apache-2.0; latest repo notice says maintenance paused | Deferred; no provider required for M0/core. Reopen only for a concrete privileged use case and maintained-provider audit | Deferred / future adapter |
 | R-03 | Accessibility | Google Play policy reviewed; autonomous AI-agent AccessibilityService control prohibited | AccessibilityService excluded from autonomous agent tools; any separate concrete use case requires policy review, declaration, disclosure and affirmative consent | M0 policy boundary recorded |
-| R-04 | Linux userspace | PRoot, zproot and AVF options compared from public sources | Build and test a pinned engine prototype on Redmi Turbo 4 Pro | M0 |
-| R-05 | CPU/GPU/NPU | Snapdragon 8s Gen 4 product capability, QNN, LiteRT and NNAPI lifecycle reviewed | Verify SM8735 provider/model/operator access and actual placement on device | M0/M3 |
+| R-04 | Linux userspace | PRoot, zproot and AVF options compared from public sources | Select and validate a pinned engine using the owner-tested milestone APK | M2 / M8 |
+| R-05 | CPU/GPU/NPU | Snapdragon 8s Gen 4 product capability, QNN, LiteRT and NNAPI lifecycle reviewed | Verify provider/model/operator access and actual placement using owner-tested APK evidence | M3 / M4 / M8 |
 | R-06 | Local AI | Model provenance and runtime broker requirements defined | Select first models/runtime after device memory and thermal tests | M0/M4 |
 | R-07 | Agent safety | Threat model, trust boundaries and R0–R4 risk tiers documented | Prompt-injection, tool-abuse, cancellation and authorization tests | M0/M4 |
 | R-08 | Hosting/network | Loopback-only default and opt-in exposure policy documented | Prototype authenticated API; validate LAN/TLS and Android lifecycle | M0/M7 |
@@ -34,7 +34,7 @@ This register tracks research and qualification required for the architecture ba
 7. Snapdragon 8s Gen 4 advertises a Hexagon NPU, but silicon presence is not proof that a public app can execute a given model on it. NNAPI is deprecated from Android 15.
 8. GPU graphics, GPU compute and NPU inference are separate qualification paths.
 9. Model output never grants tool authority. Android and Workstation grants remain separate.
-10. Google Play requires target API 36+ for new apps and updates from 2026-08-31; this does not set minSdk. A provisional minSdk 29 is recommended for M1, pending owner acceptance.
+10. Google Play target API 36+ policy does not set minSdk. minSdk 29 remains a provisional candidate only; final support floor is deferred to the M1 API-feature and device strategy review.
 11. Google Play prohibits general-purpose AI agents from using AccessibilityService to autonomously initiate, plan and execute actions; DroidNux excludes that capability from the agent tool registry.
 12. No app source/build/test pipeline exists yet; build/test status is unknown, not passed.
 
@@ -72,7 +72,7 @@ This register tracks research and qualification required for the architecture ba
 
 ## M0 research disposition
 
-Source-based research for R-01, R-02, R-04 and R-05 has been synthesized in `docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md`. Remaining decisions and experiments are tracked in `docs/research/M0_REMAINING_GATES.md`. Research is not considered fully closed until the required device evidence and owner review exist.
+The source-based research baseline for R-01 through R-14 has been synthesized in `docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md`. M0 research and architecture decisions are closed at the documentation level. Runtime experiments, device qualification, backend placement, lifecycle behavior and adversarial security tests remain assigned to the milestones that implement those capabilities. They are not represented as completed M0 device tests.
 
 ## Multi-domain agent validation
 
