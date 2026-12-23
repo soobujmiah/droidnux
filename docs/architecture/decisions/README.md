@@ -16,6 +16,7 @@ Consequential choices are recorded as sequential ADRs. A proposal remains propos
 | ADR-0011 | Hosting, network exposure and remote access | PROPOSED |
 | ADR-0012 | Update, migration, signing and rollback | PROPOSED |
 | ADR-0013 | Device qualification, performance and thermal acceptance | PROPOSED |
+| ADR-0014 | Multi-domain agent tools and extension architecture | PROPOSED |
 
 ## ADR rules
 Use the format in the SKB repository research and ADR standard. Include context, decision, alternatives, rationale, trade-offs, consequences and evidence. Cite official documentation and measurements. Owner approval is required for consequential decisions. Supersede accepted ADRs rather than rewriting history.
@@ -29,5 +30,6 @@ Use the format in the SKB repository research and ADR standard. Include context,
 | ADR-0003 | Android background lifecycle | proposed | How are jobs, foreground services, boot restoration and user-visible persistence coordinated? |
 | ADR-0004 | CPU/GPU/NPU runtime broker | proposed | How is actual backend capability and qualification established? |
 | ADR-0005 | Local AI agent tool authority | proposed | How are model plans separated from privileged and destructive authority? |
+| ADR-0014 | Multi-domain agent tools and extension architecture | proposed | How can one agent safely call Android and Workstation tools and load isolated Tool Packs? |
 
 All five ADRs require owner acceptance. Their proposals do not constitute accepted architectural decisions.
