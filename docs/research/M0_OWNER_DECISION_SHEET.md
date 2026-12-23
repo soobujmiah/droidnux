@@ -50,6 +50,12 @@ The historical ADT device audit identifies thedjchi/Shizuku, whose repository sa
 
 Google Play prohibits using AccessibilityService for an app that autonomously initiates, plans and executes actions or decisions. DroidNux must not expose AccessibilityService as an AI-agent tool. Prefer public Android APIs and narrower scopes. Any future non-assistive use requires a narrow documented purpose, Play Console declaration, prominent in-app disclosure and affirmative consent. Do not claim `isAccessibilityTool=true` unless disability support is the app's primary purpose and it meets Play policy.
 
+## Cloud milestone delivery decision
+
+The current delivery approach is GitHub Actions/CI-based. Local builds and local agent-run device tests are not required. Each milestone is implemented independently, built as an APK in CI, tested by the owner on the target device, and iterated from the owner's diagnostic export and test report. Milestone completion requires its own acceptance criteria and review of the report for the exact APK. Diagnostic export must be user-initiated, privacy-preserving and limited to app-owned relevant data. See [BUILD_RELEASE_DIAGNOSTICS.md](../BUILD_RELEASE_DIAGNOSTICS.md).
+
+Physical-device evidence is therefore deferred to the milestone APK that implements each capability; it is not a blanket prerequisite for documentation-only M0. Hardware/backend claims remain unverified until the relevant owner-tested APK supplies evidence.
+
 ## What acceptance does not mean
 
-Accepting these ADR baselines does not claim that a Linux execution engine, Shizuku adapter, NPU backend, extension sandbox, app, CI pipeline or device behavior is implemented or qualified. The physical-device feasibility spike and security adversarial tests remain evidence gates.
+Accepting these ADR baselines does not claim that a Linux execution engine, Shizuku adapter, NPU backend, extension sandbox, app, CI pipeline or device behavior is implemented or qualified. A cloud build passing is not runtime acceptance. The owner must test the exact CI-generated APK and provide the milestone report before the milestone can be marked complete.
