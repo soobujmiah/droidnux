@@ -56,3 +56,24 @@ Local model deterministic smoke test passes per qualified backend. Tool schemas 
 
 DroidNux owns its model catalogue, model import/download and integrity checks, inference runtime, CPU/GPU/NPU backend qualification, inference scheduling, agent orchestration and tool interfaces. These components must be independently buildable, testable and releasable. Optional provider or runtime adapters may be introduced behind stable interfaces, but the built-in local path must remain functional without external applications or services.
 
+
+## Dual-domain tool execution
+
+The agent platform exposes two first-class domains through one orchestrator:
+
+- Android Native tools: public Android SDK capabilities, user-granted SAF/share URIs, package metadata and user-approved install flows, notifications, narrowly scoped Accessibility workflows and optional Shizuku-backed operations.
+- Workstation tools: Linux shell/PTY, app-owned files, package manager, Git, build/test toolchain, services, local hosting and qualified compute/rendering pipelines.
+
+Agents may compose tools across domains in one task graph. Each tool call is independently authorized by the central broker; an Android grant never implies Linux access and a Linux grant never implies Android authority. Data crossing domains requires explicit URI/copy scope and audit. Tools have versioned schemas, risk labels, deadlines, cancellation and quotas.
+
+## Agent profiles and installable Tool Packs
+
+Support built-in agents, user-created profiles and signed/versioned Tool Packs. A profile declares its model, role and requested tools; it is not executable code. A Tool Pack declares implementation type, manifest, schemas, compatibility, licence, integrity and capabilities. Untrusted extensions must run in a qualified isolated runtime. Never load arbitrary APK/Dex/native code into the host process. External app/API/MCP adapters are optional and disabled until configured. Revocation and rollback are mandatory.
+
+## Developer environment integration
+
+Agents can inspect and edit approved workspace files, run formatters/linters/tests, use language servers, invoke compilers and build systems, manage Git branches and prepare artifacts. Toolchains include C/C++/LLVM, CMake, Ninja, Make, pkg-config and supported language runtimes. Package and library availability is discovered at runtime; Termux package names or ABI assumptions are not a compatibility guarantee. Build jobs have workspace boundaries, resource budgets and explicit confirmation for external effects such as push, release or public deployment.
+
+## Accelerator boundary
+
+The local model broker may select CPU/GPU/NPU only after model/operator compatibility and backend qualification. NPU inference may improve performance or energy use for supported workloads, but does not elevate agent privileges. The tool permission broker remains authoritative regardless of inference backend.
