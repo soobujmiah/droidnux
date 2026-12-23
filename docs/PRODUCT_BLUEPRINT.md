@@ -90,9 +90,3 @@ DroidNux will evaluate public Android APIs, special app access and optional Shiz
 The Linux environment is an app-owned Linux-compatible userspace sharing the Android kernel. It is not a replacement OS, full privileged container or Android root environment. The execution engine remains open pending physical-device comparison. No Termux application or Termux filesystem is a core dependency.
 
 Local AI agents may orchestrate approved computing, development, rendering, hosting and automation tools. Tool authority is separate from model output and enforced through typed capabilities, user consent, risk classes, audit and cancellation. See the architecture documents for detailed requirements.
-
-## LAI and DroidNux product separation
-
-DroidNux does not recreate LAI's local AI engine. LAI is the canonical owner of model lifecycle, inference contracts, llama.cpp/JNI, AI backend qualification, inference scheduling and AI provider routing. DroidNux embeds the LAI runtime through a versioned library/API and remains independently installable without the LAI app.
-
-DroidNux's unique product scope is the Android-native workstation: app-owned Linux userspace, terminal, process/PTY supervision, workspace, Git/build tools, package management, automation/service orchestration and hosting. DroidNux owns its own permission policy for these workstation actions. See the cross-project ownership and runtime integration specifications.
