@@ -10,7 +10,9 @@ DroidNux needs scheduled jobs, supervised local services, reboot recovery and pe
 
 ## Decision
 
-Propose a scheduler abstraction over WorkManager/JobScheduler, justified AlarmManager use, correctly typed Foreground Services and minimal boot restoration. Persistent notifications expose state and controls but are not process locks.
+Use a scheduler abstraction over WorkManager/JobScheduler, justified AlarmManager use, correctly typed Foreground Services and minimal boot restoration. Persistent notifications expose state and controls but are not process locks.
+
+On Android 16 (API 36), jobs started from a Foreground Service still count against their applicable runtime quotas. Long-running WorkManager workers use JobScheduler and can exhaust the app's job quota. For user-initiated network transfers, evaluate the user-initiated data transfer job API rather than assuming a long-running Worker or Foreground Service provides quota-free execution.
 
 ## Alternatives considered
 
@@ -34,6 +36,8 @@ Test Android API/target SDK behavior, Doze, restricted battery state, force-stop
 
 - https://developer.android.com/develop/background-work/tasks/persistent
 - https://developer.android.com/develop/background-work/services/fgs
+- https://developer.android.com/develop/background-work/services/fgs/changes
+- https://developer.android.com/develop/background-work/background-tasks/persistent/how-to/long-running
 - https://developer.android.com/topic/performance/background-optimization
 - https://developer.android.com/about/versions/15/behavior-changes-15
 
