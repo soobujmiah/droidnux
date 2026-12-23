@@ -142,3 +142,23 @@ The following IDs extend the canonical inventory. All remain NOT_STARTED until i
 ## Catalogue governance
 
 Every feature must map to a milestone, owner decision where applicable, implementation issue/PR, acceptance procedure and evidence record. A feature may be split into sub-features only by adding stable IDs here first. Planned features do not imply Android API availability or device support.
+
+## Cross-project ownership and reuse mapping
+
+The catalogue remains DroidNux's acceptance inventory. Ownership identifies which repository is the source of truth; status still measures whether the DroidNux-facing capability is integrated and verified.
+
+| Feature IDs | Canonical implementation owner | DroidNux work |
+|---|---|---|
+| AI-01, AI-02 | LAI | Consume model catalogue/import/download and provenance APIs; no duplicate model store |
+| AI-03, AI-04 | LAI | Consume inference session and streaming APIs through a versioned embedded runtime |
+| AI-05, AI-06, AI-07, AI-08 | LAI or a later approved provider module | Integrate only when each capability is implemented and evidence-qualified; no placeholder claims |
+| HW-01, HW-02, HW-03 where AI inference is concerned | LAI | Consume backend capability/evidence and inference metrics; DroidNux owns non-AI system compute separately |
+| AGT-01, AGT-04, AUTO-07, AUTO-08 | DroidNux | Own workstation task graph, durable job state, retries, cancellation and verification |
+| AGT-02, AGT-03, AGT-05, AGT-06 | DroidNux for DroidNux-executed tools | Own system-action permission broker and audit; reuse LAI policy patterns, not grants |
+| AND-02, AND-03, AND-04, INT-05 | Shared adapter candidate; LAI is existing implementation source | Audit extraction/API; do not copy source; each app retains separate consent |
+| LNX-01..LNX-08, TERM-01..TERM-05 | DroidNux | Own independent Linux userspace and terminal |
+| WS-01..WS-05, PKG-01..PKG-04 | DroidNux | Own workstation project/package lifecycle |
+| SVC-01..SVC-07, HOST-01..HOST-07 | DroidNux | Own service lifecycle, hosting and network exposure |
+
+All listed DroidNux feature statuses remain NOT_STARTED until the DroidNux integration itself passes acceptance. LAI implementation evidence is cited as an upstream dependency and is not copied into DroidNux's own VERIFIED status.
+
