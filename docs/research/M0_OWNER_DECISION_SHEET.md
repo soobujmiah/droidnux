@@ -3,7 +3,7 @@
 - Date: 2026-12-24
 - Purpose: make the remaining M0 owner decisions explicit.
 - Execution plan: [M0_REMAINING_GATES.md](M0_REMAINING_GATES.md).
-- Status: 13 ADR baselines accepted by repository owner on 2026-12-24; other owner decisions remain pending.
+- Status: M0 owner decisions recorded; 13 ADR baselines accepted and SKB membership approved as SYNC_NOT_REQUIRED on 2026-12-24. minSdk final selection is deferred to M1.
 
 ## Recommended ADR disposition
 
@@ -31,14 +31,15 @@ ADR-0006 remains intentionally unassigned. Do not reuse the number without an ow
 
 Recommended outcome for the current documentation-only repository: SYNC_NOT_REQUIRED. There is no application source, build signal, test signal or generated state to synchronize. Reassess after M1 establishes authoritative build/test workflows.
 
-- Owner action: CONFIRM / REVISE (still pending)
+- Owner action: APPROVED — SYNC_NOT_REQUIRED (2026-12-24).
 - Current record: operations/membership/droidnux.md
+- Consequence: no SKB bootstrap, generated .repo state, participation approval or registry registration. Reassess after M1 establishes a real build/test signal.
 
 ### Android support range
 
 The reference device is Android 16 / API 36. Provisional engineering recommendation for M1: `minSdk = 29` (Android 10), subject to the feature/API matrix and audience evidence. For Google Play submissions from 2026-08-31, use `targetSdk = 36` (Android 16) or higher. Target SDK policy does not dictate minSdk. Google's public distribution dashboard snapshot surfaced in this review ends 2025-11-24; do not infer exact late-2026 coverage from it. Reassess minSdk using Play Console Reach and devices when app audience data exists.
 
-- Owner action: ACCEPT minSdk 29 / DEFER final choice / REVISE.
+- Owner action: DEFER final choice to M1. minSdk 29 remains a provisional engineering candidate only; the M1 API-feature matrix and supported-device strategy must be reviewed before Gradle configuration is frozen.
 
 ### Shizuku provider
 
