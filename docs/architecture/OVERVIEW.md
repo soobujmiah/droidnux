@@ -53,3 +53,9 @@ Local models and agents use a separate tool registry and permission broker. Mode
 ## Physical-device evidence
 
 Platform lifecycle, Linux execution, graphics, compute, AI performance and thermal claims require named physical-device evidence. See ../testing/REAL_DEVICE_VALIDATION.md. Reference-device qualification is not universal device support.
+
+## LAI relationship and runtime reuse
+
+LAI is the canonical local-AI runtime source: model catalogue/lifecycle, llama.cpp/JNI inference, backend descriptors, inference scheduler, AI-specific provider routing and accelerator evidence. DroidNux consumes a versioned LAI runtime artifact and owns the workstation host: Linux userspace, terminal, project workspace, process/job orchestration, package management and hosting.
+
+DroidNux must not duplicate LAI's model registry, GGUF downloader/verifier, inference engine, inference scheduler or backend qualification. It must not require the LAI application to be installed. The preferred distribution is an embedded, versioned Android library; optional companion IPC is secondary. See CROSS_PROJECT_OWNERSHIP.md and LAI_RUNTIME_INTEGRATION.md.
