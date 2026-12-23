@@ -6,7 +6,7 @@ project:
   repository: soobujmiah/droidnux
   name: DroidNux
   owner: soobujmiah
-  description: Independent Android-native personal computing, Linux userspace, local AI and automation platform.
+  description: Independent Android-native personal computing, Linux userspace, local AI and automation platform with a self-owned runtime stack.
 product:
   problem: Android devices lack an integrated native workstation combining local execution, hardware-aware computing, local AI and automation.
   primary_users:
@@ -62,12 +62,3 @@ ai:
   local_first: true
   remote_inference_default: false
   model_provenance_required: true
-
-integrations:
-  canonical_ai_runtime:
-    repository: soobujmiah/lai
-    integration_mode: embedded_versioned_android_library
-    companion_app_required: false
-    status: proposed_not_implemented
-    ownership_spec: docs/architecture/CROSS_PROJECT_OWNERSHIP.md
-    integration_spec: docs/architecture/LAI_RUNTIME_INTEGRATION.md
