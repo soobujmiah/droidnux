@@ -1,14 +1,14 @@
 # ADR-0001: Android Capability Broker
 
 - Date: 2026-12-24
-- Status: proposed
+- Status: accepted
 - Type: android-app
 
 ## Context
 
 DroidNux combines public Android APIs, special app access, optional Shizuku and possibly OEM providers. It must remain useful when privileged access is unavailable. A historical device audit identifies thedjchi/Shizuku as the fork used in September 2026, but the fork repository now states that maintenance is paused.
 
-## Decision proposal
+## Decision
 
 Adopt a typed capability broker with provider adapters, per-operation permission checks, explicit consent, audit metadata, cancellation and safe fallback. Shizuku remains an optional adapter, not a core dependency. Public Android SDK APIs take precedence. Provider-specific behavior is isolated behind a versioned adapter and must be replaceable.
 
@@ -42,4 +42,10 @@ Define capability IDs, schemas, risk classes, permission states, provider health
 - Historical device audit: soobujmiah/adt/docs/ON_DEVICE_ADB_SHIZUKU_OPERATIONAL_DEPENDENCY.md
 - https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
 
-Owner acceptance is required before implementation baselines are frozen.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
