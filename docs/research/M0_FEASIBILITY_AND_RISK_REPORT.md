@@ -3,7 +3,7 @@
 - Assessment date: 2026-12-24
 - Scope: DroidNux standalone Android-native workstation, Linux-compatible userspace, local AI, hardware backends, automation and dual-domain agents.
 - Evidence class: public-source research plus historical owner-supplied device audit documentation. No new physical-device tests were performed in this assessment.
-- Disposition: research synthesis prepared; M0 remains IN_PROGRESS pending owner decisions and device evidence.
+- Disposition: M0 research and architecture baseline COMPLETE at documentation level. Owner decisions are recorded; device/runtime evidence is assigned to the milestones implementing each capability. No new physical-device tests were performed in this assessment.
 
 ## 1. Executive assessment
 
@@ -11,7 +11,7 @@ The product concept is technically plausible as an Android application with an a
 
 The safest architecture is a normal Android application using public SDK capabilities first, a replaceable userspace execution engine, separate CPU/GPU/NPU providers, and a local agent policy broker. Shizuku, root, OEM APIs, external execution engines and network exposure remain optional adapters.
 
-The source-based research has narrowed several options. The owner accepted all 13 active ADR baselines on 2026-12-24; that approval does not replace a real device prototype or the remaining owner decisions.
+The source-based research has narrowed several options. The owner accepted all 13 active ADR baselines and approved SKB membership as SYNC_NOT_REQUIRED on 2026-12-24. minSdk selection is deferred to M1. These decisions do not replace runtime/device evidence, which is collected against milestone APKs.
 
 ## 2. Android platform and lifecycle
 
@@ -184,4 +184,4 @@ Proposed membership disposition: SYNC_NOT_REQUIRED for the current planning-only
 - https://developers.googleblog.com/en/smaller-apps-and-faster-gpu-inference-with-litert-in-google-play-services/
 
 ---
-This report is a research and planning artifact. The 13 active ADR baselines are owner-accepted, but this report is not a security certification, a device test report or a release qualification.
+This report is a research and architecture baseline artifact. The 13 active ADR baselines and SKB membership outcome are owner-approved, but this report is not a security certification, a device test report or a release qualification. Runtime and hardware evidence remains assigned to M1–M8 as applicable.
