@@ -2,25 +2,25 @@
 
 - Date: 2026-12-24
 - Purpose: make the remaining M0 owner decisions explicit.
-- Status: recommendations prepared; no decision in this document is accepted until the owner confirms it.
+- Status: 13 ADR baselines accepted by repository owner on 2026-12-24; other owner decisions remain pending.
 
 ## Recommended ADR disposition
 
 | ADR | Recommended M0 baseline | Owner action |
 |---|---|---|
-| ADR-0001 | Public Android SDK first; typed capability broker; Shizuku/root/OEM are optional adapters | ACCEPT / REVISE |
-| ADR-0002 | DroidNux-owned replaceable ExecutionEngine; no vendor selection before physical-device spike; compare zproot and PRoot | ACCEPT / REVISE |
-| ADR-0003 | WorkManager/JobScheduler default; justified AlarmManager; correctly typed user-visible Foreground Services; no process-survival promise | ACCEPT / REVISE |
-| ADR-0004 | Separate CPU/GPU/NPU providers; CPU fallback; qualify actual placement and correctness; NNAPI not future sole path | ACCEPT / REVISE |
-| ADR-0005 | Model output never grants authority; typed allow-list, scoped grants, R0–R4 risk, confirmation, audit and cancellation | ACCEPT / REVISE |
-| ADR-0007 | App-private storage by default; user-selected SAF only; quotas, integrity and explicit backup policy | ACCEPT / REVISE |
-| ADR-0008 | Signed/provenanced package sources; digest, licence and architecture verification; Android APK install remains user-mediated | ACCEPT / REVISE |
-| ADR-0009 | Authenticated versioned IPC; loopback default; optional external adapter cannot affect core operation | ACCEPT / REVISE |
-| ADR-0010 | Declarative profiles separated from executable extensions; signed Tool Packs; executable third-party extensions disabled until sandbox-qualified | ACCEPT / REVISE |
-| ADR-0011 | Hosting off by default; loopback first; LAN/public exposure requires explicit approval and authentication | ACCEPT / REVISE |
-| ADR-0012 | Signed staged updates, versioned migrations, recovery and rollback | ACCEPT / REVISE |
-| ADR-0013 | Device/backend evidence ladder; no universal claims from one SoC or successful initialization | ACCEPT / REVISE |
-| ADR-0014 | One local orchestrator with independent Android Native and Workstation tool domains; explicit cross-domain handoff | ACCEPT / REVISE |
+| ADR-0001 | Public Android SDK first; typed capability broker; Shizuku/root/OEM are optional adapters | ACCEPTED — 2026-12-24 |
+| ADR-0002 | DroidNux-owned replaceable ExecutionEngine; no vendor selection before physical-device spike; compare zproot and PRoot | ACCEPTED — 2026-12-24 |
+| ADR-0003 | WorkManager/JobScheduler default; justified AlarmManager; correctly typed user-visible Foreground Services; no process-survival promise | ACCEPTED — 2026-12-24 |
+| ADR-0004 | Separate CPU/GPU/NPU providers; CPU fallback; qualify actual placement and correctness; NNAPI not future sole path | ACCEPTED — 2026-12-24 |
+| ADR-0005 | Model output never grants authority; typed allow-list, scoped grants, R0–R4 risk, confirmation, audit and cancellation | ACCEPTED — 2026-12-24 |
+| ADR-0007 | App-private storage by default; user-selected SAF only; quotas, integrity and explicit backup policy | ACCEPTED — 2026-12-24 |
+| ADR-0008 | Signed/provenanced package sources; digest, licence and architecture verification; Android APK install remains user-mediated | ACCEPTED — 2026-12-24 |
+| ADR-0009 | Authenticated versioned IPC; loopback default; optional external adapter cannot affect core operation | ACCEPTED — 2026-12-24 |
+| ADR-0010 | Declarative profiles separated from executable extensions; signed Tool Packs; executable third-party extensions disabled until sandbox-qualified | ACCEPTED — 2026-12-24 |
+| ADR-0011 | Hosting off by default; loopback first; LAN/public exposure requires explicit approval and authentication | ACCEPTED — 2026-12-24 |
+| ADR-0012 | Signed staged updates, versioned migrations, recovery and rollback | ACCEPTED — 2026-12-24 |
+| ADR-0013 | Device/backend evidence ladder; no universal claims from one SoC or successful initialization | ACCEPTED — 2026-12-24 |
+| ADR-0014 | One local orchestrator with independent Android Native and Workstation tool domains; explicit cross-domain handoff | ACCEPTED — 2026-12-24 |
 
 ADR-0006 remains intentionally unassigned. Do not reuse the number without an owner decision.
 
@@ -30,7 +30,7 @@ ADR-0006 remains intentionally unassigned. Do not reuse the number without an ow
 
 Recommended outcome for the current documentation-only repository: SYNC_NOT_REQUIRED. There is no application source, build signal, test signal or generated state to synchronize. Reassess after M1 establishes authoritative build/test workflows.
 
-- Owner action: CONFIRM / REVISE
+- Owner action: CONFIRM / REVISE (still pending)
 - Current record: operations/membership/droidnux.md
 
 ### Android support range
