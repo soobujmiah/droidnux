@@ -30,8 +30,14 @@ Tests explicitly assert failure paths rather than only happy paths:
 - Diagnostic validator rejects invalid schema version, blank commit SHA, and leaked private-key headers.
 - WorkManager task cancellation transitions cleanly to `CANCELLED`.
 
-## 3. Honesty Policy
+## 3. Honesty Policy & Verified CI Results
 
+- **Latest verified code CI run:** [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (`Android M1 CI`, commit `a1c0b7e`, `5m25s`):
+  - `:core:test`: **`18` tests, `0` failures, `0` errors, `0` skipped**
+  - `:app:testDebugUnitTest`: **`8` tests, `0` failures, `0` errors, `0` skipped**
+  - `:app:lintDebug`: **`0` errors, `17` warnings**
+  - `:app:compileDebugAndroidTestKotlin`: **passed** (compiled only; not executed on emulator/device in CI)
+  - `:app:assembleDebug` + `:app:assembleRelease` (R8 shrunk, unsigned): **passed**
 - Code coverage percentages are **not** claimed because no JaCoCo/Kover coverage tool is configured in M1.
 - Robolectric JVM tests run at API 35; they do **not** replace physical-device testing on Android 16 (API 36).
 - `DroidNuxInstrumentationSmokeTest` is compiled in CI (`compileDebugAndroidTestKotlin`) and is **not** executed on an emulator/device in CI at M1.

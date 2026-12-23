@@ -4,8 +4,8 @@ The roadmap uses broad milestone gates. Tasks may be decomposed inside each mile
 
 | Milestone | Scope | Exit gate |
 |---|---|---|
-| M0 — Product and architecture baseline | Product definition, feature inventory, Android/runtime research, threat model, architecture alternatives, ADRs, governance and measurable requirements | Owner-approved scope; critical ADRs accepted; risks, acceptance criteria and governance decisions recorded. Runtime/device evidence is deferred to the milestone implementing each capability. |
-| M1 — Native platform foundation | Kotlin/Compose shell, lifecycle, persistence, app-owned workspace, permissions, diagnostics, design system and CI | Clean install/upgrade tests pass; stable native foundation; no Termux/PRoot dependency |
+| M0 — Product and architecture baseline | Product definition, feature inventory, Android/runtime research, threat model, architecture alternatives, ADRs, governance and measurable requirements | Owner-approved scope; critical ADRs accepted; risks, acceptance criteria and governance decisions recorded. Runtime/device evidence is deferred to the milestone implementing each capability. (**COMPLETE**) |
+| M1 — Native platform foundation | Kotlin/Compose shell, lifecycle, persistence, app-owned workspace, permissions, diagnostics, design system and CI | Clean install/upgrade tests pass; stable native foundation; no Termux/PRoot dependency (**CI_PASS / APK_READY — awaiting owner physical-device acceptance**; run `51450040015`, commit `a1c0b7e`) |
 | M2 — Independent execution and terminal | Process supervisor, PTY, terminal UI, shell/userspace decision, sessions, task execution and cancellation | Interactive terminal and process lifecycle verified on reference device |
 | M3 — Hardware runtime platform | Capability discovery, CPU/GPU/NPU backends, broker, resource policy, benchmarks and fallback | Each available backend passes correctness and stability gates on named devices |
 | M4 — Local AI and model platform | Model registry/import, inference sessions, text/embedding/vision/audio capabilities and engine adapters | Repeatable offline AI workflow; model provenance and resource limits verified |

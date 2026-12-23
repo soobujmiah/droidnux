@@ -2,7 +2,7 @@
 
 - Project: DroidNux
 - Delivery model: cloud/GitHub Actions-based builds with owner-run APK acceptance.
-- Status: normative workflow specification; CI workflow and app implementation are not yet claimed to exist.
+- Status: normative workflow specification; **M1 GitHub Actions CI (`Android M1 CI`) and in-app Schema v1 diagnostic exporter are implemented and verified by CI run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (commit `a1c0b7e`); owner physical-device acceptance is pending.**
 
 ## 1. Milestone delivery
 
@@ -137,3 +137,19 @@ The owner report should identify:
 - MILESTONE_COMPLETE: ACCEPTED state has been reviewed and recorded in the progress ledger.
 
 These states must not be conflated. Hardware/backend claims require evidence from the owner-tested APK and must name the exact device, Android version, runtime/provider and tested workload.
+
+## 8. M1 Operational Implementation & Evidence Record (2026-12-23)
+
+- **Workflow:** `.github/workflows/android-ci.yml` (`Android M1 CI`, pinned action SHAs, `contents: read`).
+- **Verified code build:** Run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015), job `158988911534`, commit `a1c0b7e` (`arena/1205c954-droidnux`).
+- **Status under Section 7:** `CI_PASS` and `APK_READY` — **not** `OWNER_TESTED`, `ACCEPTED`, or `MILESTONE_COMPLETE`.
+- **Application ID & Version:** `io.droidnux.app` (debug suffix `.debug`), `versionName = 0.1.0-m1` (`0.1.0-m1-debug`), `versionCode = 1`, `minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.2`.
+- **Artifacts produced:**
+  - `droidnux-m1-debug.apk` (artifact `droidnux-m1-debug-apk`, debug-signed, installable for owner testing): `41,832,011` bytes, SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`.
+  - `app-release-unsigned.apk` (artifact `droidnux-m1-release-apk`, R8 shrunk, unsigned — **not installable**, release signing secrets absent from CI by design): `3,900,934` bytes, SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e`.
+- **Merged permissions inspected via `aapt2` (debug APK):**
+  - Declared directly by DroidNux: `android.permission.POST_NOTIFICATIONS` (optional API 33+ runtime permission).
+  - Merged transitively by AndroidX `work-runtime:2.12.0`: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` (M1 schedules no boot/periodic jobs and starts no foreground service).
+  - Merged transitively by `androidx.core`: `io.droidnux.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (signature-level internal isolation).
+- **Implemented diagnostic export:** `io.droidnux.core.diagnostics.DiagnosticBundleBuilder` + `io.droidnux.app.data.AndroidDiagnosticExporter` emit Schema v1 ZIP (`manifest.json`, `capabilities.json`, `logs.jsonl`, `checksums.sha256`) with `LogRedactor`, `DiagnosticSchemaValidator`, preview modal, SAF save, and scoped `FileProvider` share.
+- **Note on docs-only commits:** Pushes to `arena/**` trigger fresh CI runs whose `BuildConfig` metadata matches that commit; always verify the SHA-256 and `build-manifest.json` bundled with the exact downloaded artifact.

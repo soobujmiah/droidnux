@@ -4,21 +4,21 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 
 ## Overall state
 
-- Product stage: M0 baseline complete; ready for implementation
-- Current milestone: M1 — Native platform foundation (NOT_STARTED)
+- Product stage: M1 native platform foundation implemented; CI green; awaiting owner physical-device acceptance
+- Current milestone: M1 — Native platform foundation (CI_PASS / APK_READY — awaiting owner physical-device acceptance)
 - Completed milestones: M0 — Product and architecture baseline
-- Verified product features: None
-- Reference device: Redmi Turbo 4 Pro / Android 16; target for owner acceptance testing when relevant milestone APKs are ready
+- Verified product features: None on physical device yet (11 M1 features `IMPLEMENTED_UNVERIFIED`, 2 `IN_PROGRESS`, 119 M2–M8 `NOT_STARTED`)
+- Reference device: Redmi Turbo 4 Pro / Android 16; target for owner acceptance testing using CI-generated `droidnux-m1-debug.apk`
 - Delivery model: GitHub Actions/CI build, owner-run APK testing, diagnostic export and report-driven iteration
 - Local builds and local agent-run device tests: not required in the current phase
-- Next gate: implement M1 native foundation and GitHub Actions APK pipeline; owner acceptance will use the exact CI-generated APK and diagnostic export.
+- Next gate: owner downloads and tests exact CI `droidnux-m1-debug.apk` (run `51450040015` on `a1c0b7e` or latest PR head artifact), returns diagnostic ZIP and acceptance report.
 
 ## Milestone tracker
 
 | Milestone | Status | Evidence | Exit review |
 |---|---|---|---|
 | M0 — Product and architecture baseline | COMPLETE | Product/architecture baseline, 13 accepted ADRs, research register, threat model, cloud delivery/diagnostic contract and owner-approved SYNC_NOT_REQUIRED decision | Documentation exit criteria and applicable owner decisions recorded; runtime/device evidence deferred to implementing milestones |
-| M1 — Native platform foundation | NOT_STARTED | — | CI APK + owner acceptance report |
+| M1 — Native platform foundation | AWAITING_DEVICE_ACCEPTANCE (CI_PASS / APK_READY) | `:core` + `:app` source, [CI run 51450040015](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (`a1c0b7e`): 18 `:core` + 8 `:app` Robolectric/Compose tests passed, Lint 0 errors / 17 warnings, debug APK SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`, unsigned R8 release APK SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e` | Awaiting owner physical-device report & diagnostic ZIP per [docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md](testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md) |
 | M2 — Independent execution and terminal | NOT_STARTED | — | CI APK + owner acceptance report |
 | M3 — Hardware runtime platform | NOT_STARTED | — | CI APK + owner acceptance report; backend evidence required |
 | M4 — Local AI and model platform | NOT_STARTED | — | CI APK + owner acceptance report; model/backend evidence required |
@@ -37,7 +37,25 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 - DEFERRED: explicitly postponed with decision and revisit condition.
 - OUT_OF_SCOPE: owner-approved exclusion.
 
-The canonical feature-level inventory is FEATURE_CATALOG.md. All 132 entries remain NOT_STARTED.
+The canonical feature-level inventory is FEATURE_CATALOG.md: 11 M1 features `IMPLEMENTED_UNVERIFIED`, 2 M1 features `IN_PROGRESS`, and 119 M2–M8 features `NOT_STARTED`.
+
+## M1 execution snapshot — 2026-12-23 (awaiting owner physical-device acceptance)
+
+| Gate | State | Evidence / remaining work |
+|---|---|---|
+| API compatibility matrix & toolchain pins | COMPLETE (design) | `docs/architecture/M1_API_COMPATIBILITY_MATRIX.md`: `minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.2`, Gradle `9.6.0`, AGP `9.5.3` (built-in Kotlin), Kotlin `2.5.0`, Compose BOM `2026.11.01`, JDK 21 CI |
+| Native shell & modules (`:core`, `:app`) | IMPLEMENTED_UNVERIFIED | `APP-01`–`APP-06`, manual `AppContainer` DI, Material 3 adaptive nav (`NavigationBar`/`NavigationRail`), EN/BN strings, DataStore settings |
+| App-owned workspace & SAF (`CORE-01`) | IMPLEMENTED_UNVERIFIED | `LocalWorkspaceManager`, `SafePathValidator`, `AtomicFileOps`, `WorkspaceQuotaPolicy`, allowlist backup rules, `SafDocumentAdapter` (`sanitizeFileName` hardened after CI run `51448678837`) |
+| Lifecycle & background work | IMPLEMENTED_UNVERIFIED | `WorkspaceIntegrityWorker` + `WorkManagerTaskScheduler`; no foreground service or exact alarm in M1 |
+| Permissions & capability broker (`AND-01`, `AND-07`, `SEC-01`) | IMPLEMENTED_UNVERIFIED | Separated `ANDROID_NATIVE` / `WORKSTATION` domains; only `POST_NOTIFICATIONS` declared directly; WorkManager transitive permissions documented from `aapt2` output |
+| Diagnostics & privacy-preserving export (`OPS-01`) | IMPLEMENTED_UNVERIFIED | Schema v1 ZIP, `LogRedactor`, `DiagnosticSchemaValidator`, preview-before-share, SAF save & scoped `FileProvider` share |
+| Automated unit, Robolectric & Compose UI tests | CI_PASS | Run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (`a1c0b7e`): `:core:test` `18/18`, `:app:testDebugUnitTest` `8/8`, `:app:compileDebugAndroidTestKotlin` passed; no coverage tool configured so no % reported |
+| Android Lint & repository hygiene | CI_PASS | `:app:lintDebug` `0` errors / `17` warnings; `scripts/verify_repo_hygiene.sh` passed |
+| APK artifacts & SHA-256 provenance | APK_READY | `droidnux-m1-debug.apk` (`41,832,011` B, SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`); `app-release-unsigned.apk` (`3,900,934` B, SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e`, unsigned — R8 check only) |
+| Release signing secrets | NOT_CONFIGURED | Production signing keys absent from CI by design; owner testing uses `droidnux-m1-debug.apk` |
+| Physical-device validation (`QUAL-01`) | NOT_RUN | Awaiting owner execution of `docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md` and returned diagnostic ZIP |
+
+Note: Run `51447710887` (`d98180f`), `51448267088` (`151da22`), `51448678837` (`509cfce`), and `51449307836` (`a7151a0`) caught and resolved a temp-folder collision in `LocalWorkspaceManagerTest`, a traversal-dot-run bug in `SafDocumentAdapter.sanitizeFileName`, allowlist-only backup XML Lint errors, non-existent Lint IDs, and Compose `Modifier` parameter ordering before run `51450040015` (`a1c0b7e`) passed cleanly.
 
 ## Milestone delivery and acceptance protocol
 
@@ -95,8 +113,8 @@ M0 is COMPLETE as a documentation/research/architecture baseline. No runtime cap
 
 ## Documentation baseline snapshot
 
-- Stable feature catalogue entries: 132 (all NOT_STARTED).
-- Long-term milestone gates: 9 (M0–M8; M0 COMPLETE, M1 NOT_STARTED).
+- Stable feature catalogue entries: 132 (`11 IMPLEMENTED_UNVERIFIED`, `2 IN_PROGRESS`, `119 NOT_STARTED`).
+- Long-term milestone gates: 9 (M0–M8; M0 COMPLETE, M1 IMPLEMENTED — CI_PASS / APK_READY / AWAITING_DEVICE_ACCEPTANCE).
 - Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all owner-accepted on 2026-12-24.
 - M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md (baseline complete; runtime tests deferred).
 - M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.

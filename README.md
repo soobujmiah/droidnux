@@ -34,12 +34,20 @@ DroidNux aims to make an Android device behave like a capable personal workstati
 
 ## Current status
 
-M0 product definition, architecture research, threat model, 13 active ADR baselines and applicable owner decisions are complete. M1 Native Platform Foundation is the next milestone and has not started. No runtime, hardware backend or production feature is claimed as implemented or device-qualified.
+- **M0 — Product and architecture baseline:** COMPLETE (13 accepted ADRs, research register, threat model, owner decisions).
+- **M1 — Native platform foundation:** **IMPLEMENTED — AWAITING OWNER PHYSICAL-DEVICE ACCEPTANCE** (Kotlin/Compose app shell, `:core` domain library, app-owned workspace + SAF, WorkManager lifecycle task, separated Android Native vs. Workstation capability broker, privacy-preserving schema v1 diagnostic export, EN/BN localization, and GitHub Actions CI APK pipeline).
+  - Verified M1 CI build: workflow `Android M1 CI`, run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) on commit `a1c0b7e` (`:core:test` 18/18, `:app:testDebugUnitTest` 8/8, `:app:lintDebug` 0 errors / 17 warnings, `:app:compileDebugAndroidTestKotlin` passed, debug APK `droidnux-m1-debug.apk` SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`, R8 unsigned release APK `app-release-unsigned.apk` SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e`).
+  - No physical-device acceptance is claimed yet. All M2–M8 capabilities (Linux userspace, terminal, CPU/GPU/NPU compute, local AI, cron automation, developer ecosystem, hosting) remain `NOT_STARTED`.
 
 - Product requirements: [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md)
 - Feature catalogue: [docs/FEATURE_CATALOG.md](docs/FEATURE_CATALOG.md)
 - Milestone plan: [docs/ROADMAP.md](docs/ROADMAP.md)
 - Progress tracker: [docs/PROGRESS.md](docs/PROGRESS.md)
+- Build, release and diagnostics: [docs/BUILD_RELEASE_DIAGNOSTICS.md](docs/BUILD_RELEASE_DIAGNOSTICS.md)
+- M1 API compatibility matrix & toolchain pins: [docs/architecture/M1_API_COMPATIBILITY_MATRIX.md](docs/architecture/M1_API_COMPATIBILITY_MATRIX.md)
+- M1 implementation architecture: [docs/architecture/M1_IMPLEMENTATION.md](docs/architecture/M1_IMPLEMENTATION.md)
+- M1 testing strategy: [docs/testing/M1_TESTING_STRATEGY.md](docs/testing/M1_TESTING_STRATEGY.md)
+- M1 owner physical-device checklist: [docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md)
 - Architecture overview: [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)
 - Android capability and lifecycle: [docs/architecture/ANDROID_CAPABILITY_STACK.md](docs/architecture/ANDROID_CAPABILITY_STACK.md)
 - Linux userspace: [docs/architecture/LINUX_ENVIRONMENT.md](docs/architecture/LINUX_ENVIRONMENT.md)

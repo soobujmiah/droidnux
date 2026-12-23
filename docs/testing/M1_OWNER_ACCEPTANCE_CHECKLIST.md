@@ -2,6 +2,14 @@
 
 Use the **exact CI-generated `droidnux-m1-debug.apk`** and verify its SHA-256 digest before installing. Do **not** install `app-release-unsigned.apk` (it is unsigned for R8 build verification only).
 
+### Reference M1 Build Candidate (code commit `a1c0b7e`)
+
+- **CI workflow / run:** `Android M1 CI` — [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (`job 158988911534`)
+- **Artifact name:** `droidnux-m1-debug-apk` (contains `droidnux-m1-debug.apk`, `SHA256SUMS.txt`, `build-manifest.json`, `debug-badging.txt`, `merged-permissions.txt`)
+- **Installable APK:** `droidnux-m1-debug.apk` (`io.droidnux.app.debug`, `0.1.0-m1-debug`, `versionCode 1`, `41,832,011` bytes)
+- **SHA-256:** `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`
+- **Note:** If you download from the latest PR head run (triggered by subsequent docs commits), compare against the `SHA256SUMS.txt` and `build-manifest.json` bundled in *that* exact run.
+
 ## 1. Pre-install Verification
 
 - [ ] Download `droidnux-m1-debug-apk` artifact from the GitHub Actions run listed in the PR/final report.

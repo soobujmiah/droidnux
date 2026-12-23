@@ -46,7 +46,7 @@ Safeguards implemented:
 - Uses deferrable constraints (`requiresStorageNotLow`, optional charging/battery flags), progress updates, cancellation, unique work policy (`REPLACE`), and process-recreation-safe `Flow<TaskSnapshot>`.
 - No foreground service is declared or started in M1 (`ForegroundServicePolicy.M1_FOREGROUND_SERVICE_REQUIRED = false`).
 - No boot restoration receiver or exact alarm is declared by DroidNux in M1.
-- Note: AndroidX WorkManager merges its own library manifest entries (`WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`) into the final APK. See CI `merged-permissions.txt` for the exact merged list.
+- Note: AndroidX WorkManager (`2.12.0`) merges its own library manifest entries (`WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`) and `androidx.core` merges `io.droidnux.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` into the final APK. Verified via `aapt2` in CI run `51450040015` (`a1c0b7e`). DroidNux M1 itself schedules no periodic/boot tasks, declares no `foregroundServiceType`, and never calls `setForeground()`.
 
 ## 4. Permission & Capability Separation
 
@@ -77,3 +77,5 @@ Privacy controls:
 - Production release signing credentials are not configured in CI; the release APK is compiled with R8 shrinking as `app-release-unsigned.apk` to verify ProGuard rules, while `droidnux-m1-debug.apk` is the installable artifact for owner testing.
 - Bangla (`values-bn/strings.xml`) translations are implemented for all M1 UI strings and should be reviewed by a native speaker during owner acceptance.
 - Robolectric JVM tests run at API 35 (Robolectric 4.18.1 runtime support); physical-device behavior on Android 16 (API 36) requires owner testing of the CI APK.
+- Minor non-blocking Android Lint warnings (`17` total in run `51450040015`, `0` errors) remain for follow-up cleanup: API 33+ manifest attributes (`localeConfig`, `enableOnBackInvokedCallback`), `targetSdk 36` < `compileSdk 37`, unused `R.string.action_confirm`, `mipmap-anydpi-v26` folder qualifier, and `%d` plurals suggestions.
+- Verified CI run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (`a1c0b7e`): `droidnux-m1-debug.apk` (`41,832,011` B, SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`), `app-release-unsigned.apk` (`3,900,934` B, SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e`).
