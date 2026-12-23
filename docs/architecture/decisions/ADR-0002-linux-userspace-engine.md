@@ -1,14 +1,14 @@
 # ADR-0002: Independent Linux Userspace Engine
 
 - Date: 2026-12-24
-- Status: proposed
+- Status: accepted
 - Type: android-app
 
 ## Context
 
 DroidNux requires an app-owned Linux-compatible environment without requiring the Termux application or its filesystem. Android uses Bionic, app UIDs, SELinux and syscall restrictions; a conventional GNU/Linux rootfs does not become a native Android container. Android Virtualization Framework APIs are restricted system APIs and cannot be assumed available to ordinary third-party apps.
 
-## Decision proposal
+## Decision
 
 Adopt a DroidNux-owned, replaceable ExecutionEngine interface and app-owned rootfs lifecycle. Do not select or vendor a concrete engine in M0. The first controlled device spike should compare a pinned zproot revision with an upstream PRoot reference and retain Android-native Bionic tools as the L0 baseline.
 
@@ -42,4 +42,10 @@ Build rootfs integrity, PTY, process, package manager, signal, storage and workl
 - https://source.android.com/docs/core/virtualization/architecture
 - https://android.googlesource.com/platform/packages/modules/Virtualization/
 
-Owner acceptance is required before choosing the execution engine.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
