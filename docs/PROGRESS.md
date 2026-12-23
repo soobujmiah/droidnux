@@ -84,7 +84,9 @@ No milestone has been closed. M0 remains IN_PROGRESS.
 - Long-term milestone gates: 9 (M0–M8; M0 IN_PROGRESS).
 - Proposed architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014; none owner-accepted).
 - M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md.
+- M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.
 - Threat model: docs/security/THREAT_MODEL.md.
+- Device spike runbook: docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md.
 
 ## Independence policy
 
