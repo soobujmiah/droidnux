@@ -1,7 +1,7 @@
 # ADR-0014: Multi-Domain Agent Tools and Extension Architecture
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** ai-ml / android / security
 
 ## Context
@@ -10,7 +10,7 @@ DroidNux is a standalone Android-native workstation with its own local AI, Andro
 
 Users also need a safe way to add agent profiles and tool capabilities without loading arbitrary third-party code into the main Android process.
 
-## Decision proposal
+## Decision
 
 Adopt one shared local agent orchestrator with two first-class, independently permissioned tool domains:
 
@@ -50,4 +50,10 @@ CPU/GPU/NPU selection remains a separate inference/compute decision. NPU inferen
 - Package/runtime compatibility is tested per supported environment.
 - CPU/GPU/NPU reports the backend actually used and tool execution remains separately permissioned.
 
-Owner acceptance is required before implementation is treated as architecture-approved.
+
+
+## Owner acceptance
+
+- Accepted by repository owner on 2026-12-24.
+- The documented architecture baseline and constraints are approved for implementation planning.
+- Physical-device qualification, security testing, licensing review and release acceptance criteria remain mandatory.
