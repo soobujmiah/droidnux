@@ -29,9 +29,9 @@ Next gate: complete platform/runtime research, threat model, architecture altern
 
 The planning baseline now includes optional Shizuku integration (including UserService), user-directed Accessibility workflows, Android special-access adapters, persistent service notifications, boot/background diagnostics, app-owned Linux rootfs/runtime, local AI agents with a permission broker, compute/rendering pipelines and local hosting controls.
 
-These are planned capabilities, not implemented features. Five architecture ADRs are proposed, not accepted. The Linux execution engine and maintained Shizuku fork have not yet been audited against their exact source repositories. M0 remains open.
+These are planned capabilities, not implemented features. Six architecture ADRs are proposed, not accepted. The Linux execution engine and maintained Shizuku fork have not yet been audited against their exact source repositories. M0 remains open.
 
-Documentation baseline snapshot: 119 planned feature IDs, 9 milestone gates, and 5 proposed ADRs. All product features remain NOT_STARTED; M0 remains IN_PROGRESS. The documentation branch is under Draft PR #1 review and has not been merged.
+Documentation baseline snapshot: 119 planned feature IDs, 9 milestone gates, and 6 proposed ADRs. All product features remain NOT_STARTED; M0 remains IN_PROGRESS. The documentation branch is under Draft PR #1 review and has not been merged.
 
 ## LAI cross-project reuse assessment
 
