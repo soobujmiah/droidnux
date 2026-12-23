@@ -32,3 +32,11 @@ The planning baseline now includes optional Shizuku integration (including UserS
 These are planned capabilities, not implemented features. Five architecture ADRs are proposed, not accepted. The Linux execution engine and maintained Shizuku fork have not yet been audited against their exact source repositories. M0 remains open.
 
 Documentation baseline snapshot: 119 planned feature IDs, 9 milestone gates, and 5 proposed ADRs. All product features remain NOT_STARTED; M0 remains IN_PROGRESS. The documentation branch is under Draft PR #1 review and has not been merged.
+
+## LAI cross-project reuse assessment
+
+LAI already contains the native llama.cpp/JNI runtime, inference contracts, CPU scheduling, GGUF model lifecycle, generation metrics, and Shizuku/Accessibility modules. DroidNux's initial AI feature plan overlaps these capabilities. The proposed ownership model assigns AI runtime/model/backend qualification to LAI and general Linux workstation, terminal, workspace, package, hosting and task orchestration to DroidNux.
+
+No runtime integration exists yet. The preferred integration is a versioned embedded Android library; DroidNux must not require LAI app installation or copy LAI source. LAI's current CPU correctness gate is open; Vulkan/OpenCL/NPU are not qualified as LAI inference backends. See docs/research/LAI_DROIDNUX_REUSE_AUDIT.md.
+
+LAI also documents Linux/Terminal and Developer AI as future roadmap items. Their ownership overlap requires explicit cross-repository owner acceptance and a later LAI roadmap reconciliation; this DroidNux PR does not modify LAI.
