@@ -80,3 +80,65 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 - Feature status changes must be reflected in PROGRESS.md with evidence.
 - IMPLEMENTED_UNVERIFIED is not VERIFIED.
 - Hardware evidence distinguishes discovery, initialization, correct execution, sustained stability and release qualification.
+
+## Additional platform and workstation capabilities
+
+The following IDs extend the canonical inventory. All remain NOT_STARTED until implementation evidence is recorded.
+
+| ID | Domain | Feature | Acceptance summary | Status |
+|---|---|---|---|---|
+| AND-01 | Android | Capability discovery broker | Reports provider, permission, identity, API and support state | NOT_STARTED |
+| AND-02 | Android | Shizuku adapter | Binder lifecycle, UID/permission checks, typed operations and fallback verified | NOT_STARTED |
+| AND-03 | Android | Shizuku UserService bridge | Isolated service lifecycle, death/reconnect and API limitations tested | NOT_STARTED |
+| AND-04 | Android | Accessibility workflow service | User-directed, disclosed, scoped and revocable workflows pass policy review | NOT_STARTED |
+| AND-05 | Android | Special access center | Accessibility, notification listener, overlay, usage, VPN and exact alarm states explained | NOT_STARTED |
+| AND-06 | Android | Android system integration adapters | Public SDK APIs used before privileged alternatives; version matrix tested | NOT_STARTED |
+| AND-07 | Android | Permission and capability audit log | Sensitive operations have actor, scope, result and redacted evidence | NOT_STARTED |
+| AND-08 | Android | Boot restoration policy | Only eligible, previously enabled work restored within API/OEM policy | NOT_STARTED |
+| AND-09 | Android | Persistent service notification | Accurate status and stop/pause controls; no false process-lock claim | NOT_STARTED |
+| AND-10 | Android | OEM background diagnostics | Battery/autostart restrictions detected where possible and explained | NOT_STARTED |
+| LNX-01 | Linux | App-owned rootfs manager | Install, verify, update, snapshot and remove isolated rootfs instances | NOT_STARTED |
+| LNX-02 | Linux | Pluggable execution engine | Engine can be replaced without Termux dependency | NOT_STARTED |
+| LNX-03 | Linux | ARM64 distribution support | Supported rootfs and package managers pass compatibility suite | NOT_STARTED |
+| LNX-04 | Linux | Linux process supervisor | Signals, process groups, resource limits and cleanup verified | NOT_STARTED |
+| LNX-05 | Linux | Filesystem bridge | User-selected SAF access only; no implicit shared-storage scan | NOT_STARTED |
+| LNX-06 | Linux | Linux service adapter | Guest services map to Android-compatible supervised jobs | NOT_STARTED |
+| LNX-07 | Linux | GUI/display bridge | Named GUI workloads render on qualified device/driver combinations | NOT_STARTED |
+| LNX-08 | Linux | Linux compatibility database | Per-package compatibility tier and failure reason recorded | NOT_STARTED |
+| AGT-01 | Agents | Local agent orchestrator | Bounded, cancellable task graph with durable state | NOT_STARTED |
+| AGT-02 | Agents | Tool permission broker | Typed allow-list and per-tool capability enforcement | NOT_STARTED |
+| AGT-03 | Agents | Risk-tiered confirmation | Sensitive/destructive/external actions require policy-defined approval | NOT_STARTED |
+| AGT-04 | Agents | Multi-agent supervisor | Separate scopes, quotas and no privilege transfer between agents | NOT_STARTED |
+| AGT-05 | Agents | Prompt-injection defense | Untrusted files/content cannot expand tool authority | NOT_STARTED |
+| AGT-06 | Agents | Agent audit and replay | Redacted action history and deterministic policy replay | NOT_STARTED |
+| AGT-07 | Agents | Offline execution mode | No undeclared network calls while offline mode is active | NOT_STARTED |
+| COMP-01 | Compute | CPU native compute | SIMD/threading and sustained workload correctness measured | NOT_STARTED |
+| COMP-02 | Compute | GPU compute provider | Actual compute execution and correctness proven, not inferred from graphics | NOT_STARTED |
+| COMP-03 | Compute | NPU provider adapters | Provider identity, actual placement and correctness proven per device | NOT_STARTED |
+| COMP-04 | Compute | Rendering/media pipeline | Image/video/audio generation and rendering have bounded resource controls | NOT_STARTED |
+| COMP-05 | Compute | Thermal/resource governor | CPU/GPU/NPU workloads throttle, pause or fall back safely | NOT_STARTED |
+| AUTO-07 | Automation | Dependency workflows | Job DAG, ordering, retries and failure propagation tested | NOT_STARTED |
+| AUTO-08 | Automation | Event-triggered workflows | Events are authenticated, scoped, deduplicated and auditable | NOT_STARTED |
+| SVC-06 | Services | Service health dashboard | State, uptime, resource usage and restart reason visible | NOT_STARTED |
+| SVC-07 | Services | User-controlled persistence profiles | Startup, background and battery behavior configured per service | NOT_STARTED |
+| WS-04 | Workspace | Project templates and environments | Reproducible project setup with provenance and cleanup | NOT_STARTED |
+| WS-05 | Workspace | Local build farm/task queue | Concurrent tasks bounded, observable and cancellable | NOT_STARTED |
+| PKG-04 | Packages | Rootfs package source policy | Repository signatures, TLS, pinning and trust policy enforced | NOT_STARTED |
+| HOST-05 | Hosting | Local development preview | User-controlled local preview with lifecycle and auth | NOT_STARTED |
+| HOST-06 | Hosting | Service exposure controller | Loopback default; LAN/public exposure requires explicit approval | NOT_STARTED |
+| HOST-07 | Hosting | Reverse proxy/tunnel adapters | Optional, authenticated, removable and off by default | NOT_STARTED |
+| INT-05 | Integration | Shizuku fork compatibility layer | Fork-specific API differences isolated and documented | NOT_STARTED |
+| INT-06 | Integration | Android share/intent adapters | Explicit inbound/outbound data and URI permission handling | NOT_STARTED |
+| SEC-05 | Security | Privileged action policy engine | Capability, identity, risk and confirmation enforced centrally | NOT_STARTED |
+| SEC-06 | Security | Linux workload isolation profile | Isolation strength and residual risk reported honestly | NOT_STARTED |
+| SEC-07 | Security | Rootfs/model/package provenance | Digests, source, licence and signature status verified | NOT_STARTED |
+| SEC-08 | Security | Local service authentication | Management APIs reject unauthenticated callers | NOT_STARTED |
+| SEC-09 | Security | Accessibility privacy guard | Sensitive UI exclusion, data minimization and visible stop controls | NOT_STARTED |
+| QUAL-04 | Quality | Background lifecycle matrix | Reboot, force-stop, Doze, restricted battery and OEM tests pass | NOT_STARTED |
+| QUAL-05 | Quality | Shizuku/API compatibility matrix | Provider/API/UID/permission behavior tested across supported builds | NOT_STARTED |
+| QUAL-06 | Quality | Linux userspace compatibility suite | Rootfs, PTY, process, package and build workloads qualified | NOT_STARTED |
+| QUAL-07 | Quality | Agent security evaluation | Prompt injection, tool abuse and confirmation bypass tests pass | NOT_STARTED |
+
+## Catalogue governance
+
+Every feature must map to a milestone, owner decision where applicable, implementation issue/PR, acceptance procedure and evidence record. A feature may be split into sub-features only by adding stable IDs here first. Planned features do not imply Android API availability or device support.
