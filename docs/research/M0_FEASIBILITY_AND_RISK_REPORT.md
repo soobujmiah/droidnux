@@ -91,6 +91,8 @@ No claim is made that DroidNux can currently access the Redmi Turbo 4 Pro NPU.
 
 The proposed single local agent orchestrator with separate Android Native and Workstation tool domains is viable as an application architecture. It must preserve separate grants and identities. Android URI grants do not become Linux filesystem grants; Linux workspace access does not confer Android system privileges.
 
+Google Play Accessibility policy is a hard product constraint: AccessibilityService cannot be used by a general-purpose assistant/agent to autonomously initiate, plan and execute actions. DroidNux must not expose AccessibilityService as an agent tool. Prefer public Android APIs and narrower scopes. Any future non-assistive AccessibilityService use requires a narrow purpose, Play Console declaration, prominent in-app disclosure and affirmative consent. DroidNux must not claim `isAccessibilityTool=true` unless disability support is its primary purpose and it meets the policy definition.
+
 Mandatory controls:
 
 - typed, versioned tool schemas and allow-lists;
@@ -110,7 +112,7 @@ The threat model is recorded in docs/security/THREAT_MODEL.md.
 
 The repository is documentation-only and has no Android application source, Gradle build, deterministic test suite or authoritative build/test workflows. Therefore no build or test result can honestly be reported as passed.
 
-The minimum SDK remains undecided. The reference device runs Android 16 / API 36, but this alone does not determine the minimum supported Android version. M0 should record the intended device/market range and API feature matrix before selecting minSdk/targetSdk. At M1, configure one authoritative APK/AAB build signal and one deterministic test signal; until then the status is unknown, not passed.
+The reference device runs Android 16 / API 36, but this alone does not determine the minimum supported Android version. Provisional M1 recommendation is minSdk 29 (Android 10), subject to owner acceptance and the API-feature matrix. For Google Play submissions from 2026-08-31, targetSdk 36 (Android 16) or higher is required for new apps and updates; this does not impose a minSdk value. Google's public Android distribution dashboard snapshot surfaced in this review ends 2025-11-24, so it is not sufficient for exact late-2026 coverage claims. Reassess using Play Console Reach and devices once the app has audience data. At M1, configure one authoritative APK/AAB build signal and one deterministic test signal; until then the status is unknown, not passed.
 
 ## 8. SKB onboarding assessment
 
@@ -143,12 +145,11 @@ Proposed membership disposition: SYNC_NOT_REQUIRED for the current planning-only
 
 ## 10. Required owner decisions and remaining experiments
 
-1. Confirm whether thedjchi/Shizuku is the intended optional provider, or identify another exact fork.
-2. Confirm the proposed SYNC_NOT_REQUIRED membership disposition for the current planning-only repository.
-3. Approve or defer the minimum supported Android version range before M1 SDK selection.
-4. Run the Linux engine spike on the Redmi Turbo 4 Pro, recording build fingerprint, Android API, engine commit, rootfs digest, PTY/process/package/build results, memory, battery and thermals.
-5. Run CPU/GPU/NPU inference tests with a fixed model, digest, test set and backend-placement evidence.
-6. Complete Accessibility distribution-policy review for each actual use case before shipping any such capability.
+1. Confirm the proposed SYNC_NOT_REQUIRED membership disposition for the current planning-only repository.
+2. Accept or revise the provisional minSdk 29 recommendation before M1 freezes SDK configuration; use targetSdk 36+ for Google Play submissions under current policy.
+3. Run the Linux engine spike on the Redmi Turbo 4 Pro, recording build fingerprint, Android API, engine commit, rootfs digest, PTY/process/package/build results, memory, battery and thermals.
+4. Run CPU/GPU/NPU inference tests with a fixed model, digest, test set and backend-placement evidence.
+5. Keep AccessibilityService excluded from autonomous agent tools; review any separate concrete use case before implementation.
 
 ## 11. Sources
 
