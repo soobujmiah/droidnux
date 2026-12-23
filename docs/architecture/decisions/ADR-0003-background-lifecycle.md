@@ -1,7 +1,7 @@
 # ADR-0003: Android Background Lifecycle and Persistence
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** android-app
 
 ## Context
@@ -37,4 +37,10 @@ Test Android API/target SDK behavior, Doze, restricted battery state, force-stop
 - https://developer.android.com/topic/performance/background-optimization
 - https://developer.android.com/about/versions/15/behavior-changes-15
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
