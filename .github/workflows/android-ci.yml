@@ -81,23 +81,120 @@ jobs:
         run: echo "DROIDNUX_BUILD_TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
 
       - name: Run unit tests (:core and :app including Robolectric & Compose UI)
-        run: ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/unit-tests.log; then
+            python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          failed_cases = []
+          for xml_path in sorted(Path(".").glob("*/build/test-results/**/*.xml")):
+              try:
+                  root = ET.parse(xml_path).getroot()
+                  for tc in root.findall("testcase"):
+                      for tag in ("failure", "error"):
+                          el = tc.find(tag)
+                          if el is not None:
+                              msg = (el.attrib.get("message") or (el.text or "")).replace("\n", " ")[:400]
+                              failed_cases.append(f"{tc.attrib.get('classname')}.{tc.attrib.get('name')}: {msg}")
+              except Exception:
+                  pass
+
+          if failed_cases:
+              for line in failed_cases[:15]:
+                  print(f"::error title=Test Failure::{line}")
+          else:
+              log_lines = [l.strip() for l in Path("/tmp/unit-tests.log").read_text(errors="replace").splitlines() if l.strip()]
+              interesting = [l for l in log_lines if any(k in l for k in ("e: ", "FAILURE:", "What went wrong:", "Execution failed", "Could not ", "ERROR", "> "))]
+              for line in (interesting[-15:] if interesting else log_lines[-15:]):
+                  print(f"::error title=Gradle Error::{line[:400]}")
+          PYEOF
+            exit 1
+          fi
+          python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          for mod in ("core", "app"):
+              tests = failures = errors = skipped = 0
+              for xml_path in sorted(Path(mod).glob("build/test-results/**/*.xml")):
+                  root = ET.parse(xml_path).getroot()
+                  tests += int(root.attrib.get("tests", 0))
+                  failures += int(root.attrib.get("failures", 0))
+                  errors += int(root.attrib.get("errors", 0))
+                  skipped += int(root.attrib.get("skipped", 0))
+              print(f"::notice title=Unit Test Summary ({mod})::tests={tests} failures={failures} errors={errors} skipped={skipped}")
+          PYEOF
 
       - name: Run Android Lint (debug)
-        run: ./gradlew :app:lintDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint.log; then
+            python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          xml_path = Path("app/build/reports/lint-results-debug.xml")
+          if xml_path.exists():
+              root = ET.parse(xml_path).getroot()
+              errs = [i for i in root.findall("issue") if i.attrib.get("severity") in ("Error", "Fatal")]
+              for issue in errs[:15]:
+                  loc = issue.find("location")
+                  where = f"{loc.attrib.get('file','')}:{loc.attrib.get('line','')}" if loc is not None else ""
+                  print(f"::error title=Lint {issue.attrib.get('id')}::{where} {issue.attrib.get('message','')[:300]}")
+          else:
+              lines = [l.strip() for l in Path("/tmp/lint.log").read_text(errors="replace").splitlines() if l.strip()]
+              for line in lines[-15:]:
+                  print(f"::error title=Lint Error::{line[:400]}")
+          PYEOF
+            exit 1
+          fi
+          python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          xml_path = Path("app/build/reports/lint-results-debug.xml")
+          if xml_path.exists():
+              root = ET.parse(xml_path).getroot()
+              errs = sum(1 for i in root.findall("issue") if i.attrib.get("severity") in ("Error", "Fatal"))
+              warns = sum(1 for i in root.findall("issue") if i.attrib.get("severity") == "Warning")
+              print(f"::notice title=Lint Summary::errors={errs} warnings={warns}")
+          PYEOF
 
       - name: Compile instrumentation tests (smoke check)
-        run: ./gradlew :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace 2>&1 | tee /tmp/android-test-compile.log; then
+            grep -E "e: |FAILURE:|Execution failed" /tmp/android-test-compile.log | tail -n 15 | while IFS= read -r line; do
+              echo "::error title=AndroidTest Compile::${line:0:400}"
+            done
+            exit 1
+          fi
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-debug.log; then
+            grep -E "e: |FAILURE:|Execution failed|ERROR:" /tmp/assemble-debug.log | tail -n 15 | while IFS= read -r line; do
+              echo "::error title=Assemble Debug::${line:0:400}"
+            done
+            exit 1
+          fi
 
       - name: Build Release APK (R8 shrunk; signed only when secrets exist)
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-release.log; then
+            grep -E "e: |FAILURE:|Execution failed|ERROR:" /tmp/assemble-release.log | tail -n 15 | while IFS= read -r line; do
+              echo "::error title=Assemble Release::${line:0:400}"
+            done
+            exit 1
+          fi
 
       - name: Remove temporary release keystore
         if: always()
@@ -223,6 +320,10 @@ jobs:
 
           echo "debug_sha=$debug_sha" >> "$GITHUB_OUTPUT"
           echo "release_status=$release_status" >> "$GITHUB_OUTPUT"
+          echo "::notice title=APK Metadata::debug=droidnux-m1-debug.apk size=${debug_size} sha256=${debug_sha} | release=${release_file} size=${release_size} sha256=${release_sha} status=${release_status}"
+          echo "::notice title=Badging::$(head -n 1 "$out_dir/debug-badging.txt")"
+          perms_oneline="$(tr '\n' '; ' < "$out_dir/merged-permissions.txt")"
+          echo "::notice title=Merged Permissions::${perms_oneline}"
           cat "$out_dir/build-manifest.json"
           echo "--- merged permissions ---"
           cat "$out_dir/merged-permissions.txt"
