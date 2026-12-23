@@ -4,7 +4,7 @@ The roadmap uses broad milestone gates. Tasks may be decomposed inside each mile
 
 | Milestone | Scope | Exit gate |
 |---|---|---|
-| M0 — Product and architecture baseline | Product definition, feature inventory, Android/runtime research, threat model, architecture alternatives, ADRs, governance and measurable requirements | Owner-approved scope; critical ADRs accepted; risks and acceptance criteria recorded |
+| M0 — Product and architecture baseline | Product definition, feature inventory, Android/runtime research, threat model, architecture alternatives, ADRs, governance and measurable requirements | Owner-approved scope; critical ADRs accepted; risks, acceptance criteria and governance decisions recorded. Runtime/device evidence is deferred to the milestone implementing each capability. |
 | M1 — Native platform foundation | Kotlin/Compose shell, lifecycle, persistence, app-owned workspace, permissions, diagnostics, design system and CI | Clean install/upgrade tests pass; stable native foundation; no Termux/PRoot dependency |
 | M2 — Independent execution and terminal | Process supervisor, PTY, terminal UI, shell/userspace decision, sessions, task execution and cancellation | Interactive terminal and process lifecycle verified on reference device |
 | M3 — Hardware runtime platform | Capability discovery, CPU/GPU/NPU backends, broker, resource policy, benchmarks and fallback | Each available backend passes correctness and stability gates on named devices |
@@ -16,6 +16,8 @@ The roadmap uses broad milestone gates. Tasks may be decomposed inside each mile
 
 ## Milestone rules
 1. Code merged does not by itself complete a milestone.
+2. Each milestone is built in GitHub Actions/CI and delivered as an identifiable APK; local builds are not required in the current phase. The owner tests the exact APK and returns a diagnostic export and acceptance report.
+3. CI success proves buildability, not device/runtime acceptance.
 2. Exit gates require tests and evidence appropriate to the capability.
 3. Device evidence records model, Android build/API, OEM firmware, method and date.
 4. Unsupported behavior is documented, never hidden.
