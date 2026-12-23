@@ -124,7 +124,7 @@ Current DroidNux state:
 - no .repo deterministic state;
 - no generated state or CI evidence to synchronize.
 
-Proposed membership disposition: SYNC_NOT_REQUIRED for the current planning-only stage, with reassessment once M1 has a real build/test signal. Owner confirmation is pending. Consequently, do not install .repo, copy generated state by hand, or register DroidNux in the SKB registry yet. A membership record draft is stored under operations/membership/droidnux.md.
+The owner approved SYNC_NOT_REQUIRED on 2026-12-24. Reassess after M1 establishes a real authoritative build/test signal. Do not install `.repo/`, copy generated state by hand, or register DroidNux in the SKB registry while this outcome remains in effect. The confirmed membership record is stored in `operations/membership/droidnux.md`.
 
 ## 9. M0 acceptance matrix
 
