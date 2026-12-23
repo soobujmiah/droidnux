@@ -43,3 +43,11 @@ Record evidence required before architecture choices are accepted. This is a res
 ## Exit condition
 
 Each consequential choice has an ADR with alternatives, evidence, trade-offs and explicit owner acceptance. Unknowns remain open rather than being presented as solved.
+
+## Cross-project implementation evidence to inspect
+
+- LAI has documented module boundaries for Shizuku (ShizukuController, PrivilegedUserService, ElevatedShell), AccessibilityGateway, AgentRuntime and ToolAuditRepository. Its stated policy includes argv-only allow-listed elevated operations, approval-before-authority and replay guard. Treat this as a proven design reference only to the extent each claim is confirmed against the pinned source and device evidence.
+- LAI's third-party register records Shizuku API/provider 13.1.5, Apache-2.0. This does not identify a separate custom Shizuku fork.
+- Ternux changelog documents use of Shizuku rish for shell-level phantom-process control. That operational path is distinct from embedding Shizuku API in an Android app.
+
+Open item R-02 must identify the exact fork URL/owner/commit and compare it with upstream before any dependency decision.
