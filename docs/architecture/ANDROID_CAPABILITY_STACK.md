@@ -19,11 +19,19 @@ Each capability reports availability, permission, provider, identity, Android AP
 
 ## Shizuku integration
 
-Shizuku is an optional privileged integration provider. DroidNux may use the owner's maintained Shizuku fork/API after source, licence, API and maintenance audit. It is not part of the core runtime.
+Shizuku is an optional privileged integration provider. It is not part of the core runtime and no feature may require it to be installed or running.
 
-A dedicated adapter owns binder connection, permission request, provider version, UID detection, service death and reconnection. It checks permission and provider health at execution time. It distinguishes ADB shell identity (normally UID 2000) from root (UID 0). ADB permissions vary by Android version and OEM; shell is not root and cannot access other apps' private data merely by being shell.
+### Historical fork audit
 
-Use typed, narrow operation interfaces. Never expose unrestricted shell strings or raw Binder handles to agents and extensions. Shizuku UserService may host Java/native code in a separate process, but that process is not a normal Android application context; many Context APIs do not work normally. A stopped/restarted Shizuku server invalidates dependent work. Normal DroidNux features must continue without Shizuku.
+The prior ADT on-device forensic record identifies the fork used in the September 2026 setup as thedjchi/Shizuku, version v13.6.0.r1318-thedjchi. The public repository is Apache-2.0. Its latest stable release found during M0 research is v13.7.0-thedjchi (2026-07-02). Its latest repository commit found is 15ade0e40042dc72f0e502d50b4cb16e3a19095e (2026-07-15), which explicitly records that maintenance is paused.
+
+This historical identification is not proof of the currently installed device version. The fork must not be described as currently maintained. If the owner intends a different fork, its exact repository must be supplied for audit. DroidNux must remain functional with the provider absent.
+
+### Adapter requirements
+
+A dedicated adapter owns Binder connection, permission request, provider version, UID detection, service death and reconnection. It checks permission and provider health at execution time. It distinguishes ADB shell identity (normally UID 2000) from root (UID 0). ADB permissions vary by Android version and OEM; shell is not root.
+
+Use typed, narrow operation interfaces. Never expose unrestricted shell strings or raw Binder handles to agents and extensions. Shizuku UserService may host Java/native code in a separate process, but that process is not a normal Android application context; many Context APIs do not work normally. A stopped/restarted Shizuku server invalidates dependent work.
 
 Each privileged operation declares capability ID, required identity, supported API range, rationale, risk, confirmation and rollback. No silent privilege escalation or assumption that hidden APIs are stable.
 
@@ -51,7 +59,11 @@ A low-noise notification channel exposes service state, active job, resource sta
 | Reboot recovery | Boot receiver + durable state | Eligible work only; API/target-SDK restrictions apply |
 | Daemon-like local task | Foreground service + bounded supervisor | User-visible, resource-bounded and stoppable |
 
-Cron-like scheduling is an app abstraction over Android APIs, not a promise of a permanent Unix cron daemon.
+Cron-like scheduling is an app abstraction over Android APIs, not a promise of a permanent Unix cron daemon. WorkManager is the default for most persistent deferrable tasks; exact alarms are reserved for genuinely exact-time user workflows.
+
+## AVF limitation
+
+Android Virtualization Framework has strong isolation potential, but the public framework VM APIs are restricted System APIs requiring MANAGE_VIRTUAL_MACHINE. DroidNux must not rely on AVF for ordinary third-party app installations unless a supported public API or explicit OEM/system integration is established.
 
 ## Other Android capabilities to evaluate
 
@@ -85,13 +97,13 @@ Test provider absent/stopped/revoked/upgraded/restarted; shell versus root; part
 
 - Shizuku: https://github.com/RikkaApps/Shizuku
 - Shizuku API: https://github.com/RikkaApps/Shizuku-API
+- Historical fork: https://github.com/thedjchi/Shizuku
 - AccessibilityService: https://developer.android.com/reference/android/accessibilityservice/AccessibilityService
 - Foreground services: https://developer.android.com/develop/background-work/services/fgs
 - Foreground service types: https://developer.android.com/develop/background-work/services/fgs/service-types
 - Background optimization: https://developer.android.com/topic/performance/background-optimization
 - Doze: https://developer.android.com/training/monitoring-device-state/doze-standby
-- Android 15 changes: https://developer.android.com/about/versions/15/behavior-changes-15
 - Persistent work: https://developer.android.com/develop/background-work/background-tasks/persistent
+- AVF architecture: https://source.android.com/docs/core/virtualization/architecture
 
 Recheck against the target SDK and Android release selected for each release.
-
