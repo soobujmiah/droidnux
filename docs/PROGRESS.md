@@ -66,3 +66,10 @@ The feature catalogue now also tracks Android capability adapters (including Shi
 - Obtain owner decisions for proposed ADR-0001 through ADR-0005 before treating architecture as accepted.
 
 No milestone has been closed by this documentation expansion. M0 remains IN_PROGRESS.
+
+## Documentation baseline snapshot
+
+- Stable feature catalogue entries: 119 (all NOT_STARTED).
+- Long-term milestone gates: 9 (M0–M8; M0 IN_PROGRESS).
+- Proposed architecture decisions: 5 (ADR-0001–ADR-0005; none owner-accepted yet).
+- Dedicated architecture/research/testing/security documents: Android capability stack, Linux userspace, local AI agents, M0 research register, physical-device validation and SECURITY.md.
