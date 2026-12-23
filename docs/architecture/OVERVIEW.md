@@ -35,3 +35,21 @@ Android app sandbox is the default boundary. Native code does not bypass Android
 
 ## Open decisions
 See decisions/README.md. No unresolved choice is accepted merely because it appears in this overview.
+
+## Android capability and privilege architecture
+
+The Android capability broker combines public SDK adapters, user-granted special access, optional Shizuku integration and optional OEM providers. Every operation is typed, permission-checked at execution time, risk-classified, cancellable and auditable. Shizuku shell identity is not root; a privileged provider being available does not imply every operation is permitted. See ANDROID_CAPABILITY_STACK.md.
+
+Accessibility is an optional, disclosed, user-directed assistive/UI automation adapter. It is not a general privilege escalation or process-persistence mechanism. Persistent notifications expose truthful service state and controls; they do not lock a process in memory.
+
+## Linux userspace
+
+DroidNux owns its rootfs, process, PTY, package and session lifecycle. Core execution must not depend on the Termux app or Termux filesystem. The engine is pluggable and remains an M0 decision: native Bionic tools, embedded PRoot-compatible engine, alternative syscall translation and VM approaches must be compared. A Linux rootfs is not a second Android OS, a real root identity or automatically a secure container. See LINUX_ENVIRONMENT.md.
+
+## Local AI agent authority
+
+Local models and agents use a separate tool registry and permission broker. Model output never grants authority. Tools are typed and allow-listed; destructive, sensitive, external and public-network operations require policy-defined confirmation. Shizuku and Accessibility are separate adapters and never expose unrestricted authority to agents. See LOCAL_AI_AGENTS.md.
+
+## Physical-device evidence
+
+Platform lifecycle, Linux execution, graphics, compute, AI performance and thermal claims require named physical-device evidence. See ../testing/REAL_DEVICE_VALIDATION.md. Reference-device qualification is not universal device support.
