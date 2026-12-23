@@ -9,7 +9,7 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 - Completed milestones: None
 - Verified product features: None
 - Reference device: Redmi Turbo 4 Pro / Android 16; target for future qualification only
-- Next gate: owner review of ADR proposals, SKB membership disposition and physical-device feasibility experiments.
+- Next gate: SKB membership disposition, Android support-range decision and physical-device feasibility experiments.
 
 ## Milestone tracker
 
@@ -60,14 +60,13 @@ For each meaningful implementation change:
 | Linux engine research | RESEARCHED | PRoot, zproot and AVF compared; device prototype pending |
 | CPU/GPU/NPU research | RESEARCHED | Qualcomm, QNN, LiteRT and NNAPI sources reviewed; SM8735 qualification pending |
 | Threat model | DOCUMENTED | Assets, trust boundaries, R0–R4 and mandatory controls |
-| ADR decisions | OWNER_PENDING | 13 proposals; none owner-accepted |
+| ADR decisions | ACCEPTED | All 13 active ADR baselines owner-accepted on 2026-12-24; evidence gates remain open |
 | SKB membership | OWNER_PENDING | Proposed SYNC_NOT_REQUIRED; no bootstrap or registration performed |
 | Physical-device validation | NOT_RUN | Redmi Turbo 4 Pro / Android 16 |
 | Build/test evidence | UNKNOWN | No application source or authoritative build/test workflow |
 
 ## M0 blockers
 
-- Owner review/acceptance of critical ADRs.
 - Owner confirmation of proposed SKB membership outcome.
 - Physical-device engine prototype and Linux compatibility measurements.
 - Confirm actual Shizuku provider if it differs from the historical thedjchi fork.
@@ -82,7 +81,7 @@ No milestone has been closed. M0 remains IN_PROGRESS.
 
 - Stable feature catalogue entries: 132 (all NOT_STARTED).
 - Long-term milestone gates: 9 (M0–M8; M0 IN_PROGRESS).
-- Proposed architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014; none owner-accepted).
+- Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all owner-accepted on 2026-12-24.
 - M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md.
 - M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.
 - Threat model: docs/security/THREAT_MODEL.md.
