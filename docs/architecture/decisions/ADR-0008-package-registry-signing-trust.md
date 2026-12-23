@@ -1,14 +1,14 @@
 # ADR-0008: Package Registry, Signing and Installation Trust
 
 - **Date:** 2026-12-24
-- **Status:** proposed
+- **Status:** accepted
 - **Type:** android-app / security
 
 ## Context
 
 DroidNux may install packages into its app-owned Linux userspace and manage native tools, libraries, language runtimes and optional extensions. Package metadata, repository mirrors, scripts and archives are untrusted supply-chain inputs. Android APK installation is a separate user-mediated platform operation.
 
-## Decision proposal
+## Decision
 
 Define a package-source abstraction with explicit repository identity, transport security, signing-key policy, metadata freshness, package digest, version, architecture, ABI, dependency graph, licence and provenance. Verify repository metadata and package integrity before installation. Pin or rotate trust roots through an explicit policy and record the origin of installed artifacts.
 
@@ -46,4 +46,10 @@ Define repository onboarding, signing-key bootstrap/rotation/revocation, package
 - https://theupdateframework.io/
 - https://developer.android.com/reference/android/content/pm/PackageInstaller
 
-Owner acceptance is required.
+
+
+## Owner acceptance
+
+- Accepted by repository owner in ChatGPT conversation on 2026-12-24.
+- Scope: the documented architecture baseline and its stated constraints are approved for implementation planning.
+- This acceptance does not waive physical-device qualification, security testing, licensing review, or release acceptance criteria.
