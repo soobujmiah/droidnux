@@ -25,6 +25,11 @@ The developer environment will expose a distribution-aware package and toolchain
 
 CPU/GPU/NPU selection remains a separate inference/compute decision. NPU inference does not grant tool authority.
 
+## Policy evidence
+
+- https://support.google.com/googleplay/android-developer/answer/10964491
+- https://support.google.com/googleplay/android-developer/answer/18977446
+
 ## Alternatives considered
 
 - Give the model unrestricted shell and Android access: rejected due to destructive action, privacy and privilege-escalation risk.
