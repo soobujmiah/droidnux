@@ -1,0 +1,86 @@
+package io.droidnux.app.data
+
+import io.droidnux.core.audit.AuditEvent
+import io.droidnux.core.logging.LogEntry
+import io.droidnux.core.workspace.AtomicFileOps
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.util.concurrent.Executors
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/**
+ * Persists bounded, already-redacted JSONL logs and audit events inside app-private files/diagnostics/.
+ * Persistence runs off the UI thread on a single serialized executor to preserve entry ordering.
+ */
+class AppDiagnosticsPersistence(
+    baseDir: Path,
+) {
+    private val logsPath: Path = baseDir.resolve("app_logs.jsonl")
+    private val auditPath: Path = baseDir.resolve("audit_events.json")
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "droidnux-diag-io").apply { isDaemon = true }
+    }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    fun loadLogs(): List<LogEntry> {
+        if (!Files.exists(logsPath, LinkOption.NOFOLLOW_LINKS)) return emptyList()
+        return try {
+            val content = String(Files.readAllBytes(logsPath), Charsets.UTF_8)
+            content.lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .mapNotNull { line ->
+                    try {
+                        json.decodeFromString(LogEntry.serializer(), line)
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                .toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveLogsAsync(entries: List<LogEntry>) {
+        executor.execute {
+            try {
+                val payload = buildString {
+                    entries.forEach { entry ->
+                        append(json.encodeToString(LogEntry.serializer(), entry))
+                        append('\n')
+                    }
+                }
+                AtomicFileOps.writeBytesAtomic(logsPath, payload.toByteArray(Charsets.UTF_8))
+            } catch (_: Exception) {
+                // Never crash the app while persisting diagnostic logs.
+            }
+        }
+    }
+
+    fun loadAuditEvents(): List<AuditEvent> {
+        if (!Files.exists(auditPath, LinkOption.NOFOLLOW_LINKS)) return emptyList()
+        return try {
+            val content = String(Files.readAllBytes(auditPath), Charsets.UTF_8)
+            json.decodeFromString(ListSerializer(AuditEvent.serializer()), content)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveAuditEventsAsync(events: List<AuditEvent>) {
+        executor.execute {
+            try {
+                val payload = json.encodeToString(ListSerializer(AuditEvent.serializer()), events)
+                AtomicFileOps.writeBytesAtomic(auditPath, payload.toByteArray(Charsets.UTF_8))
+            } catch (_: Exception) {
+                // Never crash the app while persisting audit history.
+            }
+        }
+    }
+}

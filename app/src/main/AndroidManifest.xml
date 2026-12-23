@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      Strict least-privilege permission surface for M1:
+      - POST_NOTIFICATIONS is optional (Android 13+) and requested ONLY when the user explicitly
+        enables task-completion notices inside the Permission Center or Settings.
+      - No storage permissions (SAF is used for explicit user-selected documents only).
+      - No INTERNET permission in M1 (offline-first; no telemetry or listening sockets).
+      - No AccessibilityService, no BOOT_COMPLETED, no exact alarms, no foreground service.
+      Note: AndroidX WorkManager merges its own library manifest entries (e.g. WAKE_LOCK,
+      RECEIVE_BOOT_COMPLETED, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE). Those are audited
+      in CI via aapt2 dump permissions and documented in docs/architecture/M1_IMPLEMENTATION.md.
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".DroidNuxApplication"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.DroidNux">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Scoped exclusively to user-initiated diagnostic export ZIP bundles. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

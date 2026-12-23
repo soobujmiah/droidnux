@@ -1,0 +1,52 @@
+package io.droidnux.core.settings
+
+import io.droidnux.core.model.AppLanguage
+import io.droidnux.core.model.AppResult
+import io.droidnux.core.model.AppSettings
+import io.droidnux.core.model.DroidNuxError
+import io.droidnux.core.model.ErrorCode
+import io.droidnux.core.model.ErrorSeverity
+import io.droidnux.core.model.ThemeMode
+import kotlinx.coroutines.flow.Flow
+
+interface SettingsRepository {
+    val settings: Flow<AppSettings>
+    suspend fun updateThemeMode(mode: ThemeMode): AppResult<Unit>
+    suspend fun updateDynamicColorEnabled(enabled: Boolean): AppResult<Unit>
+    suspend fun updateLanguage(language: AppLanguage): AppResult<Unit>
+    suspend fun updateWorkspaceQuotaMb(quotaMb: Long): AppResult<Unit>
+    suspend fun updateMaxLogEntries(maxEntries: Int): AppResult<Unit>
+    suspend fun updateTaskNotificationsEnabled(enabled: Boolean): AppResult<Unit>
+    suspend fun markOnboardingCompleted(): AppResult<Unit>
+    suspend fun resetOnboarding(): AppResult<Unit>
+}
+
+object DefaultSettingsValidator {
+    fun validateQuotaMb(quotaMb: Long): AppResult<Long> =
+        if (quotaMb in AppSettings.MIN_WORKSPACE_QUOTA_MB..AppSettings.MAX_WORKSPACE_QUOTA_MB) {
+            AppResult.Success(quotaMb)
+        } else {
+            AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Workspace quota must be between ${AppSettings.MIN_WORKSPACE_QUOTA_MB} MB and ${AppSettings.MAX_WORKSPACE_QUOTA_MB} MB",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "settings",
+                ),
+            )
+        }
+
+    fun validateMaxLogEntries(maxEntries: Int): AppResult<Int> =
+        if (maxEntries in AppSettings.MIN_LOG_ENTRIES..AppSettings.MAX_LOG_ENTRIES) {
+            AppResult.Success(maxEntries)
+        } else {
+            AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Log retention count must be between ${AppSettings.MIN_LOG_ENTRIES} and ${AppSettings.MAX_LOG_ENTRIES}",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "settings",
+                ),
+            )
+        }
+}
