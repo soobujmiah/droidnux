@@ -50,3 +50,19 @@ No application implementation or device-validation evidence has been recorded.
 | Date | Feature/milestone | Evidence | Result | Remaining gap |
 |---|---|---|---|---|
 | 2026-12-24 | Initial product planning | Product and governance documentation | Planning only; no implementation claimed | M0 research and ADRs |
+
+## Expanded scope baseline
+
+The feature catalogue now also tracks Android capability adapters (including Shizuku and Accessibility), app-owned Linux userspace, local agent orchestration and permission broker, CPU/GPU/NPU compute, rendering/media, service health, hosting exposure controls, and security/qualification requirements. These additions are requirements only; all new feature IDs remain NOT_STARTED.
+
+## M0 research and governance blockers
+
+- Audit the owner's maintained Shizuku fork: repository identity, licence, API delta, maintenance, server lifecycle and compatibility.
+- Select the Accessibility use cases and complete Android distribution-policy review.
+- Prototype and compare Linux userspace execution engines on the reference device.
+- Complete the Android capability threat model and agent tool authority review.
+- Select the target/minimum SDK only after API and distribution research.
+- Complete formal SKB membership, approval, bootstrap and deterministic verification using the canonical SKB workflow.
+- Obtain owner decisions for proposed ADR-0001 through ADR-0005 before treating architecture as accepted.
+
+No milestone has been closed by this documentation expansion. M0 remains IN_PROGRESS.
