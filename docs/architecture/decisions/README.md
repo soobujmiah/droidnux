@@ -26,6 +26,6 @@ Every ADR records context, decision, alternatives, rationale, trade-offs, conseq
 
 All 13 listed ADR baselines are owner-accepted on 2026-12-24. Physical-device, security, licensing and release evidence gates remain mandatory. ADR-0006 is intentionally unassigned; do not reuse that identifier without an explicit owner decision.
 
-## M0 decision gates
+## M0 closure
 
-Before M0 closes, complete the remaining owner decisions and physical-device evidence gates listed in `docs/research/M0_REMAINING_GATES.md`. Unresolved research questions remain open and must not be presented as settled capability.
+M0 is closed as a product, research and architecture baseline. Owner decisions and documentation gates are recorded in `docs/research/M0_REMAINING_GATES.md`. Physical-device, security, licensing, runtime and release evidence remains mandatory in the milestone that implements the relevant capability; no unresolved research question may be presented as a settled capability.
