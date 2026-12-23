@@ -33,7 +33,7 @@ Potential tool families:
 - android.storage: read/write a URI explicitly granted by the user through SAF or a share intent.
 - android.package: inspect visible package metadata and initiate user-approved install/update flows where supported.
 - android.notification: create or manage DroidNux notifications; notification-listener access is a separate optional feature.
-- android.accessibility: scoped, disclosed, user-directed UI workflows only.
+- AccessibilityService is excluded from the agent tool registry. Any separate deterministic, human-defined non-assistive integration requires policy review, Play Console declaration, prominent disclosure and affirmative consent; it must never enable AI-agent autonomous UI actions.
 - android.device: selected settings/status and public SDK capabilities.
 - android.media, android.camera, android.sensor, android.network: only with feature-specific runtime permission and user-visible rationale.
 - android.privileged: narrow Shizuku operations when the optional provider is installed, permission is granted and identity is verified.
