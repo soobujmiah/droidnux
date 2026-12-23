@@ -12,8 +12,8 @@ evidence_level: documentation baseline merged; M0 source research and threat mod
 active_blockers:
   - owner confirmation of proposed SKB membership disposition
   - physical-device Linux engine and hardware backend qualification
-  - minimum supported Android version and target SDK selection
-next_gate: SKB membership disposition, Android support-range decision and Redmi Turbo 4 Pro M0 feasibility experiments
+  - owner acceptance of provisional minSdk recommendation before M1 SDK freeze
+next_gate: owner confirmation of SKB membership and minSdk recommendation, followed by Redmi Turbo 4 Pro owner-controlled feasibility experiments
 ```
 
 DroidNux is an independent Android-native personal computing and automation platform in planning. The repository contains its product requirements, feature inventory, roadmap, progress ledger, architecture proposals, security baseline, research register, M0 feasibility report, threat model and physical-device validation plan.
@@ -42,15 +42,18 @@ Current milestone: M0 — Product and architecture baseline (**IN_PROGRESS**).
 - Roadmap: 9 milestone gates (M0–M8); M0 remains IN_PROGRESS.
 - Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all 13 baselines were owner-accepted on 2026-12-24.
 - M0 research and threat-model documents are committed.
-- Formal SKB membership confirmation and deterministic repository-state synchronization remain outstanding.
+- Formal SKB membership confirmation remains outstanding; no SKB bootstrap or registry registration has been performed.
+- Provisional M1 SDK recommendation: minSdk 29, pending owner acceptance; targetSdk 36+ for Google Play under current policy.
 
 ## M0 research findings
 
-The exact Shizuku fork documented in the historical device audit is thedjchi/Shizuku. Its latest public repository notice says maintenance is paused; it remains optional and is not a core dependency.
+The exact Shizuku fork documented in the historical device audit is thedjchi/Shizuku. Its latest public repository notice says maintenance is paused; provider selection is deferred because no Shizuku provider is required for M0 or core operation.
 
 Linux execution-engine source research compares Android-native Bionic tools, PRoot-compatible execution, zproot and AVF. No concrete engine is selected until the Redmi Turbo 4 Pro prototype is tested.
 
 The Snapdragon 8s Gen 4 product page advertises a Hexagon NPU, but no NPU access or model execution on this device is claimed. NNAPI is deprecated from Android 15; QNN/LiteRT support requires exact provider/model/device qualification.
+
+AccessibilityService is excluded from autonomous AI-agent tools because current Google Play policy prohibits Accessibility API use by apps that autonomously initiate, plan and execute actions. Any separate non-assistive use requires a narrow policy-reviewed purpose, declaration, prominent disclosure and affirmative consent.
 
 ## Multi-domain agent and developer environment
 
