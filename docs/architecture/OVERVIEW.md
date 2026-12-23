@@ -48,7 +48,7 @@ DroidNux owns its rootfs, process, PTY, package and session lifecycle. Core exec
 
 ## Local AI agent authority
 
-Local models and agents use a separate tool registry and permission broker. Model output never grants authority. Tools are typed and allow-listed; destructive, sensitive, external and public-network operations require policy-defined confirmation. Shizuku and Accessibility are separate adapters and never expose unrestricted authority to agents. See LOCAL_AI_AGENTS.md.
+Local models and agents use a separate tool registry and permission broker. Model output never grants authority. Tools are typed and allow-listed; destructive, sensitive, external and public-network operations require policy-defined confirmation. Shizuku and Accessibility are separate adapters and never expose unrestricted authority to agents. See LOCAL_AI_AGENTS.md and AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md.
 
 ## Physical-device evidence
 
