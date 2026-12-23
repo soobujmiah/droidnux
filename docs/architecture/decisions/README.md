@@ -32,3 +32,7 @@ Use the format in the SKB repository research and ADR standard. Include context,
 | ADR-0005 | Local AI agent tool authority | proposed | How are model plans separated from privileged and destructive authority? |
 
 All five ADRs require owner acceptance. Their proposals do not constitute accepted architectural decisions.
+
+| ADR-0006 | LAI runtime reuse and cross-project ownership | proposed | What stable artifact/API lets DroidNux reuse LAI inference without copying code or requiring the LAI app? |
+
+ADR-0006 is cross-project and requires explicit owner acceptance. It does not authorize implementation until LAI current-build CPU correctness, API stability, artifact provenance and licence review pass.
