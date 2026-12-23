@@ -4,20 +4,20 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 
 ## Overall state
 
-- Product stage: M0 — Product and architecture baseline
-- Current milestone: M0
-- Completed milestones: None
+- Product stage: M0 baseline complete; ready for implementation
+- Current milestone: M1 — Native platform foundation (NOT_STARTED)
+- Completed milestones: M0 — Product and architecture baseline
 - Verified product features: None
 - Reference device: Redmi Turbo 4 Pro / Android 16; target for owner acceptance testing when relevant milestone APKs are ready
 - Delivery model: GitHub Actions/CI build, owner-run APK testing, diagnostic export and report-driven iteration
 - Local builds and local agent-run device tests: not required in the current phase
-- Next gate: finish M0 documentation and owner decisions; then implement milestone-scoped CI/APK delivery.
+- Next gate: implement M1 native foundation and GitHub Actions APK pipeline; owner acceptance will use the exact CI-generated APK and diagnostic export.
 
 ## Milestone tracker
 
 | Milestone | Status | Evidence | Exit review |
 |---|---|---|---|
-| M0 — Product and architecture baseline | IN_PROGRESS | Product/architecture baseline, source research report, threat model and acceptance matrix | Documentation and owner decisions pending; no local device test required |
+| M0 — Product and architecture baseline | COMPLETE | Product/architecture baseline, 13 accepted ADRs, research register, threat model, cloud delivery/diagnostic contract and owner-approved SYNC_NOT_REQUIRED decision | Documentation exit criteria and applicable owner decisions recorded; runtime/device evidence deferred to implementing milestones |
 | M1 — Native platform foundation | NOT_STARTED | — | CI APK + owner acceptance report |
 | M2 — Independent execution and terminal | NOT_STARTED | — | CI APK + owner acceptance report |
 | M3 — Hardware runtime platform | NOT_STARTED | — | CI APK + owner acceptance report; backend evidence required |
@@ -69,7 +69,7 @@ For each meaningful implementation change:
 6. Never hand-edit generated commit/build/test fields in .repo; verify deterministic sync if SKB membership is later approved.
 7. Add or supersede ADRs when architecture decisions change.
 
-## M0 execution snapshot — 2026-12-24
+## M0 execution snapshot — 2026-12-24 (closed)
 
 | Gate | State | Evidence / remaining work |
 |---|---|---|
@@ -83,25 +83,22 @@ For each meaningful implementation change:
 | Threat model | DOCUMENTED | Assets, trust boundaries, R0–R4 and mandatory controls |
 | ADR decisions | ACCEPTED | All 13 active ADR baselines owner-accepted on 2026-12-24; evidence gates remain open |
 | Google Play Accessibility policy | RESEARCHED | AI-agent autonomous AccessibilityService control prohibited; no Accessibility tool surface planned |
-| SKB membership | OWNER_PENDING | Proposed SYNC_NOT_REQUIRED; no bootstrap or registration performed; not a product milestone blocker |
-| Physical-device validation | DEFERRED TO MILESTONE APKs | Owner will test CI-generated APKs and return diagnostic reports; no local build requirement |
+| SKB membership | DECIDED | Owner approved SYNC_NOT_REQUIRED; no bootstrap, generated state or registry registration; reassess after M1 CI/build-test signal |
+| Physical-device validation | DEFERRED TO MILESTONE APKs | Owner tests each applicable CI-generated APK and returns diagnostic reports; no local build requirement |
 | Build/test evidence | NOT_YET_AVAILABLE | No application source or authoritative APK workflow currently verified |
 
-## M0 blockers
+## M0 closure and M1 entry
 
-- Owner confirmation or revision of provisional minSdk 29 recommendation before M1 SDK configuration is frozen.
-- Documentation and architecture baseline completion.
-- SKB membership remains a separate governance decision and does not block product milestone execution.
-- No physical-device test is required to close documentation-only M0; runtime claims must remain unverified until their relevant milestone APK is owner-tested.
+M0 has no remaining documentation or owner-decision blocker. The owner-approved SKB outcome is SYNC_NOT_REQUIRED and is not a product delivery blocker. Final minSdk selection is deliberately deferred to M1 until the API-feature matrix and supported-device strategy are reviewed; minSdk 29 is a candidate, not an accepted commitment. Physical-device validation is performed by the owner using milestone APKs, not by requiring local builds.
 
-No milestone has been closed. M0 remains IN_PROGRESS.
+M0 is COMPLETE as a documentation/research/architecture baseline. No runtime capability is marked implemented or verified. M1 remains NOT_STARTED until implementation work begins.
 
 ## Documentation baseline snapshot
 
 - Stable feature catalogue entries: 132 (all NOT_STARTED).
 - Long-term milestone gates: 9 (M0–M8; M0 IN_PROGRESS).
 - Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all owner-accepted on 2026-12-24.
-- M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md.
+- M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md (baseline complete; runtime tests deferred).
 - M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.
 - M0 remaining gates: docs/research/M0_REMAINING_GATES.md.
 - Build, release and diagnostics: docs/BUILD_RELEASE_DIAGNOSTICS.md.
