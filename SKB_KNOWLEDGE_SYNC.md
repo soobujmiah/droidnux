@@ -1,12 +1,11 @@
 # SKB Knowledge Synchronization
 
-DroidNux is intended to participate in the owner's SKB-governed repository ecosystem.
-
-Apply the canonical SKB standards for new-repository onboarding, membership approval, repository classification, documentation, ADRs, security/privacy and deterministic state synchronization.
+DroidNux follows the owner's SKB repository standards for classification, architecture decisions, security/privacy and knowledge boundaries.
 
 Expected classification: primary android-app; secondary ai-ml.
 
-Canonical SKB references:
+## Canonical SKB references
+
 - standards/new-repository-standard.md
 - standards/repository-membership.md
 - standards/repository-types/android-app.md
@@ -15,12 +14,23 @@ Canonical SKB references:
 - standards/repository-research-and-adr.md
 - standards/repository-security-baseline.md
 - governance/DETERMINISTIC_STATE_SYNC_POLICY.md
+- governance/REPO_STATE_PROTOCOL.md
 - governance/KNOWLEDGE_RETURN_PROTOCOL.md
 
 Generated commit/build/test/version/sync state is tool-owned and must never be manually edited. Human-authored scope, rationale, roadmap and evidence interpretation remain maintained in this repository.
 
-The owner confirmed in conversation that DroidNux should be included in SKB. The formal membership record, approval ledger and registry onboarding still require their prescribed artifacts and validation; this document does not substitute for those records.
+## Current membership assessment
 
-## Current onboarding boundary
+The canonical SKB membership standard requires an explicit owner decision before any bootstrap or registry registration. DroidNux currently contains planning and architecture documentation only; it has no application source, configured build/test signal or generated repository state.
 
-DroidNux now has the project manifest/classification, security policy, physical-device testing plan and architecture/research documentation. Formal SKB enrollment is not complete. The canonical new-repository sequence still requires a recorded membership eligibility decision, owner approval ledger entry, type-aware bootstrap, generated .repo state, both contract/sync workflows, configured build/test signals, validator READY and a real registry pull. Do not claim membership or deterministic synchronization until each gate is evidenced. The exact SKB standard is authoritative over this summary.
+The proposed membership outcome is SYNC_NOT_REQUIRED for this planning-only stage. This is not an exclusion or separation boundary. Reassess when M1 provides a real authoritative build and deterministic test signal. Owner confirmation is pending in operations/membership/droidnux.md.
+
+Until the owner confirms the membership outcome:
+- do not bootstrap SKB tooling;
+- do not create or hand-edit generated .repo state;
+- do not add a participation approval or register DroidNux in the SKB registry;
+- do not claim formal SKB membership or deterministic synchronization.
+
+## Knowledge return
+
+Durable, non-sensitive architecture findings and decisions may be returned to SKB only after checking the authenticated identity, actual write permission and the canonical Knowledge Return Protocol. Repository instructions do not grant credentials or authorization.
