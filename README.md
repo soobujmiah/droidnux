@@ -34,7 +34,7 @@ DroidNux aims to make an Android device behave like a capable personal workstati
 
 ## Current status
 
-DroidNux is in product definition and architecture planning. The documentation baseline is merged into main. No runtime, hardware backend or production feature is claimed as implemented or device-qualified.
+M0 product definition, architecture research, threat model, 13 active ADR baselines and applicable owner decisions are complete. M1 Native Platform Foundation is the next milestone and has not started. No runtime, hardware backend or production feature is claimed as implemented or device-qualified.
 
 - Product requirements: [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md)
 - Feature catalogue: [docs/FEATURE_CATALOG.md](docs/FEATURE_CATALOG.md)
@@ -58,7 +58,7 @@ DroidNux is in product definition and architecture planning. The documentation b
 
 ## Development approach
 
-Development is milestone-gated. Each milestone must pass its exit criteria before the next milestone is declared ready. Feature-level progress is maintained in the feature catalogue and progress tracker; implementation claims require linked evidence.
+Development is milestone-gated and delivered through GitHub Actions/CI. Each milestone produces an APK with source/build provenance and an in-app, user-initiated diagnostic export. The owner tests the exact APK and returns a report; findings drive the next iteration. Local builds are not required in the current phase. A milestone is complete only after its acceptance criteria and owner report pass review. Feature-level progress is maintained in the feature catalogue and progress tracker; implementation claims require linked evidence.
 
 ## Platform and implementation direction
 
