@@ -155,6 +155,10 @@ Proposed membership disposition: SYNC_NOT_REQUIRED for the current planning-only
 
 ### Android platform and virtualization
 - https://developer.android.com/develop/background-work/background-tasks
+- https://support.google.com/googleplay/android-developer/answer/11926878
+- https://developer.android.com/about/dashboards/
+- https://support.google.com/googleplay/android-developer/answer/10964491
+- https://support.google.com/googleplay/android-developer/answer/18977446
 - https://developer.android.com/develop/background-work/services/alarms
 - https://source.android.com/docs/core/virtualization/architecture
 - https://android.googlesource.com/platform/packages/modules/Virtualization/
