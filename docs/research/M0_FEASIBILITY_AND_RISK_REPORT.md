@@ -41,7 +41,7 @@ The ADT forensic record identifies the fork used in the September 2026 device se
 - Latest repository commit found: 15ade0e40042dc72f0e502d50b4cb16e3a19095e, dated 2026-07-15; commit message updates README to state maintenance is paused.
 - Repository README explicitly says maintenance is paused for the time being.
 
-The historical ADT audit documented custom boot delegation, WatchdogService, authenticated broadcast receivers and a shizuku_server bridge. It also corrected earlier assumptions: several strings and worker components thought to be fork-specific were already upstream. This historical audit is not proof that the same APK is currently installed or running.
+The historical ADT audit documented custom boot delegation, WatchdogService, authenticated broadcast receivers and a shizuku_server bridge. It also corrected earlier assumptions: several strings and worker components thought to be fork-specific were already upstream. That prior report records a source comparison; this M0 pass rechecked repository metadata, README, stated licence, release history and maintenance status, but did not repeat a complete source diff. The historical audit is not proof that the same APK is currently installed or running.
 
 ### Findings and recommendation
 
@@ -54,7 +54,7 @@ The prior device audit points to thedjchi/Shizuku; if a different fork is intend
 | Candidate | Source evidence | Strength | Main risk / gap | M0 disposition |
 |---|---|---|---|---|
 | Android-native Bionic tools | Android app process model | Lowest integration complexity; strong fit for native Android tooling | Does not provide broad glibc distribution compatibility by itself | Keep as L0 baseline |
-| Upstream PRoot / PRoot-compatible tracer | Mature userspace syscall/path translation model | Broad existing Linux userspace use and package-manager ecosystem | GPL licensing obligations for derivative/combined distribution; ptrace overhead and Android seccomp/SELinux compatibility must be measured | Benchmark/reference baseline |
+| Upstream PRoot / PRoot-compatible tracer | Mature userspace syscall/path translation model | Broad existing Linux userspace use and package-manager ecosystem | GPL-2.0; embedding/combining and distribution obligations require a separate licence review; ptrace overhead and Android seccomp/SELinux compatibility must be measured | Benchmark/reference baseline |
 | zproot clean-room tracer | MIT; Zig; current source repo and Android frontend are public | License-friendly candidate, no Termux dependency, active recent source updates | Work in progress; current project documentation says M9/M10 device verification remains pending and Android app is not yet a usable full Linux environment | First prototype candidate, not an adopted dependency |
 | Android Virtualization Framework | AOSP AVF documentation | VM isolation potential and Linux guest path on selected system-supported devices | Public VM APIs are restricted system APIs; ordinary third-party app access is not available by default | Do not use as baseline |
 
