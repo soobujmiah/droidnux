@@ -52,8 +52,7 @@ Multi-agent collaboration is optional and bounded. Each agent has a named role, 
 
 Local model deterministic smoke test passes per qualified backend. Tool schemas reject malformed/out-of-scope requests. Permission revocation applies before the next privileged operation. Destructive actions are blocked without confirmation. Prompt injection cannot expand tool permissions. Agent runs can be cancelled and inspected. Offline mode makes no undeclared network request.
 
-## LAI runtime boundary
+## DroidNux-owned AI and agent boundary
 
-DroidNux does not implement a second local inference engine or model catalogue. Model execution, GGUF lifecycle, inference scheduler, CPU/GPU/NPU AI backend qualification and AI provider routing belong to LAI. DroidNux calls the versioned LAI runtime API for inference and owns the workstation task graph and execution tools.
+DroidNux owns its model catalogue, model import/download and integrity checks, inference runtime, CPU/GPU/NPU backend qualification, inference scheduling, agent orchestration and tool interfaces. These components must be independently buildable, testable and releasable. Optional provider or runtime adapters may be introduced behind stable interfaces, but the built-in local path must remain functional without external applications or services.
 
-The DroidNux permission broker remains authoritative for DroidNux terminal, filesystem, package, hosting and Android system actions. LAI inference does not grant tool permission. LAI app permissions/audit grants are not transferable to DroidNux. The embedded-runtime path must work without LAI app installation.
