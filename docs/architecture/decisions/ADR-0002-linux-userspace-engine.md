@@ -1,40 +1,45 @@
 # ADR-0002: Independent Linux Userspace Engine
 
-- **Date:** 2026-12-24
-- **Status:** proposed
-- **Type:** android-app
+- Date: 2026-12-24
+- Status: proposed
+- Type: android-app
 
 ## Context
 
-DroidNux requires an app-owned Linux-compatible environment without requiring the Termux application or its filesystem. Android uses Bionic, app UIDs, SELinux and syscall restrictions; a conventional GNU/Linux rootfs does not become a native Android container.
+DroidNux requires an app-owned Linux-compatible environment without requiring the Termux application or its filesystem. Android uses Bionic, app UIDs, SELinux and syscall restrictions; a conventional GNU/Linux rootfs does not become a native Android container. Android Virtualization Framework APIs are restricted system APIs and cannot be assumed available to ordinary third-party apps.
 
-## Decision
+## Decision proposal
 
-Propose a pluggable execution-engine interface and app-owned rootfs lifecycle. The concrete engine remains undecided pending a reference-device spike comparing Android-native binaries, embedded PRoot-compatible execution, alternative syscall translation and VM approaches.
+Adopt a DroidNux-owned, replaceable ExecutionEngine interface and app-owned rootfs lifecycle. Do not select or vendor a concrete engine in M0. The first controlled device spike should compare a pinned zproot revision with an upstream PRoot reference and retain Android-native Bionic tools as the L0 baseline.
+
+zproot is MIT-licensed and actively developed, but its own documentation still marks end-to-end dynamic guest execution/device verification pending. It is a prototype candidate, not a production-ready dependency. A PRoot reference offers a mature comparison point but has licensing and Android compatibility costs that must be reviewed before distribution.
 
 ## Alternatives considered
 
 - Android-native Bionic tools only: lowest complexity, but does not alone satisfy broad GNU/Linux distribution compatibility.
-- Embedded PRoot-compatible engine: potentially enables glibc rootfs without root; ptrace, seccomp, SELinux, W^X and kernel-feature limitations require testing.
-- Full VM: stronger kernel separation and compatibility potential, but substantial memory, performance and hardware integration costs.
+- Embedded PRoot-compatible execution: potentially enables glibc rootfs without root; ptrace, seccomp, SELinux, W^X and kernel-feature limitations require testing.
+- zproot clean-room tracer: MIT candidate and recent development; device qualification and terminal/service maturity remain incomplete.
+- Full VM / AVF: stronger isolation potential, but public AVF VM APIs require restricted MANAGE_VIRTUAL_MACHINE access unavailable to ordinary apps by default.
 - Direct chroot/container: not assumed available to ordinary app UID without privileged kernel capabilities.
 
 ## Rationale
 
-A replaceable engine avoids premature lock-in and preserves independence from Termux-specific packaging.
+A replaceable engine avoids premature lock-in and preserves independence from Termux-specific packaging. A real device spike is required before selecting a backend.
 
 ## Trade-offs
 
-M0 requires a real prototype and compatibility matrix before M2. Simulated root inside userspace is not Android root and is not a security boundary.
+M0 research can narrow candidates but cannot prove performance, compatibility or security. A PRoot-style runtime is not a security boundary stronger than the Android app sandbox.
 
 ## Consequences
 
-Build rootfs integrity, PTY, process, package manager, signal, storage, GUI and workload tests. Record engine provenance and licence.
+Build rootfs integrity, PTY, process, package manager, signal, storage and workload tests. Record engine commit, licence, ABI, rootfs digest, memory, battery, thermals and failure modes on the Redmi Turbo 4 Pro. Keep unsupported kernel-dependent behavior explicit.
 
 ## Evidence
 
-- https://github.com/termux/termux-packages/wiki/Termux-execution-environment
-- https://localdesktop.github.io/docs/developer/understanding-the-architecture/
-- https://github.com/oonid/pr
+- https://github.com/zproot/zproot
+- https://github.com/zproot/zproot-android
+- https://github.com/proot-me/proot
+- https://source.android.com/docs/core/virtualization/architecture
+- https://android.googlesource.com/platform/packages/modules/Virtualization/
 
 Owner acceptance is required before choosing the execution engine.
