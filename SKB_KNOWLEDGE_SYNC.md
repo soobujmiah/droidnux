@@ -20,3 +20,7 @@ Canonical SKB references:
 Generated commit/build/test/version/sync state is tool-owned and must never be manually edited. Human-authored scope, rationale, roadmap and evidence interpretation remain maintained in this repository.
 
 The owner confirmed in conversation that DroidNux should be included in SKB. The formal membership record, approval ledger and registry onboarding still require their prescribed artifacts and validation; this document does not substitute for those records.
+
+## Current onboarding boundary
+
+DroidNux now has the project manifest/classification, security policy, physical-device testing plan and architecture/research documentation. Formal SKB enrollment is not complete. The canonical new-repository sequence still requires a recorded membership eligibility decision, owner approval ledger entry, type-aware bootstrap, generated .repo state, both contract/sync workflows, configured build/test signals, validator READY and a real registry pull. Do not claim membership or deterministic synchronization until each gate is evidenced. The exact SKB standard is authoritative over this summary.
