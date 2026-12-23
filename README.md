@@ -48,6 +48,7 @@ DroidNux is in product definition and architecture planning. The documentation b
 - M0 research register: [docs/research/M0_RESEARCH_REGISTER.md](docs/research/M0_RESEARCH_REGISTER.md)
 - M0 feasibility and risk report: [docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md](docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md)
 - M0 owner decision sheet: [docs/research/M0_OWNER_DECISION_SHEET.md](docs/research/M0_OWNER_DECISION_SHEET.md)
+- M0 remaining gates and execution plan: [docs/research/M0_REMAINING_GATES.md](docs/research/M0_REMAINING_GATES.md)
 - Security threat model: [docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md)
 - Physical-device validation: [docs/testing/REAL_DEVICE_VALIDATION.md](docs/testing/REAL_DEVICE_VALIDATION.md)
 - M0 device spike runbook: [docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md](docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md)
