@@ -45,18 +45,19 @@ The upstream zproot-android project currently documents M9/M10 implementation bu
 
 ## 3. Controlled Android execution test
 
-Only after a reviewable test APK and explicit owner approval for installation:
+Only after a reviewable test APK has been produced by GitHub Actions/CI, the owner manually downloads that exact artifact into `/sdcard/Download`, explicitly reports `I downloaded it`, and the required event-scoped authorization is present:
 
-1. Install the candidate in a disposable test state; do not overwrite any existing environment.
-2. Verify package UID, app-private filesDir, SELinux context and native ABI.
-3. Test only a small, known rootfs fixture with a recorded digest.
-4. Run static and dynamically linked smoke binaries; record loader errors and exit codes.
-5. Test path rewrite, file permissions, symlink, stat/statx, openat/openat2, signal delivery and process cleanup.
-6. Test PTY allocation, input/output, resize, Ctrl-C, process-group cleanup and cancellation.
-7. Install a small package set; record repository, package version, architecture and digest.
-8. Run a bounded C or Rust hello-world build; record elapsed time, peak memory, CPU use and thermal state.
-9. Repeat under screen-off/background conditions only after foreground-service policy is implemented and reviewed.
-10. Stop the test app normally and verify the test workspace is preserved; do not clear data or uninstall without approval.
+1. Follow the canonical owner-controlled Android workflow: the owner performs application interaction; the agent does not autonomously control the app UI. Do not retrieve CI artifacts autonomously or scan unrelated storage.
+2. Install the candidate only through the authorized artifact-handoff workflow in a disposable test state; do not overwrite any existing environment.
+3. Verify package UID, app-private filesDir, SELinux context and native ABI.
+4. Test only a small, known rootfs fixture with a recorded digest.
+5. Run static and dynamically linked smoke binaries; record loader errors and exit codes.
+6. Test path rewrite, file permissions, symlink, stat/statx, openat/openat2, signal delivery and process cleanup.
+7. Test PTY allocation, input/output, resize, Ctrl-C, process-group cleanup and cancellation.
+8. Install a small package set; record repository, package version, architecture and digest.
+9. Run a bounded C or Rust hello-world build; record elapsed time, peak memory, CPU use and thermal state.
+10. Repeat under screen-off/background conditions only after foreground-service policy is implemented and reviewed.
+11. Stop the test app normally and verify the test workspace is preserved; do not clear data or uninstall without approval.
 
 ## 4. PRoot reference comparison
 
