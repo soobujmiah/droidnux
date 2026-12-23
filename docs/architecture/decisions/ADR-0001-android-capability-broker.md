@@ -14,6 +14,8 @@ Adopt a typed capability broker with provider adapters, per-operation permission
 
 For Shizuku, validate Binder lifecycle, package/provider identity, server/API version, permission, UID (shell versus root), operation-specific authority, service death and reconnection. Do not rely on fork-specific watchdog or boot behavior.
 
+AccessibilityService is not a general-purpose AI-agent control channel. DroidNux must not expose it as a tool through which an AI agent autonomously initiates, plans or executes actions. Prefer public Android APIs and narrower capabilities. Any future non-assistive AccessibilityService use requires a narrow documented purpose, Play Console declaration, prominent in-app disclosure and affirmative consent; the app must not misrepresent itself as an accessibility tool. The provider remains disabled unless a concrete use case passes policy review.
+
 ## Alternatives considered
 
 - Direct Shizuku calls from features: rejected because privilege logic and failure handling become inconsistent.
