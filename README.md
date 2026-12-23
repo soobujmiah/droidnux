@@ -67,6 +67,7 @@ DroidNux does not promise unrestricted background execution, guaranteed process 
 - Android capabilities, Shizuku, Accessibility and background lifecycle: [ANDROID_CAPABILITY_STACK.md](docs/architecture/ANDROID_CAPABILITY_STACK.md)
 - Independent Linux userspace environment: [LINUX_ENVIRONMENT.md](docs/architecture/LINUX_ENVIRONMENT.md)
 - Local AI agents and tool authority: [LOCAL_AI_AGENTS.md](docs/architecture/LOCAL_AI_AGENTS.md)
+- Multi-domain Android/Workstation tools, agent profiles, Tool Packs and developer environment: [AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md](docs/architecture/AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md)
 - M0 research register: [M0_RESEARCH_REGISTER.md](docs/research/M0_RESEARCH_REGISTER.md)
 - Physical-device qualification plan: [REAL_DEVICE_VALIDATION.md](docs/testing/REAL_DEVICE_VALIDATION.md)
 - Security and privacy policy: [SECURITY.md](SECURITY.md)
