@@ -24,3 +24,9 @@ Current milestone: M0 — Product and architecture baseline.
 Scope constraints: no core Termux/PRoot/root/Ternux dependency; Android remains the host OS; hardware backends require independent qualification; background execution is subject to Android/OEM policy; network hosting is opt-in and secure by default.
 
 Next gate: complete platform/runtime research, threat model, architecture alternatives and owner-approved ADRs; then define M1 implementation acceptance criteria.
+
+## Expanded product requirements
+
+The planning baseline now includes optional Shizuku integration (including UserService), user-directed Accessibility workflows, Android special-access adapters, persistent service notifications, boot/background diagnostics, app-owned Linux rootfs/runtime, local AI agents with a permission broker, compute/rendering pipelines and local hosting controls.
+
+These are planned capabilities, not implemented features. Five architecture ADRs are proposed, not accepted. The Linux execution engine and maintained Shizuku fork have not yet been audited against their exact source repositories. M0 remains open.
