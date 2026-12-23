@@ -82,3 +82,11 @@ Acceptance criteria pass; relevant tests pass; device evidence is recorded for h
 
 ## Release philosophy
 Milestones are long-lived product gates. Experimental backends may be labeled experimental but cannot be represented as stable. A milestone closes only after exit criteria, regression tests, documentation and owner review pass.
+
+## Extended Android and Linux capability model
+
+DroidNux will evaluate public Android APIs, special app access and optional Shizuku integration through a centralized capability broker. Accessibility is reserved for transparent, user-directed assistive workflows and cannot be used as a process-persistence workaround. Persistent notifications are a status/control surface, not a process lock. Background execution uses Android's scheduling and foreground-service mechanisms within OS and OEM limits.
+
+The Linux environment is an app-owned Linux-compatible userspace sharing the Android kernel. It is not a replacement OS, full privileged container or Android root environment. The execution engine remains open pending physical-device comparison. No Termux application or Termux filesystem is a core dependency.
+
+Local AI agents may orchestrate approved computing, development, rendering, hosting and automation tools. Tool authority is separate from model output and enforced through typed capabilities, user consent, risk classes, audit and cancellation. See the architecture documents for detailed requirements.
