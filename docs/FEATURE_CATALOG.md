@@ -146,3 +146,23 @@ Every feature must map to a milestone, owner decision where applicable, implemen
 ## Standalone product ownership
 
 DroidNux owns and develops its complete product stack, including local AI, model lifecycle, inference engines, hardware backends, Linux userspace, terminal, automation and workstation services. Optional third-party integrations may be added behind versioned adapters, but no external project is a required runtime or development dependency. All feature statuses remain NOT_STARTED until DroidNux-specific acceptance evidence exists.
+
+## Multi-domain agents and full developer environment
+
+The following additional stable IDs cover cross-domain agent execution, installable agent definitions and the developer toolchain. All remain NOT_STARTED.
+
+| ID | Domain | Feature | Acceptance summary | Status |
+|---|---|---|---|---|
+| AGT-08 | Agents | Dual-domain tool orchestration | One bounded agent task can call independently authorized Android and Workstation tools | NOT_STARTED |
+| AGT-09 | Agents | Agent profile manager | Built-in and user-defined profiles declare model, role, tools and resource budgets | NOT_STARTED |
+| AGT-10 | Agents | Signed Tool Pack manager | Manifest, schema, licence, signature/hash, compatibility and revocation are enforced | NOT_STARTED |
+| AGT-11 | Agents | Isolated extension runtime | Untrusted extension code cannot access host APIs or undeclared capabilities | NOT_STARTED |
+| AGT-12 | Agents | Cross-domain data handoff | Android URI grants and workspace copies remain explicit, scoped, cancellable and audited | NOT_STARTED |
+| AND-11 | Android | Native agent tool adapters | Typed Android tools enforce public API/special-access/Shizuku/Accessibility policy | NOT_STARTED |
+| LNX-09 | Linux | Workstation agent tool adapters | Shell, files, packages, services, Git and build tools are scoped to declared userspace/workspace | NOT_STARTED |
+| DEV-01 | Developer | Full developer toolchain | Supported compilers, runtimes, language servers, formatters, linters and build systems are discoverable and testable per environment | NOT_STARTED |
+| DEV-02 | Developer | AI-assisted development workflows | Agent can inspect/edit approved workspace, run tests/builds and report evidence within scoped permissions | NOT_STARTED |
+| DEV-03 | Developer | Distribution-aware library compatibility | zlib, OpenSSL, ncurses, readline, libffi, SQLite and dependencies are qualified per distro/ABI | NOT_STARTED |
+| DEV-04 | Developer | Native build toolchain | Clang/LLVM, CMake, Ninja, Make and pkg-config are installable and verified on supported targets | NOT_STARTED |
+| DEV-05 | Developer | Language runtime catalogue | Python, Node.js, Java/Kotlin, Rust, Go and PHP support is reported per distribution and architecture | NOT_STARTED |
+| DEV-06 | Developer | Toolchain package provenance | Package source, version, signature/hash, licence and dependency graph are inspectable | NOT_STARTED |
