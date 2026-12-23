@@ -25,3 +25,13 @@ Do not commit session transcripts or agent execution logs. Documentation must us
 
 ## Completion vocabulary
 Planned means documented intent. Implemented means code exists. Tested means named tests passed. Device-verified means tested on a named device/build. Qualified means full acceptance and sustained behavior meet documented criteria. Compilation alone does not establish completion.
+
+## Android capability and agent authority rules
+
+- Read docs/architecture/ANDROID_CAPABILITY_STACK.md, LINUX_ENVIRONMENT.md and LOCAL_AI_AGENTS.md before changing Android permissions, Shizuku, Accessibility, background services, Linux execution or agent tools.
+- Keep Shizuku optional and isolated behind typed capability adapters. Never equate shell UID with root. Never expose raw Binder handles or unrestricted shell strings to agents.
+- Accessibility is user-directed and disclosed. Do not use it as a persistence workaround, to bypass consent/security dialogs, or to collect unrelated app content.
+- A persistent notification is not a process lock. Do not claim guaranteed boot start or always-alive behavior.
+- Do not claim Linux container/VM/root semantics unless the selected engine and physical-device tests prove them.
+- Model output is untrusted. Tool authority comes only from the permission broker and user-granted capability.
+- Any use of the owner's maintained Shizuku fork requires auditing its exact repository, commit, API changes, licence and build provenance first.
