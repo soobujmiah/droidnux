@@ -5,6 +5,7 @@ import io.droidnux.app.data.AndroidDiagnosticExporter
 import io.droidnux.app.data.AppDiagnosticsPersistence
 import io.droidnux.app.data.DataStoreSettingsRepository
 import io.droidnux.app.data.SafDocumentAdapter
+import io.droidnux.app.data.SafModelImportAdapter
 import io.droidnux.app.platform.AndroidBuildInfoProvider
 import io.droidnux.app.platform.AndroidCapabilityProbes
 import io.droidnux.app.platform.AndroidDeviceInfoProvider
@@ -34,6 +35,10 @@ import io.droidnux.core.capability.RiskTier
 import io.droidnux.core.capability.StaticCapabilityProbe
 import io.droidnux.core.capability.buildFutureWorkstationProbes
 import io.droidnux.core.diagnostics.QualificationCheckEntry
+import io.droidnux.core.agent.AgentPolicyBroker
+import io.droidnux.core.ai.InferenceSessionManager
+import io.droidnux.core.ai.LocalHashEmbeddingEngine
+import io.droidnux.core.ai.ModelRegistryStore
 import io.droidnux.core.hardware.CpuComputeBackend
 import io.droidnux.core.hardware.EvidenceTier
 import io.droidnux.core.hardware.RuntimeBroker
@@ -87,6 +92,10 @@ interface AppContainer {
     val vulkanComputeBackend: VulkanGpuComputeBackend
     val npuRuntimeAdapter: UnbundledNpuRuntimeAdapter
     val runtimeBroker: RuntimeBroker
+    val modelRegistryStore: ModelRegistryStore
+    val safModelImportAdapter: SafModelImportAdapter
+    val inferenceSessionManager: InferenceSessionManager
+    val agentPolicyBroker: AgentPolicyBroker
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
     fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {}
 }
@@ -261,6 +270,25 @@ class DefaultAppContainer(context: Context) : AppContainer {
         cpuBackend = cpuComputeBackend,
         gpuBackend = vulkanComputeBackend,
         npuAdapter = npuRuntimeAdapter,
+    )
+
+    override val modelRegistryStore: ModelRegistryStore = ModelRegistryStore(
+        modelsRoot = appContext.filesDir.toPath().resolve("models"),
+        clock = SystemClock,
+    )
+
+    override val safModelImportAdapter: SafModelImportAdapter = SafModelImportAdapter(
+        context = appContext,
+        modelRegistryStore = modelRegistryStore,
+    )
+
+    override val inferenceSessionManager: InferenceSessionManager = InferenceSessionManager(
+        embeddingEngine = LocalHashEmbeddingEngine(),
+        clock = SystemClock,
+    )
+
+    override val agentPolicyBroker: AgentPolicyBroker = AgentPolicyBroker(
+        clock = SystemClock,
     )
 
     private val m3ComputeBrokerProbe = StaticCapabilityProbe {

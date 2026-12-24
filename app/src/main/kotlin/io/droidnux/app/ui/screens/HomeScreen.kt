@@ -50,6 +50,7 @@ fun HomeScreen(
     onNavigateCapabilities: () -> Unit,
     onNavigateDiagnostics: () -> Unit,
     onNavigateRuntime: () -> Unit = {},
+    onNavigateAi: () -> Unit = {},
     onNavigateAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -276,6 +277,16 @@ fun HomeScreen(
                     Icon(Icons.Filled.Build, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.home_quick_runtime))
+                }
+                OutlinedButton(
+                    onClick = onNavigateAi,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_open_ai"),
+                ) {
+                    Icon(Icons.Filled.Build, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.home_quick_ai))
                 }
                 OutlinedButton(
                     onClick = onNavigateDiagnostics,

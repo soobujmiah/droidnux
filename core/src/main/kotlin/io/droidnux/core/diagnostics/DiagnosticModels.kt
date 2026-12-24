@@ -26,13 +26,29 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 object DiagnosticSchema {
-    const val CURRENT_SCHEMA_VERSION = 3
+    const val CURRENT_SCHEMA_VERSION = 4
     const val MANIFEST_FILE = "manifest.json"
     const val CAPABILITIES_FILE = "capabilities.json"
     const val LOGS_FILE = "logs.jsonl"
     const val CHECKSUMS_FILE = "checksums.sha256"
     const val SUMMARY_FILE = "summary.txt"
 }
+
+@Serializable
+data class DiagnosticAiPlatformSection(
+    @SerialName("models_count") val modelsCount: Int,
+    @SerialName("models_total_bytes") val modelsTotalBytes: Long,
+    @SerialName("embeddings_backend_status") val embeddingsBackendStatus: String,
+    @SerialName("text_gen_backend_status") val textGenBackendStatus: String,
+    @SerialName("vision_ocr_status") val visionOcrStatus: String,
+    @SerialName("speech_audio_status") val speechAudioStatus: String,
+    @SerialName("multimodal_status") val multimodalStatus: String,
+    @SerialName("active_inference_sessions") val activeInferenceSessions: Int,
+    @SerialName("offline_only") val offlineOnly: Boolean,
+    @SerialName("agents_paused") val agentsPaused: Boolean,
+    @SerialName("agent_decisions_recorded") val agentDecisionsRecorded: Int,
+    @SerialName("last_gguf_header_summary") val lastGgufHeaderSummary: String? = null,
+)
 
 @Serializable
 data class DiagnosticBackendSummary(
@@ -144,6 +160,7 @@ data class DiagnosticManifest(
     @SerialName("diagnostics") val diagnostics: DiagnosticBody,
     @SerialName("execution") val execution: DiagnosticExecutionSection? = null,
     @SerialName("hardware_runtime") val hardwareRuntime: DiagnosticHardwareRuntimeSection? = null,
+    @SerialName("ai_platform") val aiPlatform: DiagnosticAiPlatformSection? = null,
     @SerialName("redactions_applied") val redactionsApplied: List<String>,
 )
 
@@ -157,6 +174,7 @@ data class DiagnosticBundleInput(
     val redactionRulesApplied: Set<String>,
     val execution: DiagnosticExecutionSection? = null,
     val hardwareRuntime: DiagnosticHardwareRuntimeSection? = null,
+    val aiPlatform: DiagnosticAiPlatformSection? = null,
     val checklistItems: List<QualificationCheckItem> = emptyList(),
     val auditEvents: List<AuditEvent> = emptyList(),
 )
@@ -352,10 +370,20 @@ class DiagnosticBundleBuilder(
                     detail = "M3 RuntimeBroker registered (no snapshot captured yet)",
                 )
             },
-            "local_ai" to DiagnosticSubsystemStatus(
-                status = "NOT_IMPLEMENTED",
-                detail = "Scheduled for M4 per ADR-0005",
-            ),
+            "local_ai" to if (input.aiPlatform != null) {
+                val ai = input.aiPlatform
+                DiagnosticSubsystemStatus(
+                    status = "M4_OFFLINE_FOUNDATION",
+                    detail = "models=${ai.modelsCount} (${ai.modelsTotalBytes}B); emb=${ai.embeddingsBackendStatus}; " +
+                        "text=${ai.textGenBackendStatus}; vision=${ai.visionOcrStatus}; speech=${ai.speechAudioStatus}; " +
+                        "offlineOnly=${ai.offlineOnly}; paused=${ai.agentsPaused}; decisions=${ai.agentDecisionsRecorded}",
+                )
+            } else {
+                DiagnosticSubsystemStatus(
+                    status = "NOT_IMPLEMENTED",
+                    detail = "Scheduled for M4 per ADR-0005",
+                )
+            },
             "local_hosting" to DiagnosticSubsystemStatus(
                 status = "DISABLED",
                 detail = "Scheduled for M7 per ADR-0011; zero open listeners",
@@ -396,6 +424,7 @@ class DiagnosticBundleBuilder(
             ),
             execution = input.execution,
             hardwareRuntime = input.hardwareRuntime,
+            aiPlatform = input.aiPlatform,
             redactionsApplied = redactions,
         )
 
@@ -543,6 +572,7 @@ class DiagnosticBundleBuilder(
             ),
             execution = input.execution,
             hardwareRuntime = input.hardwareRuntime,
+            aiPlatform = input.aiPlatform,
             redactionsApplied = redactions,
         )
 
@@ -685,10 +715,20 @@ class DiagnosticBundleBuilder(
                 detail = "M3 RuntimeBroker registered (no snapshot captured yet)",
             )
         },
-        "local_ai" to DiagnosticSubsystemStatus(
-            status = "NOT_IMPLEMENTED",
-            detail = "Scheduled for M4 per ADR-0005",
-        ),
+        "local_ai" to if (input.aiPlatform != null) {
+            val ai = input.aiPlatform
+            DiagnosticSubsystemStatus(
+                status = "M4_OFFLINE_FOUNDATION",
+                detail = "models=${ai.modelsCount} (${ai.modelsTotalBytes}B); emb=${ai.embeddingsBackendStatus}; " +
+                    "text=${ai.textGenBackendStatus}; vision=${ai.visionOcrStatus}; speech=${ai.speechAudioStatus}; " +
+                    "offlineOnly=${ai.offlineOnly}; paused=${ai.agentsPaused}; decisions=${ai.agentDecisionsRecorded}",
+            )
+        } else {
+            DiagnosticSubsystemStatus(
+                status = "NOT_IMPLEMENTED",
+                detail = "Scheduled for M4 per ADR-0005",
+            )
+        },
         "local_hosting" to DiagnosticSubsystemStatus(
             status = "DISABLED",
             detail = "Scheduled for M7 per ADR-0011; zero open listeners",
@@ -714,6 +754,10 @@ class DiagnosticBundleBuilder(
             hr.lastSelectionReason?.let { appendLine("RuntimeSelection: $it") }
             hr.lastFallbackReason?.let { appendLine("RuntimeFallback: $it") }
             hr.benchmarkSummary?.let { appendLine("Benchmarks: $it") }
+        }
+        manifest.aiPlatform?.let { ai ->
+            appendLine("AiPlatform: models=${ai.modelsCount} (${ai.modelsTotalBytes}B) | emb=${ai.embeddingsBackendStatus} text=${ai.textGenBackendStatus} vision=${ai.visionOcrStatus} speech=${ai.speechAudioStatus} multi=${ai.multimodalStatus} | offlineOnly=${ai.offlineOnly} paused=${ai.agentsPaused} decisions=${ai.agentDecisionsRecorded}")
+            ai.lastGgufHeaderSummary?.let { appendLine("LastGgufHeader: $it") }
         }
         appendLine("Errors: ${manifest.diagnostics.errors.size} | Logs: ${sanitizedLogs.size} | Redactions: ${manifest.redactionsApplied.joinToString().ifEmpty { "none" }}")
         if (checklistItems.isNotEmpty()) {

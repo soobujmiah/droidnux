@@ -7,6 +7,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.droidnux.app.di.AppContainer
+import io.droidnux.core.agent.AgentDecisionRecord
+import io.droidnux.core.agent.AgentToolRequest
+import io.droidnux.core.ai.InferenceAdapterDescriptor
+import io.droidnux.core.ai.InferenceSessionManager
+import io.droidnux.core.ai.InferenceSessionSnapshot
+import io.droidnux.core.ai.ModelManifest
+import io.droidnux.core.ai.ModelModality
+import io.droidnux.core.ai.ScoredDocument
 import io.droidnux.core.audit.AuditEvent
 import io.droidnux.core.audit.AuditOutcome
 import io.droidnux.core.capability.CapabilityDescriptor
@@ -14,6 +22,7 @@ import io.droidnux.core.capability.CapabilityDomain
 import io.droidnux.core.capability.CapabilityIds
 import io.droidnux.core.capability.DomainCapabilitySummary
 import io.droidnux.core.capability.RiskTier
+import io.droidnux.core.diagnostics.DiagnosticAiPlatformSection
 import io.droidnux.core.diagnostics.DiagnosticBackendSummary
 import io.droidnux.core.diagnostics.DiagnosticBundleInput
 import io.droidnux.core.diagnostics.DiagnosticExecutionSection
@@ -116,6 +125,14 @@ data class MainUiState(
     val lastExport: DiagnosticExportResult? = null,
     val checklistItems: List<QualificationCheckItem> = emptyList(),
     val maxSupportedRefreshRate: Int = 60,
+    val registeredModels: List<ModelManifest> = emptyList(),
+    val isImportingModel: Boolean = false,
+    val inferenceAdapters: List<InferenceAdapterDescriptor> = emptyList(),
+    val inferenceSessions: List<InferenceSessionSnapshot> = emptyList(),
+    val lastRankedDocs: List<ScoredDocument> = emptyList(),
+    val agentOfflineOnly: Boolean = true,
+    val agentsPaused: Boolean = false,
+    val agentDecisions: List<AgentDecisionRecord> = emptyList(),
     val statusMessage: String? = null,
     val isErrorMessage: Boolean = false,
 )
@@ -153,6 +170,7 @@ class DroidNuxViewModel(
             }
         }
         refreshHardwareSnapshot()
+        refreshAiPlatformState()
         viewModelScope.launch {
             container.settingsRepository.settings.collect { settings ->
                 container.logStore.updateMaxEntries(settings.maxLogEntries)
@@ -1059,6 +1077,7 @@ class DroidNuxViewModel(
                 spikeStatus = "PENDING_DEVICE_SPIKE (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0)",
             ),
             hardwareRuntime = hardwareSection,
+            aiPlatform = buildAiPlatformSection(),
             checklistItems = checklistItems,
             auditEvents = container.auditLogStore.recent(50),
         )
@@ -1103,6 +1122,260 @@ class DroidNuxViewModel(
                 )
             },
             benchmarkSummary = formatBenchmarkSummary(bench),
+        )
+    }
+
+    fun runSyntheticGpuFallbackDrill() {
+        if (_uiState.value.isRunningRuntimeTask) return
+        _uiState.update { it.copy(isRunningRuntimeTask = true) }
+        viewModelScope.launch {
+            val snapBefore = _uiState.value.hardwareSnapshot ?: withContext(Dispatchers.Default) {
+                container.hardwareDiscovery.captureSnapshot(
+                    cpuEvidenceTier = container.cpuComputeBackend.descriptor().evidenceTier,
+                    gpuComputeEvidenceTier = container.vulkanComputeBackend.descriptor().evidenceTier,
+                    gpuComputeError = container.vulkanComputeBackend.lastError,
+                )
+            }
+            val resultPair = withContext(Dispatchers.Default) {
+                val input = ComputeReferenceKernels.deterministicIntInput(4096)
+                val expected = (ComputeReferenceKernels.vecTransformI32(input) as AppResult.Success).value
+                val res = container.runtimeBroker.executeWithSyntheticGpuFault(
+                    ComputeExecutionRequest(
+                        workload = ComputeWorkload.VecTransformI32(input),
+                        preference = BackendPreference.PREFER_GPU,
+                        thermalLevel = snapBefore.thermalLevel,
+                        maxMemoryBytes = snapBefore.memory.maxComputeBufferBytes,
+                    ),
+                )
+                res to expected
+            }
+            val (res, expected) = resultPair
+            when (res) {
+                is AppResult.Success -> {
+                    val out = res.value
+                    val vecOut = out.output as? ComputeOutput.IntVector
+                    val verified = vecOut != null && vecOut.data.contentEquals(expected)
+                    val fbText = out.fallback?.let { "${it.fromBackendId} -> ${it.toBackendId} (${it.errorCode.name}): ${it.reason}" }
+                    _uiState.update {
+                        it.copy(
+                            lastComputeTrace = ComputeTraceUi(
+                                backendId = out.backendId,
+                                backendKind = out.backendKind,
+                                providerUsed = out.providerUsed,
+                                evidenceTier = out.evidenceTier,
+                                elapsedNanos = out.elapsedNanos,
+                                threadsUsed = out.threadsUsed,
+                                verified = verified,
+                                selectionReason = out.selection?.reason,
+                                fallbackReason = fbText,
+                                rejectedCandidates = out.selection?.rejectedCandidates.orEmpty(),
+                            ),
+                            isRunningRuntimeTask = false,
+                        )
+                    }
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "runtime",
+                        "Synthetic GPU fallback drill ok=$verified fallback=${fbText ?: "none"}",
+                    )
+                    refreshChecklist()
+                    showBanner(
+                        "Synthetic fallback drill: ${if (verified) "PASS" else "FAIL"} (${out.backendId})",
+                        isError = !verified,
+                    )
+                }
+                is AppResult.Failure -> {
+                    _uiState.update { it.copy(isRunningRuntimeTask = false) }
+                    showBanner(res.error.message, isError = true)
+                }
+            }
+        }
+    }
+
+    fun refreshAiPlatformState() {
+        viewModelScope.launch {
+            val models = withContext(Dispatchers.IO) { container.modelRegistryStore.listModels() }
+            val hasGguf = models.any { it.ggufHeader != null }
+            _uiState.update {
+                it.copy(
+                    registeredModels = models,
+                    inferenceAdapters = container.inferenceSessionManager.adapterDescriptors(hasGguf),
+                    inferenceSessions = container.inferenceSessionManager.listSessions(),
+                    agentOfflineOnly = container.agentPolicyBroker.offlineOnly,
+                    agentsPaused = container.agentPolicyBroker.paused,
+                    agentDecisions = container.agentPolicyBroker.history(),
+                )
+            }
+        }
+    }
+
+    fun importModelUri(uri: Uri, modality: ModelModality) {
+        if (_uiState.value.isImportingModel) return
+        _uiState.update { it.copy(isImportingModel = true) }
+        viewModelScope.launch {
+            val maxQuota = _uiState.value.settings.workspaceQuotaMb * 1024L * 1024L
+            val res = container.safModelImportAdapter.importModelUri(
+                uri = uri,
+                modality = modality,
+                maxQuotaBytes = maxQuota,
+            )
+            _uiState.update { it.copy(isImportingModel = false) }
+            when (res) {
+                is AppResult.Success -> {
+                    val m = res.value
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "ai-models",
+                        "Imported model=${m.fileName} format=${m.format.name} bytes=${m.sizeBytes} sha=${m.sha256.take(12)} gguf=${m.ggufHeader != null}",
+                    )
+                    container.auditLogStore.record(
+                        actor = "model-registry",
+                        domain = CapabilityDomain.WORKSTATION,
+                        capabilityId = CapabilityIds.ANDROID_APP_WORKSPACE,
+                        action = "IMPORT_MODEL",
+                        riskTier = RiskTier.R1,
+                        outcome = AuditOutcome.SUCCEEDED,
+                        detail = "format=${m.format.name}; bytes=${m.sizeBytes}; sha256=${m.sha256.take(16)}",
+                    )
+                    refreshAiPlatformState()
+                    refreshDiagnosticsAndAudit()
+                    showBanner("Imported ${m.displayName} (${m.format.name})", isError = false)
+                }
+                is AppResult.Failure -> {
+                    container.logStore.append(LogLevel.WARNING, "ai-models", res.error.message, res.error.code.name)
+                    showBanner(res.error.message, isError = true)
+                }
+            }
+        }
+    }
+
+    fun verifyModel(modelId: String) {
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) { container.modelRegistryStore.verifyIntegrity(modelId) }
+            when (res) {
+                is AppResult.Success -> {
+                    container.logStore.append(LogLevel.INFO, "ai-models", "Verified SHA-256 for ${res.value.fileName}")
+                    showBanner("Integrity VERIFIED: ${res.value.displayName}", isError = false)
+                }
+                is AppResult.Failure -> {
+                    container.logStore.append(LogLevel.ERROR, "ai-models", res.error.message, res.error.code.name)
+                    showBanner(res.error.message, isError = true)
+                }
+            }
+            refreshAiPlatformState()
+        }
+    }
+
+    fun removeModel(modelId: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { container.modelRegistryStore.removeModel(modelId) }
+            container.logStore.append(LogLevel.INFO, "ai-models", "Removed model id=$modelId")
+            refreshAiPlatformState()
+            showBanner("Model removed", isError = false)
+        }
+    }
+
+    fun runEmbeddingRerank(query: String) {
+        viewModelScope.launch {
+            val thermal = ThermalPolicyLevel.fromPlatformLabel(
+                _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
+            )
+            val res = withContext(Dispatchers.Default) {
+                container.inferenceSessionManager.runEmbeddingRerank(
+                    query = query,
+                    documents = InferenceSessionManager.DEFAULT_WORKSPACE_DOCS,
+                    topK = 4,
+                    thermalLevel = thermal,
+                )
+            }
+            when (res) {
+                is AppResult.Success -> {
+                    val (session, ranked) = res.value
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "ai-inference",
+                        "Embedding session=${session.sessionId} elapsed=${session.elapsedMs}ms ${session.summary}",
+                    )
+                    _uiState.update {
+                        it.copy(
+                            lastRankedDocs = ranked,
+                            inferenceSessions = container.inferenceSessionManager.listSessions(),
+                        )
+                    }
+                    showBanner("Reranked ${ranked.size} docs in ${session.elapsedMs} ms", isError = false)
+                }
+                is AppResult.Failure -> {
+                    container.logStore.append(LogLevel.WARNING, "ai-inference", res.error.message, res.error.code.name)
+                    showBanner(res.error.message, isError = true)
+                }
+            }
+        }
+    }
+
+    fun cancelInferenceSession(sessionId: String) {
+        container.inferenceSessionManager.cancelSession(sessionId)
+        refreshAiPlatformState()
+    }
+
+    fun setAgentOfflineOnly(enabled: Boolean) {
+        container.agentPolicyBroker.setOfflineOnly(enabled)
+        container.logStore.append(LogLevel.INFO, "agent-broker", "offlineOnly=$enabled")
+        refreshAiPlatformState()
+    }
+
+    fun setAgentsPaused(paused: Boolean) {
+        container.agentPolicyBroker.setPaused(paused)
+        container.logStore.append(LogLevel.INFO, "agent-broker", "paused=$paused")
+        refreshAiPlatformState()
+    }
+
+    fun evaluateAgentDrill(request: AgentToolRequest) {
+        val record = container.agentPolicyBroker.evaluate(request)
+        container.logStore.append(
+            LogLevel.INFO,
+            "agent-broker",
+            "tool=${record.toolId} risk=${record.riskTier.name} outcome=${record.outcome.name}",
+            record.errorCode?.name,
+        )
+        container.auditLogStore.record(
+            actor = "agent-broker",
+            domain = request.callerDomain,
+            capabilityId = CapabilityIds.WORKSTATION_COMPUTE_BROKER,
+            action = "EVALUATE_${request.toolId}",
+            riskTier = record.riskTier,
+            outcome = if (record.outcome.name == "ALLOWED") AuditOutcome.SUCCEEDED else AuditOutcome.DENIED,
+            detail = "outcome=${record.outcome.name}",
+        )
+        refreshAiPlatformState()
+        refreshDiagnosticsAndAudit()
+        showBanner("${record.toolId} → ${record.outcome.name}", isError = record.outcome.name != "ALLOWED")
+    }
+
+    fun clearAgentHistory() {
+        container.agentPolicyBroker.clearHistory()
+        refreshAiPlatformState()
+    }
+
+    private fun buildAiPlatformSection(): DiagnosticAiPlatformSection {
+        val models = container.modelRegistryStore.listModels()
+        val hasGguf = models.any { it.ggufHeader != null }
+        val adapters = container.inferenceSessionManager.adapterDescriptors(hasGguf).associateBy { it.modality }
+        val lastGguf = models.lastOrNull { it.ggufHeader != null }?.ggufHeader?.let {
+            "v${it.version} tensors=${it.tensorCount} kv=${it.metadataKvCount}"
+        }
+        return DiagnosticAiPlatformSection(
+            modelsCount = models.size,
+            modelsTotalBytes = models.sumOf { it.sizeBytes },
+            embeddingsBackendStatus = adapters[ModelModality.EMBEDDING]?.evidenceTier?.name ?: "NONE",
+            textGenBackendStatus = if (adapters[ModelModality.TEXT]?.available == true) "READY" else "UNBUNDLED",
+            visionOcrStatus = if (adapters[ModelModality.VISION_OCR]?.available == true) "READY" else "UNBUNDLED",
+            speechAudioStatus = if (adapters[ModelModality.SPEECH_AUDIO]?.available == true) "READY" else "UNBUNDLED",
+            multimodalStatus = if (adapters[ModelModality.MULTIMODAL]?.available == true) "READY" else "UNBUNDLED",
+            activeInferenceSessions = container.inferenceSessionManager.activeCount(),
+            offlineOnly = container.agentPolicyBroker.offlineOnly,
+            agentsPaused = container.agentPolicyBroker.paused,
+            agentDecisionsRecorded = container.agentPolicyBroker.history().size,
+            lastGgufHeaderSummary = lastGguf,
         )
     }
 

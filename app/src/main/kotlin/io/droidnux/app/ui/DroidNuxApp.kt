@@ -53,6 +53,7 @@ import androidx.navigation.compose.rememberNavController
 import io.droidnux.app.R
 import io.droidnux.app.ui.navigation.DroidNuxDestination
 import io.droidnux.app.ui.screens.AboutScreen
+import io.droidnux.app.ui.screens.AiPlatformScreen
 import io.droidnux.app.ui.screens.CapabilitiesScreen
 import io.droidnux.app.ui.screens.DiagnosticsScreen
 import io.droidnux.app.ui.screens.HomeScreen
@@ -120,7 +121,8 @@ fun DroidNuxApp(
                 if (currentRoute != DroidNuxDestination.ABOUT.route) {
                     val dest = DroidNuxDestination.entries.firstOrNull { it.route == currentRoute }
                     val isSubPage = currentRoute == DroidNuxDestination.SETTINGS.route ||
-                        currentRoute == DroidNuxDestination.RUNTIME.route
+                        currentRoute == DroidNuxDestination.RUNTIME.route ||
+                        currentRoute == DroidNuxDestination.AI.route
                     TopAppBar(
                         expandedHeight = 44.dp,
                         windowInsets = WindowInsets.statusBars
@@ -249,6 +251,7 @@ fun DroidNuxApp(
                             onNavigateCapabilities = { navigateTo(DroidNuxDestination.CAPABILITIES) },
                             onNavigateDiagnostics = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
                             onNavigateRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
+                            onNavigateAi = { navigateTo(DroidNuxDestination.AI) },
                             onNavigateAbout = { navigateTo(DroidNuxDestination.ABOUT) },
                         )
                     }
@@ -302,6 +305,22 @@ fun DroidNuxApp(
                             onSelectPreference = viewModel::setBackendPreference,
                             onVerifyCompute = viewModel::runComputeVerification,
                             onRunBenchmarks = viewModel::runRuntimeBenchmarks,
+                            onOpenChecklist = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
+                            onRunSyntheticFallbackDrill = viewModel::runSyntheticGpuFallbackDrill,
+                        )
+                    }
+                    composable(DroidNuxDestination.AI.route) {
+                        AiPlatformScreen(
+                            state = state,
+                            onImportModelUri = viewModel::importModelUri,
+                            onVerifyModel = viewModel::verifyModel,
+                            onRemoveModel = viewModel::removeModel,
+                            onRunEmbeddingRerank = viewModel::runEmbeddingRerank,
+                            onCancelInferenceSession = viewModel::cancelInferenceSession,
+                            onToggleOfflineOnly = viewModel::setAgentOfflineOnly,
+                            onToggleAgentsPaused = viewModel::setAgentsPaused,
+                            onEvaluateAgentDrill = viewModel::evaluateAgentDrill,
+                            onClearAgentHistory = viewModel::clearAgentHistory,
                             onOpenChecklist = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
                         )
                     }
