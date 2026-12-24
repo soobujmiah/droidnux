@@ -3,6 +3,13 @@ package io.droidnux.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -10,15 +17,22 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,9 +42,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
@@ -38,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +74,7 @@ import io.droidnux.app.ui.screens.RuntimeScreen
 import io.droidnux.app.ui.screens.SettingsScreen
 import io.droidnux.app.ui.screens.TerminalScreen
 import io.droidnux.app.ui.screens.WorkspaceScreen
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,7 +86,18 @@ fun DroidNuxApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: DroidNuxDestination.HOME.route
     val topLevelDestinations = remember { DroidNuxDestination.entries.filter { it.topLevel } }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val settingsSubRoutes = remember {
+        setOf(
+            DroidNuxDestination.RUNTIME.route,
+            DroidNuxDestination.CAPABILITIES.route,
+            DroidNuxDestination.DIAGNOSTICS.route,
+            DroidNuxDestination.ABOUT.route,
+        )
+    }
+    val selectedTabRoute = when {
+        currentRoute in settingsSubRoutes -> DroidNuxDestination.SETTINGS.route
+        else -> currentRoute
+    }
     val context = LocalContext.current
     val shareChooserTitle = stringResource(R.string.diagnostics_share_chooser)
     val copyToClipboard: (String, String) -> Unit = { label, text ->
@@ -80,24 +105,50 @@ fun DroidNuxApp(
         cm?.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
-    LaunchedEffect(state.statusMessage) {
-        val message = state.statusMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message)
-        viewModel.clearBannerMessage()
+    // Auto-dismissing non-blocking top banner (never obstructs chat composer or terminal input).
+    LaunchedEffect(state.statusMessage, state.isErrorMessage) {
+        if (state.statusMessage != null) {
+            delay(if (state.isErrorMessage) 4200L else 2200L)
+            viewModel.clearBannerMessage()
+        }
     }
 
     val navigateTo: (DroidNuxDestination) -> Unit = { dest ->
-        if (dest.topLevel) {
-            navController.navigate(dest.route) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
+        when {
+            dest == DroidNuxDestination.HOME -> {
+                if (currentRoute != DroidNuxDestination.HOME.route) {
+                    val popped = navController.popBackStack(DroidNuxDestination.HOME.route, inclusive = false)
+                    if (!popped) {
+                        navController.navigate(DroidNuxDestination.HOME.route) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
                 }
-                launchSingleTop = true
-                restoreState = true
             }
-        } else {
-            navController.navigate(dest.route) {
-                launchSingleTop = true
+            dest == DroidNuxDestination.SETTINGS && currentRoute in settingsSubRoutes -> {
+                val popped = navController.popBackStack(DroidNuxDestination.SETTINGS.route, inclusive = false)
+                if (!popped) {
+                    navController.navigate(DroidNuxDestination.SETTINGS.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = false }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            dest.topLevel -> {
+                if (currentRoute != dest.route) {
+                    navController.navigate(dest.route) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = false
+                        }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            else -> {
+                navController.navigate(dest.route) {
+                    launchSingleTop = true
+                }
             }
         }
     }
@@ -147,23 +198,6 @@ fun DroidNuxApp(
                     )
                 }
             },
-            snackbarHost = {
-                SnackbarHost(hostState = snackbarHostState) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        containerColor = if (state.isErrorMessage) {
-                            MaterialTheme.colorScheme.errorContainer
-                        } else {
-                            MaterialTheme.colorScheme.inverseSurface
-                        },
-                        contentColor = if (state.isErrorMessage) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.inverseOnSurface
-                        },
-                    )
-                }
-            },
             bottomBar = {
                 if (showBottomBar) {
                     NavigationBar(
@@ -172,7 +206,7 @@ fun DroidNuxApp(
                         topLevelDestinations.forEach { dest ->
                             val label = stringResource(dest.labelRes)
                             NavigationBarItem(
-                                selected = currentRoute == dest.route,
+                                selected = selectedTabRoute == dest.route,
                                 onClick = { navigateTo(dest) },
                                 modifier = Modifier.testTag("nav_${dest.route}"),
                                 icon = { Icon(dest.icon, contentDescription = label) },
@@ -202,7 +236,7 @@ fun DroidNuxApp(
                         topLevelDestinations.forEach { dest ->
                             val label = stringResource(dest.labelRes)
                             NavigationRailItem(
-                                selected = currentRoute == dest.route,
+                                selected = selectedTabRoute == dest.route,
                                 onClick = { navigateTo(dest) },
                                 modifier = Modifier.testTag("nav_${dest.route}"),
                                 icon = { Icon(dest.icon, contentDescription = label) },
@@ -220,11 +254,12 @@ fun DroidNuxApp(
                     VerticalDivider()
                 }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = DroidNuxDestination.HOME.route,
-                    modifier = Modifier.weight(1f),
-                ) {
+                Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = DroidNuxDestination.HOME.route,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
                     composable(DroidNuxDestination.HOME.route) {
                         HomeScreen(
                             state = state,
@@ -300,14 +335,17 @@ fun DroidNuxApp(
                             onRemoveModel = viewModel::removeModel,
                             onLoadLlamaModel = viewModel::loadModelIntoLlama,
                             onUnloadLlamaModel = viewModel::unloadLlamaModel,
-                            onGenerateLlamaText = { prompt, maxTokens ->
-                                viewModel.generateTextWithLlama(prompt, maxTokens)
+                            onGenerateLlamaText = { prompt ->
+                                viewModel.generateTextWithLlama(prompt)
                             },
                             onCancelLlamaGeneration = viewModel::cancelLlamaGeneration,
                             onClearChat = viewModel::clearChatMessages,
+                            onUpdateChatConfig = viewModel::updateAiChatConfig,
+                            onCopyText = copyToClipboard,
                             onRunEmbeddingRerank = viewModel::runEmbeddingRerank,
                             onRunNeuralRerank = viewModel::runNeuralEmbeddingRerank,
                             onOpenSettings = { navigateTo(DroidNuxDestination.SETTINGS) },
+                            onOpenRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
                         )
                     }
                     composable(DroidNuxDestination.DIAGNOSTICS.route) {
@@ -383,6 +421,73 @@ fun DroidNuxApp(
                             state = state,
                             onBack = { navController.popBackStack() },
                         )
+                    }
+                    }
+
+                    // Compact non-blocking floating top notification pill (never covers input composers).
+                    val bannerText = state.statusMessage
+                    AnimatedVisibility(
+                        visible = bannerText != null,
+                        enter = slideInVertically { -it } + fadeIn(),
+                        exit = slideOutVertically { -it } + fadeOut(),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        if (bannerText != null) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                tonalElevation = 4.dp,
+                                shadowElevation = 6.dp,
+                                color = if (state.isErrorMessage) {
+                                    MaterialTheme.colorScheme.errorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.inverseSurface
+                                },
+                                contentColor = if (state.isErrorMessage) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.inverseOnSurface
+                                },
+                                modifier = Modifier
+                                    .widthIn(max = 520.dp)
+                                    .fillMaxWidth()
+                                    .testTag("top_status_banner"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (state.isErrorMessage) {
+                                            Icons.Filled.Warning
+                                        } else {
+                                            Icons.Filled.CheckCircle
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = bannerText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    IconButton(
+                                        onClick = viewModel::clearBannerMessage,
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.action_close),
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

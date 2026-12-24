@@ -22,9 +22,44 @@ interface SettingsRepository {
     suspend fun resetOnboarding(): AppResult<Unit>
     suspend fun updateTargetFps(fps: Int): AppResult<Unit>
     suspend fun updateTerminalKeyLayout(rowCount: Int, sizeLevel: Int, extraKeys: List<String>): AppResult<Unit>
+    suspend fun updateAiChatConfig(
+        contextSize: Int,
+        maxOutputTokens: Int,
+        temperature: Float,
+        threads: Int,
+        systemPrompt: String,
+    ): AppResult<Unit>
 }
 
 object DefaultSettingsValidator {
+    fun validateAiContextSize(tokens: Int): AppResult<Int> =
+        if (tokens in AppSettings.MIN_AI_CONTEXT_SIZE..AppSettings.MAX_AI_CONTEXT_SIZE) {
+            AppResult.Success(tokens)
+        } else {
+            AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Context window must be between ${AppSettings.MIN_AI_CONTEXT_SIZE} and ${AppSettings.MAX_AI_CONTEXT_SIZE} tokens",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "settings",
+                ),
+            )
+        }
+
+    fun validateAiMaxOutputTokens(tokens: Int): AppResult<Int> =
+        if (tokens in AppSettings.MIN_AI_MAX_OUTPUT_TOKENS..AppSettings.MAX_AI_MAX_OUTPUT_TOKENS) {
+            AppResult.Success(tokens)
+        } else {
+            AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Max output tokens must be between ${AppSettings.MIN_AI_MAX_OUTPUT_TOKENS} and ${AppSettings.MAX_AI_MAX_OUTPUT_TOKENS}",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "settings",
+                ),
+            )
+        }
+
     fun validateTargetFps(fps: Int): AppResult<Int> =
         if (fps == 0 || fps in AppSettings.MIN_MANUAL_FPS..AppSettings.MAX_MANUAL_FPS) {
             AppResult.Success(fps)

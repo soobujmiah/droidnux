@@ -317,4 +317,25 @@
     <string name="settings_nav_caps_sub">Android পারমিশন, রিস্ক টিয়ার ও অডিট ট্রেইল</string>
     <string name="settings_nav_diag_sub">লগ, ZIP বান্ডেল এক্সপোর্ট ও ডিভাইস চেকলিস্ট</string>
     <string name="settings_open_about">DroidNux সম্পর্কে</string>
+    <string name="action_clear">মুছুন</string>
+    <string name="ai_status_loading">লোড হচ্ছে…</string>
+    <string name="ai_status_running_cpu">চলছে • CPU</string>
+    <string name="ai_status_ready_cpu">প্রস্তুত • CPU</string>
+    <string name="ai_status_idle">মডেল নেই</string>
+    <string name="ai_privacy_footer">ডিভাইসের মধ্যেই • ইন্টারনেট পারমিশন নেই • প্রম্পট গোপন থাকে</string>
+    <string name="ai_chat_settings_title">চ্যাট ও জেনারেশন সেটিংস</string>
+    <string name="ai_context_window_label">কনটেক্সট উইন্ডো (n_ctx)</string>
+    <string name="ai_context_cap_note">স্বয়ংক্রিয়ভাবে মডেলের সর্বোচ্চ কনটেক্সট (n_ctx_train) ও নিরাপদ ফ্রি RAM অনুযায়ী সীমাবদ্ধ রাখা হয়।</string>
+    <string name="ai_custom_tokens_label">কাস্টম কনটেক্সট সাইজ (টোকেন)</string>
+    <string name="ai_custom_max_output_label">কাস্টম সর্বোচ্চ আউটপুট টোকেন</string>
+    <string name="ai_temperature_label">টেম্পারেচার</string>
+    <string name="ai_threads_label">CPU থ্রেড</string>
+    <string name="ai_runtime_selector_title">ইনফারেন্স রানটাইম ও এক্সেলারেশন</string>
+    <string name="ai_gpu_not_bundled_note">libdroidnux_llama.so-তে এখনও কম্পাইল করা হয়নি (GPU-04 পরিকল্পিত M4.x: shaderc + GpuGuard ক্র্যাশ ল্যাচ প্রয়োজন)। Hardware Runtime-এ Adreno Vulkan compute আলাদাভাবে টেস্ট হয়।</string>
+    <string name="ai_open_hardware_runtime">Hardware Runtime খুলুন</string>
+    <string name="ai_system_prompt_label">সিস্টেম প্রম্পট</string>
+    <string name="ai_apply_reload_button">প্রয়োগ ও রিলোড</string>
+    <string name="ai_apply_save_button">সেভ</string>
+    <string name="ai_copy_code">কোড কপি</string>
+    <string name="ai_copied_label">কপি হয়েছে</string>
 </resources>

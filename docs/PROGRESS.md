@@ -2,14 +2,14 @@
 
 Human-maintained live ledger of milestone, feature, audit, and build progress. Canonical IDs live in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), step-by-step plans in [`ROADMAP.md`](ROADMAP.md), and build/device proof in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
 
-## Overall State (`2026-12-24`)
+## Overall State (`2026-12-25`)
 
-- **`main` HEAD (merged baseline):** `bff76e20f44a51c23f9f2f2e062094935860d0bf` (**PR #10 merged `2026-12-24T21:26:15Z`** — `0.4.3-m4`, `versionCode = 8`, plus audit/expansion docs & raw `0.4.2`/`0.4.3` evidence).
-- **Active branch:** `arena/af9c6d40-droidnux` (**`0.5.0-m4`, `versionCode = 9`**, preparing **PR #11** — UI/UX redesign, 13-step One-Click Self-Test `.txt`/`.json` export, `AUD-01`, `AUD-02`, `AUD-03`/`AI-09`, `AUD-06`, and full documentation architecture overhaul).
+- **`main` HEAD (merged baseline):** `9f9e6c0821be418cf6884d160a0aef01f883636f` (**PR #11 merged `2026-12-24T22:11:15Z`** — `0.5.0-m4`, `versionCode = 9`, CI `51676058302` `SUCCESS`; real-device Self-Test `st-d4809349`: `12 PASS / 1 WARN / 0 FAIL`).
+- **Active branch:** `arena/134ed647-droidnux` (**`0.5.1-m4`, `versionCode = 10`**, preparing **PR #12** — multi-turn chat, `2K..1M` context/output caps clamped to `n_ctx_train`/RAM, Markdown code block cards + copy/selection, non-blocking top status pill, bottom-nav `Home` fix, clean composer + settings sheet, honest runtime matrix, Self-Test Step 3 PTY race fix, and archived `0.5.0-m4` evidence).
 - **Canonical feature counts ([`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), 195 unique IDs, single table, 0 duplicates):**
-  - **`VERIFIED`: `37`** (11 M1 + 7 M2 + 7 M3 + 12 M4; scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK)
+  - **`VERIFIED`: `38`** (11 M1 + 7 M2 + 7 M3 + **13 M4**, promoting **`AI-09`** on `0.5.0-m4` `9f9e6c0821be` / `st-d4809349`; optional real SD 1.5 GGUF import re-test pending; scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK)
   - **`IN_PROGRESS`: `2`** (`AND-06`, `QUAL-01` — API 36 covered; API 29–35 hardware matrix still open)
-  - **`IMPLEMENTED_UNVERIFIED`: `5`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`, plus **`AI-09`** implemented in `0.5.0-m4` PR #11 — awaiting CI + device test)
+  - **`IMPLEMENTED_UNVERIFIED`: `4`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`)
   - **`NOT_STARTED`: `151`** (planned across `M4.x` – `M8`, incl. `M6.5`)
 - **Reference device:** Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`) · Android 16 (API 36), `arm64-v8a` only · Adreno 825 (Vulkan `1.3.284`).
 

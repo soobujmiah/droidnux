@@ -47,6 +47,11 @@ class DataStoreSettingsRepository(
         val TERMINAL_KEY_ROW_COUNT = intPreferencesKey("terminal_key_row_count")
         val TERMINAL_KEY_SIZE = intPreferencesKey("terminal_key_size")
         val TERMINAL_EXTRA_KEYS = stringPreferencesKey("terminal_extra_keys")
+        val AI_CONTEXT_SIZE = intPreferencesKey("ai_context_size")
+        val AI_MAX_OUTPUT_TOKENS = intPreferencesKey("ai_max_output_tokens")
+        val AI_TEMPERATURE = stringPreferencesKey("ai_temperature")
+        val AI_THREADS = intPreferencesKey("ai_threads")
+        val AI_SYSTEM_PROMPT = stringPreferencesKey("ai_system_prompt")
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -87,6 +92,16 @@ class DataStoreSettingsRepository(
             val keyRowCount = (prefs[Keys.TERMINAL_KEY_ROW_COUNT] ?: AppSettings.DEFAULT_KEY_ROW_COUNT).coerceIn(1, 2)
             val keySize = (prefs[Keys.TERMINAL_KEY_SIZE] ?: AppSettings.DEFAULT_KEY_SIZE).coerceIn(0, 2)
             val extraKeys = TerminalExtraKeys.decodeIds(prefs[Keys.TERMINAL_EXTRA_KEYS])
+            val aiCtx = (prefs[Keys.AI_CONTEXT_SIZE] ?: AppSettings.DEFAULT_AI_CONTEXT_SIZE)
+                .coerceIn(AppSettings.MIN_AI_CONTEXT_SIZE, AppSettings.MAX_AI_CONTEXT_SIZE)
+            val aiMaxOut = (prefs[Keys.AI_MAX_OUTPUT_TOKENS] ?: AppSettings.DEFAULT_AI_MAX_OUTPUT_TOKENS)
+                .coerceIn(AppSettings.MIN_AI_MAX_OUTPUT_TOKENS, AppSettings.MAX_AI_MAX_OUTPUT_TOKENS)
+            val aiTemp = prefs[Keys.AI_TEMPERATURE]?.toFloatOrNull()
+                ?.coerceIn(0.0f, 1.5f) ?: AppSettings.DEFAULT_AI_TEMPERATURE
+            val rawThreads = prefs[Keys.AI_THREADS] ?: AppSettings.DEFAULT_AI_THREADS
+            val aiThreads = if (rawThreads == 0) 0 else rawThreads.coerceIn(1, 8)
+            val aiSysPrompt = prefs[Keys.AI_SYSTEM_PROMPT]
+                ?.take(AppSettings.MAX_AI_SYSTEM_PROMPT_CHARS) ?: ""
             AppSettings(
                 themeMode = theme,
                 dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: false,
@@ -100,6 +115,11 @@ class DataStoreSettingsRepository(
                 terminalKeyRowCount = keyRowCount,
                 terminalKeySize = keySize,
                 terminalExtraKeys = extraKeys,
+                aiContextSize = aiCtx,
+                aiMaxOutputTokens = aiMaxOut,
+                aiTemperature = aiTemp,
+                aiThreads = aiThreads,
+                aiSystemPrompt = aiSysPrompt,
             )
         }
 
@@ -165,6 +185,29 @@ class DataStoreSettingsRepository(
         it[Keys.TERMINAL_EXTRA_KEYS] = TerminalExtraKeys.encodeIds(
             if (extraKeys.isEmpty()) TerminalExtraKeys.DEFAULT_KEY_IDS else extraKeys,
         )
+    }
+
+    override suspend fun updateAiChatConfig(
+        contextSize: Int,
+        maxOutputTokens: Int,
+        temperature: Float,
+        threads: Int,
+        systemPrompt: String,
+    ): AppResult<Unit> {
+        val ctxCheck = DefaultSettingsValidator.validateAiContextSize(contextSize)
+        if (ctxCheck is AppResult.Failure) return ctxCheck
+        val outCheck = DefaultSettingsValidator.validateAiMaxOutputTokens(maxOutputTokens)
+        if (outCheck is AppResult.Failure) return outCheck
+        val safeTemp = temperature.coerceIn(0.0f, 1.5f)
+        val safeThreads = if (threads == 0) 0 else threads.coerceIn(1, 8)
+        val safeSys = systemPrompt.trim().take(AppSettings.MAX_AI_SYSTEM_PROMPT_CHARS)
+        return editSafely {
+            it[Keys.AI_CONTEXT_SIZE] = contextSize
+            it[Keys.AI_MAX_OUTPUT_TOKENS] = maxOutputTokens
+            it[Keys.AI_TEMPERATURE] = safeTemp.toString()
+            it[Keys.AI_THREADS] = safeThreads
+            it[Keys.AI_SYSTEM_PROMPT] = safeSys
+        }
     }
 
     private suspend fun editSafely(
