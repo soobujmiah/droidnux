@@ -15,9 +15,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -29,6 +34,7 @@ import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.core.model.AppLanguage
 import io.droidnux.core.model.AppSettings
 import io.droidnux.core.model.ThemeMode
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -41,6 +47,7 @@ fun SettingsScreen(
     onToggleTaskNotifications: (Boolean) -> Unit,
     onResetOnboarding: () -> Unit,
     onNavigateAbout: () -> Unit,
+    onSelectTargetFps: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val settings = state.settings
@@ -140,6 +147,70 @@ fun SettingsScreen(
                         label = { Text(stringResource(R.string.settings_lang_bn)) },
                     )
                 }
+
+                val maxHz = state.maxSupportedRefreshRate.coerceIn(60, AppSettings.MAX_MANUAL_FPS)
+                val presets = buildList {
+                    AppSettings.FPS_PRESETS.forEach { preset ->
+                        if (preset == 0 || preset <= maxHz) add(preset)
+                    }
+                    if (maxHz >= 140 && maxHz !in this) add(maxHz)
+                }
+                var sliderFps by remember(settings.targetFps, maxHz) {
+                    mutableFloatStateOf(
+                        if (settings.targetFps <= 0) {
+                            maxHz.toFloat()
+                        } else {
+                            settings.targetFps.coerceIn(AppSettings.MIN_MANUAL_FPS, maxHz).toFloat()
+                        },
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.settings_fps_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    presets.forEach { preset ->
+                        FilterChip(
+                            selected = settings.targetFps == preset,
+                            onClick = { onSelectTargetFps(preset) },
+                            label = {
+                                Text(
+                                    if (preset == 0) {
+                                        stringResource(R.string.settings_fps_auto)
+                                    } else {
+                                        "$preset Hz"
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+                Slider(
+                    value = sliderFps,
+                    onValueChange = { sliderFps = it },
+                    onValueChangeFinished = { onSelectTargetFps(sliderFps.roundToInt()) },
+                    valueRange = AppSettings.MIN_MANUAL_FPS.toFloat()..maxHz.toFloat(),
+                )
+                val requestedLabel = if (settings.targetFps <= 0) {
+                    stringResource(R.string.settings_fps_auto)
+                } else {
+                    "${settings.targetFps} Hz"
+                }
+                Text(
+                    text = stringResource(R.string.settings_fps_status, requestedLabel, maxHz),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.settings_fps_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

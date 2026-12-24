@@ -115,6 +115,7 @@ data class MainUiState(
     val exportPreview: DiagnosticExportPreview? = null,
     val lastExport: DiagnosticExportResult? = null,
     val checklistItems: List<QualificationCheckItem> = emptyList(),
+    val maxSupportedRefreshRate: Int = 60,
     val statusMessage: String? = null,
     val isErrorMessage: Boolean = false,
 )
@@ -217,6 +218,7 @@ class DroidNuxViewModel(
                     executable = "/system/bin/sh",
                     args = listOf("-i"),
                     workingDirectory = cwd,
+                    environment = mapOf("PS1" to "$ "),
                     engineId = ProcessSpec.DEFAULT_L0_ENGINE_ID,
                 )
             ) {
@@ -805,6 +807,37 @@ class DroidNuxViewModel(
 
     fun updateTaskNotifications(enabled: Boolean) {
         viewModelScope.launch { container.settingsRepository.updateTaskNotificationsEnabled(enabled) }
+    }
+
+    fun setMaxSupportedRefreshRate(maxHz: Int) {
+        val clamped = maxHz.coerceIn(60, AppSettings.MAX_MANUAL_FPS)
+        _uiState.update { it.copy(maxSupportedRefreshRate = clamped) }
+    }
+
+    fun updateTargetFps(fps: Int) {
+        val clamped = if (fps <= 0) {
+            0
+        } else {
+            fps.coerceIn(AppSettings.MIN_MANUAL_FPS, _uiState.value.maxSupportedRefreshRate)
+        }
+        viewModelScope.launch {
+            when (val res = container.settingsRepository.updateTargetFps(clamped)) {
+                is AppResult.Success -> {
+                    val label = if (clamped == 0) "Auto" else "$clamped Hz"
+                    showBanner("Display target set to $label", isError = false)
+                }
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+            }
+        }
+    }
+
+    fun updateTerminalKeyLayout(rowCount: Int, sizeLevel: Int, extraKeys: List<String>) {
+        viewModelScope.launch {
+            when (val res = container.settingsRepository.updateTerminalKeyLayout(rowCount, sizeLevel, extraKeys)) {
+                is AppResult.Success -> showBanner("Terminal keys updated", isError = false)
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+            }
+        }
     }
 
     fun clearBannerMessage() {

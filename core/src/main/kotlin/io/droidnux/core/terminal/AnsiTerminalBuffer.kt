@@ -136,24 +136,47 @@ class AnsiTerminalBuffer(
         if (targetRows == rows && targetCols == cols) return
 
         val resized = createBlankScreen(targetRows, targetCols)
-        val copyRows = minOf(rows, targetRows)
-        val rowOffset = if (rows > targetRows) rows - targetRows else 0
-        if (!inAltScreen && rowOffset > 0) {
-            for (r in 0 until rowOffset) {
-                pushScrollback(screen[r])
+        val newCursorRow: Int
+        if (targetRows < rows) {
+            // Trim unused blank rows below the cursor first so IME open never dumps empty space into scrollback.
+            val rowOffset = (cursorRow + 1 - targetRows).coerceAtLeast(0)
+            if (!inAltScreen && rowOffset > 0) {
+                for (r in 0 until rowOffset) {
+                    pushScrollback(screen[r])
+                }
             }
-        }
-        for (r in 0 until copyRows) {
-            val src = screen[r + rowOffset]
-            val dst = resized[r]
-            for (c in 0 until minOf(src.size, targetCols)) {
-                dst[c] = src[c]
+            val copyCount = minOf(rows - rowOffset, targetRows)
+            for (r in 0 until copyCount) {
+                val src = screen[r + rowOffset]
+                val dst = resized[r]
+                for (c in 0 until minOf(src.size, targetCols)) {
+                    dst[c] = src[c]
+                }
             }
+            newCursorRow = (cursorRow - rowOffset).coerceIn(0, targetRows - 1)
+        } else {
+            // Pull recently evicted lines back from scrollback when growing (e.g. IME closed) to eliminate blank gaps.
+            val pullCount = if (!inAltScreen) minOf(targetRows - rows, scrollback.size) else 0
+            for (i in pullCount - 1 downTo 0) {
+                val restored = scrollback.removeLast()
+                val dst = resized[i]
+                for (c in 0 until minOf(restored.size, targetCols)) {
+                    dst[c] = restored[c]
+                }
+            }
+            for (r in 0 until rows) {
+                val src = screen[r]
+                val dst = resized[r + pullCount]
+                for (c in 0 until minOf(src.size, targetCols)) {
+                    dst[c] = src[c]
+                }
+            }
+            newCursorRow = (cursorRow + pullCount).coerceIn(0, targetRows - 1)
         }
         screen = resized
         rows = targetRows
         cols = targetCols
-        cursorRow = (cursorRow - rowOffset).coerceIn(0, rows - 1)
+        cursorRow = newCursorRow
         cursorCol = cursorCol.coerceIn(0, cols - 1)
     }
 

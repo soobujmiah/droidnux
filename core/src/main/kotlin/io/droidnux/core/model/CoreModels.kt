@@ -194,6 +194,10 @@ data class AppSettings(
     val maxLogEntries: Int = DEFAULT_MAX_LOG_ENTRIES,
     val taskNotificationsEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
+    val targetFps: Int = DEFAULT_TARGET_FPS,
+    val terminalKeyRowCount: Int = DEFAULT_KEY_ROW_COUNT,
+    val terminalKeySize: Int = DEFAULT_KEY_SIZE,
+    val terminalExtraKeys: List<String> = DEFAULT_EXTRA_KEY_IDS,
 ) {
     companion object {
         const val MIN_WORKSPACE_QUOTA_MB = 64L
@@ -205,5 +209,18 @@ data class AppSettings(
         const val MAX_LOG_ENTRIES = 2000
         const val DEFAULT_MAX_LOG_ENTRIES = 500
         val ALLOWED_LOG_OPTIONS = listOf(200, 500, 1000, 2000)
+
+        /** 0 = Auto (system default); manual range 30..144 Hz clamped to display's max mode. */
+        const val DEFAULT_TARGET_FPS = 0
+        const val MIN_MANUAL_FPS = 30
+        const val MAX_MANUAL_FPS = 144
+        val FPS_PRESETS = listOf(0, 30, 60, 90, 120)
+
+        const val DEFAULT_KEY_ROW_COUNT = 1
+        const val DEFAULT_KEY_SIZE = 1 // 0 = Compact, 1 = Medium, 2 = Large
+        val DEFAULT_EXTRA_KEY_IDS = listOf(
+            "ESC", "CTRL", "ALT", "TAB", "LEFT", "DOWN", "UP", "RIGHT",
+            "CTRL_C", "CTRL_D", "CTRL_L", "PIPE", "SLASH", "DASH", "TILDE",
+        )
     }
 }

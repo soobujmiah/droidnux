@@ -91,3 +91,20 @@ export_timestamp: 2026-12-24T09:20:56.435Z
   - **`GPU-02` → `IMPLEMENTED_UNVERIFIED`:** repeated GPU runs passed with `0` errors, **but** no on-device GPU-failure→CPU fallback (`last_fallback_reason` non-null) was triggered.
   - **`NPU-01` → `IMPLEMENTED_UNVERIFIED`**, **`NPU-02` → `NOT_STARTED`**.
   - **`TERM-01` → `IN_PROGRESS`:** all 5 functional typing checks (`TERM-01a`–`TERM-01e`, incl. Bangla IME, Live PTY, Paste, non-overlapping soft keyboard) passed, **but** owner noted slow keyboard opening; root cause identified (un-debounced `onSizeChanged` → per-frame `buffer.resize` + `SIGWINCH` + `LazyColumn` rebuild during IME animation) and fixed via 120 ms resize debounce in `TerminalScreen.kt`. Exited/stopped tabs intentionally stay open for output review (`TERM-01a`/`SYS-01` notes).
+
+## 9. Owner Full Diagnostic Report (`2e2c58c`, run `51601538182`, `2026-12-24T14:59:54.603Z`) & Polish Batch
+- Captured on Xiaomi `25053RT47C` (`Android 16 / API 36`, `osPageSize=4096B`, `RAM 3768/11233 MB`, `free 58141 MB`, `Thermal=NONE`): **`40/40` logs, `28` audit events, `errors=[]`, `redactions_applied=[]`, `11/11` checklist `PASS`**.
+- **Section SHA-256 digests:** `manifest.json` `6cf3a05f48128edb64f2d78a6e3438b6f73ede801c16fa1af9b1e0f352a6c049`; `capabilities.json` `7dcaf1eb09b5a0661510395c5a536a001dc8279c564ff514f1cb3b09c5e60f26`; `logs.jsonl` `af2ac255728295ea02a18696cdac01b477d0221775485f5cadc82752d7d384ce`; `summary.txt` `e5c92a5b14246990fb08a3f03574ef07f8162a66f7074d94208920055f30e552`.
+- **Measured benchmarks (`iters=5`, `warmup=2`, `thermal=NONE->NONE`, `stability=true`, `cancel=true`, `fallback=none`):**
+  - `vec_transform_i32_4096` (`gpu-vulkan-spirv`): **`0.55 MOps/s`** (`med=14.81 ms`, `p95=16.19 ms`).
+  - `vec_dot_f32_4096` (`cpu-baseline`): **`218.45 MFLOP/s`** (`med=0.04 ms`, `p95=0.07 ms`).
+  - `gemm_f32_32x32` (`cpu-baseline`): **`572.21 MFLOP/s`** (`med=0.11 ms`, `p95=0.12 ms`).
+- **Owner re-test note (`TERM-01e`):** `"better but not best, need improvement"` — triggered 8 UX/polish fixes before closing M3 / merging PR #6:
+  1. **IME open responsiveness & bottom space:** moved `.imePadding()` off root `Scaffold` onto `NavHost` container and hid `NavigationBar` while IME is open on `Terminal`, plus keyed `LazyColumn` rows (`itemsIndexed(..., key = { idx, _ -> idx })`).
+  2. **Target FPS / Refresh Rate setting:** `AppSettings.targetFps` (`Auto`, `30`, `60`, `90`, `120`, manual slider up to device max e.g. `144` Hz via `Display.supportedModes`), applied via `Window.attributes.preferredDisplayModeId` / `preferredRefreshRate` with honest OS/OEM override note.
+  3. **Blinking cursor & clean prompt:** 530 ms blinking cursor in `TerminalScreen` (re-renders cursor row only) + clean `$ ` input prefix and `PS1="$ "` shell env (allowed in `CommandPolicy.ALLOWED_ENV_KEYS`), removing verbose app-private path prompts.
+  4. **Customizable Terminal Extra-Keys Toolbar:** pure-Kotlin `TerminalExtraKeys` catalog (`Esc`, `Ctrl`, `Alt`, `Tab`, arrows, `Home`/`End`/`PgUp`/`PgDn`/`Ins`/`Del`, `^A`–`^Z`, symbols, `F1`–`F12`), 1-row/2-row toggle, 3 size levels (`Compact`/`Medium`/`Large`), add/remove keys dialog persisted in DataStore.
+  5. **Portrait & landscape cutout/notch insets:** compact `TopAppBar(expandedHeight = 44.dp)` with explicit `statusBars.union(displayCutout)` insets so UI sits cleanly below the camera punch-hole / status bar without excessive vertical padding or overlap.
+  6. **Blank lines on keyboard open/close:** fixed `AnsiTerminalBuffer.resize()` to trim unused blank rows below `cursorRow` on shrink and restore evicted rows from `scrollback` on grow.
+  7. **Diagnostics button label:** renamed `"Copy Full Report (For Dev / Agent)"` → `"Copy Full Report (For Dev)"` (and BN `"পূর্ণ রিপোর্ট কপি (ডেভের জন্য)"`).
+  8. **Honest M3 remainder unchanged:** `TERM-01` stays `IN_PROGRESS` pending owner re-test of this build; `GPU-02` (`IMPLEMENTED_UNVERIFIED`), `NPU-01` (`IMPLEMENTED_UNVERIFIED`), `NPU-02` (`NOT_STARTED`), `QUAL-01` / `AND-06` (`IN_PROGRESS`), `ADR-0002` (`PENDING_DEVICE_SPIKE`), and `unsigned-release-not-installable` remain strictly unchanged.
