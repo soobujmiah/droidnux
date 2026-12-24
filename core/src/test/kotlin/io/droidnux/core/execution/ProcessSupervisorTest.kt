@@ -6,9 +6,10 @@ import io.droidnux.core.model.errorOrNull
 import io.droidnux.core.model.getOrNull
 import java.nio.file.Files
 import java.nio.file.Path
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,6 +153,7 @@ class ProcessSupervisorTest {
         assertFalse(clean.environment.containsKey("GITHUB_TOKEN"))
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun supervisor_managesWriteHistoryResizeLimitSignalAndStopAll() = runTest {
         val (root, projects) = workspaceDirs()
@@ -166,6 +168,7 @@ class ProcessSupervisorTest {
 
         val id1 = supervisor.startSession("Tab 1", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
         val id2 = supervisor.startSession("Tab 2", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        runCurrent()
 
         // Third concurrent session must be rejected cleanly.
         assertEquals(
@@ -175,7 +178,7 @@ class ProcessSupervisorTest {
 
         supervisor.writeCommandLine(id1, "echo hi")
         supervisor.resizeSession(id1, PtyDimensions(rows = 30, cols = 100))
-        delay(50)
+        runCurrent()
 
         val snap1 = supervisor.sessions.value.first { it.sessionId == id1 }
         assertTrue(snap1.terminalText.contains("echo hi"))
@@ -186,7 +189,7 @@ class ProcessSupervisorTest {
         assertTrue(engine.handles[0].receivedSignals.contains(ProcessSignal.SIGINT))
 
         supervisor.stopAll(ProcessState.TERMINATED_BY_LIFECYCLE)
-        delay(50)
+        runCurrent()
         assertTrue(supervisor.sessions.value.all { it.state == ProcessState.TERMINATED_BY_LIFECYCLE || it.state == ProcessState.TERMINATED_BY_SIGNAL })
         assertTrue(engine.handles.all { it.closed })
 
