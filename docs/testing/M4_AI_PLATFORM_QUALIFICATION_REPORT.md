@@ -1,8 +1,8 @@
-# M4 AI Platform Qualification Report (Foundation Verified; Neural LLM In Progress)
+# M4 AI Platform Qualification Report (`0.4.1–0.4.3-m4`; LLM & Neural Embeddings Verified; M4 Still Open)
 
-- **Document status:** Active honest qualification record (M4 is **NOT** yet closed — neural engines and NPU remain open)
-- **Tested build:** `0.4.1-m4-debug` (`versionCode = 6`, `compileSdk = 37`, `minSdk = 29`, `targetSdk = 36`)
-- **Source commit / CI run:** `7444b28c7203fc1c960bca22c1368662a8e8728e` (PR #8 merged into `main`) / [`DroidNux CI` `51640774732`](https://github.com/soobujmiah/droidnux/actions/runs/51640774732) (`success`, `9m33s`)
+- **Document status:** Active honest qualification record (M4 is **NOT** yet closed — GPU LLM offload, Stable Diffusion, `whisper.cpp`, OCR/VLM, NPU, and `Stop` cancel telemetry remain open)
+- **Latest tested build:** `0.4.3-m4-debug` (`versionCode = 8`, PR #10 merge ref `a7ca117bbb1ceda9a786500bc7f7ed0957036ae9`, [`DroidNux CI` `51662160979`](https://github.com/soobujmiah/droidnux/actions/runs/51662160979), archived in [`evidence/0.4.3-m4-2026-12-24/`](evidence/0.4.3-m4-2026-12-24/))
+- **Prior tested builds:** `0.4.2-m4-debug` (`versionCode = 7`, `852398a` / `51648584630`, [`evidence/0.4.2-m4-2026-12-24/`](evidence/0.4.2-m4-2026-12-24/)) · `0.4.1-m4-debug` (`versionCode = 6`, `7444b28` / `51640774732`)
 - **Reference device:** Xiaomi `25053RT47C` (Redmi Turbo 4 Pro), Android 16 (API 36), `arm64-v8a`, Adreno 825 (Vulkan `1.3.284`, GLES `3.2`), RAM `3996 / 11233 MB` free/total, storage `57598 MB` free
 - **Diagnostic bundle:** Schema v4 export (`2026-12-24T18:30:20.857Z`)
 
@@ -39,9 +39,18 @@
 | Agent policy broker (`ADR-0005`) | **Working (`VERIFIED`)** | `AGT-04` multi-agent supervisor (`NOT_STARTED`) |
 | GPU compute (`gpu-vulkan-spirv`) | **Partial** (`vec_transform_i32` test kernel + synthetic fallback) | `ggml-vulkan` LLM offload NOT enabled yet |
 | **`AI-04` Text generation (local LLM)** | **`VERIFIED` (CPU scope, `0.4.2-m4`)** | Pinned `ggml-org/llama.cpp` `v1.2.0` (`7b923e60`, MIT) verified on Xiaomi `25053RT47C` (`852398a` / `51648584630`, [evidence](evidence/0.4.2-m4-2026-12-24/)): `qwen2.5-0.5b-instruct-q4_0.gguf` loads in **`419–451 ms`**, **15 real generations at `30.24–63.38 tok/s`**, thermal `NONE → NONE`, zero crashes. **GPU `ggml-vulkan` offload remains deferred** (`ggml_vk_add_shaderc()` requires bundling `shaderc` + `glslang` + `SPIRV-Tools`, ~25–35 MB/ABI + heavy CI compile). |
-| `AI-05` Embeddings / reranking | `VERIFIED` (lexical baseline) + neural upgrade (`0.4.3-m4`) | 128-dim lexical hash verified; `0.4.3-m4` adds real `llama.cpp` hidden-state cosine reranking (`LLAMA_POOLING_TYPE_LAST`) using the loaded GGUF model. |
+| `AI-05` Embeddings / reranking | **`VERIFIED` (lexical 128-dim + neural `dim=896` CPU)** | `0.4.3-m4-debug` (`a7ca117` / `51662160979`, [`evidence/0.4.3-m4-2026-12-24/`](evidence/0.4.3-m4-2026-12-24/)) verified real `llama.cpp` `LLAMA_POOLING_TYPE_LAST` `dim=896` embeddings on `qwen2.5-0.5b-instruct-q4_0.gguf` (`851 ms` / `882 ms`, `topScore=0.452`) alongside `dim=128` lexical hash (`2 ms` / `21 ms`). **Stale string bug:** `AppContainer.kt:345` still reports `embeddings=LOCAL_HASH_128`. |
 | `AI-06` Vision / OCR | **Unbundled (`UNAVAILABLE`)** | No VLM (`mmproj`) or OCR engine bundled |
-| `AI-07` Speech / Audio | **Unbundled (`UNAVAILABLE`)** | No `whisper.cpp` / offline STT/TTS bundled |
-| `AI-08` Image / Multimodal | **Unbundled (`UNAVAILABLE`)** | No diffusion pipeline bundled |
-| `NPU-01` / `NPU-02` NPU backend | **Unbundled (`UNAVAILABLE` / `NOT_STARTED`)** | Requires Qualcomm QNN / LiteRT vendor SDK decision |
+| `AI-07` Speech / Audio | **Unbundled (`UNAVAILABLE`)** | Candidate `whisper.cpp v1.9.6` (MIT, isolated CMake build) documented |
+| `AI-08` Image / Multimodal (Stable Diffusion) | **Unbundled (`UNAVAILABLE`)** | `0.4.3-m4` imported `stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf` (`1.76 GB`, `v3 tensors=1131 kv=0`); safely rejected by `llama.cpp`. CPU/Vulkan/OpenCL/QNN design recorded in [`AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md`](../architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md) (`AI-09`, `AI-13`). |
+| `NPU-01` / `NPU-02` NPU backend | **Unbundled (`UNAVAILABLE` / `NOT_STARTED`)** | `SM8735` missing from published LiteRT Qualcomm SoC list; QNN SDK license/enum check required |
 | `ADR-0002` L1 Linux rootfs | **`PENDING_DEVICE_SPIKE`** | `zproot` vs `PRoot` isolated spike |
+
+## 4. `0.4.3-m4-debug` Device Findings Summary (`2026-12-24T20:50:55.852Z`)
+
+- **Real neural embeddings (`dim=896`):** 2× runs (`851 ms`, `882 ms`, `docs=4`, `topScore=0.452`, `backend=CPU`).
+- **Text generation (`AI-04` CPU):** 1× load (`491 ms`), `71 tok / 1362 ms = 52.13 tok/s`, `thermal=NONE->NONE`. Mid-stream `Stop` cancellation log (`Cancelled tokens=...`) **not yet captured**.
+- **Quota UX finding (`AUD-02`):** `MODEL_QUOTA_EXCEEDED (536870912 bytes free)` triggered under default `512 MiB` quota before owner raised quota to `8 GiB`.
+- **Diffusion GGUF finding (`AUD-03`):** `stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf` imported cleanly (`sha=d0555243938c`, `v3 tensors=1131 kv=0`) and safely failed `llama_model_load_from_file`. Requires `AI-09` GGUF KV architecture validator + `AI-13` Stable Diffusion runtime.
+- **Hardware & Agent checks:** `12×` `gpu-vulkan-spirv` `ok=true`, `3×` `cpu-baseline` `CORRECT_EXECUTION`, `1×` `SUSTAINED_STABILITY`, `2×` benchmarks (`stability=true cancel=true`), `5/5` `agent-broker` drills, `2×` WorkManager healthy, `2×` PTY sessions (`exit=0`).
+- **Manual checklist:** `0/16` toggled before export. SHA-256 exact 64/64 match confirmed for `manifest.json`, `capabilities.json`, and `logs.jsonl` ([`checksums.sha256`](evidence/0.4.3-m4-2026-12-24/checksums.sha256)).

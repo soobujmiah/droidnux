@@ -1,0 +1,48 @@
+{"timestamp":"2026-12-24T20:45:40.063Z","level":"INFO","tag":"bootstrap","message":"DroidNux started v0.4.3-m4-debug (8) variant=debug commit=a7ca117bbb1c","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:45:40.647Z","level":"INFO","tag":"runtime","message":"Hardware snapshot: cpu=ARM64 NEON + DotProd + I8MM vkGfx=true vkCompute=true npuHint=true","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:45:46.206Z","level":"INFO","tag":"lifecycle","message":"Enqueued integrity check id=5b8a6e4e-866e-4166-adb7-4191cd3c20dc","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:45:46.252Z","level":"INFO","tag":"worker","message":"Started workspace integrity check (attempt=1)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:45:46.264Z","level":"INFO","tag":"worker","message":"Verified 6 dirs, 1 file (healthy)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:46:00.210Z","level":"INFO","tag":"supervisor","message":"Started session=e4d5cf868ec8 engine=l0-bionic-sh pid=5044","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:46:21.155Z","level":"INFO","tag":"supervisor","message":"Started session=348d044810d5 engine=l0-bionic-sh pid=5450","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:46:23.912Z","level":"INFO","tag":"supervisor","message":"Session 348d044810d5 ended state=EXITED exit=0 sig=null","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:46:23.953Z","level":"INFO","tag":"supervisor","message":"Closed session=348d044810d5 priorState=EXITED","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:46:36.571Z","level":"INFO","tag":"lifecycle","message":"Enqueued integrity check id=33765a91-7ab6-427f-a93a-26eafa2484be","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:46:36.653Z","level":"INFO","tag":"worker","message":"Started workspace integrity check (attempt=1)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:46:36.664Z","level":"INFO","tag":"worker","message":"Verified 6 dirs, 2 files (healthy)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:01.830Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:01.995Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:02.315Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:14.269Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:19.570Z","level":"INFO","tag":"runtime","message":"Benchmarks completed: stability=true cancel=true workloads=3","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:21.941Z","level":"INFO","tag":"runtime","message":"Benchmarks completed: stability=true cancel=true workloads=3","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:23.974Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:24.800Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:25.002Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:25.220Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:25.775Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:25.956Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:26.169Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:26.380Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:27.381Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:28.217Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=SUSTAINED_STABILITY ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:29.086Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:29.405Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:29.618Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:47:29.830Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:48:19.480Z","level":"WARN","tag":"ai-models","message":"Model exceeds remaining storage quota (536870912 bytes free).","error_code":"MODEL_QUOTA_EXCEEDED","redacted":false}
+{"timestamp":"2026-12-24T20:48:45.444Z","level":"INFO","tag":"ai-models","message":"Imported model=qwen2.5-0.5b-instruct-q4_0.gguf format=GGUF bytes=428730208 sha=7671c0c304e6 gguf=true","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:48:48.171Z","level":"INFO","tag":"ai-llm","message":"Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=491ms params=630M; size=403MiB; ctx=2048/32768; threads=4; backend=CPU","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:48:49.208Z","level":"INFO","tag":"ai-models","message":"Verified SHA-256 for qwen2.5-0.5b-instruct-q4_0.gguf","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:48:52.846Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=71 elapsed=1362ms tokPerSec=52.13 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:48:55.763Z","level":"INFO","tag":"ai-inference","message":"Embedding session=inf-762d9ec0 elapsed=21ms docs=4; topK=4; topScore=0.461; dim=128","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:48:58.097Z","level":"INFO","tag":"ai-inference","message":"Neural embedding rerank dim=896 docs=4 elapsed=851ms topScore=0.452 backend=CPU","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:48:59.002Z","level":"INFO","tag":"ai-inference","message":"Embedding session=inf-6abf10ea elapsed=2ms docs=4; topK=4; topScore=0.461; dim=128","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:49:02.369Z","level":"INFO","tag":"ai-inference","message":"Neural embedding rerank dim=896 docs=4 elapsed=882ms topScore=0.452 backend=CPU","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:49:59.188Z","level":"INFO","tag":"ai-models","message":"Imported model=stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf format=GGUF bytes=1763578176 sha=d0555243938c gguf=true","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:50:22.787Z","level":"ERROR","tag":"ai-llm","message":"Load failed model=stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf: llama_model_load_from_file failed (unsupported architecture, corrupt GGUF, or low RAM).","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:50:44.175Z","level":"INFO","tag":"agent-broker","message":"tool=workspace.files.list risk=R0 outcome=ALLOWED","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:50:44.536Z","level":"INFO","tag":"agent-broker","message":"tool=terminal.command.propose risk=R2 outcome=REQUIRES_CONFIRMATION","error_code":"AGENT_CONFIRMATION_REQUIRED","redacted":false}
+{"timestamp":"2026-12-24T20:50:44.944Z","level":"INFO","tag":"agent-broker","message":"tool=workspace.purge_all risk=R4 outcome=REQUIRES_CONFIRMATION","error_code":"AGENT_CONFIRMATION_REQUIRED","redacted":false}
+{"timestamp":"2026-12-24T20:50:45.345Z","level":"INFO","tag":"agent-broker","message":"tool=external.network.fetch risk=R4 outcome=BLOCKED_OFFLINE_POLICY","error_code":"AGENT_POLICY_DENIED","redacted":false}
+{"timestamp":"2026-12-24T20:50:45.828Z","level":"INFO","tag":"agent-broker","message":"tool=workspace.files.read risk=R0 outcome=BLOCKED_PROMPT_INJECTION","error_code":"AGENT_PROMPT_INJECTION_BLOCKED","redacted":false}

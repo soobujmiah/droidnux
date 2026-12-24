@@ -12,7 +12,8 @@
 <p align="left">
   <a href="https://github.com/soobujmiah/droidnux/actions/workflows/android-ci.yml"><strong>Download CI APKs</strong></a> ·
   <a href="docs/ROADMAP.md"><strong>Roadmap</strong></a> ·
-  <a href="docs/FEATURE_CATALOG.md"><strong>Feature Catalog (132)</strong></a> ·
+  <a href="docs/FEATURE_CATALOG.md"><strong>Feature Catalog (195)</strong></a> ·
+  <a href="docs/hardware/HARDWARE_INTELLIGENCE_MATRIX.md"><strong>Hardware Matrix</strong></a> ·
   <a href="docs/testing/evidence/README.md"><strong>Device Evidence</strong></a> ·
   <a href="SECURITY.md"><strong>Security Policy</strong></a> ·
   <a href="https://github.com/soobujmiah/droidnux/issues"><strong>Issues</strong></a>
@@ -24,33 +25,37 @@
 
 ---
 
-## Verified on Hardware Right Now (`0.4.2-m4` merged on `main`; `0.4.3-m4` in progress)
+## Verified on Hardware Right Now (`0.4.2-m4` on `main`; `0.4.3-m4` in PR #10)
 
-Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro)** · Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`) · Android 16 (API 36), `arm64-v8a` · **37 / 132 catalog features `VERIFIED`** (`2 IN_PROGRESS`, `4 IMPLEMENTED_UNVERIFIED`, `89 NOT_STARTED`).
+Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)** · Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`) · Android 16 (API 36), `arm64-v8a` only · **37 / 195 catalog features `VERIFIED`** (`2 IN_PROGRESS`, `4 IMPLEMENTED_UNVERIFIED`, `152 NOT_STARTED` — 89 original + 63 documented `2026-12-24`).
 
 | Area | What Actually Works Today | Evidence |
 |---|---|---|
 | **M1 — Native Foundation** | Kotlin/Compose Material 3 shell, app-private workspace + SAF, WorkManager integrity checks, EN/BN localization, capability broker, least-privilege manifest (zero `INTERNET`), Schema v4 diagnostic ZIP | [M1 checklist](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md) |
-| **M2 — Terminal & PTY (L0)** | Standalone C11 `libdroidnux_pty.so` (`/system/bin/sh`), multi-tab terminal, live IME + Bangla composition, `Ctrl+C`/Tab/Arrows, `exit` auto-close (`17 ms`), `RootfsStore` / `ExecutionEngine` contracts | [M2 checklist](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md) |
-| **M3 — Hardware Runtime** | C11 NEON/DotProd/I8MM CPU kernels (`libdroidnux_runtime.so`), Vulkan `1.3.284` SPIR-V `vec_transform_i32` compute (`14×` bit-exact), `AUTO` broker routing, `med`/`p95`/thermal benchmarks, synthetic GPU→CPU fallback drill, safe NPU refusal (`nnapiExcluded=true`) | [M3 report](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md) |
-| **M4 — Local AI (CPU LLM + Broker)** | **Pinned `ggml-org/llama.cpp v1.2.0` (`7b923e60`, MIT) offline CPU inference** (`libdroidnux_llama.so`): `qwen2.5-0.5b-instruct-q4_0.gguf` (630M, 403 MiB) loads in **`419–451 ms`**, generates **`30.24 – 63.38 tok/s`**, thermal `NONE → NONE`, UTF-8/Bangla/emoji-safe JNI streaming; SAF model registry + GGUF v3 header parser + SHA-256; 128-dim lexical hash + optional **`llama.cpp` neural embeddings (`0.4.3-m4`)**; ADR-0005 Agent Policy Broker & prompt-injection guard | [M4 report](docs/testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md) · [Raw evidence](docs/testing/evidence/0.4.2-m4-2026-12-24/) |
+| **M2 — Terminal & PTY (L0)** | Standalone C11 `libdroidnux_pty.so` (`/system/bin/sh`), multi-tab terminal, live IME + Bangla composition, `Ctrl+C`/Tab/Arrows, `exit` auto-close (`17 ms`), `RootfsStore` / `ExecutionEngine` contracts (`LNX-01` store contract scope) | [M2 checklist](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md) |
+| **M3 — Hardware Runtime** | C11 CPU kernels (`libdroidnux_runtime.so`), Vulkan `1.3.284` SPIR-V `vec_transform_i32` compute (bit-exact), `AUTO` broker routing, `med`/`p95`/thermal benchmarks, synthetic GPU→CPU fallback drill, safe NPU refusal (`nnapiExcluded=true`) | [M3 report](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md) |
+| **M4 — Local AI (CPU LLM + Neural Embeddings + Broker)** | **Pinned `ggml-org/llama.cpp v1.2.0` (`7b923e60`, MIT) offline CPU inference** (`libdroidnux_llama.so`): `qwen2.5-0.5b-instruct-q4_0.gguf` (630M, 403 MiB) loads in **`419–491 ms`**, generates **`30.24 – 63.38 tok/s`**, thermal `NONE → NONE`; SAF model registry + SHA-256; **128-dim lexical hash + verified `dim=896` neural embeddings (`0.4.3-m4`, `851–882 ms`)**; ADR-0005 Agent Policy Broker & prompt-injection guard | [M4 report](docs/testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md) · [`0.4.2-m4` evidence](docs/testing/evidence/0.4.2-m4-2026-12-24/) · [`0.4.3-m4` evidence](docs/testing/evidence/0.4.3-m4-2026-12-24/) |
 
 ## Honest Open Gaps (Not Yet Built / Qualified)
 
 | Capability | Status | Where Scheduled |
 |---|---|---|
-| **GPU LLM offload (`ggml-vulkan`)** | Not enabled (`shaderc` runtime shader compiler adds ~25–35 MB/ABI + heavy CI compile) | M4 follow-up |
-| **Vision/OCR (`AI-06`), Speech/Audio (`AI-07`), Image/Multimodal (`AI-08`)** | Typed adapters only (`UNAVAILABLE`, unbundled) | M4 / post-CPU |
-| **NPU discovery/execution (`NPU-01`, `NPU-02`)** | Safe refusal verified; requires QNN / LiteRT vendor SDK decision | M3/M4 open |
-| **L1 Linux Distros (`LNX-03`, Alpine/Debian/Ubuntu)** | `ADR-0002` `zproot` (MIT) vs `PRoot` (GPL-2.0) device spike pending | **M6** |
-| **L3 Linux GUI / Display Bridge (`LNX-07`)** | Own `GraphicsBridge` (zero Termux:X11) — `NOT_STARTED` | **M6.5** (after L1) |
-| **Automation (`AUTO-*`), Dev Ecosystem (`DEV-*`/`PKG-*`), Hosting (`HOST-*`), Hardening (`QUAL-*`)** | `NOT_STARTED` (API 29–35 hardware pending under `QUAL-01`) | **M5 – M8** |
+| **GPU LLM/SD offload (`ggml-vulkan` / OpenCL)** | Not enabled (`shaderc` dep + Adreno `CreateQGLCProgram` crash risk) | M4 follow-up (`GPU-03`–`05`) |
+| **Stable Diffusion CPU/GPU/NPU (`AI-08`, `AI-13`)** | Design documented (`SD 1.5 Q8_0 GGUF` safely rejected by `llama.cpp` in `0.4.3-m4`); unbundled | M4.x CPU / M8 QNN NPU |
+| **Vision/OCR (`AI-06`), Speech/Audio (`AI-07`, `whisper.cpp`)** | Typed adapters only (`UNAVAILABLE`, unbundled) | M4 / post-CPU |
+| **NPU discovery/execution (`NPU-01`, `NPU-02`, `NPU-04`)** | Safe refusal verified; `SM8735` missing from published LiteRT SoC list | M4 / M8 research |
+| **DSP/Audio, ISP/Camera, Sensor Hub (`DSP-*`, `ISP-*`, `SNS-*`)** | Documented & classified (`NOT_STARTED`) | M4 / M5 / M6.5 / M8 |
+| **L1 Linux Distros (`LNX-03`, `LNX-10`–`16`)** | `ADR-0002` `zproot` (MIT) vs `PRoot` (GPL-2.0) device spike pending | **M6** |
+| **L3 Linux Desktop, Embedded/Floating UI & Guest GUI Automation (`DSK-*`, `FLT-*`, `GUI-*`)** | Documented (`NOT_STARTED`; zero Termux:X11; Android `AccessibilityService` excluded from agents) | **M6.5** (after L1) |
+| **Online Mode, Model Hub, External AI Providers, Agent Ecosystem (`NET-*`, `AI-10`–`16`, `AGT-13`–`16`)** | Documented (`NOT_STARTED`; requires ADR split for `INTERNET`) | **M7** |
+| **Automation (`AUTO-*`), Hosting (`HOST-*`), Hardening (`QUAL-*`)** | `NOT_STARTED` (API 29–35 hardware pending under `QUAL-01`) | **M5 – M8** |
 
 ---
 
 ## Documentation Index
 
-- **Planning & Tracking:** [Roadmap](docs/ROADMAP.md) · [Feature Catalog](docs/FEATURE_CATALOG.md) · [Progress Tracker](docs/PROGRESS.md) · [Current State](CURRENT_STATE.md) · [Product Blueprint](docs/PRODUCT_BLUEPRINT.md)
+- **Audit & Hardware Intelligence (`2026-12-24`):** [Full Repository Audit](docs/research/FULL_REPOSITORY_AUDIT_2026-12-24.md) · [Hardware Intelligence Matrix (`SM8735`)](docs/hardware/HARDWARE_INTELLIGENCE_MATRIX.md) · [Linux Desktop, Floating UI & GUI Automation](docs/architecture/LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md) · [AI Agents, Model Hub, Providers & Stable Diffusion](docs/architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md)
+- **Planning & Tracking:** [Roadmap](docs/ROADMAP.md) · [Feature Catalog (195)](docs/FEATURE_CATALOG.md) · [Progress Tracker](docs/PROGRESS.md) · [Current State](CURRENT_STATE.md) · [Product Blueprint](docs/PRODUCT_BLUEPRINT.md)
 - **Evidence & Testing:** [Evidence Archive](docs/testing/evidence/README.md) · [M4 Report](docs/testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md) · [M3 Report](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md) · [Real-Device Validation](docs/testing/REAL_DEVICE_VALIDATION.md) · [CI & Diagnostics Spec](docs/BUILD_RELEASE_DIAGNOSTICS.md)
 - **Architecture & ADRs:** [Overview](docs/architecture/OVERVIEW.md) · [Android Capability Stack](docs/architecture/ANDROID_CAPABILITY_STACK.md) · [Linux Environment](docs/architecture/LINUX_ENVIRONMENT.md) · [Local AI Agents](docs/architecture/LOCAL_AI_AGENTS.md) · [Multi-Domain Tool Packs](docs/architecture/AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md) · [ADRs](docs/architecture/decisions/README.md)
 - **Research & Security:** [`zproot` vs `PRoot` Spike](docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md) · [Threat Model](docs/security/THREAT_MODEL.md) · [Security Policy](SECURITY.md) · [SKB Governance](SKB_KNOWLEDGE_SYNC.md)
