@@ -427,3 +427,54 @@ class InferenceSessionManager(
         )
     }
 }
+
+/**
+ * Pure-Kotlin cosine similarity helper for real neural embeddings extracted via llama.cpp (AI-05).
+ */
+object NeuralCosineReranker {
+    fun l2Normalize(vec: FloatArray): FloatArray {
+        var sumSq = 0.0
+        for (v in vec) sumSq += v.toDouble() * v.toDouble()
+        val norm = kotlin.math.sqrt(sumSq)
+        if (norm <= 1e-12) return vec.copyOf()
+        return FloatArray(vec.size) { i -> (vec[i] / norm).toFloat() }
+    }
+
+    fun cosineSimilarity(a: FloatArray, b: FloatArray): Double {
+        if (a.isEmpty() || b.isEmpty() || a.size != b.size) return 0.0
+        var dot = 0.0
+        var normA = 0.0
+        var normB = 0.0
+        for (i in a.indices) {
+            val av = a[i].toDouble()
+            val bv = b[i].toDouble()
+            dot += av * bv
+            normA += av * av
+            normB += bv * bv
+        }
+        val denom = kotlin.math.sqrt(normA) * kotlin.math.sqrt(normB)
+        return if (denom <= 1e-12) 0.0 else dot / denom
+    }
+
+    fun rerank(
+        queryVector: FloatArray,
+        documents: List<Triple<String, String, String>>,
+        docVectors: List<FloatArray>,
+        topK: Int = 4,
+    ): List<ScoredDocument> {
+        if (documents.size != docVectors.size) return emptyList()
+        return documents.zip(docVectors)
+            .map { (doc, vec) ->
+                val (id, title, body) = doc
+                val preview = body.take(120)
+                ScoredDocument(
+                    id = id,
+                    title = title,
+                    snippet = body.take(120),
+                    cosineScore = cosineSimilarity(queryVector, vec).toFloat(),
+                )
+            }
+            .sortedByDescending { it.cosineScore }
+            .take(topK.coerceAtLeast(1))
+    }
+}

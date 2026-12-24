@@ -1,6 +1,12 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities (132 total IDs). **36 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **7 M2 (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02`; `TERM-01a..e` 5/5 PASS & `exit` auto-close verified on `0.4.1-m4` `7444b28` / CI `51640774732`)**, **7 M3 (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02` [w/ synthetic fallback drill], `HW-02`, `HW-03`, `NPU-03`; Adreno 825 / Vulkan `1.3.284` / API 36)**, and **11 M4 foundation/security (`AI-01`–`03`, `AI-05` [lexical hash baseline, non-neural], `AGT-01`–`03`, `AGT-05`–`07`, `SEC-07`; `0.4.1-m4` Schema v4 `15/15 PASS`)**; **3 entries are `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `AI-04` [`llama.cpp v1.2.0` CPU JNI in `0.4.2-m4`]); **4 entries are `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08` — honest unbundled adapters); **89 entries remain `NOT_STARTED`** (`NPU-02`, `AGT-04`, `LNX-03`–`09`, M5–M8).
+Canonical inventory of intended product capabilities (**195 total unique IDs**: 132 original M0–M8 IDs + 63 expanded Hardware/Stable-Diffusion/Linux/Desktop/Floating/Automation/Agent/Model/Network IDs added during the `2026-12-24` documentation-only audit). **37 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`), **7 M2 (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02` [contract/store scope; see audit note below])**, **7 M3 (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `HW-02`, `HW-03`, `NPU-03`)**, and **12 M4 (`AI-01`–`03` [offline SAF import scope], `AI-04` [CPU `llama.cpp v1.2.0`, `30.24–63.38 tok/s` verified on `0.4.2-m4` `852398a` / `51648584630` and `52.13 tok/s` on `0.4.3-m4` `a7ca117` / `51662160979`], `AI-05` [lexical 128-dim baseline + real `dim=896` neural embeddings verified on `0.4.3-m4` `a7ca117`], `AGT-01`–`03`, `AGT-05`–`07`, `SEC-07`)**; **2 entries are `IN_PROGRESS`** (`AND-06`, `QUAL-01`); **4 entries are `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08` — honest unbundled adapters); **152 entries remain `NOT_STARTED`** (89 original + 63 newly documented expansion IDs).
+
+> **Honest audit scope notes (`2026-12-24`, [`FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITORY_AUDIT_2026-12-24.md)):**
+> - `LNX-01` is `VERIFIED` for its **`LocalRootfsStore` contract & unit-tested archive safety** (`installed_rootfs_count = 0`; live distro install/snapshot/update UI is NOT built — tracked under `LNX-03`, `LNX-10`–`16`).
+> - `AI-02` is `VERIFIED` for **offline SAF streaming import + SHA-256 + quota check** (HTTP resumable download is NOT built — tracked under `AI-10`/`NET-01`).
+> - `AI-08` received a real `stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf` (`1.76 GB`, `v3 tensors=1131 kv=0`) test in `0.4.3-m4` — safely rejected by `llama.cpp`; dedicated Stable Diffusion CPU/GPU/NPU runtimes are designed in [`AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md`](architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md).
+> - `COMP-01`–`05` are umbrella sustained-runtime / multi-backend gates complementing granular `HW`/`CPU`/`GPU`/`NPU` IDs (no duplicate code claims).
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
@@ -34,7 +40,7 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 | AI-01 | AI | Model catalogue | Source, licence, format, size and compatibility recorded | VERIFIED |
 | AI-02 | AI | Model import/download | Resumable transfer, checksum and storage controls | VERIFIED |
 | AI-03 | AI | Inference session manager | Cancellation, memory budgets and lifecycle work | VERIFIED |
-| AI-04 | AI | Text generation | Supported model output verified | IN_PROGRESS |
+| AI-04 | AI | Text generation | Supported model output verified | VERIFIED |
 | AI-05 | AI | Embeddings/reranking | Vector and retrieval interfaces tested | VERIFIED |
 | AI-06 | AI | Vision/OCR | Input handling, quality and privacy tested | IMPLEMENTED_UNVERIFIED |
 | AI-07 | AI | Speech/audio | Offline behavior and device constraints documented | IMPLEMENTED_UNVERIFIED |
@@ -166,3 +172,85 @@ The following additional stable IDs cover cross-domain agent execution, installa
 | DEV-04 | Developer | Native build toolchain | Clang/LLVM, CMake, Ninja, Make and pkg-config are installable and verified on supported targets | NOT_STARTED |
 | DEV-05 | Developer | Language runtime catalogue | Python, Node.js, Java/Kotlin, Rust, Go and PHP support is reported per distribution and architecture | NOT_STARTED |
 | DEV-06 | Developer | Toolchain package provenance | Package source, version, signature/hash, licence and dependency graph are inspectable | NOT_STARTED |
+
+## Expanded Product & Hardware Intelligence Catalogue (`2026-12-24`, Documentation-Only)
+
+All 63 IDs below are **`NOT_STARTED`** and mapped directly into the existing `M4–M8` roadmap ([`ROADMAP.md`](ROADMAP.md)). Design details live in [`HARDWARE_INTELLIGENCE_MATRIX.md`](hardware/HARDWARE_INTELLIGENCE_MATRIX.md), [`LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md`](architecture/LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md), and [`AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md`](architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md).
+
+### Hardware Intelligence: CPU, GPU, NPU, DSP, ISP & Sensing (22 IDs)
+
+| ID | Domain | Feature | Acceptance summary | Status | Target | Dependencies | Platform restrictions | Testing requirements |
+|---|---|---|---|---|---|---|---|---|
+| CPU-02 | CPU | ARM64 NEON / DotProd / I8MM optimized kernels | Hand-tuned SIMD + optional OpenMP kernels beat scalar baseline with bit/tolerance check | NOT_STARTED | M4 / M8 | `CPU-01` | `arm64-v8a` ISA feature check | Unit + host + `25053RT47C` benchmark |
+| CPU-03 | CPU | Signal / audio / image CPU primitives | FFT, resampling, `libyuv`/resize, classical CV (Sobel/ORB) run offline | NOT_STARTED | M4 / M6 | `CPU-01` | Memory/latency bounded | Unit + golden vector tests |
+| CPU-04 | CPU | Embedded SQLite + FTS5 metadata & index store | Durable catalog, logs, job history & lexical search replace flat JSON where needed | NOT_STARTED | M5 / M6 | `CORE-01` | App-private storage | Migration + corruption recovery test |
+| CPU-05 | CPU | Compression / crypto native helpers | `zstd`/`lz4` archive & Keystore/Ed25519 signing/verification primitives | NOT_STARTED | M6 | `CORE-01`, `SEC-02` | CPU-first (side-channel safe) | KAT + fuzz/round-trip tests |
+| GPU-03 | GPU | Persistent Vulkan pipeline & buffer pool | Reuse `VkInstance`/`VkPipeline` across dispatches; raise 4 MiB cap safely | NOT_STARTED | M4 / M8 | `GPU-01`, `GPU-02` | Vulkan `1.2+` device apiVersion | Repeated soak + fallback drill |
+| GPU-04 | GPU | `ggml-vulkan` / GPU LLM offload + `GpuGuard` | Cached `shaderc` build, crash latch in `noBackupFilesDir`, verified speed/thermal vs CPU | NOT_STARTED | M4 | `GPU-03`, `AI-04` | Adreno `CreateQGLCProgram` crash risk | Device opt-in smoke + kill-switch test |
+| GPU-05 | GPU | Optional OpenCL compute backend (Adreno/Mali) | `<uses-native-library libOpenCL.so required=false>`, stub ICD only, never bundle `.so` | NOT_STARTED | M4 / M8 | `HW-02` | Android 12–16 linker namespace; OEM-dep | Device probe + CPU parity test |
+| GPU-06 | GPU | Image/video shader pipeline (`AGSL`/GLES/Vulkan) | Filter/warp/resize + zero-copy `HardwareBuffer` preview | NOT_STARTED | M6.5 / M8 | `GPU-01` | `AGSL` requires API 33+ | Golden pixel + FPS/thermal test |
+| NPU-04 | NPU | Model-independent tensor op graph probe | Verify whether QNN/LiteRT supports standalone MatMul/Conv/Quant ops on `SM8735` | NOT_STARTED | M4 / M8 | `NPU-01` | Vendor SDK license & `SM8735` enum | Device placement proof |
+| NPU-05 | NPU | Hybrid CPU/GPU/NPU scheduler & `GpuGuard` | Route prefill/decode/ops with thermal + RAM caps and automatic fallback | NOT_STARTED | M8 | `NPU-02`, `GPU-04`, `COMP-05` | Unified LPDDR5X contention | Soak + thermal throttle test |
+| DSP-01 | DSP | Low-latency audio I/O (`AAudio` / Oboe) | Playback/capture streams with device-change callback & clean teardown | NOT_STARTED | M4 / M6.5 | `AND-06` | `RECORD_AUDIO` + FGS mic (API 34+) | Loopback + underrun telemetry |
+| DSP-02 | DSP | Traditional audio DSP (AEC/NS/AGC/FFT/VAD) | Hardware `audiofx` when present with software fallback; zero ML claim | NOT_STARTED | M4 / M6.5 | `DSP-01` | OEM HAL preprocessing variance | SNR + latency unit/device tests |
+| DSP-03 | DSP | Offline AI voice pipeline (`whisper.cpp` STT / TTS) | Isolated CMake build (`v1.9.6` MIT), explicit `USER_MODEL` label, offline mic capture | NOT_STARTED | M4 | `AI-07`, `DSP-01` | `ggml` target collision vs `llama.cpp` | Audio WER + RTF + cancel test |
+| DSP-04 | DSP | Audio enhancement AI models (RNNoise / denoise) | Optional `USER_MODEL` noise suppression distinct from traditional `DSP-02` | NOT_STARTED | M8 | `DSP-02` | CPU/NPU budget | PESQ/latency + fallback test |
+| DSP-05 | DSP | Linux guest audio bridge → `AAudio`/Oboe | PulseAudio/PipeWire loopback socket into Android audio stream | NOT_STARTED | M6.5 | `DSK-01`, `DSP-01` | App-sandbox socket only | Latency + suspend/resume test |
+| ISP-01 | ISP | Camera2/CameraX pipeline + `ImageAnalysis` | Opt-in `CAMERA` stream feeds CPU/Vulkan/AI without raw ISP assumptions | NOT_STARTED | M6 / M8 | `AND-06` | `CAMERA` permission + while-in-use FGS | Lifecycle + frame-drop test |
+| ISP-02 | ISP | CameraX/Camera2 OEM Extensions (`HDR`/`Night`/`Bokeh`) | Query device-supported extensions honestly; label `OEM_MODEL`/firmware | NOT_STARTED | M8 | `ISP-01` | OEM-dependent; spectra raw ISP locked | Extension availability matrix |
+| ISP-03 | ISP | Zero-copy `HardwareBuffer` camera → compute | Direct YUV/RGBA handoff into Vulkan/GLES shaders | NOT_STARTED | M8 | `ISP-01`, `GPU-06` | API 29+, format/stride alignment | Device soak + memory leak check |
+| SNS-01 | Sensors | `SensorManager` discovery + FIFO batching | Accel/gyro/mag/prox/wake-up inventory & batched listener lifecycle | NOT_STARTED | M5 / M8 | `AND-01` | Non-wake-up pauses in suspend | Listener leak + power test |
+| SNS-02 | Sensors | Mathematical sensor fusion (Kalman/Madgwick) | Orientation/motion estimation with zero ML weights | NOT_STARTED | M5 / M8 | `SNS-01` | CPU-only sub-ms | Synthetic waveform unit tests |
+| SNS-03 | Sensors | Context-aware rules (thermal/battery/motion) | Rule engine adjusts jobs/compute safely within Android policy | NOT_STARTED | M5 | `SNS-01`, `AUTO-03` | No hidden wake-locks | Policy unit + device test |
+| SNS-04 | Sensors | Optional ML activity/gesture adapter | Strictly labelled `SYSTEM_MODEL` (`ACTIVITY_RECOGNITION` API 29+) | NOT_STARTED | M8 | `SNS-01`, `AND-06` | Always-Sensing Camera OEM-locked | Permission denial + fallback test |
+
+### Linux Distributions, Desktop, Floating UI & GUI Automation (25 IDs)
+
+| ID | Domain | Feature | Acceptance summary | Status | Target | Dependencies | Platform restrictions | Testing requirements |
+|---|---|---|---|---|---|---|---|---|
+| LNX-10 | Linux | Multi-distro catalog (Alpine/Debian/Ubuntu/Arch/Fedora) | Verified ARM64 manifests, digests, licenses & per-distro install flow | NOT_STARTED | M6 | `LNX-03`, `ADR-0002` | Non-root L1 ptrace only | Install/boot test per distro |
+| LNX-11 | Linux | Multi-instance rootfs lifecycle & quotas | Independent roots, separate storage quota, remove & clean recovery | NOT_STARTED | M6 | `LNX-01`, `LNX-03` | App-private storage | Quota + concurrent lifecycle test |
+| LNX-12 | Linux | Distro package manager adapters (APT/Pacman/APK/DNF) | Unified list/install/update/remove UX with source policy & script warning | NOT_STARTED | M6 | `LNX-10`, `PKG-04`, `NET-01` | Online consent for repo fetches | Package smoke test per manager |
+| LNX-13 | Linux | Environment backup, restore, import & export | `tar.zst`/SAF portable archive with SHA-256 verification & rollback | NOT_STARTED | M6 | `LNX-11`, `OPS-02` | No broad storage scan | Full backup→wipe→restore drill |
+| LNX-14 | Linux | Tar-based environment snapshots | Create/diff/restore named snapshots (honestly non-CoW unless FS supports) | NOT_STARTED | M6 | `LNX-13` | Disk usage doubled on snapshot | Restore integrity test |
+| LNX-15 | Linux | Per-environment config, SSH & service manager | Locale/env/DNS, loopback SSH (M7), supervised service hooks (M5) | NOT_STARTED | M5 / M6 / M7 | `LNX-06`, `LNX-11` | Zero auto-exposed listeners | Isolation + stop-all test |
+| LNX-16 | Linux | Alternative execution-engine comparison matrix | Document/gate optional `chroot` (root), `Termux` adapter, AVF (restricted) | NOT_STARTED | M6 | `ADR-0002`, `INT-02` | Root/VM excluded from core | Compatibility & security note |
+| DSK-01 | Desktop | Display server / compositor bridge (X11/Wayland/RFB) | Native `SurfaceView`/`TextureView` transport (zero Termux:X11 dep, no raw WebView X11) | NOT_STARTED | M6.5 | `LNX-07`, `LNX-10` | L1 guest required | Frame render + resize + close test |
+| DSK-02 | Desktop | Lightweight DE profiles (XFCE/LXQt/LXDE/MATE/WM) | Curated install profiles, memory footprints & launcher config | NOT_STARTED | M6.5 | `DSK-01`, `LNX-12` | 12 GB RAM target; GNOME/KDE excluded | Launch + idle RAM test |
+| DSK-03 | Desktop | Rendering acceleration (Software/VirGL/Zink/Turnip) | Software fallback default; Adreno 825 Turnip/Freedreno opt-in after KGSL spike | NOT_STARTED | M6.5 | `DSK-01`, `GPU-01` | SELinux `/dev/kgsl-3d0` check on HyperOS | Render correctness + `glmark2` |
+| DSK-04 | Desktop | Multi-session desktop manager & recovery | Start/stop/switch/persist/recover multiple desktop sessions cleanly | NOT_STARTED | M6.5 | `DSK-01` | OS memory pressure / process death | Kill→recover drill |
+| DSK-05 | Desktop | Resolution, HiDPI scaling & rotation handling | Live resize without crashing X11/Wayland clients | NOT_STARTED | M6.5 | `DSK-01` | Aspect ratio / notch insets | Portrait/landscape/resize test |
+| DSK-06 | Desktop | Keyboard, mouse, touch, IME & pointer capture | Bangla/English IME, wheel scroll, drag, hardware mouse capture | NOT_STARTED | M6.5 | `DSK-01`, `TERM-01` | Android pointer capture API 26+ | Input matrix on `25053RT47C` |
+| DSK-07 | Desktop | Consent-gated clipboard & scoped file transfer | Explicit user action only; zero background clipboard scraping | NOT_STARTED | M6.5 | `DSK-01`, `LNX-05` | Android 10+ background clipboard lock | Copy/paste + SAF transfer test |
+| DSK-08 | Desktop | Desktop diagnostics & browser-tab usability | Live FPS/transport/renderer/mem readout + guest browser stability | NOT_STARTED | M6.5 | `DSK-01`, `OPS-01` | Software renderer FPS limits | Diagnostic export check |
+| FLT-01 | Floating | Mode A Full Desktop experience | Immersive full-screen desktop with drawer & extra-keys overlay | NOT_STARTED | M6.5 | `DSK-01` | System bars / IME inset safe | UI + instrumentation test |
+| FLT-02 | Floating | Mode B Embedded Mini Desktop viewport | In-app resizable `TextureView` PiP-like pane, multi-window/tab & full-screen expand | NOT_STARTED | M6.5 | `DSK-01` | Not raw `WebView` X11 | Compose resize/nav persistence test |
+| FLT-03 | Floating | Mode C Floating Desktop (`PiP` & optional overlay) | Passive PiP (no overlay perm) + interactive `SYSTEM_ALERT_WINDOW` opt-in | NOT_STARTED | M6.5 | `FLT-02`, `AND-05` | ADR amendment for `SYSTEM_ALERT_WINDOW`; API 35+ `FGS_SAW_RESTRICTIONS` | Detach/resize/reattach + denial test |
+| FLT-04 | Floating | Messenger-style Floating Bubble & quick panel | Draggable bubble (size/visibility cfg) opening Agent/Desktop/Tasks/Terminal panel | NOT_STARTED | M6.5 | `FLT-03`, `AND-09` | Opt-in overlay; zero process-lock claim | Drag/snap/collapse + HyperOS test |
+| FLT-05 | Floating | Honest FGS & task continuity lifecycle | Typed Android 14+ FGS (`specialUse`/`dataSync` 6h timeout), stop notice, state restore | NOT_STARTED | M5 / M6.5 | `SVC-03`, `AND-09`, `AND-10` | API 35+ `Service.onTimeout()` | Doze/force-stop/timeout test |
+| FLT-06 | Floating | Overlay privacy & consent disclosures | Prominent disclosure, one-tap disable, sensitive-screen warning | NOT_STARTED | M6.5 | `FLT-03`, `SEC-01` | Play policy compliance | Review + revocation test |
+| GUI-01 | Automation | Guest X11 automation (`xdotool`/`XTest`/`scrot`) | Pointer/key/window/screenshot strictly inside app-owned guest X11 display | NOT_STARTED | M6.5 | `DSK-01`, `AGT-02` | Guest display only (not host Android) | Action + audit trace test |
+| GUI-02 | Automation | Guest Wayland & `AT-SPI2` automation | Compositor virtual-input/screencopy protocols + semantic UI tree | NOT_STARTED | M6.5 | `DSK-01` | No `/dev/uinput` without root | Protocol probe + fallback |
+| GUI-03 | Automation | Optional ADB authorized UI automation | Developer-only paired wireless debugging adapter; off by default | NOT_STARTED | M7 | `AND-06`, `SEC-05` | User pairing required | Consent + revoke test |
+| GUI-04 | Automation | Sandboxed autonomous guest-desktop agent loop | Observe→propose→`AgentPolicyBroker` (`R0`–`R4`)→confirm→act→recover | NOT_STARTED | M6.5 / M7 | `GUI-01`, `AGT-01`–`05` | Android `AccessibilityService` **excluded** | Prompt-injection + kill-switch test |
+
+### AI Agent Ecosystem, Model Hub, Stable Diffusion, Providers & Network Modes (16 IDs)
+
+| ID | Domain | Feature | Acceptance summary | Status | Target | Dependencies | Platform restrictions | Testing requirements |
+|---|---|---|---|---|---|---|---|---|
+| AGT-13 | Agents | External AI agent catalog & provenance registry | Official upstream (`OpenCode`, `Aider`, `Goose`, `Cline`) vs `COMMUNITY_FORK` badges | NOT_STARTED | M6 / M7 | `AGT-09`, `SEC-07` | Docker agents (`OpenHands`) remote-only | Schema + signature verify test |
+| AGT-14 | Agents | Agent installation, update & dependency manager | Checks `L1`/Python/Node/Rust/RAM/disk/keys before install; clean uninstall | NOT_STARTED | M6 / M7 | `AGT-13`, `LNX-12`, `NET-01` | Online consent required | Install→update→remove drill |
+| AGT-15 | Agents | Per-agent config, provider & workspace scoping | Isolated tool allow-list, quotas, provider binding, zero privilege sharing | NOT_STARTED | M6 / M7 | `AGT-04`, `AGT-14` | `AgentPolicyBroker` mandatory | Cross-agent escalation test |
+| AGT-16 | Agents | Agent runtime monitor & cost/token telemetry | Live step/token/latency/error trace with Pause & Cancel | NOT_STARTED | M6 / M7 | `AGT-06`, `AGT-14` | Redacted logs only | Cancel + redaction test |
+| AI-09 | AI Models | GGUF KV architecture parser & separate model quota | Reads `general.architecture`/tensor prefixes (flags SD/VLM/LLM) + own `models/` quota | NOT_STARTED | M4 | `AI-01`, `AI-02` | Addresses `AUD-02` & `AUD-03` | Unit test w/ LLM + SD 1.5 header |
+| AI-10 | AI Models | Hugging Face Hub search, metadata & resumable download | Filter by arch/quant/format; HTTP Range pause/resume; SHA-256 verify | NOT_STARTED | M4 / M7 | `NET-01`, `AI-02`, `AI-09` | Requires Online Mode / ADR | Resume + corrupt-hash reject test |
+| AI-11 | AI Models | Multi-source repo adapters (GitHub/ModelScope/Ollama/ONNX) | Distinct repository vs registry vs hosted API metadata; checksum enforced | NOT_STARTED | M7 | `AI-10` | License & TOS review per source | Adapter contract tests |
+| AI-12 | AI Models | Backend compatibility pre-flight estimator | Predicts RAM/storage/runtime (`llama.cpp`/`sd.cpp`/`whisper`/`LiteRT`/`QNN`) before download | NOT_STARTED | M4 / M7 | `AI-09`, `HW-01` | Honest estimates, never universal claim | Matrix unit tests |
+| AI-13 | AI Models | Multi-backend Stable Diffusion (`CPU`/`GPU`/`NPU`) | `sd.cpp` CPU baseline + gated Vulkan/OpenCL (`GpuGuard`) + optional QNN HTP (`SM8735`) | NOT_STARTED | M4.x / M8 | `AI-08`, `AI-09`, `GPU-04`, `NPU-02` | Adreno Vulkan `#2` risk; QNN not GGUF | `SD 1.5 Q8_0` CPU + thermal + cancel |
+| AI-14 | AI Providers | Modular OpenAI-compatible provider client | Custom URL, OpenAI, OpenRouter, Groq, Together, Fireworks, local `llama-server`/`Ollama` | NOT_STARTED | M7 | `NET-01`, `SEC-02` | TLS required (loopback HTTP opt-in) | Mock HTTP + redaction test |
+| AI-15 | AI Providers | Anthropic & Google Gemini native adapters | Streaming, cancellation, error mapping & token accounting | NOT_STARTED | M7 | `AI-14`, `NET-01` | Online Mode consent required | Contract + timeout tests |
+| AI-16 | AI Providers | Provider key vault & redaction guarantee | Keys strictly in Android Keystore; excluded from logs/prompts/ZIP exports | NOT_STARTED | M7 | `SEC-02`, `OPS-01` | Never DataStore plaintext | Leak test in `LogRedactor` |
+| NET-01 | Network | Offline / Online Mode switch & ADR policy gate | Offline default (zero sockets); ADR choice: `offline`/`connected` flavors vs runtime lock | NOT_STARTED | M4.x / M7 | `SEC-01`, `SEC-03` | Current manifest forbids `INTERNET` | Hygiene + socket-block test |
+| NET-02 | Network | Explicit download consent, Wi-Fi & bandwidth policy | Size/quota preview, Wi-Fi-only toggle, pause/cancel, metered warning | NOT_STARTED | M7 | `NET-01` | Works gracefully offline | Throttled/offline fallback test |
+| NET-03 | Network | Download integrity & rollback quarantine | Atomic staging + SHA-256/signature verify before moving to `models/`/`rootfs/` | NOT_STARTED | M6 / M7 | `NET-01`, `SEC-07` | Zero partial activation | Corrupt byte + mid-drop test |
+| NET-04 | Network | Per-domain network audit & offline fallback | Log domain/bytes/outcome (no payload/keys); fallback cleanly when disconnected | NOT_STARTED | M7 | `NET-01`, `OPS-01` | Zero hidden telemetry | Audit export verification |

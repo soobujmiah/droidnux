@@ -1,0 +1,199 @@
+{
+    "schema_version": 4,
+    "exported_at": "2026-12-24T20:11:21.501Z",
+    "app": {
+        "application_id": "io.droidnux.app.debug",
+        "version_name": "0.4.2-m4-debug",
+        "version_code": 7,
+        "build_variant": "debug",
+        "min_sdk": 29,
+        "target_sdk": 36,
+        "compile_sdk": "37.2"
+    },
+    "build": {
+        "source_commit": "852398aff631fe3210d180af5ed4f0fb4b9d54ff",
+        "workflow": "DroidNux CI",
+        "run_id": "51648584630",
+        "run_url": "https://github.com/soobujmiah/droidnux/actions/runs/51648584630",
+        "build_origin": "github-actions",
+        "build_timestamp": "2026-12-24T18:59:52Z",
+        "gradle_version": "9.6.0",
+        "agp_version": "9.5.3",
+        "kotlin_version": "2.5.0",
+        "compose_bom": "2026.11.01"
+    },
+    "device": {
+        "manufacturer": "Xiaomi",
+        "model": "25053RT47C",
+        "android_release": "16",
+        "android_api": 36,
+        "primary_abi": "arm64-v8a",
+        "supported_abis": [
+            "arm64-v8a"
+        ],
+        "total_ram_mb": 11233,
+        "available_ram_mb": 3261,
+        "low_memory": false,
+        "thermal_status": "NONE",
+        "power_save_mode": false,
+        "workspace_partition_free_mb": 57512
+    },
+    "diagnostics": {
+        "feature_states": {
+            "android.accessibility_agent_excluded": "UNAVAILABLE",
+            "android.app_private_workspace": "AVAILABLE",
+            "android.battery_doze_inspection": "AVAILABLE",
+            "android.exact_alarm_status": "NOT_CONFIGURED",
+            "android.keystore_availability": "AVAILABLE",
+            "android.overlay_status": "NOT_CONFIGURED",
+            "android.post_notifications": "PERMISSION_REQUIRED",
+            "android.saf_document_picker": "AVAILABLE",
+            "android.shizuku_optional_adapter": "NOT_CONFIGURED",
+            "android.thermal_status": "AVAILABLE",
+            "workstation.compute_broker": "AVAILABLE",
+            "workstation.linux_userspace": "NOT_CONFIGURED",
+            "workstation.local_ai_runtime": "AVAILABLE",
+            "workstation.local_hosting": "NOT_IMPLEMENTED",
+            "workstation.terminal_pty": "AVAILABLE"
+        },
+        "subsystems": {
+            "workspace": {
+                "status": "READY",
+                "detail": "schema=v1; files=5; usedBytes=300677; quotaBytes=536870912; safGrants=0"
+            },
+            "lifecycle_tasks": {
+                "status": "SUCCEEDED",
+                "detail": "kind=WORKSPACE_INTEGRITY_CHECK; progress=100%"
+            },
+            "linux_userspace": {
+                "status": "L0_ONLY",
+                "detail": "engine=l0-bionic-sh; tier=L0_BIONIC; isolation=APP_SANDBOX_ONLY; rootfs=0; pageSize=4096B (runtime OS page size); spike=PENDING_DEVICE_SPIKE (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0)"
+            },
+            "terminal_pty": {
+                "status": "AVAILABLE",
+                "detail": "activeSessions=0; tracked=0; lastExit=none"
+            },
+            "hardware_compute_broker": {
+                "status": "AVAILABLE",
+                "detail": "cpu=ARM64 NEON + DotProd + I8MM; vkGfx=true; vkCompute=true; npu=UNAVAILABLE; nnapiExcluded=true"
+            },
+            "local_ai": {
+                "status": "M4_OFFLINE_FOUNDATION",
+                "detail": "models=1 (428730208B); emb=CORRECT_EXECUTION; text=READY_CPU_LOADED; vision=UNBUNDLED; speech=UNBUNDLED; offlineOnly=true; paused=false; decisions=5"
+            },
+            "local_hosting": {
+                "status": "DISABLED",
+                "detail": "Scheduled for M7 per ADR-0011; zero open listeners"
+            }
+        },
+        "errors": [
+            {
+                "code": "AGENT_PROMPT_INJECTION_BLOCKED",
+                "tag": "agent-broker",
+                "timestamp": "2026-12-24T20:06:51.036Z",
+                "message": "tool=workspace.files.read risk=R0 outcome=BLOCKED_PROMPT_INJECTION"
+            },
+            {
+                "code": "AGENT_POLICY_DENIED",
+                "tag": "agent-broker",
+                "timestamp": "2026-12-24T20:06:51.541Z",
+                "message": "tool=external.network.fetch risk=R4 outcome=BLOCKED_OFFLINE_POLICY"
+            },
+            {
+                "code": "AGENT_CONFIRMATION_REQUIRED",
+                "tag": "agent-broker",
+                "timestamp": "2026-12-24T20:06:51.922Z",
+                "message": "tool=workspace.purge_all risk=R4 outcome=REQUIRES_CONFIRMATION"
+            },
+            {
+                "code": "AGENT_CONFIRMATION_REQUIRED",
+                "tag": "agent-broker",
+                "timestamp": "2026-12-24T20:06:52.283Z",
+                "message": "tool=terminal.command.propose risk=R2 outcome=REQUIRES_CONFIRMATION"
+            }
+        ],
+        "log_files": [
+            "logs.jsonl",
+            "summary.txt"
+        ],
+        "log_entry_count": 105
+    },
+    "execution": {
+        "engine_id": "l0-bionic-sh",
+        "engine_tier": "L0_BIONIC",
+        "isolation_level": "APP_SANDBOX_ONLY",
+        "engine_available": true,
+        "page_size_bytes": 4096,
+        "active_sessions": 0,
+        "total_sessions_tracked": 0,
+        "installed_rootfs_count": 0,
+        "last_exit_code": null,
+        "last_elapsed_ms": null,
+        "engine_commit": "builtin-m2",
+        "rootfs_sha256": null,
+        "seccomp_failures": 0,
+        "spike_status": "PENDING_DEVICE_SPIKE (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0)"
+    },
+    "hardware_runtime": {
+        "cpu_abi": "arm64-v8a",
+        "cpu_cores": 8,
+        "cpu_simd": "ARM64 NEON + DotProd + I8MM",
+        "cpu_native_kernel_loaded": true,
+        "gles_version": "OpenGL ES 3.2 V@0800.48 (GIT@2fbb164246, I3836eb2923, 1751368534) (Date:07/01/25)",
+        "gles_renderer": "Adreno (TM) 825",
+        "vulkan_loader_present": true,
+        "vulkan_api_version": "1.3.284",
+        "vulkan_device_name": "Adreno (TM) 825",
+        "vulkan_graphics_queue": true,
+        "vulkan_compute_queue": true,
+        "npu_hint_detected": true,
+        "npu_status": "UNAVAILABLE",
+        "nnapi_default_excluded": true,
+        "last_selection_reason": null,
+        "last_fallback_reason": null,
+        "last_gpu_error": null,
+        "thermal_level": "NONE",
+        "backends": [
+            {
+                "id": "cpu-baseline",
+                "kind": "CPU",
+                "available": true,
+                "evidence_tier": "DISCOVERED",
+                "provider": "C11 Native (libdroidnux_runtime.so)",
+                "detail": "Mandatory fallback backend; bounded verification kernels (vec_transform_i32, vec_dot_f32, gemm_f32)."
+            },
+            {
+                "id": "gpu-vulkan-spirv",
+                "kind": "GPU",
+                "available": false,
+                "evidence_tier": "DISCOVERED",
+                "provider": "Vulkan 1.3.284 (Adreno (TM) 825)",
+                "detail": "Compute queue discovered; not yet initialized (run Prefer GPU -> Verify Compute)."
+            },
+            {
+                "id": "npu-unbundled",
+                "kind": "NPU_DSP",
+                "available": false,
+                "evidence_tier": "NONE",
+                "provider": "UNAVAILABLE (QNN / LiteRT Deferred)",
+                "detail": "Unbundled per ADR-0004 & owner decision; zero NPU execution claimed in M3."
+            }
+        ],
+        "benchmark_summary": null
+    },
+    "ai_platform": {
+        "models_count": 1,
+        "models_total_bytes": 428730208,
+        "embeddings_backend_status": "CORRECT_EXECUTION",
+        "text_gen_backend_status": "READY_CPU_LOADED",
+        "vision_ocr_status": "UNBUNDLED",
+        "speech_audio_status": "UNBUNDLED",
+        "multimodal_status": "UNBUNDLED",
+        "active_inference_sessions": 0,
+        "offline_only": true,
+        "agents_paused": false,
+        "agent_decisions_recorded": 5,
+        "last_gguf_header_summary": "v3 tensors=291 kv=26"
+    },
+    "redactions_applied": []
+}

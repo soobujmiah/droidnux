@@ -4,14 +4,13 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 
 ## Overall state
 
-- Product stage: M0–M3 + PR #8 (`0.4.1-m4` -> `7444b28`) merged on `main`; **M4 Local AI & Model Platform (`0.4.2-m4`, `versionCode = 7`) IN_PROGRESS** on `arena/e9528465-droidnux` (foundation verified `15/15 PASS`; implementing real `AI-04` local LLM via pinned `llama.cpp` `v1.2.0`)
-- Current milestone: M4 — Local AI & Model Platform (NOT closed yet: foundation `AI-01/02/03/05`, `SEC-07`, `AGT-01..03/05..07` verified; real `AI-04` `llama.cpp` `v1.2.0` CPU JNI `libdroidnux_llama.so` implemented and awaiting CI + owner `qwen2.5-0.5b-instruct-q4_0.gguf` test; GPU `ggml-vulkan` offload, `AI-06..08`, `NPU-01/02`, and `ADR-0002` Linux rootfs spike remain open)
+- Product stage: M0–M3 + PR #9 (`0.4.2-m4` -> `dde7d8f`) merged on `main`; **M4 Local AI & Model Platform (`0.4.3-m4`, `versionCode = 8`) IN_PROGRESS** on `arena/2e876a36-droidnux`
+- Current milestone: M4 — Local AI & Model Platform (**`AI-04` CPU `VERIFIED`** at `30.24–63.38 tok/s` on `qwen2.5-0.5b-instruct-q4_0.gguf`, raw evidence archived under `docs/testing/evidence/0.4.2-m4-2026-12-24/`; `0.4.3-m4` adds real `llama.cpp` neural embeddings + `Stop` cancel telemetry + `Max Tokens 512`; NOT closed yet — GPU `ggml-vulkan`, `AI-06..08`, `NPU-01/02`, `AGT-04` remain open)
 - Completed milestones: M0 — Product and architecture baseline; M1 — Native platform foundation (PR #2 `d8a17d1`); M2 — Independent execution and terminal (PR #3 `e19cf6a`, `TERM-01` verified on `0.4.1-m4`); M2.x — Stabilization & Polish (PR #4 `046a50d`); M3 + Post-M3 (PR #5 `15fdfd2`, PR #6 `7b39afd`, `GPU-02` synthetic drill verified on `0.4.1-m4`)
-- Verified product features: **36 `VERIFIED`** (11 M1 + 7 M2 + 7 M3 + 11 M4 foundation/security: `AI-01..03`, `AI-05` [lexical], `AGT-01..03`, `AGT-05..07`, `SEC-07`, scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `AI-04`), **4 `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`), **89 `NOT_STARTED`** (`NPU-02`, `AGT-04`, M5–M8)
-- Reference device: Xiaomi `25053RT47C` (Redmi Turbo 4 Pro) / Android 16 (API 36), `arm64-v8a`, Adreno 825 (Vulkan `1.3.284`)
-- Delivery model: GitHub Actions/CI build, owner-run APK testing, diagnostic export and report-driven iteration
-- Local builds and local agent-run device tests: not required in the current phase
-- Next gate: Verify `0.4.2-m4-debug` CI build (`libdroidnux_llama.so` 16 KB ELF aligned, zero `INTERNET`), owner runs `qwen2.5-0.5b-instruct-q4_0.gguf` chat & `AI-04` checklist check; decide GPU `ggml-vulkan` offload / NPU / multimodal scope before closing M4 or starting M5.
+- Verified product features: **37 `VERIFIED`** (11 M1 + 7 M2 + 7 M3 + 12 M4: `AI-01..03`, `AI-04` [CPU `llama.cpp v1.2.0`], `AI-05` [lexical 128-dim + `dim=896` neural embeddings verified on `0.4.3-m4`], `AGT-01..03`, `AGT-05..07`, `SEC-07`, scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **2 `IN_PROGRESS`** (`AND-06`, `QUAL-01`), **4 `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`), **152 `NOT_STARTED`** (89 original + 63 expanded roadmap IDs added `2026-12-24`, **TOTAL: 195 unique IDs**).
+- Reference device: Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`) / Android 16 (API 36), `arm64-v8a` only, Adreno 825 (Vulkan `1.3.284`)
+- Documentation-only audit status (`2026-12-24`): **Audit completed · Documentation completed · Link/ID validation pending final check · Implementation of 63 new expansion IDs NOT started · Existing PR #10 / M4 workflow preserved.**
+- Next gate (normal development sequence): Merge PR #10 when owner approves → capture `0.4.3-m4` mid-stream `Stop` cancel log → execute small M4 hygiene/foundation PR (`AUD-01` `AppContainer.kt:345`, `AUD-02` separate `models/` quota, `AUD-03` GGUF KV arch parser `AI-09`) → proceed to `whisper.cpp v1.9.6` (`AI-07`), `stable-diffusion.cpp` CPU (`AI-13`), or M5/M6 per owner priority.
 
 ## Milestone tracker
 
@@ -21,7 +20,7 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 | M1 — Native platform foundation | COMPLETE (owner-accepted 2026-12-24; Android 16 scope) | `:core` + `:app` source, CI runs [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015), [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249), [`51518643036`](https://github.com/soobujmiah/droidnux/actions/runs/51518643036); Xiaomi `25053RT47C` (API 36) `manifest.json` + `capabilities.json` (SHA-256 64/64 match), `logs.jsonl` + `checksums.sha256` screenshots (8 clean entries, `18 ms`/`12 ms` integrity checks) | Owner accepted on `2026-12-24` (`"সব ঠিক আছে..."`). API 29–35 hardware stays tracked under `QUAL-01` (`IN_PROGRESS`). |
 | M2 — Independent execution and terminal | COMPLETE (L0 Bionic scope; `TERM-01` verified on `0.4.1-m4`) | `DroidNux CI` run [`51640774732`](https://github.com/soobujmiah/droidnux/actions/runs/51640774732) (`7444b28`, `TERM-01a..e` 5/5 PASS & `exit` auto-close verified on Xiaomi `25053RT47C` / Android 16 API 36); earlier baseline [`51527469971`](https://github.com/soobujmiah/droidnux/actions/runs/51527469971) (`7deef2c`) | 7/7 M2 IDs `VERIFIED` (L0 Bionic shell + `RootfsStore`/`ExecutionEngine` contracts). L1 Linux distro spike (`ADR-0002` `zproot` vs `PRoot`) remains `PENDING_DEVICE_SPIKE` (scheduled under M6). |
 | M3 — Hardware runtime platform | 7/8 `VERIFIED` (`NPU-01` unbundled, `NPU-02` `NOT_STARTED`) | Post-merge CI [`51550642406`](https://github.com/soobujmiah/droidnux/actions/runs/51550642406) (`15fdfd2`) + `0.4.1-m4` CI [`51640774732`](https://github.com/soobujmiah/droidnux/actions/runs/51640774732) (`7444b28`) Schema v4 (`GPU-01`, `GPU-02` 3× synthetic fallback drill, `HW-02`, `HW-03`, `NPU-03` PASS on Xiaomi `25053RT47C`) | `NPU-01`/`NPU-02` require Qualcomm QNN / LiteRT vendor SDK decision; see [M3_HARDWARE_QUALIFICATION_REPORT.md](testing/M3_HARDWARE_QUALIFICATION_REPORT.md) |
-| M4 — Local AI and model platform | IN_PROGRESS (`0.4.2-m4`, `versionCode = 7`, NOT closed yet) | `0.4.1-m4` (`7444b28`, CI [`51640774732`](https://github.com/soobujmiah/droidnux/actions/runs/51640774732)) Schema v4 `15/15 PASS` on Xiaomi `25053RT47C` ([M4_AI_PLATFORM_QUALIFICATION_REPORT.md](testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md)). `0.4.2-m4` adds pinned `ggml-org/llama.cpp` `v1.2.0` (`7b923e60`) CPU JNI engine (`libdroidnux_llama.so`) for `AI-04` | Owner device verification of `AI-04` (`qwen2.5-0.5b-instruct-q4_0.gguf`); honest disposition of GPU `ggml-vulkan`, OCR/VLM, ASR, Image-Gen & NPU before M4 close |
+| M4 — Local AI and model platform | IN_PROGRESS (`0.4.3-m4`, `versionCode = 8`, NOT closed yet) | `0.4.2-m4` (PR #9 `dde7d8f`, CI [`51648584630`](https://github.com/soobujmiah/droidnux/actions/runs/51648584630)) verified **`AI-04` CPU `30.24–63.38 tok/s`** on Xiaomi `25053RT47C` ([evidence](testing/evidence/0.4.2-m4-2026-12-24/)). `0.4.3-m4` adds real `llama.cpp` neural embeddings + `Stop` cancel telemetry + `Max Tokens 512` | Owner verification of `0.4.3-m4-debug`; honest disposition of GPU `ggml-vulkan` (`shaderc` dep), `AI-06..08`, `NPU-01/02`, `AGT-04` before M4 close |
 | M5 — Automation and persistent services | NOT_STARTED | — | CI APK + owner acceptance report |
 | M6 — Developer workspace and software ecosystem | NOT_STARTED | — | CI APK + owner acceptance report |
 | M7 — Hosting, networking and integrations | NOT_STARTED | — | CI APK + owner acceptance report |
@@ -37,7 +36,7 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 - DEFERRED: explicitly postponed with decision and revisit condition.
 - OUT_OF_SCOPE: owner-approved exclusion.
 
-The canonical feature-level inventory is FEATURE_CATALOG.md: **36 `VERIFIED`** (11 M1 + 7 M2 + 7 M3 + 11 M4 foundation/security, scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `AI-04`), **4 `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`), and **89 `NOT_STARTED`** (`NPU-02`, `AGT-04`, M5–M8).
+The canonical feature-level inventory is FEATURE_CATALOG.md (**195 unique IDs**): **37 `VERIFIED`** (11 M1 + 7 M2 + 7 M3 + 12 M4, scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **2 `IN_PROGRESS`** (`AND-06`, `QUAL-01`), **4 `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`), and **152 `NOT_STARTED`** (89 original + 63 expanded Hardware/SD/Linux/Desktop/Floating/Automation/Agent/Model/Network IDs added `2026-12-24`).
 
 ## M3 physical-device qualification & stabilization snapshot — 2026-12-24
 
@@ -115,7 +114,7 @@ For each meaningful implementation change:
 | Google Play Accessibility policy | RESEARCHED | AI-agent autonomous AccessibilityService control prohibited; no Accessibility tool surface planned |
 | SKB membership | DECIDED | Owner approved SYNC_NOT_REQUIRED; no bootstrap, generated state or registry registration; reassess after M1 CI/build-test signal |
 | Physical-device validation | DEFERRED TO MILESTONE APKs | Owner tests each applicable CI-generated APK and returns diagnostic reports; no local build requirement |
-| Build/test evidence | NOT_YET_AVAILABLE | No application source or authoritative APK workflow currently verified |
+| Build/test evidence | SUPERSEDED BY M1–M4 CI | Historical M0 note; active CI runs are green through PR #10 (`51662160979`) |
 
 ## M0 closure and M1 entry
 
@@ -123,17 +122,16 @@ M0 has no remaining documentation or owner-decision blocker. The owner-approved 
 
 M0 is COMPLETE as a documentation/research/architecture baseline. No runtime capability is marked implemented or verified. M1 remains NOT_STARTED until implementation work begins.
 
-## Documentation baseline snapshot
+## Documentation baseline snapshot (updated `2026-12-24`)
 
-- Stable feature catalogue entries: 132 (**21 `VERIFIED`** for M1+M2+M3-partial Android 16 scope, `3 IN_PROGRESS`, `4 IMPLEMENTED_UNVERIFIED`, `104 NOT_STARTED`).
-- Long-term milestone gates: 9 (M0–M8; M0–M2 COMPLETE, M2.x merged `046a50d`, M3 merged `15fdfd2` and partially device-qualified on Xiaomi `25053RT47C`).
-- Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all owner-accepted on 2026-12-24.
-- M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md (baseline complete; runtime tests deferred).
-- M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.
-- M0 remaining gates: docs/research/M0_REMAINING_GATES.md.
-- Build, release and diagnostics: docs/BUILD_RELEASE_DIAGNOSTICS.md.
-- Threat model: docs/security/THREAT_MODEL.md.
-- Device spike runbook: docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md.
+- Stable feature catalogue entries: **195 unique IDs** (**37 `VERIFIED`** for M1–M4 Android 16 scope, **`2 IN_PROGRESS`**, **`4 IMPLEMENTED_UNVERIFIED`**, **`152 NOT_STARTED`**).
+- Long-term milestone gates: 9 (`M0–M8` + optional `M6.5`; `M0–M2` COMPLETE, `M3` 7/8 verified, `M4` `IN_PROGRESS`).
+- Architecture decisions: 13 active ADRs (`ADR-0001`–`0005` and `ADR-0007`–`0014`; all owner-accepted on `2026-12-24`).
+- Full repository audit report: [`docs/research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITORY_AUDIT_2026-12-24.md).
+- Hardware intelligence & unified acceleration architecture: [`docs/hardware/HARDWARE_INTELLIGENCE_MATRIX.md`](hardware/HARDWARE_INTELLIGENCE_MATRIX.md).
+- Linux desktop, embedded/floating UI & GUI automation: [`docs/architecture/LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md`](architecture/LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md).
+- AI agent ecosystem, model hub, external providers & Stable Diffusion runtime: [`docs/architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md`](architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md).
+- Archived physical-device evidence: [`docs/testing/evidence/0.4.2-m4-2026-12-24/`](testing/evidence/0.4.2-m4-2026-12-24/) and [`docs/testing/evidence/0.4.3-m4-2026-12-24/`](testing/evidence/0.4.3-m4-2026-12-24/).
 
 ## Independence policy
 

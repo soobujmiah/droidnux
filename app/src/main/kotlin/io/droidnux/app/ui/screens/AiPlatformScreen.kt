@@ -59,6 +59,7 @@ fun AiPlatformScreen(
     onGenerateLlamaText: (String, Int) -> Unit,
     onCancelLlamaGeneration: () -> Unit,
     onRunEmbeddingRerank: (String) -> Unit,
+    onRunNeuralRerank: (String) -> Unit,
     onCancelInferenceSession: (String) -> Unit,
     onToggleOfflineOnly: (Boolean) -> Unit,
     onToggleAgentsPaused: (Boolean) -> Unit,
@@ -241,7 +242,7 @@ fun AiPlatformScreen(
                         text = stringResource(R.string.ai_llm_max_tokens_label),
                         style = MaterialTheme.typography.labelMedium,
                     )
-                    listOf(64, 128, 256).forEach { cap ->
+                    listOf(64, 128, 256, 512).forEach { cap ->
                         FilterChip(
                             selected = maxTokens == cap,
                             onClick = { maxTokens = cap },
@@ -312,11 +313,33 @@ fun AiPlatformScreen(
                         .fillMaxWidth()
                         .testTag("ai_query_input"),
                 )
-                Button(
-                    onClick = { onRunEmbeddingRerank(queryInput) },
-                    modifier = Modifier.testTag("ai_run_rerank_button"),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(R.string.ai_run_rerank_button))
+                    Button(
+                        onClick = { onRunEmbeddingRerank(queryInput) },
+                        modifier = Modifier.testTag("ai_run_rerank_button"),
+                    ) {
+                        Text(stringResource(R.string.ai_run_rerank_button))
+                    }
+                    OutlinedButton(
+                        onClick = { onRunNeuralRerank(queryInput) },
+                        enabled = state.loadedLlamaModelId != null &&
+                            !state.isRunningNeuralRerank &&
+                            !state.isGeneratingText &&
+                            !state.isLoadingLlama,
+                        modifier = Modifier.testTag("ai_run_neural_rerank_button"),
+                    ) {
+                        Text(stringResource(R.string.ai_run_neural_rerank_button))
+                    }
+                }
+                if (state.lastRankedModeLabel.isNotBlank()) {
+                    Text(
+                        text = state.lastRankedModeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 if (state.lastRankedDocs.isNotEmpty()) {
                     HorizontalDivider()

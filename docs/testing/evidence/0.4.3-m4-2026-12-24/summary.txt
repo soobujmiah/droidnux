@@ -1,0 +1,66 @@
+DroidNux Diagnostic Summary (Schema v4)
+Exported: 2026-12-24T20:50:55.852Z
+App: io.droidnux.app.debug 0.4.3-m4-debug (code 8, debug)
+Build: commit=a7ca117bbb1ceda9a786500bc7f7ed0957036ae9 workflow=DroidNux CI run=51662160979
+Device: Xiaomi 25053RT47C | Android 16 (API 36) | ABI arm64-v8a
+RAM: 4252/11233 MB | Free storage: 55832 MB | Thermal: NONE
+Execution: engine=l0-bionic-sh tier=L0_BIONIC available=true isolation=APP_SANDBOX_ONLY osPageSize=4096B (ELF LOAD alignment checked separately in CI) activeSessions=1 rootfs=0 lastExit=0
+HardwareRuntime: cpu=arm64-v8a/8c (ARM64 NEON + DotProd + I8MM, native=true) | gles=OpenGL ES 3.2 V@0800.48 (GIT@2fbb164246, I3836eb2923, 1751368534) (Date:07/01/25) | vkLoader=true vkApi=1.3.284 vkGfx=true vkCompute=true | npu=UNAVAILABLE (hint=true, nnapiExcluded=true)
+RuntimeSelection: Selected qualified GPU backend (CORRECT_EXECUTION) supporting VEC_TRANSFORM_I32.
+Benchmarks: stability=true; cancel=true; thermal=NONE->NONE; vec_transform_i32_4096:cpu-baseline=66.39 MOps/s (med=0.12ms,p95=0.23ms,iters=5,warmup=2,fallback=none) | vec_dot_f32_4096:cpu-baseline=112.67 MFLOP/s (med=0.07ms,p95=0.08ms,iters=5,warmup=2,fallback=none) | gemm_f32_32x32:cpu-baseline=402.39 MFLOP/s (med=0.16ms,p95=0.18ms,iters=5,warmup=2,fallback=none)
+AiPlatform: models=2 (2192308384B) | emb=CORRECT_EXECUTION text=AVAILABLE_CPU vision=UNBUNDLED speech=UNBUNDLED multi=UNBUNDLED | offlineOnly=true paused=false decisions=5
+LastGgufHeader: v3 tensors=1131 kv=0
+Errors: 5 | Logs: 48 | Redactions: none
+Checklist: pass=0 fail=0 skipped=0 pending=16 total=16
+--- Subsystems ---
+workspace: READY (schema=v1; files=2; usedBytes=581; quotaBytes=8589934592; safGrants=0)
+lifecycle_tasks: SUCCEEDED (kind=WORKSPACE_INTEGRITY_CHECK; progress=100%)
+linux_userspace: L0_ONLY (engine=l0-bionic-sh; tier=L0_BIONIC; isolation=APP_SANDBOX_ONLY; rootfs=0; pageSize=4096B (runtime OS page size); spike=PENDING_DEVICE_SPIKE (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0))
+terminal_pty: AVAILABLE (activeSessions=1; tracked=1; lastExit=0)
+hardware_compute_broker: AVAILABLE (cpu=ARM64 NEON + DotProd + I8MM; vkGfx=true; vkCompute=true; npu=UNAVAILABLE; nnapiExcluded=true)
+local_ai: M4_OFFLINE_FOUNDATION (models=2 (2192308384B); emb=CORRECT_EXECUTION; text=AVAILABLE_CPU; vision=UNBUNDLED; speech=UNBUNDLED; offlineOnly=true; paused=false; decisions=5)
+local_hosting: DISABLED (Scheduled for M7 per ADR-0011; zero open listeners)
+--- Recent Logs (redacted, last 25) ---
+2026-12-24T20:47:25.956Z [INFO/runtime] Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none
+2026-12-24T20:47:26.169Z [INFO/runtime] Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none
+2026-12-24T20:47:26.380Z [INFO/runtime] Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none
+2026-12-24T20:47:27.381Z [INFO/runtime] Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none
+2026-12-24T20:47:28.217Z [INFO/runtime] Verified compute backend=cpu-baseline tier=SUSTAINED_STABILITY ok=true fallback=none
+2026-12-24T20:47:29.086Z [INFO/runtime] Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none
+2026-12-24T20:47:29.405Z [INFO/runtime] Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none
+2026-12-24T20:47:29.618Z [INFO/runtime] Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none
+2026-12-24T20:47:29.830Z [INFO/runtime] Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none
+2026-12-24T20:48:19.480Z [WARN/ai-models] Model exceeds remaining storage quota (536870912 bytes free). (code=MODEL_QUOTA_EXCEEDED)
+2026-12-24T20:48:45.444Z [INFO/ai-models] Imported model=qwen2.5-0.5b-instruct-q4_0.gguf format=GGUF bytes=428730208 sha=7671c0c304e6 gguf=true
+2026-12-24T20:48:48.171Z [INFO/ai-llm] Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=491ms params=630M; size=403MiB; ctx=2048/32768; threads=4; backend=CPU
+2026-12-24T20:48:49.208Z [INFO/ai-models] Verified SHA-256 for qwen2.5-0.5b-instruct-q4_0.gguf
+2026-12-24T20:48:52.846Z [INFO/ai-llm] Generated tokens=71 elapsed=1362ms tokPerSec=52.13 backend=CPU thermal=NONE->NONE
+2026-12-24T20:48:55.763Z [INFO/ai-inference] Embedding session=inf-762d9ec0 elapsed=21ms docs=4; topK=4; topScore=0.461; dim=128
+2026-12-24T20:48:58.097Z [INFO/ai-inference] Neural embedding rerank dim=896 docs=4 elapsed=851ms topScore=0.452 backend=CPU
+2026-12-24T20:48:59.002Z [INFO/ai-inference] Embedding session=inf-6abf10ea elapsed=2ms docs=4; topK=4; topScore=0.461; dim=128
+2026-12-24T20:49:02.369Z [INFO/ai-inference] Neural embedding rerank dim=896 docs=4 elapsed=882ms topScore=0.452 backend=CPU
+2026-12-24T20:49:59.188Z [INFO/ai-models] Imported model=stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf format=GGUF bytes=1763578176 sha=d0555243938c gguf=true
+2026-12-24T20:50:22.787Z [ERROR/ai-llm] Load failed model=stable-diffusion-v1-5-pruned-emaonly-Q8_0.gguf: llama_model_load_from_file failed (unsupported architecture, corrupt GGUF, or low RAM).
+2026-12-24T20:50:44.175Z [INFO/agent-broker] tool=workspace.files.list risk=R0 outcome=ALLOWED
+2026-12-24T20:50:44.536Z [INFO/agent-broker] tool=terminal.command.propose risk=R2 outcome=REQUIRES_CONFIRMATION (code=AGENT_CONFIRMATION_REQUIRED)
+2026-12-24T20:50:44.944Z [INFO/agent-broker] tool=workspace.purge_all risk=R4 outcome=REQUIRES_CONFIRMATION (code=AGENT_CONFIRMATION_REQUIRED)
+2026-12-24T20:50:45.345Z [INFO/agent-broker] tool=external.network.fetch risk=R4 outcome=BLOCKED_OFFLINE_POLICY (code=AGENT_POLICY_DENIED)
+2026-12-24T20:50:45.828Z [INFO/agent-broker] tool=workspace.files.read risk=R0 outcome=BLOCKED_PROMPT_INJECTION (code=AGENT_PROMPT_INJECTION_BLOCKED)
+
+--- Qualification Checklist Details ---
+[PENDING] TERM-01a (TERM-01) — Terminal Line (IME) live preview & Backspace
+[PENDING] TERM-01b (TERM-01) — Bangla / Indic IME composition
+[PENDING] TERM-01c (TERM-01) — Enter submits once & Paste works
+[PENDING] TERM-01d (TERM-01) — Live PTY mode: Ctrl+C, Tab & Arrow keys
+[PENDING] TERM-01e (TERM-01) — Soft keyboard layout & external keyboard
+[PENDING] GPU-01 (GPU-01) — Vulkan SPIR-V GPU compute verification | Observed: Observed gpu-vulkan-spirv ok=true in logs
+[PENDING] HW-02 (HW-02) — AUTO routing & broker selection trace | Observed: Last selection: Selected qualified GPU backend (CORRECT_EXECUTION) supporting VEC_TRANSFORM_I32.
+[PENDING] HW-03 (HW-03) — Benchmark repeatability (run twice) | Observed: Benchmark captured (stability=true; cancel=true; thermal=NONE->NONE; vec_transform_i32_4096:cpu-base)
+[PENDING] GPU-02 (GPU-02) — GPU lifecycle & fallback observation | Observed: Multiple GPU runs logged; no GPU->CPU fallback observed
+[PENDING] NPU-03 (NPU-03) — NPU safe unbundled refusal | Observed: Observed npu=UNAVAILABLE, nnapiExcluded=true
+[PENDING] SYS-01 (TERM-02) — Stop All confirmation & tab close logging | Observed: Observed stopAll=no, closeLog=yes
+[PENDING] GPU-02-DRILL (GPU-02) — Synthetic GPU -> CPU fallback drill
+[PENDING] AI-01 (AI-01) — M4 Model Registry & offline SAF import | Observed: Observed offline model import in logs
+[PENDING] AI-04 (AI-04) — M4 local LLM inference (llama.cpp CPU) | Observed: Observed real llama.cpp generation in logs
+[PENDING] AI-05 (AI-05) — M4 offline embeddings & rerank workbench | Observed: Observed offline embedding/rerank session in logs
+[PENDING] AGT-05 (AGT-05) — M4 Agent policy broker & prompt-injection guard | Observed: Observed agent prompt-injection block (5 decisions logged)
