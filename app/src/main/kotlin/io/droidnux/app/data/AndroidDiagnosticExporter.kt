@@ -53,6 +53,9 @@ class AndroidDiagnosticExporter(
                             byteSize = built.zipBytes.size.toLong(),
                             sha256 = built.sha256,
                             manifest = built.manifest,
+                            plainTextSummary = built.plainTextSummary,
+                            sanitizedLogsText = built.sanitizedLogsText,
+                            checksumsText = built.checksumsText,
                         ),
                     )
                 }
@@ -95,6 +98,32 @@ class AndroidDiagnosticExporter(
             }
         }
 
+    suspend fun writeTextToSafUri(content: String, destinationUri: Uri): AppResult<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                appContext.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
+                    output.write(content.toByteArray(Charsets.UTF_8))
+                    output.flush()
+                } ?: return@withContext AppResult.Failure(
+                    DroidNuxError(
+                        code = ErrorCode.DIAGNOSTIC_EXPORT_FAILED,
+                        message = "Unable to open destination URI for text export",
+                        subsystem = "diagnostics",
+                    ),
+                )
+                AppResult.Success(Unit)
+            } catch (e: Exception) {
+                AppResult.Failure(
+                    DroidNuxError(
+                        code = ErrorCode.DIAGNOSTIC_EXPORT_FAILED,
+                        message = "Failed to save plain-text diagnostics via SAF",
+                        subsystem = "diagnostics",
+                        detail = e.javaClass.simpleName,
+                    ),
+                )
+            }
+        }
+
     fun buildShareIntent(exportResult: DiagnosticExportResult, chooserTitle: String): Intent {
         val uri = FileProvider.getUriForFile(
             appContext,
@@ -107,7 +136,7 @@ class AndroidDiagnosticExporter(
             putExtra(Intent.EXTRA_SUBJECT, "DroidNux Diagnostics (${exportResult.manifest.app.versionName})")
             putExtra(
                 Intent.EXTRA_TEXT,
-                "DroidNux M1 diagnostic bundle\nFile: ${exportResult.fileName}\nSHA-256: ${exportResult.sha256}\nCommit: ${exportResult.manifest.build.sourceCommit}",
+                "DroidNux diagnostic bundle (Schema v${exportResult.manifest.schemaVersion})\nFile: ${exportResult.fileName}\nSHA-256: ${exportResult.sha256}\nCommit: ${exportResult.manifest.build.sourceCommit}",
             )
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

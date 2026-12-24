@@ -1,0 +1,210 @@
+package io.droidnux.core.execution
+
+import io.droidnux.core.model.AppResult
+import io.droidnux.core.model.ErrorCode
+import io.droidnux.core.model.errorOrNull
+import io.droidnux.core.model.getOrNull
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ProcessSupervisorTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private class FakeHandle(
+        override val sessionId: String,
+        override val engineId: String,
+        override val pid: Int,
+        val onWrite: (ByteArray) -> Unit = {},
+    ) : RunningProcessHandle {
+        val outputFlow = MutableSharedFlow<ByteArray>(extraBufferCapacity = 32)
+        val completionFlow = MutableSharedFlow<ExecutionResult>(extraBufferCapacity = 4)
+        val receivedSignals = mutableListOf<ProcessSignal>()
+        var lastDimensions: PtyDimensions? = null
+        var closed = false
+
+        override val output: Flow<ByteArray> = outputFlow
+        override val completion: Flow<ExecutionResult> = completionFlow
+
+        override suspend fun writeInput(bytes: ByteArray): AppResult<Unit> {
+            onWrite(bytes)
+            outputFlow.tryEmit(bytes)
+            return AppResult.Success(Unit)
+        }
+
+        override suspend fun resize(dimensions: PtyDimensions): AppResult<Unit> {
+            lastDimensions = dimensions
+            return AppResult.Success(Unit)
+        }
+
+        override suspend fun sendSignal(signal: ProcessSignal): AppResult<Unit> {
+            receivedSignals.add(signal)
+            if (signal == ProcessSignal.SIGKILL || signal == ProcessSignal.SIGTERM) {
+                completionFlow.tryEmit(
+                    ExecutionResult(
+                        sessionId = sessionId,
+                        state = ProcessState.TERMINATED_BY_SIGNAL,
+                        signal = signal.posixNumber,
+                        startedAtEpochMillis = 1L,
+                        finishedAtEpochMillis = 2L,
+                        elapsedMillis = 1L,
+                    ),
+                )
+            }
+            return AppResult.Success(Unit)
+        }
+
+        override suspend fun close() {
+            closed = true
+        }
+    }
+
+    private class FakeEngine(
+        override val descriptor: ExecutionEngineDescriptor,
+        val onSpawn: (ProcessSpec) -> Unit = {},
+    ) : ExecutionEngine {
+        val handles = mutableListOf<FakeHandle>()
+        override suspend fun probeAvailability(): ExecutionEngineDescriptor = descriptor
+        override suspend fun spawn(spec: ProcessSpec): AppResult<RunningProcessHandle> {
+            onSpawn(spec)
+            val handle = FakeHandle(spec.sessionId, descriptor.id, 1000 + handles.size)
+            handles.add(handle)
+            return AppResult.Success(handle)
+        }
+    }
+
+    private fun workspaceDirs(): Pair<Path, Path> {
+        val root = tempFolder.newFolder().toPath()
+        val projects = root.resolve("projects")
+        Files.createDirectories(projects)
+        return root to projects
+    }
+
+    private fun l0Descriptor(availability: EngineAvailability = EngineAvailability.AVAILABLE) = ExecutionEngineDescriptor(
+        id = ProcessSpec.DEFAULT_L0_ENGINE_ID,
+        displayName = "Fake L0",
+        tier = EngineTier.L0_BIONIC,
+        isolationLevel = IsolationLevel.APP_SANDBOX_ONLY,
+        availability = availability,
+        license = "Apache-2.0",
+        sourceRef = "test",
+        pinnedCommit = "test",
+        detail = "test",
+        limitations = "test",
+    )
+
+    @Test
+    fun commandPolicy_blocksPrivilegedLaunchersTraversalAndSecretEnv() {
+        val (root, projects) = workspaceDirs()
+        val outside = tempFolder.newFolder().toPath()
+
+        assertEquals(
+            ErrorCode.EXECUTION_POLICY_DENIED,
+            CommandPolicy.validateAndSanitize(
+                ProcessSpec("s1", "su", "/system/bin/su", workingDirectory = projects),
+                root,
+            ).errorOrNull()?.code,
+        )
+        assertEquals(
+            ErrorCode.EXECUTION_POLICY_DENIED,
+            CommandPolicy.validateAndSanitize(
+                ProcessSpec("s2", "esc", "/system/bin/sh", workingDirectory = outside),
+                root,
+            ).errorOrNull()?.code,
+        )
+        assertEquals(
+            ErrorCode.EXECUTION_POLICY_DENIED,
+            CommandPolicy.validateAndSanitize(
+                ProcessSpec("s3", "null", "/system/bin/sh", args = listOf("a\u0000b"), workingDirectory = projects),
+                root,
+            ).errorOrNull()?.code,
+        )
+        val clean = CommandPolicy.validateAndSanitize(
+            ProcessSpec(
+                sessionId = "s4",
+                label = "ok",
+                executable = "/system/bin/sh",
+                workingDirectory = projects,
+                environment = mapOf(
+                    "HOME" to projects.toString(),
+                    "GITHUB_TOKEN" to "ghp_secret",
+                    "AWS_SECRET_ACCESS_KEY" to "nope",
+                    "TERM" to "xterm-256color",
+                ),
+            ),
+            root,
+            allowedExecutables = setOf("/system/bin/sh"),
+        ).getOrNull()
+        assertNotNull(clean)
+        assertEquals(setOf("HOME", "TERM"), clean!!.environment.keys)
+        assertFalse(clean.environment.containsKey("GITHUB_TOKEN"))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun supervisor_managesWriteHistoryResizeLimitSignalAndStopAll() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = FakeEngine(l0Descriptor())
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(engine),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            maxConcurrentSessions = 2,
+            scope = backgroundScope,
+        )
+
+        val id1 = supervisor.startSession("Tab 1", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        val id2 = supervisor.startSession("Tab 2", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        runCurrent()
+
+        // Third concurrent session must be rejected cleanly.
+        assertEquals(
+            ErrorCode.EXECUTION_LIMIT_REACHED,
+            supervisor.startSession("Tab 3", "/system/bin/sh", workingDirectory = projects).errorOrNull()?.code,
+        )
+
+        supervisor.writeCommandLine(id1, "echo hi")
+        supervisor.resizeSession(id1, PtyDimensions(rows = 30, cols = 100))
+        runCurrent()
+
+        val snap1 = supervisor.sessions.value.first { it.sessionId == id1 }
+        assertTrue(snap1.terminalText.contains("echo hi"))
+        assertEquals(listOf("echo hi"), snap1.commandHistory)
+        assertEquals(PtyDimensions(30, 100), engine.handles[0].lastDimensions)
+
+        supervisor.sendSignal(id1, ProcessSignal.SIGINT)
+        assertTrue(engine.handles[0].receivedSignals.contains(ProcessSignal.SIGINT))
+
+        supervisor.stopAll(ProcessState.TERMINATED_BY_LIFECYCLE)
+        runCurrent()
+        assertTrue(supervisor.sessions.value.all { it.state == ProcessState.TERMINATED_BY_LIFECYCLE || it.state == ProcessState.TERMINATED_BY_SIGNAL })
+        assertTrue(engine.handles.all { it.closed })
+
+        supervisor.closeSession(id2)
+        assertEquals(1, supervisor.sessions.value.size)
+    }
+
+    @Test
+    fun supervisor_refusesUnavailableEngine() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = FakeEngine(l0Descriptor(EngineAvailability.PENDING_DEVICE_SPIKE))
+        val supervisor = ProcessSupervisor(root, listOf(engine), scope = backgroundScope)
+        assertEquals(
+            ErrorCode.EXECUTION_ENGINE_UNAVAILABLE,
+            supervisor.startSession("spike", "/system/bin/sh", workingDirectory = projects).errorOrNull()?.code,
+        )
+    }
+}

@@ -18,6 +18,11 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
+# Preserve JNI native bridge class & external methods for libdroidnux_pty.so.
+-keep class io.droidnux.app.platform.pty.NativePtyBridge {
+    native <methods>;
+}
+
 # Preserve WorkManager worker constructors instantiated reflectively by WorkerFactory.
 -keep class io.droidnux.app.platform.WorkspaceIntegrityWorker {
     public <init>(android.content.Context, androidx.work.WorkerParameters);

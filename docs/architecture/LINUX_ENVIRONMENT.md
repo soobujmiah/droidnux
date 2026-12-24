@@ -81,3 +81,7 @@ Rootfs install/update is resumable and atomic. Multiple distributions have separ
 ## Acceptance criteria
 
 No Termux app or Termux filesystem is needed. Rootfs integrity, shell, PTY, process lifecycle, signals and session isolation pass on named devices. Common ARM64 packages have an explicit compatibility report. Host file access is explicit and scoped. Android UID/SELinux boundaries remain intact. Unsupported kernel-dependent behavior fails clearly.
+
+## M2 implementation baseline (`2026-12-24`)
+
+DroidNux M2 ships the **L0 Bionic native shell** baseline (`libdroidnux_pty.so` spawning `/system/bin/sh -i` inside `files/workspace/projects` with sanitized envp, `APP_SANDBOX_ONLY`, zero Termux/PRoot/root/`INTERNET` dependency) plus pluggable `ExecutionEngine`, `RootfsStore` (`files/workspace/runtime/rootfs/`), and `PackageManagerBridge` contracts. L1 userspace engine selection (`zproot` MIT `12de5d196953` vs `PRoot` GPL-2.0 `25dc6a313489` / `v5.5.0`) remains `PENDING_DEVICE_SPIKE` per [M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md](../research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md).

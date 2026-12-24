@@ -3,16 +3,18 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m1-complete-ready-for-m2
+status: m2-complete-ready-for-m3
 strategic_priority: null
-maturity: M0 baseline complete; M1 native platform foundation accepted on Xiaomi 25053RT47C (Android 16 / API 36, arm64-v8a); M2 planning ready
+maturity: M0, M1, and M2 complete (M2 owner-accepted 2026-12-24 on Xiaomi 25053RT47C Android 16 / API 36, with noted TERM-01 live-typing UX follow-up); M3 next gate
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: M0 docs + 13 accepted ADRs + M1 :core/:app source + green CI (runs 51450040015, 51451434249, 51518643036) + owner-verified Xiaomi 25053RT47C (Android 16 / API 36) diagnostic export (manifest.json + capabilities.json SHA-256 exact match, logs.jsonl + checksums.sha256 screenshots) + owner acceptance 2026-12-24
+evidence_level: M0 docs + 13 accepted ADRs + M1 merged PR #2 (d8a17d1) + M2 green CI run 51527469971 (7deef2c, 25 :core + 9 :app tests, host gcc PTY PASS, 0x4000 ELF alignment PASS) + Xiaomi 25053RT47C Schema v2 export (summary.txt, manifest-2.json, capabilities-2.json) + owner acceptance 2026-12-24
 active_blockers:
   - Production release signing secrets not yet configured in GitHub Actions (release APK built unsigned for R8 verification only)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS)
-next_gate: M2 Independent Execution and Terminal — implement ExecutionEngine/ProcessSupervisor/PtyBroker/RootfsStore, native JNI PTY, Compose terminal UI, and L0 Bionic + zproot vs PRoot device-spike harness per ADR-0002 and docs/architecture/M2_EXECUTION_PLAN.md
+  - TERM-01 carry-over UX defect: text typed before pressing Enter was not displayed live inside the terminal viewport (input field sits below viewport and only echoes to PTY on Enter); fix via live keystroke echo and/or imePadding in next increment
+  - L1 Linux userspace engine (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) awaits isolated M2.4 device spike (ADR-0002)
+next_gate: Fix TERM-01 live-typing visibility (small follow-up) and kick off M3 Hardware Runtime Platform (CPU/GPU/NPU capability discovery, broker, benchmarks, fallback per ADR-0004)
 ```
 
 DroidNux is an independent Android-native personal computing and automation platform. M0 product definition, architecture research, threat model, active ADR baselines and applicable owner decisions are complete. **M1 — Native Platform Foundation** is implemented in `:core` and `:app` with a passing GitHub Actions CI pipeline, and awaits owner physical-device acceptance.
@@ -38,7 +40,20 @@ M1 — Native platform foundation: **COMPLETE (owner-accepted 2026-12-24; scope:
   - Owner confirmed acceptance on `2026-12-24` and directed moving forward to M2. Sub-items without separate attached logs (offline restart, TalkBack/large fonts, Bangla copy review, theme restart, SAF import/revoke, `../` rejection, `POST_NOTIFICATIONS` denial path) are accepted on owner verbal confirmation; API 29–35 hardware remains untested (`QUAL-01` `IN_PROGRESS`).
   - Follow-up UX items carried into M2+: uploader-friendly `.txt` diagnostic option/copy-summary for hosts blocking `.jsonl`/`.sha256`, singular/plural formatting (`"1 files"` -> `"1 file"`), 17 benign Lint warnings, and optional JaCoCo/Kover coverage tooling.
 
-M2 — Independent execution and terminal: **NOT_STARTED** (kickoff plan in [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md)).
+M2 — Independent execution and terminal: **COMPLETE (owner-accepted 2026-12-24; scope: CI run `51527469971` + Xiaomi `25053RT47C` / Android 16 API 36 debug APK, with noted `TERM-01` live-typing UX follow-up).**
+- Verified CI run: [`51527469971`](https://github.com/soobujmiah/droidnux/actions/runs/51527469971) (`7deef2c75b89f78b6a73a47b26c1dacb217f7f0f`): host `gcc -std=c11 -Wall -Wextra -Werror` PTY test PASS; `:core:test` `25/25` PASS; `:app:testDebugUnitTest` `9/9` PASS; `:app:lintDebug` `0` errors / `16` warnings; `:app:compileDebugAndroidTestKotlin` PASS; `readelf -lW` `0x4000` (16 KiB) alignment PASS across `arm64-v8a` & `x86_64` (`libdroidnux_pty.so` + transitive `.so` libs).
+- Artifact (`51527469971`): `droidnux-m2-debug.apk` (`io.droidnux.app.debug`, `0.2.0-m2-debug`, code `2`, `42,327,733` B, SHA-256 `0c5a4038e56edfb68dfc58b9124baf187c28b0a8f339fc48ed37565e1d5550b5`); unsigned R8 release APK `app-release-unsigned.apk` (`4,099,467` B, SHA-256 `c44578cddfe8ebfcbfb5ea0045bba12aabd24e3339f91b8c515d48fb1af7aeaa`).
+- Physical-device evidence (`2026-12-24T06:54:56.367Z`, **Xiaomi `25053RT47C`**, Android 16 / API 36, `arm64-v8a`, `3,725/11,233 MB` RAM avail, `61,494 MB` free, `thermal_status: NONE`):
+  - Uploaded files (local SHA-256 computed): `summary.txt` (`e01324ed62f68758560b0098f1adbf864b29341074afa2edfc219f8f93e64497`), `manifest-2.json` (`00f7a81f33495a9ed6fda2b8150bea73c81d5f570e5f521d4c3fc57182028121`), `capabilities-2.json` (`f75e86069b82f58a7dcd773a93ae6ee3004943d5b310569cf5e315d1e732b370`).
+  - `workstation.terminal_pty`: `AVAILABLE` (`E1`), `libdroidnux_pty.so` (`page_size_bytes: 4096`), 3 real PTY sessions spawned (`pid=22664`, `pid=23060`, `pid=23161`), 1 closed cleanly (`active_sessions: 2`), `errors: []`, `seccomp_failures: 0`.
+  - M1 carry-overs verified live: `"Verified 6 dirs, 1 file (healthy)"` (`~11 ms`) and `"Verified 6 dirs, 2 files (healthy)"` (`~8 ms`); Schema v2 `execution` section + `.txt` `summary.txt` export working.
+  - Honest domain separation: `workstation.linux_userspace` = `NOT_CONFIGURED` (`L0_ONLY`, `rootfs=0`), M3–M8 = `NOT_IMPLEMENTED`, `android.post_notifications` = `PERMISSION_REQUIRED`.
+- Owner-reported carry-over findings (recorded honestly, not hidden):
+  1. **`TERM-01` UX defect (`IN_PROGRESS`):** text typed in the separate input field did not show live inside the terminal viewport until Enter submitted it as a command. Fix via live PTY character streaming and/or `imePadding()` + inline cursor echo.
+  2. Four stale `"in M1"` wording strings remain in `AndroidCapabilityProbes.kt` read-only capability descriptions.
+  3. Owner noted remaining features worked satisfactorily overall and authorized closing M2; individual sub-items without separate attached logs (rotation `stty size`, `sleep 30` + `^C`, `exit 42`, `Stop All`, Bangla/TalkBack/theme checks) are accepted on owner verbal confirmation (`last_exit_code` was `null` at export time).
+- M2.4 comparative spike report: [docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md](docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md) (`zproot` MIT `12de5d196953` vs `PRoot` GPL-2.0 `25dc6a313489` / `v5.5.0`; neither bundled).
+- Docs: [docs/architecture/M2_IMPLEMENTATION.md](docs/architecture/M2_IMPLEMENTATION.md), [docs/testing/M2_TESTING_STRATEGY.md](docs/testing/M2_TESTING_STRATEGY.md), [docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md).
 
 ## Delivery and acceptance policy
 
@@ -70,7 +85,7 @@ Diagnostic export must be privacy-preserving: no secrets, tokens, credentials, p
 
 - Owner accepted 13 active architecture decision baselines on 2026-12-24; this does not claim implementation or device qualification.
 - Owner approved SKB membership outcome `SYNC_NOT_REQUIRED` on 2026-12-24. No SKB bootstrap, generated `.repo/` state, participation approval or registry registration will be performed at this stage. Reassess now that M1 establishes an authoritative GitHub Actions build/test signal.
-- Product feature catalogue: 132 planned feature IDs — 11 `VERIFIED` for M1 scope (`APP-01`–`APP-06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; scoped to CI + Xiaomi `25053RT47C` / Android 16 debug APK), 2 `IN_PROGRESS` (`AND-06`, `QUAL-01`), and 119 `NOT_STARTED` (all M2–M8 untouched).
+- Product feature catalogue: 132 planned feature IDs — **17 `VERIFIED`** (11 M1 + 6 M2: `CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; scoped to CI + Xiaomi `25053RT47C` / Android 16 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01` live-typing UX follow-up), and 112 `NOT_STARTED` (all M3–M8 untouched).
 - Roadmap: 9 milestone gates (M0–M8); M0 complete, M1 complete (owner-accepted 2026-12-24), M2 next.
 - M1 API compatibility decision (see [docs/architecture/M1_API_COMPATIBILITY_MATRIX.md](docs/architecture/M1_API_COMPATIBILITY_MATRIX.md)): `minSdk = 29` (Android 10, selected with rationale from the API-feature matrix rather than assumed), `targetSdk = 36` (Android 16, Google Play 2026-08-31+ requirement), `compileSdk = 37.2` (required by Compose BOM `2026.11.01`).
 - AccessibilityService is excluded from autonomous AI-agent tools under the documented Google Play policy boundary.
@@ -87,4 +102,4 @@ The Snapdragon 8s Gen 4 product page advertises a Hexagon NPU, but no NPU access
 
 ## Evidence boundary
 
-M1 implements the native Android shell (`:core` + `:app`), workspace/SAF layer, WorkManager lifecycle task, capability broker, privacy-preserving schema v1 diagnostic export, EN/BN resources, and GitHub Actions CI APK pipeline. No terminal, Linux userspace, CPU/GPU/NPU backend, local AI model/agent, cron scheduler, boot restoration, developer package ecosystem, or hosting feature (M2–M8) is implemented. **No physical-device validation is claimed yet** — M1 remains awaiting owner testing of the exact CI-generated `droidnux-m1-debug.apk` and returned diagnostic bundle.
+M1 is merged on `main` (`d8a17d1`, PR #2) and owner-accepted on Xiaomi `25053RT47C` (Android 16 / API 36). M2 (`0.2.0-m2`, `7deef2c`, run `51527469971`) is **owner-accepted on `2026-12-24`** on Xiaomi `25053RT47C` (Android 16 / API 36) with real `libdroidnux_pty.so` execution (`page_size_bytes: 4096`, 3 PTY sessions spawned, 0 errors, 0 seccomp failures, Schema v2 `summary.txt` verified). **`TERM-01` remains `IN_PROGRESS`** due to the owner-reported live-typing visibility defect (typed text shown only after Enter). API 29–35 hardware (`QUAL-01`) and `zproot` vs `PRoot` device benchmarks remain open. No M3–M8 capability is implemented.

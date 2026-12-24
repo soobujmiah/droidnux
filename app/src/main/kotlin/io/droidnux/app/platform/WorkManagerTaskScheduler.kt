@@ -66,9 +66,12 @@ class WorkspaceIntegrityWorker(
                 is AppResult.Success -> {
                     val report = result.value
                     val msg = if (report.healthy) {
-                        "Verified ${report.directoriesVerified} dirs, ${report.filesScanned} files (healthy)"
+                        val dirWord = if (report.directoriesVerified == 1) "dir" else "dirs"
+                        val fileWord = if (report.filesScanned == 1) "file" else "files"
+                        "Verified ${report.directoriesVerified} $dirWord, ${report.filesScanned} $fileWord (healthy)"
                     } else {
-                        "Completed with ${report.issues.size} issue(s)"
+                        val issueWord = if (report.issues.size == 1) "issue" else "issues"
+                        "Completed with ${report.issues.size} $issueWord"
                     }
                     container.logStore.append(
                         if (report.healthy) LogLevel.INFO else LogLevel.WARN,

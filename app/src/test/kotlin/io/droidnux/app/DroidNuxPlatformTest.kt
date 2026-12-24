@@ -77,7 +77,27 @@ class DroidNuxPlatformTest {
         assertEquals(CapabilityStatus.NOT_CONFIGURED, shizuku.status)
 
         assertTrue(wsCaps.isNotEmpty())
-        assertTrue(wsCaps.all { it.status == CapabilityStatus.NOT_IMPLEMENTED })
+        val ptyCap = wsCaps.first { it.id == CapabilityIds.WORKSTATION_TERMINAL_PTY }
+        assertTrue(ptyCap.status == CapabilityStatus.AVAILABLE || ptyCap.status == CapabilityStatus.UNAVAILABLE)
+        val linuxCap = wsCaps.first { it.id == CapabilityIds.WORKSTATION_LINUX_USERSPACE }
+        assertEquals(CapabilityStatus.NOT_CONFIGURED, linuxCap.status)
+        val remainingFuture = wsCaps.filter {
+            it.id != CapabilityIds.WORKSTATION_TERMINAL_PTY &&
+                it.id != CapabilityIds.WORKSTATION_LINUX_USERSPACE
+        }
+        assertTrue(remainingFuture.isNotEmpty())
+        assertTrue(remainingFuture.all { it.status == CapabilityStatus.NOT_IMPLEMENTED })
+    }
+
+    @Test
+    fun executionEngines_exposeHonestL0AndL1SpikeDescriptors() {
+        val app = context as DroidNuxApplication
+        val engines = app.container.executionEngines.associateBy { it.descriptor.id }
+        assertTrue(engines.containsKey(io.droidnux.core.execution.ProcessSpec.DEFAULT_L0_ENGINE_ID))
+        assertTrue(engines.containsKey(io.droidnux.app.platform.execution.SpikeEngineDescriptors.ZPROOT_ID))
+        assertTrue(engines.containsKey(io.droidnux.app.platform.execution.SpikeEngineDescriptors.PROOT_ID))
+        assertEquals("MIT", engines.getValue(io.droidnux.app.platform.execution.SpikeEngineDescriptors.ZPROOT_ID).descriptor.license)
+        assertEquals("GPL-2.0", engines.getValue(io.droidnux.app.platform.execution.SpikeEngineDescriptors.PROOT_ID).descriptor.license)
     }
 
     @Test

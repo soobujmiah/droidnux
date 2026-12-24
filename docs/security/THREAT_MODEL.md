@@ -107,3 +107,10 @@ Risk classification is assigned by the policy broker, not by the model or extens
 - [ ] Physical-device Shizuku/Accessibility/lifecycle qualification.
 
 The checked items are documentation-only. They do not represent implementation or security certification.
+
+## M2 security controls implemented (`2026-12-24`, awaiting CI & device review)
+
+- Centralized `CommandPolicy` enforces absolute executable allow-list, workspace `cwd` confinement with symlink resolution, blocked privilege-escalation/external-bridge launchers (`su`, `sudo`, `shizuku`, `rish`, `termux-*`), and strict environment allow-list (strips `LD_PRELOAD` / `LD_LIBRARY_PATH` overrides).
+- `LocalRootfsStore` enforces SHA-256 verification before extraction, zip-slip path rejection, entry-count & uncompressed-size zip-bomb caps, quota/free-space checks, staging in `files/workspace/ephemeral/`, and atomic rename.
+- Native `libdroidnux_pty.so` uses `O_CLOEXEC` + `pipe2(O_CLOEXEC)` errno propagation, `TIOCGPGRP` foreground group signal routing, `-fvisibility=hidden`, `-Wall -Wextra -Werror`, and `-Wl,-z,max-page-size=16384` (no suid, no `INTERNET`, no ptrace bundled).
+- Honest isolation reporting: `L0` processes run strictly as `APP_SANDBOX_ONLY`; future `L1` ptrace engines are explicitly documented as `PTRACE_USERSPACE_MEDIATED` (**not** a security boundary stronger than the Android app sandbox).

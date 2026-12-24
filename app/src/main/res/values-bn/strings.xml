@@ -9,11 +9,39 @@
 
     <!-- Navigation -->
     <string name="nav_home">হোম</string>
+    <string name="nav_terminal">টার্মিনাল</string>
     <string name="nav_workspace">ওয়ার্কস্পেস</string>
     <string name="nav_capabilities">সক্ষমতা</string>
     <string name="nav_diagnostics">ডায়াগনস্টিকস</string>
     <string name="nav_settings">সেটিংস</string>
     <string name="nav_about">তথ্য</string>
+
+    <!-- Terminal (M2) -->
+    <string name="terminal_title">টার্মিনাল</string>
+    <string name="terminal_new_session">নতুন সেশন</string>
+    <string name="terminal_close_session">সেশন বন্ধ করুন</string>
+    <string name="terminal_stop_all">সব বন্ধ করুন</string>
+    <string name="terminal_stop_all_body">সব সক্রিয় শেল সেশন বন্ধ করে তাদের প্রসেস গ্রুপ পরিষ্কার করবেন?</string>
+    <string name="terminal_ready_title">L0 Bionic শেল প্রস্তুত</string>
+    <string name="terminal_unavailable_title">নেটিভ PTY উপলব্ধ নয়</string>
+    <string name="terminal_empty_body">অ্যাপ-প্রাইভেট ওয়ার্কস্পেসের ভেতরে স্বতন্ত্র অ্যান্ড্রয়েড নেটিভ শেল সেশন চালু করুন। Termux, PRoot, রুট বা ইন্টারনেট প্রয়োজন নেই।</string>
+    <string name="terminal_sandbox_notice">এটি সম্পূর্ণ অ্যান্ড্রয়েড অ্যাপ UID ও SELinux স্যান্ডবক্সের ভেতরে চলে (রুট বা VM নয়)।</string>
+    <string name="terminal_start_shell">শেল চালু করুন</string>
+    <string name="terminal_env_button">এনভায়রনমেন্ট</string>
+    <string name="terminal_env_dialog_title">এক্সিকিউশন এনভায়রনমেন্ট ও Rootfs</string>
+    <string name="terminal_engines_header">নিবন্ধিত এক্সিকিউশন ইঞ্জিন</string>
+    <string name="terminal_rootfs_empty">কোনো Linux rootfs এখনো ইনস্টল করা নেই। L1 ইঞ্জিন নির্বাচন M2.4 ডিভাইস স্পাইকের পর হবে (ADR-0002)।</string>
+    <string name="terminal_input_hint">কমান্ড লিখুন (Enter চাপুন)</string>
+    <string name="terminal_send">পাঠান</string>
+    <string name="terminal_copy">কপি</string>
+    <string name="terminal_paste">পেস্ট</string>
+    <string name="terminal_clear">মুছুন</string>
+    <string name="terminal_viewport_desc">ইন্টারঅ্যাক্টিভ টার্মিনাল আউটপুট</string>
+    <string name="home_quick_terminal">টার্মিনাল খুলুন (L0 শেল)</string>
+    <string name="diagnostics_copy_summary">সারাংশ কপি</string>
+    <string name="diagnostics_save_summary_txt">সারাংশ সংরক্ষণ (.txt)</string>
+    <string name="diagnostics_save_logs_txt">লগ সংরক্ষণ (.txt)</string>
+    <string name="diagnostics_save_checksums_txt">চেকসাম সংরক্ষণ (.txt)</string>
 
     <!-- Common -->
     <string name="action_refresh">রিফ্রেশ</string>
@@ -33,11 +61,11 @@
     <string name="domain_workstation">ওয়ার্কস্টেশন</string>
 
     <!-- Home -->
-    <string name="home_subtitle">M1 নেটিভ প্ল্যাটফর্ম ফাউন্ডেশন</string>
+    <string name="home_subtitle">M2 স্বতন্ত্র এক্সিকিউশন ও টার্মিনাল</string>
     <string name="home_onboarding_title">ব্যক্তিগত ও স্বতন্ত্র অ্যান্ড্রয়েড ফাউন্ডেশন</string>
-    <string name="home_onboarding_body">DroidNux Termux, PRoot, রুট অ্যাক্সেস বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। M1-এ অ্যাপ শেল, ওয়ার্কস্পেস, লাইফসাইকেল ভিত্তি, সক্ষমতা ব্রোকার এবং গোপনীয়তা-সংরক্ষিত ডায়াগনস্টিক এক্সপোর্ট যুক্ত করা হয়েছে। Linux ইউজারস্পেস, টার্মিনাল, কম্পিউট ব্যাকএন্ড ও লোকাল AI পরের M2–M4 মাইলস্টোনের জন্য পরিকল্পিত।</string>
+    <string name="home_onboarding_body">DroidNux Termux, PRoot, রুট অ্যাক্সেস বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। M2-এ নেটিভ JNI/NDK PTY টার্মিনাল (L0 Bionic শেল), প্রসেস সুপারভাইজর, rootfs স্টোর এবং স্কিমা v2 ডায়াগনস্টিকস যুক্ত হয়েছে। L1 Linux ইঞ্জিন (zproot বনাম PRoot) ডিভাইস স্পাইকের অপেক্ষায়; কম্পিউট ও লোকাল AI পরের M3–M4 মাইলস্টোনের জন্য পরিকল্পিত।</string>
     <string name="home_onboarding_cta">বুঝেছি</string>
-    <string name="home_milestone_banner_title">মাইলস্টোন M1 — ডিভাইস যাচাইয়ের অপেক্ষায়</string>
+    <string name="home_milestone_banner_title">মাইলস্টোন M2 — এক্সিকিউশন ও টার্মিনাল (ডিভাইস যাচাইয়ের অপেক্ষায়)</string>
     <string name="home_milestone_banner_body">বিল্ড %1$s (%2$s) • কমিট %3$s। নিচের সব তথ্য সরাসরি রানটাইম পরীক্ষা থেকে নেওয়া।</string>
     <string name="home_workspace_card_title">অ্যাপ-মালিকানাধীন ওয়ার্কস্পেস</string>
     <string name="home_workspace_usage">কোটা %2$s এর মধ্যে %1$s ব্যবহৃত • %3$dটি ফাইল</string>

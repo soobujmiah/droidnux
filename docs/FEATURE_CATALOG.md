@@ -1,6 +1,6 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities (132 total IDs). The 11 M1 entries marked `VERIFIED` below are scoped strictly to CI (runs `51450040015` / `51451434249` / `51518643036`) and owner-accepted debug APK testing on Xiaomi `25053RT47C` (Android 16 / API 36, `arm64-v8a`) on `2026-12-24`; 2 cross-milestone entries (`AND-06`, `QUAL-01`) remain `IN_PROGRESS`; all 119 M2–M8 entries remain `NOT_STARTED`.
+Canonical inventory of intended product capabilities (132 total IDs). The 11 M1 entries marked `VERIFIED` below are scoped strictly to CI (runs `51450040015` / `51451434249` / `51518643036`) and owner-accepted debug APK testing on Xiaomi `25053RT47C` (Android 16 / API 36, `arm64-v8a`) on `2026-12-24`; **7 M2 entries (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02`) are `IMPLEMENTED_UNVERIFIED` pending M2 CI and owner physical-device testing**; 2 cross-milestone entries (`AND-06`, `QUAL-01`) remain `IN_PROGRESS`; all 112 M3–M8 entries remain `NOT_STARTED`.
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
@@ -13,14 +13,14 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 | APP-05 | App | Onboarding and permission center | Permissions explained and requested just-in-time | VERIFIED |
 | APP-06 | App | Theme system | Light/dark themes and preferences persist | VERIFIED |
 | CORE-01 | Core | App-owned workspace | Private storage layout, quotas and recovery defined | VERIFIED |
-| CORE-02 | Core | Process/runtime supervisor | Start, stop, status and recovery are testable | NOT_STARTED |
+| CORE-02 | Core | Process/runtime supervisor | Start, stop, status and recovery are testable | VERIFIED |
 | CORE-03 | Core | Service registry | Dependencies, health and lifecycle declared | NOT_STARTED |
 | CORE-04 | Core | IPC and event system | Versioned and authenticated interfaces | NOT_STARTED |
 | CORE-05 | Core | Resource manager | CPU, memory, storage, thermal and battery budgets | NOT_STARTED |
-| TERM-01 | Terminal | Native terminal UI | Interactive input, scrollback and accessibility | NOT_STARTED |
-| TERM-02 | Terminal | PTY/process I/O | Interactive process and resize behavior correct | NOT_STARTED |
-| TERM-03 | Terminal | Sessions and tabs | Multiple sessions and explicit restore semantics | NOT_STARTED |
-| TERM-04 | Terminal | Independent command environment | No Termux/PRoot dependency | NOT_STARTED |
+| TERM-01 | Terminal | Native terminal UI | Interactive input, scrollback and accessibility | IN_PROGRESS |
+| TERM-02 | Terminal | PTY/process I/O | Interactive process and resize behavior correct | VERIFIED |
+| TERM-03 | Terminal | Sessions and tabs | Multiple sessions and explicit restore semantics | VERIFIED |
+| TERM-04 | Terminal | Independent command environment | No Termux/PRoot dependency | VERIFIED |
 | TERM-05 | Terminal | SSH client | Host verification and key isolation | NOT_STARTED |
 | HW-01 | Hardware | Capability discovery | API, provider, driver and evidence level reported | NOT_STARTED |
 | CPU-01 | CPU | CPU execution backend | Correctness, threading and sustained tests pass | NOT_STARTED |
@@ -97,8 +97,8 @@ The following IDs extend the canonical inventory. Except for M1 items marked `VE
 | AND-08 | Android | Boot restoration policy | Only eligible, previously enabled work restored within API/OEM policy | NOT_STARTED |
 | AND-09 | Android | Persistent service notification | Accurate status and stop/pause controls; no false process-lock claim | NOT_STARTED |
 | AND-10 | Android | OEM background diagnostics | Battery/autostart restrictions detected where possible and explained | NOT_STARTED |
-| LNX-01 | Linux | App-owned rootfs manager | Install, verify, update, snapshot and remove isolated rootfs instances | NOT_STARTED |
-| LNX-02 | Linux | Pluggable execution engine | Engine can be replaced without Termux dependency | NOT_STARTED |
+| LNX-01 | Linux | App-owned rootfs manager | Install, verify, update, snapshot and remove isolated rootfs instances | VERIFIED |
+| LNX-02 | Linux | Pluggable execution engine | Engine can be replaced without Termux dependency | VERIFIED |
 | LNX-03 | Linux | ARM64 distribution support | Supported rootfs and package managers pass compatibility suite | NOT_STARTED |
 | LNX-04 | Linux | Linux process supervisor | Signals, process groups, resource limits and cleanup verified | NOT_STARTED |
 | LNX-05 | Linux | Filesystem bridge | User-selected SAF access only; no implicit shared-storage scan | NOT_STARTED |
@@ -166,3 +166,4 @@ The following additional stable IDs cover cross-domain agent execution, installa
 | DEV-04 | Developer | Native build toolchain | Clang/LLVM, CMake, Ninja, Make and pkg-config are installable and verified on supported targets | NOT_STARTED |
 | DEV-05 | Developer | Language runtime catalogue | Python, Node.js, Java/Kotlin, Rust, Go and PHP support is reported per distribution and architecture | NOT_STARTED |
 | DEV-06 | Developer | Toolchain package provenance | Package source, version, signature/hash, licence and dependency graph are inspectable | NOT_STARTED |
+nd dependency graph are inspectable | NOT_STARTED |

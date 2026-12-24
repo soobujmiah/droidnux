@@ -55,6 +55,8 @@ fun DiagnosticsScreen(
     onGenerateAndSave: (onSavedReady: (String) -> Unit) -> Unit,
     onGenerateAndShare: () -> Unit,
     onSaveExportUri: (Uri) -> Unit,
+    onSaveTextExport: (label: String, content: String, uri: Uri) -> Unit,
+    onCopySummary: (String) -> Unit,
     onLaunchShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -63,6 +65,30 @@ fun DiagnosticsScreen(
     ) { uri ->
         if (uri != null) {
             onSaveExportUri(uri)
+        }
+    }
+    val saveSummaryTxtLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        val summary = state.lastExport?.plainTextSummary
+        if (uri != null && !summary.isNullOrBlank()) {
+            onSaveTextExport("summary.txt", summary, uri)
+        }
+    }
+    val saveLogsTxtLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        val logs = state.lastExport?.sanitizedLogsText
+        if (uri != null && logs != null) {
+            onSaveTextExport("logs.txt", logs, uri)
+        }
+    }
+    val saveChecksumsTxtLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        val checksums = state.lastExport?.checksumsText
+        if (uri != null && !checksums.isNullOrBlank()) {
+            onSaveTextExport("checksums.txt", checksums, uri)
         }
     }
 
@@ -127,6 +153,8 @@ fun DiagnosticsScreen(
                     KeyValueRow("Android / ABI", "API ${device.androidApi} (${device.androidRelease}) / ${device.primaryAbi}")
                     KeyValueRow("Model", "${device.manufacturer} ${device.model}")
                     KeyValueRow("Thermal / Save", "${device.thermalStatus} / ${if (device.isPowerSaveMode) "ON" else "OFF"}")
+                    KeyValueRow("PTY Page Size", "${state.ptyPageSizeBytes} B")
+                    KeyValueRow("Sessions / Rootfs", "${state.terminalSessions.size} / ${state.installedRootfs.size}")
                 }
             }
         }
@@ -155,6 +183,28 @@ fun DiagnosticsScreen(
                             Icon(Icons.Filled.Share, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
                             Text(stringResource(R.string.action_share))
+                        }
+                    }
+                    if (exported.plainTextSummary.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(onClick = { onCopySummary(exported.plainTextSummary) }) {
+                                Text(stringResource(R.string.diagnostics_copy_summary))
+                            }
+                            OutlinedButton(onClick = { saveSummaryTxtLauncher.launch("droidnux-summary.txt") }) {
+                                Text(stringResource(R.string.diagnostics_save_summary_txt))
+                            }
+                            OutlinedButton(onClick = { saveLogsTxtLauncher.launch("droidnux-logs.txt") }) {
+                                Text(stringResource(R.string.diagnostics_save_logs_txt))
+                            }
+                            OutlinedButton(onClick = { saveChecksumsTxtLauncher.launch("droidnux-checksums.txt") }) {
+                                Text(stringResource(R.string.diagnostics_save_checksums_txt))
+                            }
                         }
                     }
                 }
