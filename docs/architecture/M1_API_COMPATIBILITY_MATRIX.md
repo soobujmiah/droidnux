@@ -57,3 +57,9 @@
 - Because `compileSdk = 37.2` exposes APIs newer than `minSdk = 29`, `app/lint.xml` enforces `NewApi` as an **error** so CI blocks any unguarded post-API-29 call.
 - Raising `minSdk` below 29 is not recommended (would re-introduce legacy storage, dark-theme, and missing thermal API branches).
 - Moving `targetSdk` to 37 will be evaluated separately once Android 17 behavior changes are reviewed and qualified on target hardware.
+
+## 5. Observed Physical-Device Evidence (Partial — 2026-12-24)
+
+| Device | Android / API | ABIs | Artifact / Run | Observed M1 Results | Not Yet Verified |
+|---|---|---|---|---|---|
+| Xiaomi `25053RT47C` (Redmi Turbo 4 Pro) | Android 16 / API 36 | `arm64-v8a` only | PR #2 run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) (`5a7bcd2`, merge of `ce95aca` onto `ad56a9c`) | Install/launch, schema `v1` workspace `READY` (`2048 MiB` quota, `61,544 MB` free), `WORKSPACE_INTEGRITY_CHECK` `SUCCEEDED (100%)`, `errors: []`, `post_notifications` granted, `thermal_status: NONE`, `battery_doze_inspection` read-only, `Keystore` available, `exact_alarm`/`overlay`/`shizuku` `NOT_CONFIGURED`, `accessibility` `UNAVAILABLE`, all 5 `WORKSTATION` probes `NOT_IMPLEMENTED`, `local_hosting: DISABLED`, privacy-clean `manifest.json` + `capabilities.json` | Offline launch, `NavigationRail`/landscape, TalkBack/large fonts, Bangla locale copy, theme persistence, note CRUD/`../` rejection/`runtime/` guard/SAF import & revoke/cache clear, `POST_NOTIFICATIONS` denial path, `logs.jsonl` & `checksums.sha256`, APK SHA-256 confirmation, explicit `ACCEPT M1`, API 29–35 devices |

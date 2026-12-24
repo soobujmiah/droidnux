@@ -3,16 +3,17 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m1-ci-pass-awaiting-device-acceptance
+status: m1-partial-device-evidence-awaiting-acceptance
 strategic_priority: null
-maturity: M0 baseline complete; M1 native foundation implemented with green CI build/tests/lint; awaiting owner physical-device acceptance
+maturity: M0 baseline complete; M1 native foundation implemented with green CI build/tests/lint; partial Android 16 diagnostic export received, awaiting remaining checklist confirmation and explicit owner acceptance
 technical_authority: live repository soobujmiah/droidnux
-last_verified: 2026-12-23
-evidence_level: M0 docs + 13 accepted ADRs + M1 :core/:app source + GitHub Actions run 51450040015 (commit a1c0b7e: 26/26 unit/Robolectric/Compose tests, 0 lint errors, debug APK + unsigned R8 release APK); no physical-device evidence yet
+last_verified: 2026-12-24
+evidence_level: M0 docs + 13 accepted ADRs + M1 :core/:app source + CI run 51451434249 (PR #2) + owner-supplied manifest.json & capabilities.json from Xiaomi 25053RT47C (Android 16 / API 36, arm64-v8a) exported 2026-12-24T05:30:10.499Z; remaining checklist items & explicit owner ACCEPT M1 decision still pending
 active_blockers:
-  - M1 owner physical-device acceptance on exact CI APK (droidnux-m1-debug.apk) and returned diagnostic bundle
+  - Remaining M1 physical-device checklist confirmations (UI/accessibility/Bangla/theme restart/SAF import & revoke/invalid-path rejection/offline startup/notification denial path) and explicit ACCEPT M1 decision
+  - Exported logs.jsonl and checksums.sha256 were not included with the owner upload (only manifest.json and capabilities.json)
   - Production release signing secrets not yet configured in GitHub Actions (release APK built unsigned for R8 verification only)
-next_gate: Owner installs and tests CI-generated droidnux-m1-debug.apk, returns diagnostic ZIP and acceptance report to close M1 before M2 starts
+next_gate: Owner finishes remaining checklist items (confirming SHA-256 and logs/checksums review) and gives ACCEPT M1 or CHANGES REQUESTED before merging PR #2 and starting M2
 ```
 
 DroidNux is an independent Android-native personal computing and automation platform. M0 product definition, architecture research, threat model, active ADR baselines and applicable owner decisions are complete. **M1 — Native Platform Foundation** is implemented in `:core` and `:app` with a passing GitHub Actions CI pipeline, and awaits owner physical-device acceptance.
@@ -30,8 +31,12 @@ M1 — Native platform foundation: **IMPLEMENTED_UNVERIFIED / CI_PASS / APK_READ
   - `:app:compileDebugAndroidTestKotlin`: passed (not executed on device/emulator in CI).
   - Debug APK: `droidnux-m1-debug.apk` (`io.droidnux.app.debug`, `0.1.0-m1-debug`, code `1`, `41,832,011` bytes, SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`).
   - Release APK (R8 shrunk, unsigned): `app-release-unsigned.apk` (`3,900,934` bytes, SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e`, status `unsigned-release-not-installable`).
-- Physical-device acceptance: **NOT RUN** (owner action required). See [docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md).
-- Note: Docs-only commits pushed after `a1c0b7e` re-run CI automatically; always verify the SHA-256 and `build-manifest.json` bundled inside the exact artifact downloaded for device testing.
+- Physical-device acceptance: **PARTIAL EVIDENCE RECEIVED — AWAITING REMAINING CHECKLIST ITEMS & EXPLICIT OWNER ACCEPTANCE.**
+  - Owner supplied `manifest.json` and `capabilities.json` exported `2026-12-24T05:30:10.499Z` from **Xiaomi `25053RT47C`** (Redmi Turbo 4 Pro), **Android 16 (API 36)**, `arm64-v8a` (`11,233 MB` RAM, `61,544 MB` workspace partition free).
+  - Matched PR #2 CI run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) (synthetic PR merge commit `5a7bcd228c823bd02b02dc6bed01867cf218ca77` = `ce95aca` merged onto `ad56a9c`, built `2026-12-23T22:18:13Z`).
+  - Proven on hardware from those two JSON files: app install/launch, schema `v1` workspace `READY` (`files=2`, `usedBytes=581`, quota changed from `512 MiB` default to `2048 MiB` / `2,147,483,648` B), WorkManager `WORKSPACE_INTEGRITY_CHECK` `SUCCEEDED (100%)`, `errors: []`, 10 `ANDROID_NATIVE` probes (`6 AVAILABLE` incl. `post_notifications` granted, `3 NOT_CONFIGURED`, `1 UNAVAILABLE` policy-excluded Accessibility), 5 `WORKSTATION` probes `NOT_IMPLEMENTED`, `local_hosting: DISABLED`, and clean privacy fields (no serial/`ANDROID_ID`/IMEI/location/secrets).
+  - Still pending before closing M1: `logs.jsonl` / `checksums.sha256` review, APK SHA-256 verification confirmation, written PASS/FAIL for offline launch, `APP-03` layout/TalkBack/font scaling, `APP-04` Bangla copy/switch, `APP-06` theme restart, `CORE-01` notes/`../` rejection/`runtime/` guard/SAF import & revoke (`safGrants=0` in snapshot)/cache clear, `POST_NOTIFICATIONS` denial path, and explicit `ACCEPT M1` decision.
+- Note: Docs-only commits pushed after `ce95aca` re-run CI automatically; the owner's tested artifact remains run `51451434249`.
 
 ## Delivery and acceptance policy
 
