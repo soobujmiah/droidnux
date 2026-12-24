@@ -21,7 +21,7 @@ Generated commit/build/test/version/sync state is tool-owned and must never be m
 
 ## Current membership decision
 
-The owner explicitly approved `SYNC_NOT_REQUIRED`NaN
+The owner explicitly approved `SYNC_NOT_REQUIRED` on `2026-12-24` (M0 baseline). Live Android source, `DroidNux CI`, and physical-device test signals now exist (`0.1.0-m1` – `0.5.0-m4`); see [`operations/membership/droidnux.md`](operations/membership/droidnux.md) for the reassessment note. Do not auto-enrol or hand-edit `.repo/` state without explicit owner approval.
 ## Knowledge return
 
 Durable, non-sensitive architecture findings and decisions may be returned to SKB only after checking the authenticated identity, actual write permission and the canonical Knowledge Return Protocol. Repository instructions do not grant credentials or authorization.

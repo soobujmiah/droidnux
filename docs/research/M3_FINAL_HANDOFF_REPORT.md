@@ -1,5 +1,7 @@
 # DroidNux M3 Final Acceptance & Stabilization Report (`0.3.0-m3`, `versionCode = 4`)
 
+> **Historical point-in-time record (PR #5 / PR #6 `7b39afd`, now merged):** For current status (`0.4.3-m4` merged `bff76e2`; `0.5.0-m4` PR #11) see [`../PROGRESS.md`](../PROGRESS.md) and [`../testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](../testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
+
 > **Notice:** Claude Code handoff / migration is **cancelled** per owner instruction. The current Agent continues stabilization and subsequent owner-approved work directly on `soobujmiah/droidnux`.
 
 ```yaml

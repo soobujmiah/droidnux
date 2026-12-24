@@ -1,10 +1,12 @@
 package io.droidnux.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -18,14 +20,19 @@ class DroidNuxInstrumentationSmokeTest {
 
     @Test
     fun appLaunchesAndNavigatesTopLevelDestinations() {
-        composeRule.onNodeWithText("M2 Independent Execution & Terminal").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Quick Actions").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_terminal").performClick()
         composeRule.onNodeWithTag("terminal_env_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav_capabilities").performClick()
-        composeRule.onNodeWithText("Capabilities & Permissions").assertIsDisplayed()
-        composeRule.onNodeWithTag("nav_diagnostics").performClick()
-        composeRule.onNodeWithText("Preview & Export").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_ai").performClick()
+        composeRule.onNodeWithText("Chat").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_workspace").performClick()
+        composeRule.onNodeWithText("New Note").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_settings").performClick()
-        composeRule.onNodeWithText("Appearance & Language").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_run_selftest_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_list")
+            .performScrollToNode(hasText("Capabilities"))
+        composeRule.onNodeWithText("Capabilities").performClick()
+        composeRule.onNodeWithText("Capabilities & Permissions").assertIsDisplayed()
     }
 }

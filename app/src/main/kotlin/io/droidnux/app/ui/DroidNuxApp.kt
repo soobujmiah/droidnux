@@ -120,11 +120,9 @@ fun DroidNuxApp(
             topBar = {
                 if (currentRoute != DroidNuxDestination.ABOUT.route) {
                     val dest = DroidNuxDestination.entries.firstOrNull { it.route == currentRoute }
-                    val isSubPage = currentRoute == DroidNuxDestination.SETTINGS.route ||
-                        currentRoute == DroidNuxDestination.RUNTIME.route ||
-                        currentRoute == DroidNuxDestination.AI.route
+                    val isSubPage = dest != null && !dest.topLevel
                     TopAppBar(
-                        expandedHeight = 44.dp,
+                        expandedHeight = 48.dp,
                         windowInsets = WindowInsets.statusBars
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -142,19 +140,6 @@ fun DroidNuxApp(
                                     Icon(
                                         Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = stringResource(R.string.action_back),
-                                    )
-                                }
-                            }
-                        },
-                        actions = {
-                            if (currentRoute != DroidNuxDestination.SETTINGS.route) {
-                                IconButton(
-                                    onClick = { navigateTo(DroidNuxDestination.SETTINGS) },
-                                    modifier = Modifier.testTag("nav_settings"),
-                                ) {
-                                    Icon(
-                                        DroidNuxDestination.SETTINGS.icon,
-                                        contentDescription = stringResource(R.string.nav_settings),
                                     )
                                 }
                             }
@@ -248,11 +233,9 @@ fun DroidNuxApp(
                             onCancelIntegrityCheck = viewModel::cancelIntegrityCheck,
                             onNavigateTerminal = { navigateTo(DroidNuxDestination.TERMINAL) },
                             onNavigateWorkspace = { navigateTo(DroidNuxDestination.WORKSPACE) },
-                            onNavigateCapabilities = { navigateTo(DroidNuxDestination.CAPABILITIES) },
-                            onNavigateDiagnostics = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
-                            onNavigateRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
+                            onNavigateSettings = { navigateTo(DroidNuxDestination.SETTINGS) },
                             onNavigateAi = { navigateTo(DroidNuxDestination.AI) },
-                            onNavigateAbout = { navigateTo(DroidNuxDestination.ABOUT) },
+                            onNavigateRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
                         )
                     }
                     composable(DroidNuxDestination.TERMINAL.route) {
@@ -321,14 +304,10 @@ fun DroidNuxApp(
                                 viewModel.generateTextWithLlama(prompt, maxTokens)
                             },
                             onCancelLlamaGeneration = viewModel::cancelLlamaGeneration,
+                            onClearChat = viewModel::clearChatMessages,
                             onRunEmbeddingRerank = viewModel::runEmbeddingRerank,
                             onRunNeuralRerank = viewModel::runNeuralEmbeddingRerank,
-                            onCancelInferenceSession = viewModel::cancelInferenceSession,
-                            onToggleOfflineOnly = viewModel::setAgentOfflineOnly,
-                            onToggleAgentsPaused = viewModel::setAgentsPaused,
-                            onEvaluateAgentDrill = viewModel::evaluateAgentDrill,
-                            onClearAgentHistory = viewModel::clearAgentHistory,
-                            onOpenChecklist = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
+                            onOpenSettings = { navigateTo(DroidNuxDestination.SETTINGS) },
                         )
                     }
                     composable(DroidNuxDestination.DIAGNOSTICS.route) {
@@ -376,10 +355,26 @@ fun DroidNuxApp(
                             onToggleDynamicColor = viewModel::updateDynamicColor,
                             onSelectLanguage = viewModel::updateLanguage,
                             onSelectQuotaMb = viewModel::updateQuotaMb,
+                            onSelectModelQuotaMb = viewModel::updateModelQuotaMb,
                             onSelectMaxLogs = viewModel::updateMaxLogEntries,
                             onToggleTaskNotifications = viewModel::updateTaskNotifications,
                             onSelectTargetFps = viewModel::updateTargetFps,
+                            onToggleOfflineOnly = viewModel::setAgentOfflineOnly,
+                            onToggleAgentsPaused = viewModel::setAgentsPaused,
+                            onRunSelfTest = viewModel::runFullSelfTest,
+                            onCancelSelfTest = viewModel::cancelSelfTest,
+                            onSelectSelfTestFormat = viewModel::setSelfTestReportFormat,
+                            onCopySelfTestReport = { text -> copyToClipboard("DroidNux Self-Test Report", text) },
+                            onSaveSelfTestReportUri = viewModel::saveSelfTestReportToUri,
+                            onShareSelfTestReport = { fmt ->
+                                viewModel.buildSelfTestShareIntent(shareChooserTitle, fmt)?.let { intent ->
+                                    context.startActivity(intent)
+                                }
+                            },
                             onResetOnboarding = viewModel::resetOnboarding,
+                            onNavigateRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
+                            onNavigateCapabilities = { navigateTo(DroidNuxDestination.CAPABILITIES) },
+                            onNavigateDiagnostics = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
                             onNavigateAbout = { navigateTo(DroidNuxDestination.ABOUT) },
                         )
                     }

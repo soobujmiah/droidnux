@@ -1,5 +1,7 @@
 # Android Physical-Device Validation Plan
 
+> **Consolidated digest:** See [`DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](DEVICE_EVIDENCE_AND_TEST_REPORTS.md) for all builds (`0.1.0-m1` → `0.5.0-m4`).
+
 ## Evidence standard
 
 An Android CI build is not proof of device behavior. Every platform, lifecycle, hardware, GUI, performance or thermal claim identifies device model and SoC; Android version/API/security patch/OEM build; app version, commit and artifact digest; provider/driver/runtime versions; date, procedure, expected/actual result; sanitized logs/measurements; pass/fail/blocked outcome and limitations.

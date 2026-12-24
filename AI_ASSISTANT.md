@@ -4,7 +4,7 @@
 This repository is the implementation authority for DroidNux. Follow owner decisions, accepted ADRs and SKB standards. Do not infer implementation from plans, issues, passing CI or hardware detection.
 
 ## Required reading
-Read README.md, CURRENT_STATE.md, the product blueprint, feature catalogue, roadmap, progress tracker, relevant architecture docs and ADRs, plus applicable SKB standards before substantive work.
+Read `README.md`, `CURRENT_STATE.md`, `docs/DOCUMENTATION_MAP.md` (doc graph & Agent Update Matrix), the product blueprint, `docs/FEATURE_CATALOG.md` (single canonical 195-ID master table), `docs/ROADMAP.md`, `docs/PROGRESS.md`, `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`, relevant architecture docs and ADRs, plus applicable SKB standards before substantive work.
 
 ## Engineering rules
 - Preserve independence from Termux, PRoot, root and Ternux.
@@ -19,7 +19,7 @@ Read README.md, CURRENT_STATE.md, the product blueprint, feature catalogue, road
 - Pin dependencies and actions; preserve licences and provenance.
 
 ## Progress contract
-For every implementation change, link feature IDs; update FEATURE_CATALOG.md and PROGRESS.md; update milestone evidence and CURRENT_STATE.md where relevant; update architecture docs/ADRs when behavior or decisions change; verify deterministic .repo synchronization through SKB tooling/CI. Never hand-edit generated commit/build/test fields.
+Follow the Agent Update Matrix in `docs/DOCUMENTATION_MAP.md`. For every implementation change, link feature IDs; update `docs/FEATURE_CATALOG.md` (single master table only — never split into duplicate tables), `docs/PROGRESS.md`, `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` (when builds/device exports change), and `CURRENT_STATE.md`; update architecture docs/ADRs when behavior or decisions change; never hand-edit generated `.repo/` state while SKB membership remains `SYNC_NOT_REQUIRED`.
 
 Do not commit session transcripts or agent execution logs. Documentation must use durable project voice.
 

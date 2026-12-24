@@ -1,60 +1,119 @@
-# DroidNux Long-Term Roadmap
+# DroidNux Production Implementation Roadmap
 
-The roadmap uses broad milestone gates. Tasks may be decomposed inside each milestone, but milestones are not replaced by arbitrary micro-phases. The next milestone begins only after the current exit gate is accepted.
+Canonical step-by-step engineering blueprint for delivering DroidNux from its current verified foundation (`M0`–`M3` + `M4` CPU LLM/embeddings) to a production-grade Android personal-computing, local AI, Linux workstation, and automation platform.
 
-> **Unified roadmap (`2026-12-24` audit expansion):** Hardware Intelligence (`CPU/GPU/NPU/DSP/ISP/Sensors`), **Stable Diffusion (`CPU/GPU/NPU`)**, Linux Distributions, Graphical Desktop, Embedded/Floating UI, Messenger-style Floating Bubble, GUI Automation, AI Agent Ecosystem, Model Hub, External AI Providers, and Offline/Online Network Modes are integrated directly into `M4–M8` (+ `M6.5`) below — **there is NO disconnected second roadmap**. Existing completed milestones (`M0–M3`) remain preserved. Detailed specs live in [`HARDWARE_INTELLIGENCE_MATRIX.md`](hardware/HARDWARE_INTELLIGENCE_MATRIX.md), [`LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md`](architecture/LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md), and [`AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md`](architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md).
+> **How to use this roadmap (agents & humans):** Pick the next unblocked vertical slice inside the active milestone, confirm its exact IDs in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), follow the module touchpoints and exit gates below, then update [`PROGRESS.md`](PROGRESS.md) and [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) using [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md). There is **one unified roadmap** (`M0`–`M8`, plus `M4.x` and optional `M6.5`).
 
-| Milestone | Scope | Exit gate |
+## Status Overview
+
+| Milestone | Status | Primary Verified Scope / Next Gate |
 |---|---|---|
-| M0 — Product and architecture baseline | Product definition, feature inventory, Android/runtime research, threat model, architecture alternatives, ADRs, governance and measurable requirements | Owner-approved scope; critical ADRs accepted; risks, acceptance criteria and governance decisions recorded. (**COMPLETE**) |
-| M1 — Native platform foundation | Kotlin/Compose shell, lifecycle, persistence, app-owned workspace, permissions, diagnostics, design system and CI | Clean install/upgrade tests pass; stable native foundation; no Termux/PRoot dependency (**COMPLETE** — owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36, PR #2 run `51451434249`) |
-| M2 — Independent execution and terminal | Process supervisor, PTY, terminal UI, L0 Bionic shell, rootfs/engine interfaces (`LNX-01`–`02` contract/store scope), sessions, task execution and cancellation | Interactive terminal and process lifecycle verified on reference device (**COMPLETE — L0 scope**, `TERM-01a..e` 5/5 PASS & `exit` auto-close verified on `0.4.1-m4` `7444b28`; **L1 Linux distro engine spike `ADR-0002` `zproot` vs `PRoot` still `PENDING_DEVICE_SPIKE`**) |
-| M3 — Hardware runtime platform | Capability discovery, CPU/GPU/NPU backends, broker, resource policy, benchmarks and fallback | **7/8 M3 features device-verified** on Xiaomi `25053RT47C` / Android 16 API 36 (`7444b28` / `51640774732`, incl. `GPU-02` synthetic fallback drill); **`NPU-01` (unbundled discovery) / `NPU-02` (QNN/LiteRT execution) remain open** ([M3_HARDWARE_QUALIFICATION_REPORT.md](testing/M3_HARDWARE_QUALIFICATION_REPORT.md)) |
-| **M4 — Local AI, Media & Hardware Compute Expansion** *(Active)* | Model registry/import, `llama.cpp v1.2.0` CPU LLM & `dim=896` neural embeddings (**VERIFIED**), **audit fixes (`AppContainer` stale `LOCAL_HASH_128`, separate `models/` quota `AI-09`, GGUF KV arch parser)**, **Stable Diffusion CPU baseline (`AI-13` / `AI-08`, `stable-diffusion.cpp`)**, **`whisper.cpp v1.9.6` STT (`AI-07`, `DSP-01`–`03`)**, persistent Vulkan (`GPU-03`), experimental `ggml-vulkan` / OpenCL w/ `GpuGuard` (`GPU-04`, `GPU-05`), `AI-06` (OCR/VLM), `NPU-01`/`02`/`04` (`SM8735` QNN/LiteRT research), `CPU-02`–`03` | **`0.4.3-m4` (`versionCode = 8`) device-tested** (`AI-04` CPU `30.24–63.38 tok/s` & `AI-05` `dim=896` neural embeddings verified; `Stop` cancel log still pending). Close gate: `AI-09` pre-flight + quota fix, honest verified/deferred disposition of `SD`, `whisper`, `OCR`, `ggml-vulkan`, `NPU-01/02`, `AGT-04` (**IN_PROGRESS — NOT closed**) |
-| **M5 — Automation, Persistent Services & Sensor Rules** | Scheduler, cron-like UX, `WorkManager`/JobScheduler/AlarmManager, **typed Android 14+ Foreground Services (`FLT-05`, 6h API 35+ timeout)**, Linux service adapter (`LNX-06`, `LNX-15`), `SQLite`+`FTS5` store (`CPU-04`), **SensorManager FIFO & Kalman fusion + context rules (`SNS-01`–`03`)**, boot restoration, OEM HyperOS battery diagnostics (`AND-10`) | Persistent jobs, FGS timeout handling, sensor listener lifecycle and reboot behavior tested within Android 16 policy; zero hidden persistence (**NOT_STARTED**) |
-| **M6 — Linux Distributions, Developer Workspace & Software Ecosystem** | **L1 ARM64 Linux distro spike (`ADR-0002` `zproot` MIT vs `PRoot` GPL-2.0) → `LNX-03`, `LNX-10`–`16`** (Alpine, Debian, Ubuntu, Arch, Fedora; multi-instance, APT/Pacman/APK/DNF, backup/restore, tar snapshots, engine matrix), SAF bridge (`LNX-05`), `DEV-01`–`06`, `CPU-05` (`zstd`/crypto), Git (`WS-01`–`02`), package registry (`PKG-01`–`04`), **CLI Agent Catalog & Manager foundation (`AGT-13`–`16` for L1 tools)**, `NET-03` quarantine | Engine decision device-verified; ARM64 distro rootfs, package lifecycle, snapshots and recovery tested on `25053RT47C` (**NOT_STARTED**) |
-| **M6.5 — Graphical Desktop, Embedded/Floating UI & Guest GUI Automation** *(optional post-L1 gate)* | **`LNX-07` `GraphicsBridge` (`DSK-01`–`08`)**: X11/Wayland/RFB native `SurfaceView`/`TextureView` transport, XFCE/LXQt/LXDE/MATE profiles, software/VirGL/Zink/Turnip (Adreno 825 KGSL check), `DSP-05` audio bridge, **Mode A Full (`FLT-01`), Mode B Embedded Mini Desktop (`FLT-02`), Mode C Floating Desktop (`FLT-03`, PiP + opt-in overlay), Messenger-style Floating Bubble & Panel (`FLT-04`, `FLT-06`)**, **Guest X11/Wayland/`AT-SPI2` automation (`GUI-01`, `GUI-02`, `GUI-04`)** | Named L3 GUI apps & Mini/Floating views render reliably with honest FPS/input/audio/overlay limits; Android `AccessibilityService` remains **excluded** from autonomous AI agents (**NOT_STARTED** — requires M6 L1 + ADR amendment for `SYSTEM_ALERT_WINDOW`) |
-| **M7 — Online Mode, Model Hub, AI Providers, Hosting & Integrations** | **ADR-approved Offline/Online Mode (`NET-01`–`04`, build-flavor `INTERNET` split recommended)**, **Hugging Face / GitHub / ModelScope / Ollama model hub (`AI-10`–`12`)**, **External AI Providers (`AI-14`–`16`: OpenAI-compat, Anthropic, Gemini, Keystore vault `SEC-02`)**, full Agent Ecosystem (`AGT-13`–`16`), local HTTP/API/SSH/SFTP hosting (`HOST-01`–`07`), optional Ternux/MCP/ADB adapters (`INT-02`–`06`, `GUI-03`) | Zero network calls while Offline Mode is active; keys never appear in logs/exports; services off/loopback by default, authenticated & removable (**NOT_STARTED**) |
-| **M8 — Production Hardening, Extended Hardware & Release** | **Sustained multi-backend scheduling & thermal governor (`NPU-05`, `COMP-05`, `QUAL-02`)**, **optional QNN HTP SD 1.5 / NPU packs (`AI-13c`, `NPU-02`)**, **Camera2/X & OEM Extensions + zero-copy `HardwareBuffer` (`ISP-01`–`03`, `GPU-06`)**, `DSP-04` AI audio enhancement, `SNS-04` ML HAR adapter, API 29–35 compatibility matrix (`QUAL-01`), security/agent adversarial tests (`QUAL-04`–`07`), lint/CI modernization, signing & staged release | Security review, multi-device qualification, thermal soak, rollback rehearsal and owner acceptance pass (**NOT_STARTED**) |
+| **M0 — Product & Architecture Baseline** | **COMPLETE** | 13 accepted ADRs (`ADR-0001..0005`, `ADR-0007..0014`), threat model, research register, `SYNC_NOT_REQUIRED` decision |
+| **M1 — Native Platform Foundation** | **COMPLETE** | `11/11 VERIFIED` (API 36 `25053RT47C`, PR #2 `d8a17d1` / CI `51451434249`); API 29–35 open under `QUAL-01` |
+| **M2 — Independent Execution & Terminal (L0)** | **COMPLETE** | `7/7 VERIFIED` (L0 Bionic PTY, `TERM-01a..e` 5/5 PASS; `LNX-01` = store/contract scope only, `rootfs=0`) |
+| **M3 — Hardware Runtime Platform** | **7/8 `VERIFIED`** | CPU C11, Vulkan `1.3.284` SPIR-V, broker `AUTO`, benchmarks & synthetic fallback drill PASS; `NPU-01`/`02` open |
+| **M4 — Local AI, Media & Hygiene** *(Active)* | **IN_PROGRESS** | `12 VERIFIED` (`AI-01..05`, `AGT-01..03`, `05..07`, `SEC-07`); `0.5.0-m4` (`versionCode = 9`, PR #11) adds `AI-09` (`AUD-02`/`03`), `AUD-01`, `AUD-06`, UI redesign & 13-step Self-Test |
+| **M4.x — Local Media Runtimes** | **NOT_STARTED** | `whisper.cpp v1.9.6` STT (`AI-07`, `DSP-01..03`), `stable-diffusion.cpp` CPU (`AI-13`/`AI-08`), `GPU-03`/`04` (`ggml-vulkan` + `GpuGuard`) |
+| **M5 — Automation, Services & Sensor Rules** | **NOT_STARTED** | `CORE-03..05`, `CPU-04` (`SQLite`+`FTS5`), `AUTO-01..08`, `SVC-01..07`, `AND-08..10`, `FLT-05`, `SNS-01..03` |
+| **M6 — Linux Distros, Dev Workspace & Packages** | **NOT_STARTED** | `ADR-0002` spike (`zproot` MIT vs `PRoot` GPL-2.0) → `LNX-03..06`, `LNX-08..16`, `CPU-05`, `WS-01..05`, `PKG-01..04`, `DEV-01..06`, `OPS-02`, `NET-03` |
+| **M6.5 — Graphical Desktop, Floating UI & Guest GUI Automation** | **NOT_STARTED** | Optional post-L1 gate: `DSK-01..08`, `FLT-01..04`/`06`, `DSP-05`, `GUI-01..02`/`04`, `LNX-07` |
+| **M7 — Online Mode, Model Hub, External Providers & Hosting** | **NOT_STARTED** | Requires `NET-01` ADR flavor split: `NET-01..04`, `AI-10..12`/`14..16`, `AGT-04`/`08..16`, `HOST-01..07`, `INT-01..06`, `SEC-02..05`/`08`, `GUI-03`, `TERM-05` |
+| **M8 — Production Hardening, Extended Hardware & Release** | **NOT_STARTED** | `NPU-02`/`04`/`05`, `COMP-01..05`, `ISP-01..03`, `GPU-05..06`, `DSP-04`, `SNS-04`, `AND-04`, `SEC-09`, `QUAL-01..07`, `OPS-03` |
 
-## Detailed Acceptance, Risks & Hardware Requirements (`M4–M8` Expansion Summary)
+---
 
-| Milestone | Key Risks & Blockers | Hardware Requirements | Parallelizable Sub-Tracks |
-|---|---|---|---|
-| **M4** | `SD 1.5` RAM/thermal on CPU; Adreno `CreateQGLCProgram` Vulkan crash (`leehack#2`); `ggml` CMake collision across `llama.cpp`/`whisper.cpp`/`sd.cpp`; `SM8735` missing from LiteRT supported list; `512 MiB` shared quota (`AUD-02`); `kv=0` GGUF check (`AUD-03`) | `arm64-v8a` `>=8 GB` RAM (`12 GB` ref `25053RT47C`), Vulkan `1.2+` for `GPU-03/04` | `AI-09` (Kotlin) ∥ `whisper.cpp` CMake spike ∥ `sd.cpp` CPU CMake spike ∥ `NPU-01/04` doc/SDK license check |
-| **M5** | HyperOS aggressive background kill; Android 15–16 6h `dataSync`/`mediaProcessing` FGS timeout; sensor battery drain | Physical API 29–36 devices (incl. Xiaomi `25053RT47C`) | `CPU-04` (`SQLite`) ∥ `SNS-01..03` ∥ `WorkManager`/FGS scheduler |
-| **M6** | `zproot` guest stability vs `PRoot` GPL-2.0 copyleft; SELinux/W^X/seccomp failures on kernel `6.6.118`; package script supply-chain risk | `arm64-v8a`, `>=10 GB` free storage | `ADR-0002` spike ∥ `CPU-05` compression/crypto ∥ `LNX-10` catalog schema |
-| **M6.5** | `SYSTEM_ALERT_WINDOW` Play review & `FGS_SAW_RESTRICTIONS`; `/dev/kgsl-3d0` Turnip permission on HyperOS; RFB/X11 input latency | `25053RT47C` (Adreno 825), external kbd/mouse recommended | `DSK-01` transport ∥ `FLT-02` Compose viewport ∥ `GUI-01` X11 tool schemas |
-| **M7** | Breaking zero-`INTERNET` manifest invariant without ADR split; API-key leakage; Hugging Face license/size limits | Any Android dev; LAN host optional for self-hosted LLM/OpenHands | `SEC-02` Keystore vault ∥ `NET-01` ADR flavor split ∥ `AI-14..15` mock-tested clients |
-| **M8** | Proprietary QNN `.so` licensing & APK bloat; API 29–35 hardware availability; unsigned release secrets | Multi-device pool (API 29–36, Adreno + Mali) | `ISP-01..02` ∥ `QUAL-02` thermal soak ∥ `QUAL-07` adversarial agent suite |
+## Step-by-Step Production Implementation Plan
 
-## Milestone exit criteria (applies to every gate)
-- Objective, scope, linked `FEATURE_CATALOG.md` IDs, dependencies, implementation PR, tests, and limitations are updated together.
-- Required physical-device Schema v4 diagnostic export is archived verbatim under `docs/testing/evidence/`.
-- **Strict honesty:** CI success proves buildability only; newly documented roadmap items stay `NOT_STARTED` until implemented and verified.
+### M4 — Local AI, Hygiene & Self-Test *(Active — finish before M4.x / M5)*
 
-## Milestone rules
-1. Code merged does not by itself complete a milestone.
-2. Each implementation milestone is built in GitHub Actions/CI and delivered as an identifiable APK; local builds are not required in the current phase. The owner tests the exact APK and returns a diagnostic export and acceptance report.
-3. CI success proves buildability, not device/runtime acceptance.
-4. Exit gates require tests and evidence appropriate to the capability.
-5. Device evidence records model, Android build/API, OEM firmware, method and date.
-6. Unsupported behavior is documented, never hidden.
-7. Scope changes update the feature catalogue, roadmap, progress and relevant ADRs.
-8. M0 must close before architecture-baselined implementation is treated as approved; M0 is now closed.
+- **Feature IDs:** `AI-01..06`, `AI-09`, `AGT-01..03`, `AGT-05..07`, `SEC-07`, `QUAL-01` (API 36 self-test UX)
+- **Ordered vertical slices:**
+  1. **Slice 4A (`0.5.0-m4`, PR #11 — coded, awaiting CI + device test):**
+     - `AUD-01`: Dynamic `embeddings` capability mode in `AppContainer.kt` (stop hardcoding `LOCAL_HASH_128`).
+     - `AUD-02` + `AUD-03` (`AI-09`): Separate `model_storage_quota_mb` (`DataStoreSettingsRepository.kt`, `CoreModels.kt`, `SettingsRepository.kt`) + bounded 1 MiB GGUF v2/v3 KV parser classifying LLM / Embedding / `VLM_MMPROJ` / `DIFFUSION_SD` (`ModelRegistry.kt`).
+     - `AUD-06`: Clean `CapabilityModels.kt` stale comment.
+     - UI/UX polish (`Theme.kt`, 5 top-level tabs `HOME/TERMINAL/AI/WORKSPACE/SETTINGS`, `ChatMessage` streaming bubbles, model quota picker) + 13-step non-destructive One-Click Self-Test (`SelfTestSuite.kt`) exporting Plain Text + JSON (`schema_version = 1`).
+  2. **Slice 4B (Owner device test of `0.5.0-m4`):** Run One-Click Self-Test on Xiaomi `25053RT47C`, verify `AI-09` (Qwen LLM allowed + SD 1.5 GGUF blocked before `llama_model_load_from_file`), and capture mid-stream `Stop` cancel telemetry (`Cancelled tokens=...`). Promote `AI-09` to `VERIFIED` only with archived raw evidence.
+  3. **Slice 4C (`AI-06` Vision/OCR disposition):** Either integrate lightweight offline OCR/VLM (`mmproj` / `llama-mtmd` check) behind explicit `USER_MODEL` import, or explicitly defer `AI-06` out of M4 core with owner sign-off.
+  4. **Slice 4D (`CPU-02` NEON/DotProd/I8MM runtime check):** Profile `libdroidnux_runtime.so` and `llama.cpp` thread count (`2/4/6/8`) on `SM8735` to record optimal sustained tokens/sec without throttling.
+- **Module touchpoints:** `:core/ai`, `:core/diagnostics`, `:core/model`, `:core/settings`, `:app/data`, `:app/di`, `:app/ui`, `app/src/main/res/values{,-bn}/strings.xml`.
+- **Exit gate:** `0.5.0-m4` CI green + archived self-test `.txt`/`.json` & Schema v4 ZIP on `25053RT47C`; `AUD-01/02/03/06` closed; mid-stream cancel verified; `AI-06..08` and `NPU-01/02` honestly assigned to M4.x / M8.
 
-## Cross-cutting workstreams
+### M4.x — Local Media & GPU Compute Expansion
 
-The following requirements span multiple milestones and must not be hidden inside a single feature:
-- Android capability broker, Shizuku fork adapter and Accessibility policy: M0 research, M1 integration foundation, M5 lifecycle use, M8 qualification.
-- Linux userspace engine and rootfs lifecycle: M0 feasibility research/ADR, M2 implementation and owner APK acceptance, M6 package/workspace integration, M8 compatibility qualification.
-- Multi-domain local AI agents: M0 tool-domain threat model, M1 native capability broker, M2 workstation tool adapters, M4 local inference, M5 Android/workstation automation, M6 AI-assisted developer workflows, M7 optional adapters and hosting.
-- CPU/GPU/NPU compute and media rendering: M0 provider research, M3 backends, M4 AI and generation workloads, M8 sustained qualification.
-- Hosting and service exposure: M1 security foundation, M5 lifecycle supervision, M7 LAN/remote adapters, M8 security qualification.
+- **Feature IDs:** `AI-07`, `AI-08`, `AI-13`, `DSP-01..03`, `CPU-03`, `GPU-03..04`, `NPU-01`, `NPU-04`
+- **Ordered vertical slices:**
+  1. **Slice 4x-A (`GPU-03` persistent Vulkan pool):** Reuse `VkInstance`/`VkPipeline` across dispatches in `app/src/main/cpp/runtime_vulkan.{c,h}`; raise 4 MiB buffer cap safely; verify repeated soak + fallback drill.
+  2. **Slice 4x-B (`AI-07` + `DSP-01..03` offline Speech/Audio):** Add `AAudio`/Oboe capture/playback + traditional audio DSP (`AEC/NS/AGC/FFT/VAD`) separately from ML. Build `whisper.cpp v1.9.6` (MIT) in an **isolated CMake subproject** to avoid `ggml` target collision with `llama.cpp`. Gate `RECORD_AUDIO` just-in-time.
+  3. **Slice 4x-C (`AI-13` / `AI-08` Stable Diffusion CPU baseline):** Integrate `stable-diffusion.cpp` in isolated CMake namespace targeting `SD 1.5 Q8_0` CPU baseline first with cancellation, RAM budget pre-flight (`AI-12`), and thermal abort.
+  4. **Slice 4x-D (`GPU-04` experimental `ggml-vulkan` + `GpuGuard`):** Cached `shaderc` build, persistent crash latch inside `noBackupFilesDir`, opt-in toggle only (guard against Adreno `CreateQGLCProgram` crash `leehack#2`).
+  5. **Slice 4x-E (`NPU-01` / `NPU-04` SDK & `SM8735` probe):** Audit Qualcomm QAIRT `QnnTypes.h` license/SoC enum for `SM8735` before any vendor `.so` integration; keep NNAPI excluded by default.
+- **Prereqs:** M4 Slice 4B green; `AI-09` parser live so diffusion GGUFs route cleanly to `sd.cpp`.
+- **Exit gate:** Zero `ggml` symbol/target collisions, `0x4000` (16 KiB) ELF alignment on ALL `.so` libraries, thermal/cancel verified on `25053RT47C`, `GpuGuard` rollback tested, honest `NOT_SUPPORTED` where vendor SDKs are missing.
 
-These workstreams do not change the milestone order. M0 exit criteria include owner-reviewed ADRs, security/privacy boundaries, source-based engine feasibility evidence and measurable acceptance criteria; runtime qualification is performed in the implementing milestones.
+### M5 — Automation, Persistent Services & Sensor Rules
 
-## Standalone implementation policy
+- **Feature IDs:** `CORE-03..05`, `CPU-04`, `AUTO-01..08`, `SVC-01..07`, `AND-05` (read-only status), `AND-08..11` (public APIs), `FLT-05`, `LNX-06`, `LNX-15` (service hooks), `SNS-01..03`, `SEC-05`, `QUAL-04` (Android 16 first)
+- **Ordered vertical slices:**
+  1. **Slice 5A (`CPU-04` embedded SQLite + FTS5):** Durable catalog/jobs/logs/history store with migration & corruption recovery tests; keep DataStore for lightweight preferences only.
+  2. **Slice 5B (`CORE-03..05` service registry, IPC & resource budgets):** Typed service declarations, authenticated in-app Binder/event bus, CPU/RAM/storage/thermal/battery budgets.
+  3. **Slice 5C (`AUTO-01..08` durable scheduler + UX):** Cron-like schedule editor, WorkManager/JobScheduler/AlarmManager integration (exact alarms opt-in only), DAG dependencies, retries/idempotency, event deduplication, run history & permissioned actions.
+  4. **Slice 5D (`SVC-01..07`, `AND-08..10`, `FLT-05`):** Typed Android 14+ Foreground Service (`specialUse` / `dataSync` 6h timeout handling `Service.onTimeout()` on API 35+), persistent notification with honest stop/pause controls, boot-restoration eligibility policy, Doze/OEM HyperOS battery diagnostic card.
+  5. **Slice 5E (`SNS-01..03` sensors & context rules):** `SensorManager` FIFO batching, Kalman/Madgwick pure-math fusion (zero ML claims), context-aware rules feeding scheduler/resource governor.
+- **Module touchpoints:** new `:core/automation`, `:core/services`, `:core/sensors`, `:core/storage` (SQLite); `:app/service`, `:app/receiver`, `:app/ui/screens/{Automation,Services}Screen.kt`.
+- **Exit gate:** Reboot, force-stop, Doze, FGS `onTimeout()`, and HyperOS restricted-battery behaviors honestly tested and archived on `25053RT47C`; zero false always-alive claims.
 
-DroidNux owns its complete local AI and workstation stack. Implementation milestones M1–M8 must deliver independently buildable, testable and operable capabilities. Do not introduce mandatory dependencies on another app, repository or runtime. Optional adapters may be evaluated only when they provide measurable time or maintenance savings, remain replaceable, and do not block the standalone implementation. The default plan is to implement and qualify DroidNux-owned components.
+### M6 — Linux Distributions, Developer Workspace & Software Ecosystem
 
+- **Feature IDs:** `LNX-03..05`, `LNX-08..16`, `CPU-05`, `WS-01..05`, `PKG-01..04`, `DEV-01..06`, `OPS-02`, `SEC-06`, `NET-03`, `AGT-04` (scoping foundation), `AGT-08..09`, `AGT-13..16` (offline L1 foundation), `QUAL-06`
+- **Ordered vertical slices:**
+  1. **Slice 6A (`ADR-0002` L1 engine device spike):** Run controlled benchmark comparing `zproot` (MIT) vs `PRoot` (GPL-2.0) on `25053RT47C` (kernel `6.6.118`, SELinux/W^X/seccomp). Record decision ADR before bundling.
+  2. **Slice 6B (`LNX-03..04`, `LNX-10..11`, `LNX-16`):** Multi-distro ARM64 catalog (Alpine, Debian, Ubuntu, Arch, Fedora) with verified SHA-256 manifests, isolated per-instance rootfs & quota, process groups/signals/cleanup, engine comparison matrix.
+  3. **Slice 6C (`CPU-05`, `NET-03`, `LNX-13..14`, `OPS-02`):** `zstd`/`lz4` + Keystore/Ed25519 helpers; atomic staging/quarantine; backup→wipe→restore drill and honest non-CoW tar snapshots.
+  4. **Slice 6D (`LNX-05`, `LNX-12`, `PKG-01..04`, `LNX-08`):** SAF-only workspace bridge (zero broad storage scan), unified APT/Pacman/APK/DNF adapters (requires online consent for repo fetches), package signature/source policy & compatibility DB.
+  5. **Slice 6E (`WS-01..05`, `DEV-01..06`, `LNX-09`):** Git clone/status/diff/branch, build/test task queue with cancellation, Clang/CMake/Ninja/Python/Node/Rust/Go/PHP per-distro catalog, workstation agent tool adapters.
+- **Prereqs:** M5 SQLite + service supervisor stable; `ADR-0002` resolved on physical device; `>=10 GB` free test storage.
+- **Exit gate:** At least 2 distros (e.g., Alpine + Debian) install, run compiler/Git smoke test, snapshot, back up, wipe, and restore cleanly on `25053RT47C`; zero Termux/PRoot external dependency.
+
+### M6.5 — Graphical Desktop, Floating UI & Guest GUI Automation *(Optional post-L1 gate)*
+
+- **Feature IDs:** `LNX-07`, `DSK-01..08`, `FLT-01..04`, `FLT-06`, `DSP-05`, `GUI-01..02`, `GUI-04`
+- **Ordered vertical slices:**
+  1. **Slice 6.5A (`DSK-01..02`, `DSK-04..06`, `DSK-08`):** Native X11/Wayland/RFB `SurfaceView`/`TextureView` bridge (zero Termux:X11 dep, no raw WebView X11); XFCE/LXQt/LXDE/MATE profiles; multi-session lifecycle, HiDPI resize, Bangla/English IME + hardware mouse/pointer capture; FPS/memory overlay.
+  2. **Slice 6.5B (`DSK-03`, `DSK-07`, `DSP-05`):** Software renderer default + Adreno 825 Turnip/Zink opt-in after `/dev/kgsl-3d0` SELinux probe; consent-gated clipboard & SAF transfer; PulseAudio/PipeWire → `AAudio`/Oboe loopback.
+  3. **Slice 6.5C (`FLT-01..04`, `FLT-06`):** Mode A Full Desktop, Mode B Embedded Mini viewport, Mode C passive PiP + opt-in `SYSTEM_ALERT_WINDOW` interactive overlay (**requires ADR amendment + API 35+ `FGS_SAW_RESTRICTIONS` review**), Messenger-style draggable bubble + quick panel with prominent disclosure & one-tap disable.
+  4. **Slice 6.5D (`GUI-01..02`, `GUI-04`):** Guest X11 (`xdotool`/`XTest`/`scrot`) & Wayland/`AT-SPI2` automation **strictly inside the app-owned guest display** wired through `AgentPolicyBroker` (`R0`–`R4`). Android `AccessibilityService` stays **strictly excluded** from autonomous agents.
+- **Exit gate:** Full, Mini, and PiP desktop views run, resize, pause, and recover cleanly on `25053RT47C`; overlay denial degrades gracefully; guest agent prompt-injection + kill-switch tests pass.
+
+### M7 — Online Mode, Model Hub, External Providers, Hosting & Integrations
+
+- **Feature IDs:** `NET-01..04`, `AI-10..12`, `AI-14..16`, `AGT-04`/`08..16` (online completion), `HOST-01..07`, `INT-01..06`, `AND-02..03`, `GUI-03`, `TERM-05`, `SEC-02..04`, `SEC-08`, `QUAL-05`
+- **Ordered vertical slices:**
+  1. **Slice 7A (`NET-01` ADR flavor split + `SEC-02` Keystore vault):** Decide `offline` vs `connected` Gradle flavor split (preserving zero-`INTERNET` offline builds!) + Android Keystore secret vault with strict `LogRedactor` leak tests.
+  2. **Slice 7B (`NET-02..04`, `AI-10..12`):** Offline/Online toggle, Wi-Fi-only/size/quota consent dialog, domain-only network audit log, Hugging Face / GitHub / ModelScope / Ollama Hub adapters with HTTP Range resume + SHA-256 quarantine + backend RAM/storage pre-flight estimator.
+  3. **Slice 7C (`AI-14..16`, `AGT-10..16`):** Modular OpenAI-compatible client (incl. local `llama-server`/`Ollama`), native Anthropic & Gemini adapters, signed Tool Pack manager + isolated extension runtime, external agent catalog (`OpenCode`, `Aider`, `Goose`, `Cline`) with `UPSTREAM` vs `COMMUNITY_FORK` badges.
+  4. **Slice 7D (`HOST-01..07`, `TERM-05`, `INT-01..06`, `AND-02..03`, `GUI-03`):** Loopback-default local HTTP/API/SSH/SFTP hosting with TLS & explicit exposure toggle, SSH client with host-key pinning, optional Shizuku/Ternux/MCP/ADB developer adapters behind strict opt-in capability gates.
+- **Exit gate:** Offline flavor manifest still has zero `INTERNET`; zero API keys appear in logs/ZIP exports; zero network calls while Offline Mode is active; all listeners default off/loopback with auth.
+
+### M8 — Production Hardening, Extended Hardware & Release
+
+- **Feature IDs:** `NPU-02`, `NPU-05`, `COMP-01..05`, `GPU-05..06`, `ISP-01..03`, `DSP-04`, `SNS-04`, `AND-04`, `AND-06`, `SEC-09`, `OPS-03`, `QUAL-01..03`, `QUAL-05`, `QUAL-07`
+- **Ordered vertical slices:**
+  1. **Slice 8A (`GPU-05..06`, `ISP-01..03`, `DSP-04`, `SNS-04`):** Optional OpenCL stub ICD (`<uses-native-library libOpenCL.so required=false>`), `AGSL`/GLES/Vulkan shader pipeline + Camera2/X `HardwareBuffer` zero-copy path, OEM extensions labeled honestly, RNNoise audio & optional `SYSTEM_MODEL` activity recognition.
+  2. **Slice 8B (`NPU-02`, `NPU-05`, `COMP-01..05`, `QUAL-02`):** Vendor-qualified NPU backend (only after license/SoC sign-off), hybrid CPU/GPU/NPU thermal governor, sustained 30-min thermal/RAM soak across CPU/GPU/NPU/AI workloads.
+  3. **Slice 8C (`QUAL-01`, `QUAL-03`, `QUAL-05`, `QUAL-07`):** Physical-device API 29–36 matrix (incl. Adreno + Mali), adversarial agent prompt-injection & tool-abuse regression suite, dependency/SBOM/license audit.
+  4. **Slice 8D (`OPS-03` signed release & rollback):** Protected CI release signing secrets, Play/direct-APK policy check, upgrade migration & rollback rehearsal, owner RC sign-off.
+- **Exit gate:** All release-blocking security, compatibility, thermal, and rollback gates pass with archived evidence and signed release provenance.
+
+---
+
+## Key Risks & Cross-Cutting Rules
+
+| Risk | Mitigation |
+|---|---|
+| `ggml` CMake collision (`llama.cpp` + `whisper.cpp` + `sd.cpp`) | Isolate each runtime inside separate shared library / CMake ExternalProject or renamed namespace; verify `16 KiB` ELF alignment on every `.so`. |
+| Adreno `CreateQGLCProgram` Vulkan crash (`leehack#2`) | Keep `ggml-vulkan` / `sd.cpp` Vulkan strictly opt-in behind `GpuGuard` crash latch in `noBackupFilesDir` with automatic CPU fallback. |
+| HyperOS background kills & Android 15–16 6h FGS timeout | Never claim always-alive execution; handle `Service.onTimeout()`, show OEM diagnostics, persist durable task state in SQLite/WorkManager. |
+| Breaking zero-`INTERNET` offline security guarantee | Keep `offline` flavor / base manifest strictly zero-`INTERNET`; isolate connected features behind `NET-01` ADR flavor split in M7. |
+| Release signing secrets missing | CI continues publishing installable `debug` APK + R8-checked `unsigned release` APK until owner provisions protected release signing secrets in M8. |
+| Stale documentation or fake `VERIFIED` status | Follow [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) on every PR; CI pass ≠ device acceptance; promote to `VERIFIED` only with archived raw evidence. |

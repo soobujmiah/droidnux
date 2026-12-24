@@ -15,6 +15,7 @@ interface SettingsRepository {
     suspend fun updateDynamicColorEnabled(enabled: Boolean): AppResult<Unit>
     suspend fun updateLanguage(language: AppLanguage): AppResult<Unit>
     suspend fun updateWorkspaceQuotaMb(quotaMb: Long): AppResult<Unit>
+    suspend fun updateModelStorageQuotaMb(quotaMb: Long): AppResult<Unit>
     suspend fun updateMaxLogEntries(maxEntries: Int): AppResult<Unit>
     suspend fun updateTaskNotificationsEnabled(enabled: Boolean): AppResult<Unit>
     suspend fun markOnboardingCompleted(): AppResult<Unit>
@@ -47,6 +48,22 @@ object DefaultSettingsValidator {
                 DroidNuxError(
                     code = ErrorCode.SETTINGS_INVALID,
                     message = "Workspace quota must be 0 (Auto) or between ${AppSettings.MIN_WORKSPACE_QUOTA_MB} MB and ${AppSettings.MAX_WORKSPACE_QUOTA_MB} MB",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "settings",
+                ),
+            )
+        }
+
+    fun validateModelQuotaMb(quotaMb: Long): AppResult<Long> =
+        if (quotaMb == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB ||
+            quotaMb in AppSettings.MIN_MODEL_QUOTA_MB..AppSettings.MAX_MODEL_QUOTA_MB
+        ) {
+            AppResult.Success(quotaMb)
+        } else {
+            AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Model storage quota must be 0 (Auto) or between ${AppSettings.MIN_MODEL_QUOTA_MB} MB and ${AppSettings.MAX_MODEL_QUOTA_MB} MB",
                     severity = ErrorSeverity.WARNING,
                     subsystem = "settings",
                 ),

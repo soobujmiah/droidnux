@@ -1,7 +1,10 @@
 # M4 AI Platform Qualification Report (`0.4.1–0.4.3-m4`; LLM & Neural Embeddings Verified; M4 Still Open)
 
+> **Consolidated digest:** See [`DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](DEVICE_EVIDENCE_AND_TEST_REPORTS.md) for the single chronological matrix across `0.1.0-m1` → `0.5.0-m4`. PR #10 (`0.4.3-m4`, code `8`) is **merged on `main` at `bff76e2`**; `0.5.0-m4` (`versionCode = 9`, PR #11) adds `AI-09` (`AUD-02` + `AUD-03`), `AUD-01`, `AUD-06`, UI polish, and the 13-step One-Click Self-Test.
+
 - **Document status:** Active honest qualification record (M4 is **NOT** yet closed — GPU LLM offload, Stable Diffusion, `whisper.cpp`, OCR/VLM, NPU, and `Stop` cancel telemetry remain open)
-- **Latest tested build:** `0.4.3-m4-debug` (`versionCode = 8`, PR #10 merge ref `a7ca117bbb1ceda9a786500bc7f7ed0957036ae9`, [`DroidNux CI` `51662160979`](https://github.com/soobujmiah/droidnux/actions/runs/51662160979), archived in [`evidence/0.4.3-m4-2026-12-24/`](evidence/0.4.3-m4-2026-12-24/))
+- **Latest device-tested build on `main`:** `0.4.3-m4-debug` (`versionCode = 8`, PR #10 merged at `bff76e2`, tested build `a7ca117bbb1ceda9a786500bc7f7ed0957036ae9`, [`DroidNux CI` `51662160979`](https://github.com/soobujmiah/droidnux/actions/runs/51662160979), archived in [`evidence/0.4.3-m4-2026-12-24/`](evidence/0.4.3-m4-2026-12-24/))
+- **Next candidate awaiting CI & device test:** `0.5.0-m4-debug` (`versionCode = 9`, PR #11, `arena/af9c6d40-droidnux`)
 - **Prior tested builds:** `0.4.2-m4-debug` (`versionCode = 7`, `852398a` / `51648584630`, [`evidence/0.4.2-m4-2026-12-24/`](evidence/0.4.2-m4-2026-12-24/)) · `0.4.1-m4-debug` (`versionCode = 6`, `7444b28` / `51640774732`)
 - **Reference device:** Xiaomi `25053RT47C` (Redmi Turbo 4 Pro), Android 16 (API 36), `arm64-v8a`, Adreno 825 (Vulkan `1.3.284`, GLES `3.2`), RAM `3996 / 11233 MB` free/total, storage `57598 MB` free
 - **Diagnostic bundle:** Schema v4 export (`2026-12-24T18:30:20.857Z`)
