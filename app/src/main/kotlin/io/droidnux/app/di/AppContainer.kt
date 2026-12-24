@@ -53,6 +53,7 @@ import io.droidnux.core.execution.RootfsStore
 import io.droidnux.core.execution.UnconfiguredPackageManagerBridge
 import io.droidnux.core.lifecycle.TaskScheduler
 import io.droidnux.core.logging.BoundedLogStore
+import io.droidnux.core.model.AppSettings
 import io.droidnux.core.logging.LogLevel
 import io.droidnux.core.logging.LogStore
 import io.droidnux.core.model.SystemClock
@@ -317,10 +318,34 @@ class DefaultAppContainer(context: Context) : AppContainer {
         )
     }
 
+    private val m4LocalAiProbe = StaticCapabilityProbe {
+        val models = modelRegistryStore.listModels()
+        val ggufCount = models.count { it.ggufHeader != null }
+        val evidence = if (ggufCount > 0) "E2" else "E1"
+        CapabilityDescriptor(
+            id = CapabilityIds.WORKSTATION_LOCAL_AI,
+            domain = CapabilityDomain.WORKSTATION,
+            title = "Local AI & Tool Orchestrator",
+            provider = CapabilityProviderType.PUBLIC_SDK,
+            status = CapabilityStatus.AVAILABLE,
+            riskTier = RiskTier.R1,
+            requiredApiLevel = 29,
+            isOptional = false,
+            isUserGrantable = false,
+            detail = "M4 offline platform active: models=${models.size}, gguf=$ggufCount, embeddings=LOCAL_HASH_128, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
+            limitations = "Neural LLM/VLM/ASR/image-gen runtimes and weights are unbundled (explicitly UNAVAILABLE until qualified engines are added).",
+            evidenceLevel = evidence,
+            lastCheckedEpochMillis = SystemClock.nowEpochMillis(),
+        )
+    }
+
     override val capabilityBroker: CapabilityBroker = DefaultCapabilityBroker(
-        probes = capabilityProbes.buildAll() + m2WorkstationProbes + listOf(m3ComputeBrokerProbe) +
+        probes = capabilityProbes.buildAll() + m2WorkstationProbes + listOf(m3ComputeBrokerProbe, m4LocalAiProbe) +
             buildFutureWorkstationProbes { SystemClock.nowEpochMillis() }
-                .filterNot { it.id == CapabilityIds.WORKSTATION_COMPUTE_BROKER },
+                .filterNot {
+                    it.id == CapabilityIds.WORKSTATION_COMPUTE_BROKER ||
+                        it.id == CapabilityIds.WORKSTATION_LOCAL_AI
+                },
     )
 
     override val notificationHelper: AndroidNotificationHelper = AndroidNotificationHelper(appContext)
@@ -328,7 +353,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val taskScheduler: TaskScheduler = WorkManagerTaskScheduler(
         context = appContext,
         quotaBytesProvider = {
-            settingsRepository.settings.first().workspaceQuotaMb * 1024L * 1024L
+            val quotaMb = settingsRepository.settings.first().workspaceQuotaMb
+            AppSettings.resolveQuotaBytes(quotaMb, workspaceRootPath.toFile().usableSpace)
         },
     )
 

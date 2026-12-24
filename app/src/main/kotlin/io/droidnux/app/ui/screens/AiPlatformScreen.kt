@@ -128,7 +128,11 @@ fun AiPlatformScreen(
                         Text(stringResource(R.string.ai_import_button))
                     }
                     Text(
-                        text = "${state.registeredModels.size} models • ${formatBytes(state.registeredModels.sumOf { it.sizeBytes })}",
+                        text = buildString {
+                            append("${state.registeredModels.size} models • ${formatBytes(state.registeredModels.sumOf { it.sizeBytes })} / ")
+                            append(formatBytes(state.effectiveQuotaBytes))
+                            if (state.settings.workspaceQuotaMb == 0L) append(" (Auto)")
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

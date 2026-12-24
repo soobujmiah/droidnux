@@ -128,6 +128,11 @@ class DroidNuxPlatformTest {
         assertEquals(ThemeMode.DARK, current.themeMode)
         assertEquals(AppLanguage.BANGLA, current.language)
         assertEquals(1024L, current.workspaceQuotaMb)
+
+        assertTrue(repo.updateWorkspaceQuotaMb(0L) is AppResult.Success)
+        assertEquals(0L, repo.settings.first().workspaceQuotaMb)
+        assertTrue(repo.updateWorkspaceQuotaMb(16_384L) is AppResult.Success)
+        assertEquals(16_384L, repo.settings.first().workspaceQuotaMb)
     }
 
     @Test

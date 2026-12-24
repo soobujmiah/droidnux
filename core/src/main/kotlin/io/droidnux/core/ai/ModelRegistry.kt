@@ -11,6 +11,7 @@ import io.droidnux.core.model.nowIsoUtc
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -251,12 +252,7 @@ class ModelRegistryStore(
             }
 
             val targetBlob = blobsDir.resolve(actualSha)
-            Files.move(
-                tempFile,
-                targetBlob,
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
+            moveReplacingAtomic(tempFile, targetBlob)
 
             val ggufHeader = if (format == ModelFormat.GGUF) {
                 when (val inspected = GgufHeaderParser.inspect(targetBlob)) {
@@ -359,7 +355,8 @@ class ModelRegistryStore(
     private fun loadLocked(): List<ModelManifest> {
         if (!Files.isRegularFile(registryFile)) return emptyList()
         return runCatching {
-            val raw = Files.readString(registryFile)
+            // Use File.readText (not Java 11 Files.readString, absent in Android ART core-oj.jar).
+            val raw = registryFile.toFile().readText(Charsets.UTF_8)
             json.decodeFromString(ListSerializer(ModelManifest.serializer()), raw)
         }.getOrDefault(emptyList())
     }
@@ -367,8 +364,25 @@ class ModelRegistryStore(
     private fun saveLocked(items: List<ModelManifest>) {
         ensureDirs()
         val tmp = modelsRoot.resolve("registry.json.tmp")
-        Files.writeString(tmp, json.encodeToString(ListSerializer(ModelManifest.serializer()), items))
-        Files.move(tmp, registryFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        // Use File.writeText (not Java 11 Files.writeString, absent in Android ART core-oj.jar).
+        tmp.toFile().writeText(
+            json.encodeToString(ListSerializer(ModelManifest.serializer()), items),
+            Charsets.UTF_8,
+        )
+        moveReplacingAtomic(tmp, registryFile)
+    }
+
+    private fun moveReplacingAtomic(source: Path, target: Path) {
+        try {
+            Files.move(
+                source,
+                target,
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
     private fun sanitizeDisplayFileName(raw: String): String {

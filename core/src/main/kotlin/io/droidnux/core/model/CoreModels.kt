@@ -211,10 +211,25 @@ data class AppSettings(
     val terminalExtraKeys: List<String> = DEFAULT_EXTRA_KEY_IDS,
 ) {
     companion object {
+        const val UNLIMITED_WORKSPACE_QUOTA_MB = 0L
         const val MIN_WORKSPACE_QUOTA_MB = 64L
-        const val MAX_WORKSPACE_QUOTA_MB = 8192L
+        const val MAX_WORKSPACE_QUOTA_MB = 1_048_576L // 1 TiB safety cap to prevent Long overflow
         const val DEFAULT_WORKSPACE_QUOTA_MB = 512L
-        val ALLOWED_QUOTA_OPTIONS_MB = listOf(128L, 256L, 512L, 1024L, 2048L)
+        const val AUTO_QUOTA_RESERVE_BYTES = 256L * 1024L * 1024L
+        val ALLOWED_QUOTA_OPTIONS_MB = listOf(0L, 512L, 1024L, 2048L, 4096L, 8192L)
+
+        fun resolveQuotaBytes(quotaMb: Long, partitionFreeBytes: Long): Long {
+            val minBytes = MIN_WORKSPACE_QUOTA_MB * 1024L * 1024L
+            return if (quotaMb == UNLIMITED_WORKSPACE_QUOTA_MB) {
+                if (partitionFreeBytes > 0L) {
+                    (partitionFreeBytes - AUTO_QUOTA_RESERVE_BYTES).coerceAtLeast(minBytes)
+                } else {
+                    DEFAULT_WORKSPACE_QUOTA_MB * 1024L * 1024L
+                }
+            } else {
+                quotaMb.coerceIn(MIN_WORKSPACE_QUOTA_MB, MAX_WORKSPACE_QUOTA_MB) * 1024L * 1024L
+            }
+        }
 
         const val MIN_LOG_ENTRIES = 100
         const val MAX_LOG_ENTRIES = 2000

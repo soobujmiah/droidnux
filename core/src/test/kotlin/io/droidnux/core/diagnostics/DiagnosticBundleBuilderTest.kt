@@ -198,4 +198,19 @@ class DiagnosticBundleBuilderTest {
             DiagnosticSchemaValidator.validate(validManifest, "-----BEGIN PRIVATE KEY-----").errorOrNull()?.code,
         )
     }
+
+    @Test
+    fun qualificationChecklist_emitsReadOnlyM4HintsFromLogs() {
+        val logs = listOf(
+            LogEntry("2026-12-24T17:31:50Z", LogLevel.INFO, "runtime", "Synthetic GPU fallback drill ok=true fallback=synthetic_test_fault"),
+            LogEntry("2026-12-24T17:34:09Z", LogLevel.INFO, "ai-inference", "Embedding session=inf-1 elapsed=13ms"),
+            LogEntry("2026-12-24T17:35:00Z", LogLevel.INFO, "ai-models", "Imported model=demo.gguf format=GGUF"),
+            LogEntry("2026-12-24T17:35:10Z", LogLevel.INFO, "agent-broker", "tool=workspace.files.read risk=R0 outcome=BLOCKED_PROMPT_INJECTION"),
+        )
+        val hints = QualificationChecklistCatalog.evaluateHints(logs, null)
+        assertNotNull(hints["GPU-02-DRILL"])
+        assertNotNull(hints["AI-01"])
+        assertNotNull(hints["AI-05"])
+        assertNotNull(hints["AGT-05"])
+    }
 }

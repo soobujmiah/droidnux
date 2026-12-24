@@ -14,8 +14,10 @@ import io.droidnux.core.hardware.CpuComputeBackend
 import io.droidnux.core.hardware.RuntimeBroker
 import io.droidnux.core.hardware.ThermalPolicyLevel
 import io.droidnux.core.model.AppResult
+import io.droidnux.core.model.AppSettings
 import io.droidnux.core.model.ErrorCode
 import io.droidnux.core.model.Sha256
+import io.droidnux.core.settings.DefaultSettingsValidator
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -78,6 +80,21 @@ class ModelAndAiPlatformTest {
             assertEquals(ModelQualificationState.HEADER_INSPECTED, entry.qualificationState)
             assertNotNull(entry.ggufHeader)
             assertEquals(1, store.listModels().size)
+
+            // Verify persistence reload via a fresh store instance (File.readText/writeText path, ART-safe).
+            val reloaded = ModelRegistryStore(dir)
+            assertEquals(1, reloaded.listModels().size)
+            assertEquals(expectedSha, reloaded.listModels().first().sha256)
+
+            val quotaExceeded = store.importFromStream(
+                displayName = "Too Big For Quota",
+                fileName = "big.bin",
+                modality = ModelModality.TEXT,
+                inputStream = ByteArrayInputStream(ByteArray(2 * 1024 * 1024) { 1 }),
+                maxQuotaBytes = 1024L * 1024L,
+            )
+            assertTrue(quotaExceeded is AppResult.Failure)
+            assertEquals(ErrorCode.MODEL_QUOTA_EXCEEDED, (quotaExceeded as AppResult.Failure).error.code)
 
             val verified = store.verifyIntegrity(entry.id)
             assertTrue(verified is AppResult.Success)
@@ -184,5 +201,20 @@ class ModelAndAiPlatformTest {
         assertNotNull(out.fallback)
         assertTrue(out.fallback!!.reason.contains("synthetic_test_fault"))
         assertTrue((out.output as ComputeOutput.IntVector).data.contentEquals(expected))
+    }
+
+    @Test
+    fun appSettingsQuota_supportsAutoAndLargeCustomSizes() {
+        assertTrue(DefaultSettingsValidator.validateQuotaMb(0L) is AppResult.Success)
+        assertTrue(DefaultSettingsValidator.validateQuotaMb(16_384L) is AppResult.Success)
+        assertTrue(DefaultSettingsValidator.validateQuotaMb(10L) is AppResult.Failure)
+        assertTrue(DefaultSettingsValidator.validateQuotaMb(2_000_000L) is AppResult.Failure)
+
+        val autoBytes = AppSettings.resolveQuotaBytes(0L, 10L * 1024L * 1024L * 1024L)
+        assertEquals(10L * 1024L * 1024L * 1024L - AppSettings.AUTO_QUOTA_RESERVE_BYTES, autoBytes)
+        val explicitBytes = AppSettings.resolveQuotaBytes(4096L, 10L * 1024L * 1024L * 1024L)
+        assertEquals(4096L * 1024L * 1024L, explicitBytes)
+        val unknownFreeFallback = AppSettings.resolveQuotaBytes(0L, 0L)
+        assertEquals(AppSettings.DEFAULT_WORKSPACE_QUOTA_MB * 1024L * 1024L, unknownFreeFallback)
     }
 }

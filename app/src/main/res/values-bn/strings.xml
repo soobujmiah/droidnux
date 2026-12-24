@@ -158,6 +158,12 @@
     <string name="settings_lang_bn">বাংলা</string>
     <string name="settings_section_workspace">স্টোরেজ ও ডায়াগনস্টিকস</string>
     <string name="settings_quota_label">ওয়ার্কস্পেস কোটা সীমা</string>
+    <string name="settings_quota_auto">অটো</string>
+    <string name="settings_quota_custom_label">কাস্টম কোটা (MiB, অথবা অটোর জন্য 0)</string>
+    <string name="settings_quota_apply">প্রয়োগ করুন</string>
+    <string name="settings_quota_active_auto">সক্রিয়: অটো (ডিভাইসের ফাঁকা জায়গা থেকে ২৫৬ MiB সংরক্ষিত রেখে)</string>
+    <string name="settings_quota_active_mb">সক্রিয়: %1$d MiB</string>
+    <string name="settings_quota_invalid">0 (অটো) অথবা 64–1048576 MiB দিন</string>
     <string name="settings_logs_label">সর্বোচ্চ সংরক্ষিত লগ সংখ্যা</string>
     <string name="settings_task_notify">টাস্ক সমাপ্তির বিজ্ঞপ্তি</string>
     <string name="settings_task_notify_desc">ব্যাকগ্রাউন্ড অখণ্ডতা যাচাই শেষ হলে ঐচ্ছিক বিজ্ঞপ্তি</string>

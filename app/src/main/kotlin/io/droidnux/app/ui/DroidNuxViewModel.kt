@@ -127,6 +127,7 @@ data class MainUiState(
     val maxSupportedRefreshRate: Int = 60,
     val registeredModels: List<ModelManifest> = emptyList(),
     val isImportingModel: Boolean = false,
+    val effectiveQuotaBytes: Long = AppSettings.DEFAULT_WORKSPACE_QUOTA_MB * 1024L * 1024L,
     val inferenceAdapters: List<InferenceAdapterDescriptor> = emptyList(),
     val inferenceSessions: List<InferenceSessionSnapshot> = emptyList(),
     val lastRankedDocs: List<ScoredDocument> = emptyList(),
@@ -152,18 +153,45 @@ class DroidNuxViewModel(
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
     private var checklistEntries: List<QualificationCheckEntry> = container.loadQualificationChecklist()
+    private val autoClosingSessionIds = mutableSetOf<String>()
+    private var lastObservedExitCode: Int? = null
+
+    private fun resolveEffectiveQuotaBytes(settings: AppSettings = _uiState.value.settings): Long =
+        AppSettings.resolveQuotaBytes(
+            quotaMb = settings.workspaceQuotaMb,
+            partitionFreeBytes = container.workspaceRootPath.toFile().usableSpace,
+        )
 
     init {
         viewModelScope.launch {
             container.processSupervisor.sessions.collect { sessions ->
+                val cleanExits = sessions.filter {
+                    it.state == ProcessState.EXITED &&
+                        (it.exitCode ?: 0) == 0 &&
+                        it.sessionId !in autoClosingSessionIds
+                }
+                if (cleanExits.isNotEmpty()) {
+                    lastObservedExitCode = 0
+                    cleanExits.forEach { exited ->
+                        autoClosingSessionIds.add(exited.sessionId)
+                        viewModelScope.launch {
+                            container.processSupervisor.closeSession(exited.sessionId)
+                            autoClosingSessionIds.remove(exited.sessionId)
+                            refreshDiagnosticsAndAudit()
+                        }
+                    }
+                }
+                val visibleSessions = sessions.filterNot {
+                    it.state == ProcessState.EXITED && (it.exitCode ?: 0) == 0
+                }
                 _uiState.update { state ->
                     val activeId = when {
-                        state.activeTerminalSessionId != null && sessions.any { it.sessionId == state.activeTerminalSessionId } -> state.activeTerminalSessionId
-                        sessions.isNotEmpty() -> sessions.last().sessionId
+                        state.activeTerminalSessionId != null && visibleSessions.any { it.sessionId == state.activeTerminalSessionId } -> state.activeTerminalSessionId
+                        visibleSessions.isNotEmpty() -> visibleSessions.last().sessionId
                         else -> null
                     }
                     state.copy(
-                        terminalSessions = sessions,
+                        terminalSessions = visibleSessions,
                         activeTerminalSessionId = activeId,
                     )
                 }
@@ -230,13 +258,25 @@ class DroidNuxViewModel(
         viewModelScope.launch {
             val title = "Shell ${_uiState.value.terminalSessions.size + 1}"
             val cwd = container.workspaceRootPath.resolve("projects")
+            val env = withContext(Dispatchers.IO) {
+                val base = linkedMapOf("PS1" to "$ ")
+                // Android's /system/bin/sh (mksh) sources /system/etc/mkshrc which overwrites PS1.
+                // Setting ENV runs our app-private rc file afterwards so the prompt stays clean "$ ".
+                runCatching {
+                    val rcFile = container.workspaceRootPath.resolve(".droidnux_mkshrc").toFile()
+                    rcFile.parentFile?.mkdirs()
+                    rcFile.writeText("PS1='\$ '\nexport PS1\n", Charsets.UTF_8)
+                    base["ENV"] = rcFile.absolutePath
+                }
+                base.toMap()
+            }
             when (
                 val res = container.processSupervisor.startSession(
                     title = title,
                     executable = "/system/bin/sh",
                     args = listOf("-i"),
                     workingDirectory = cwd,
-                    environment = mapOf("PS1" to "$ "),
+                    environment = env,
                     engineId = ProcessSpec.DEFAULT_L0_ENGINE_ID,
                 )
             ) {
@@ -350,7 +390,7 @@ class DroidNuxViewModel(
     }
 
     private suspend fun refreshWorkspaceAndLists(settings: AppSettings) {
-        val quotaBytes = settings.workspaceQuotaMb * 1024L * 1024L
+        val quotaBytes = resolveEffectiveQuotaBytes(settings)
         container.workspaceRepository.reconcileSafGrants { uri ->
             container.safDocumentAdapter.isUriPermissionPersisted(uri)
         }
@@ -372,6 +412,7 @@ class DroidNuxViewModel(
                 workspaceSnapshot = snapshot,
                 workspaceEntries = entries,
                 safGrants = grants,
+                effectiveQuotaBytes = quotaBytes,
             )
         }
     }
@@ -429,7 +470,7 @@ class DroidNuxViewModel(
     fun createWorkspaceNote(rawName: String, content: String) {
         val trimmed = rawName.trim()
         val safeRelative = "${_uiState.value.selectedStorageClass.directoryName}/$trimmed"
-        val quotaBytes = _uiState.value.settings.workspaceQuotaMb * 1024L * 1024L
+        val quotaBytes = resolveEffectiveQuotaBytes()
         viewModelScope.launch {
             when (val result = container.workspaceRepository.writeTextAtomic(safeRelative, content, quotaBytes)) {
                 is AppResult.Success -> {
@@ -514,7 +555,7 @@ class DroidNuxViewModel(
     }
 
     fun importSafDocument(uri: Uri) {
-        val quotaBytes = _uiState.value.settings.workspaceQuotaMb * 1024L * 1024L
+        val quotaBytes = resolveEffectiveQuotaBytes()
         viewModelScope.launch {
             when (val res = container.safDocumentAdapter.importSelectedDocument(uri, quotaBytes)) {
                 is AppResult.Success -> {
@@ -808,7 +849,14 @@ class DroidNuxViewModel(
     fun updateQuotaMb(quotaMb: Long) {
         viewModelScope.launch {
             when (val res = container.settingsRepository.updateWorkspaceQuotaMb(quotaMb)) {
-                is AppResult.Success -> showBanner("Quota set to $quotaMb MiB", isError = false)
+                is AppResult.Success -> {
+                    val label = if (quotaMb == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB) {
+                        "Auto (device free space)"
+                    } else {
+                        "$quotaMb MiB"
+                    }
+                    showBanner("Quota set to $label", isError = false)
+                }
                 is AppResult.Failure -> showBanner(res.error.message, isError = true)
             }
         }
@@ -1069,7 +1117,7 @@ class DroidNuxViewModel(
                 activeSessions = activeSessions,
                 totalSessionsTracked = state.terminalSessions.size,
                 installedRootfsCount = state.installedRootfs.size,
-                lastExitCode = lastFinished?.exitCode,
+                lastExitCode = lastFinished?.exitCode ?: lastObservedExitCode,
                 lastElapsedMs = lastElapsed,
                 engineCommit = l0?.pinnedCommit ?: "builtin-m2",
                 rootfsSha256 = state.installedRootfs.firstOrNull()?.archiveSha256,
@@ -1196,9 +1244,11 @@ class DroidNuxViewModel(
         viewModelScope.launch {
             val models = withContext(Dispatchers.IO) { container.modelRegistryStore.listModels() }
             val hasGguf = models.any { it.ggufHeader != null }
+            val quotaBytes = withContext(Dispatchers.IO) { resolveEffectiveQuotaBytes() }
             _uiState.update {
                 it.copy(
                     registeredModels = models,
+                    effectiveQuotaBytes = quotaBytes,
                     inferenceAdapters = container.inferenceSessionManager.adapterDescriptors(hasGguf),
                     inferenceSessions = container.inferenceSessionManager.listSessions(),
                     agentOfflineOnly = container.agentPolicyBroker.offlineOnly,
@@ -1213,7 +1263,7 @@ class DroidNuxViewModel(
         if (_uiState.value.isImportingModel) return
         _uiState.update { it.copy(isImportingModel = true) }
         viewModelScope.launch {
-            val maxQuota = _uiState.value.settings.workspaceQuotaMb * 1024L * 1024L
+            val maxQuota = withContext(Dispatchers.IO) { resolveEffectiveQuotaBytes() }
             val res = container.safModelImportAdapter.importModelUri(
                 uri = uri,
                 modality = modality,

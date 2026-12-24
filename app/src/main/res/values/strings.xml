@@ -158,6 +158,12 @@
     <string name="settings_lang_bn">বাংলা</string>
     <string name="settings_section_workspace">Storage &amp; Diagnostics</string>
     <string name="settings_quota_label">Workspace quota limit</string>
+    <string name="settings_quota_auto">Auto</string>
+    <string name="settings_quota_custom_label">Custom quota (MiB, or 0 for Auto)</string>
+    <string name="settings_quota_apply">Apply</string>
+    <string name="settings_quota_active_auto">Active: Auto (device free space minus 256 MiB reserve)</string>
+    <string name="settings_quota_active_mb">Active: %1$d MiB</string>
+    <string name="settings_quota_invalid">Enter 0 (Auto) or 64–1048576 MiB</string>
     <string name="settings_logs_label">Maximum retained log entries</string>
     <string name="settings_task_notify">Task completion notifications</string>
     <string name="settings_task_notify_desc">Optional notice after background integrity check finishes</string>

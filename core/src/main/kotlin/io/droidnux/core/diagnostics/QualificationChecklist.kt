@@ -174,6 +174,21 @@ object QualificationChecklistCatalog {
         if (hasStopAll || hasClose) {
             hints["SYS-01"] = "Observed stopAll=${if (hasStopAll) "yes" else "no"}, closeLog=${if (hasClose) "yes" else "no"}"
         }
+        if (logs.any { it.tag == "runtime" && it.message.contains("Synthetic GPU fallback drill ok=true") }) {
+            hints["GPU-02-DRILL"] = "Observed synthetic GPU -> CPU fallback drill ok=true"
+        }
+        if (logs.any { it.tag == "ai-models" && it.message.contains("Imported model=") }) {
+            hints["AI-01"] = "Observed offline model import in logs"
+        }
+        if (logs.any { it.tag == "ai-inference" && it.message.contains("Embedding session=") }) {
+            hints["AI-05"] = "Observed offline embedding/rerank session in logs"
+        }
+        val agentLogs = logs.filter { it.tag == "agent-broker" && it.message.contains("outcome=") }
+        if (agentLogs.any { it.message.contains("BLOCKED_PROMPT_INJECTION") }) {
+            hints["AGT-05"] = "Observed agent prompt-injection block (${agentLogs.size} decisions logged)"
+        } else if (agentLogs.isNotEmpty()) {
+            hints["AGT-05"] = "Observed ${agentLogs.size} agent policy decision(s); injection drill pending"
+        }
         return hints
     }
 
