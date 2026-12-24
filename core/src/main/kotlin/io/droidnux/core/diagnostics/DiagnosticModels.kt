@@ -492,7 +492,7 @@ class DiagnosticBundleBuilder(
             entry.copy(
                 tag = tagRed.sanitized,
                 message = msgRed.sanitized,
-                redacted = entry.redacted || msgRed.wasRedacted || tagRed.wasRedacted,
+                redacted = entry.redacted || msgRed.appliedRules.isNotEmpty() || tagRed.appliedRules.isNotEmpty(),
             )
         }
         val sanitizedChecklist = input.checklistItems.map { item ->
