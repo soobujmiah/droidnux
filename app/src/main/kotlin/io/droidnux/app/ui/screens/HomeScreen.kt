@@ -60,7 +60,7 @@ fun HomeScreen(
     val ws = state.workspaceSnapshot
     val activeSessions = state.terminalSessions.count { it.state == ProcessState.RUNNING }
     val modelsBytes = state.registeredModels.sumOf { it.sizeBytes }
-    val wsUsedBytes = ws?.totalBytes ?: 0L
+    val wsUsedBytes = ws?.totalUsedBytes ?: 0L
     val wsRatio = if (state.effectiveQuotaBytes > 0L) {
         (wsUsedBytes.toFloat() / state.effectiveQuotaBytes.toFloat()).coerceIn(0f, 1f)
     } else {

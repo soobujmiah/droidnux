@@ -2162,7 +2162,7 @@ class DroidNuxViewModel(
                             Triple(SelfTestStatus.SKIPPED, "No loadable LLM GGUF model imported", "Import a Qwen/Llama GGUF in AI -> Models to run this test")
                         } else {
                             val genRes = withContext(Dispatchers.Default) {
-                                container.llamaBridge.generate("Reply with one word: OK", maxTokens = 24, temperature = 0.0f) {}
+                                container.llamaBridge.generate(userPrompt = "Reply with one word: OK", maxTokens = 24, temperature = 0.0f) {}
                             }
                             if (!genRes.ok) {
                                 Triple(SelfTestStatus.FAIL, "Short generation failed", genRes.error)
@@ -2172,7 +2172,7 @@ class DroidNuxViewModel(
                                     container.llamaBridge.requestCancel()
                                 }
                                 val cancelRes = withContext(Dispatchers.Default) {
-                                    container.llamaBridge.generate("Count slowly from one to two hundred in English words.", maxTokens = 128, temperature = 0.2f) {}
+                                    container.llamaBridge.generate(userPrompt = "Count slowly from one to two hundred in English words.", maxTokens = 128, temperature = 0.2f) {}
                                 }
                                 cancelJob.join()
                                 val tps = String.format(java.util.Locale.US, "%.2f", genRes.tokensPerSecond)
