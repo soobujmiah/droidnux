@@ -230,11 +230,11 @@ class ModelAndAiPlatformTest {
             payload[2] = 'U'.code.toByte()
             payload[3] = 'F'.code.toByte()
             payload[4] = 3
-            val res = store.importModel(
-                inputStream = ByteArrayInputStream(payload),
-                fileName = "tiny-test.gguf",
+            val res = store.importFromStream(
                 displayName = "Tiny Test",
+                fileName = "tiny-test.gguf",
                 modality = ModelModality.TEXT,
+                inputStream = ByteArrayInputStream(payload),
                 maxQuotaBytes = 1024L * 1024L,
             )
             assertTrue(res is AppResult.Success)
