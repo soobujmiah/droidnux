@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Exposes ONLY generated diagnostic export ZIP bundles for explicit user sharing. -->
+<paths>
+    <files-path
+        name="diagnostic_exports"
+        path="diagnostics/exports/" />
+</paths>

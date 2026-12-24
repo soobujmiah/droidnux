@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup policy for Android 10–11 (API 29–30) per ADR-0007.
+  Allowlist-only: includes ONLY small durable app settings and workspace metadata.
+  Everything else (workspace/projects/, workspace/imports/, workspace/cache/,
+  workspace/ephemeral/, workspace/runtime/, and diagnostics/) is excluded by omission.
+-->
+<full-backup-content>
+    <include domain="file" path="datastore/" />
+    <include domain="file" path="workspace/metadata/" />
+</full-backup-content>

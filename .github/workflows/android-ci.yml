@@ -1,0 +1,368 @@
+name: Android M1 CI
+
+on:
+  push:
+    branches:
+      - main
+      - "arena/**"
+      - "feat/**"
+      - "ci/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JDK_VERSION: "21"
+  COMPILE_SDK_PACKAGE: "platforms;android-37.2"
+  BUILD_TOOLS_VERSION: "37.0.0"
+
+jobs:
+  build-and-verify:
+    name: Build, Test, Lint & Package APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run repository hygiene & secret checks
+        run: bash scripts/verify_repo_hygiene.sh
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JDK_VERSION }}
+
+      - name: Set up Android SDK (API 37.2 / Build-Tools 37.0.0)
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: "platform-tools platforms;android-37.2 build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: Prepare optional release signing keystore (never on untrusted PRs)
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_B64" && -n "$STORE_PASS" && -n "$KEY_ALIAS" && -n "$KEY_PASS" ]]; then
+            keystore_path="$RUNNER_TEMP/droidnux-release.keystore"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore_path"
+            echo "RELEASE_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing keystore decoded into runner temp storage."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets not configured; release APK will be built unsigned for R8 verification only."
+          fi
+
+      - name: Record build timestamp
+        run: echo "DROIDNUX_BUILD_TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
+
+      - name: Run unit tests (:core and :app including Robolectric & Compose UI)
+        run: |
+          set -o pipefail
+          if ! ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/unit-tests.log; then
+            python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          failed_cases = []
+          for xml_path in sorted(Path(".").glob("*/build/test-results/**/*.xml")):
+              try:
+                  root = ET.parse(xml_path).getroot()
+                  for tc in root.findall("testcase"):
+                      for tag in ("failure", "error"):
+                          el = tc.find(tag)
+                          if el is not None:
+                              msg = (el.attrib.get("message") or (el.text or "")).replace("\n", " ")[:400]
+                              failed_cases.append(f"{tc.attrib.get('classname')}.{tc.attrib.get('name')}: {msg}")
+              except Exception:
+                  pass
+
+          if failed_cases:
+              for line in failed_cases[:15]:
+                  print(f"::error title=Test Failure::{line}")
+          else:
+              log_lines = [l.strip() for l in Path("/tmp/unit-tests.log").read_text(errors="replace").splitlines() if l.strip()]
+              interesting = [l for l in log_lines if any(k in l for k in ("e: ", "FAILURE:", "What went wrong:", "Execution failed", "Could not ", "ERROR", "> "))]
+              for line in (interesting[-15:] if interesting else log_lines[-15:]):
+                  print(f"::error title=Gradle Error::{line[:400]}")
+          PYEOF
+            exit 1
+          fi
+          python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          for mod in ("core", "app"):
+              tests = failures = errors = skipped = 0
+              for xml_path in sorted(Path(mod).glob("build/test-results/**/*.xml")):
+                  root = ET.parse(xml_path).getroot()
+                  tests += int(root.attrib.get("tests", 0))
+                  failures += int(root.attrib.get("failures", 0))
+                  errors += int(root.attrib.get("errors", 0))
+                  skipped += int(root.attrib.get("skipped", 0))
+              print(f"::notice title=Unit Test Summary ({mod})::tests={tests} failures={failures} errors={errors} skipped={skipped}")
+          PYEOF
+
+      - name: Run Android Lint (debug)
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint.log; then
+            python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          xml_path = Path("app/build/reports/lint-results-debug.xml")
+          if xml_path.exists():
+              root = ET.parse(xml_path).getroot()
+              errs = [i for i in root.findall("issue") if i.attrib.get("severity") in ("Error", "Fatal")]
+              for issue in errs[:15]:
+                  loc = issue.find("location")
+                  where = f"{loc.attrib.get('file','')}:{loc.attrib.get('line','')}" if loc is not None else ""
+                  print(f"::error title=Lint {issue.attrib.get('id')}::{where} {issue.attrib.get('message','')[:300]}")
+          else:
+              lines = [l.strip() for l in Path("/tmp/lint.log").read_text(errors="replace").splitlines() if l.strip()]
+              for line in lines[-15:]:
+                  print(f"::error title=Lint Error::{line[:400]}")
+          PYEOF
+            exit 1
+          fi
+          python3 - <<'PYEOF'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          xml_path = Path("app/build/reports/lint-results-debug.xml")
+          if xml_path.exists():
+              root = ET.parse(xml_path).getroot()
+              errs = sum(1 for i in root.findall("issue") if i.attrib.get("severity") in ("Error", "Fatal"))
+              warns = sum(1 for i in root.findall("issue") if i.attrib.get("severity") == "Warning")
+              print(f"::notice title=Lint Summary::errors={errs} warnings={warns}")
+          PYEOF
+
+      - name: Compile instrumentation tests (smoke check)
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace 2>&1 | tee /tmp/android-test-compile.log; then
+            grep -E "e: |FAILURE:|Execution failed" /tmp/android-test-compile.log | tail -n 15 | while IFS= read -r line; do
+              echo "::error title=AndroidTest Compile::${line:0:400}"
+            done
+            exit 1
+          fi
+
+      - name: Build Debug APK
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-debug.log; then
+            grep -E "e: |FAILURE:|Execution failed|ERROR:" /tmp/assemble-debug.log | tail -n 15 | while IFS= read -r line; do
+              echo "::error title=Assemble Debug::${line:0:400}"
+            done
+            exit 1
+          fi
+
+      - name: Build Release APK (R8 shrunk; signed only when secrets exist)
+        env:
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          if ! ./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-release.log; then
+            grep -E "e: |FAILURE:|Execution failed|ERROR:" /tmp/assemble-release.log | tail -n 15 | while IFS= read -r line; do
+              echo "::error title=Assemble Release::${line:0:400}"
+            done
+            exit 1
+          fi
+
+      - name: Remove temporary release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/droidnux-release.keystore"
+
+      - name: Validate APKs, inspect merged permissions & compute SHA-256 provenance
+        id: metadata
+        run: |
+          set -euo pipefail
+          out_dir="artifacts"
+          mkdir -p "$out_dir"
+
+          debug_apk="app/build/outputs/apk/debug/app-debug.apk"
+          if [[ ! -f "$debug_apk" ]]; then
+            echo "ERROR: Expected debug APK not found at $debug_apk"
+            exit 1
+          fi
+
+          release_signed="false"
+          if [[ -f "app/build/outputs/apk/release/app-release.apk" ]]; then
+            release_apk="app/build/outputs/apk/release/app-release.apk"
+            release_signed="true"
+            release_status="signed-release"
+          elif [[ -f "app/build/outputs/apk/release/app-release-unsigned.apk" ]]; then
+            release_apk="app/build/outputs/apk/release/app-release-unsigned.apk"
+            release_status="unsigned-release-not-installable"
+          else
+            echo "ERROR: No release APK artifact found."
+            exit 1
+          fi
+
+          build_tools="$ANDROID_HOME/build-tools/${BUILD_TOOLS_VERSION}"
+          aapt2="$build_tools/aapt2"
+          apksigner="$build_tools/apksigner"
+
+          "$aapt2" dump badging "$debug_apk" > "$out_dir/debug-badging.txt"
+          "$aapt2" dump permissions "$debug_apk" > "$out_dir/merged-permissions.txt"
+          "$apksigner" verify --print-certs "$debug_apk" > "$out_dir/debug-signature.txt"
+
+          if [[ "$release_signed" == "true" ]]; then
+            "$apksigner" verify --print-certs "$release_apk" > "$out_dir/release-signature.txt"
+          fi
+
+          cp "$debug_apk" "$out_dir/droidnux-m1-debug.apk"
+          cp "$release_apk" "$out_dir/$(basename "$release_apk")"
+
+          (
+            cd "$out_dir"
+            sha256sum droidnux-m1-debug.apk "$(basename "$release_apk")" > SHA256SUMS.txt
+          )
+
+          debug_sha="$(sha256sum "$out_dir/droidnux-m1-debug.apk" | awk '{print $1}')"
+          debug_size="$(stat -c%s "$out_dir/droidnux-m1-debug.apk")"
+          release_file="$(basename "$release_apk")"
+          release_sha="$(sha256sum "$out_dir/$release_file" | awk '{print $1}')"
+          release_size="$(stat -c%s "$out_dir/$release_file")"
+
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          java_ver="$(java -version 2>&1 | head -n 1 | tr -d '"')"
+
+          python3 - <<PYEOF
+          import json
+          from pathlib import Path
+
+          badging = Path("$out_dir/debug-badging.txt").read_text(encoding="utf-8")
+          perms = [line.strip() for line in Path("$out_dir/merged-permissions.txt").read_text(encoding="utf-8").splitlines() if line.strip()]
+
+          manifest = {
+              "repository": "${GITHUB_REPOSITORY}",
+              "source_commit": "${GITHUB_SHA}",
+              "ref_name": "${GITHUB_REF_NAME}",
+              "workflow": "${GITHUB_WORKFLOW}",
+              "run_id": "${GITHUB_RUN_ID}",
+              "run_url": "${run_url}",
+              "build_timestamp": "${DROIDNUX_BUILD_TIMESTAMP}",
+              "toolchain": {
+                  "jdk": "${java_ver}",
+                  "gradle": "9.6.0",
+                  "agp": "9.5.3",
+                  "kotlin": "2.5.0",
+                  "compose_bom": "2026.11.01",
+                  "compile_sdk": "37.2",
+                  "target_sdk": 36,
+                  "min_sdk": 29,
+                  "build_tools": "${BUILD_TOOLS_VERSION}",
+              },
+              "debug_apk": {
+                  "filename": "droidnux-m1-debug.apk",
+                  "size_bytes": ${debug_size},
+                  "sha256": "${debug_sha}",
+                  "signing_status": "debug-keystore-not-production",
+              },
+              "release_apk": {
+                  "filename": "${release_file}",
+                  "size_bytes": ${release_size},
+                  "sha256": "${release_sha}",
+                  "signing_status": "${release_status}",
+              },
+              "merged_permissions": perms,
+              "badging_summary": badging.splitlines()[0] if badging.splitlines() else "",
+          }
+          Path("$out_dir/build-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PYEOF
+
+          {
+            echo "## DroidNux M1 CI Build Summary"
+            echo ""
+            echo "- **Source commit:** \`${GITHUB_SHA}\`"
+            echo "- **Run:** [${GITHUB_RUN_ID}](${run_url})"
+            echo "- **Build timestamp:** \`${DROIDNUX_BUILD_TIMESTAMP}\`"
+            echo "- **Debug APK:** \`droidnux-m1-debug.apk\` (${debug_size} bytes)"
+            echo "- **Debug SHA-256:** \`${debug_sha}\`"
+            echo "- **Release APK:** \`${release_file}\` (${release_size} bytes, \`${release_status}\`)"
+            echo "- **Release SHA-256:** \`${release_sha}\`"
+            echo ""
+            echo "### Merged APK Permissions"
+            echo '```text'
+            cat "$out_dir/merged-permissions.txt"
+            echo '```'
+            echo ""
+            echo "> **Honesty notice:** CI pass proves buildability and automated checks only. Physical-device acceptance remains pending owner testing of \`droidnux-m1-debug.apk\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "debug_sha=$debug_sha" >> "$GITHUB_OUTPUT"
+          echo "release_status=$release_status" >> "$GITHUB_OUTPUT"
+          echo "::notice title=APK Metadata::debug=droidnux-m1-debug.apk size=${debug_size} sha256=${debug_sha} | release=${release_file} size=${release_size} sha256=${release_sha} status=${release_status}"
+          echo "::notice title=Badging::$(head -n 1 "$out_dir/debug-badging.txt")"
+          perms_oneline="$(tr '\n' '; ' < "$out_dir/merged-permissions.txt")"
+          echo "::notice title=Merged Permissions::${perms_oneline}"
+          cat "$out_dir/build-manifest.json"
+          echo "--- merged permissions ---"
+          cat "$out_dir/merged-permissions.txt"
+
+      - name: Upload Debug APK & provenance metadata
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: droidnux-m1-debug-apk
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            artifacts/droidnux-m1-debug.apk
+            artifacts/build-manifest.json
+            artifacts/SHA256SUMS.txt
+            artifacts/merged-permissions.txt
+            artifacts/debug-badging.txt
+            artifacts/debug-signature.txt
+
+      - name: Upload Release APK artifact (clearly marked signing status)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: droidnux-m1-release-apk
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            artifacts/app-release*.apk
+            artifacts/build-manifest.json
+            artifacts/SHA256SUMS.txt
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: droidnux-m1-reports
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            core/build/test-results/
+            core/build/reports/tests/
+            app/build/test-results/
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.*

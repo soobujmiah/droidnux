@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DroidNux</string>
+    <string name="notification_channel_tasks">Background Tasks</string>
+    <string name="notification_channel_tasks_desc">Optional notices when user-initiated maintenance tasks finish</string>
+    <string name="notification_integrity_done_title">Workspace integrity check finished</string>
+    <string name="notification_integrity_done_healthy">Verified %1$d directories and %2$d files with no issues.</string>
+    <string name="notification_integrity_done_issues">Completed with %1$d issue(s). Open DroidNux Diagnostics for details.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_workspace">Workspace</string>
+    <string name="nav_capabilities">Capabilities</string>
+    <string name="nav_diagnostics">Diagnostics</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_about">About</string>
+
+    <!-- Common -->
+    <string name="action_refresh">Refresh</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_share">Share</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="action_request_permission">Authorize</string>
+    <string name="action_revoke">Revoke</string>
+    <string name="status_loading">Loading…</string>
+    <string name="domain_android_native">Android Native</string>
+    <string name="domain_workstation">Workstation</string>
+
+    <!-- Home -->
+    <string name="home_subtitle">M1 Native Platform Foundation</string>
+    <string name="home_onboarding_title">Private, standalone Android foundation</string>
+    <string name="home_onboarding_body">DroidNux runs offline in app-private storage without Termux, PRoot, root access, or Shizuku. M1 implements the app shell, workspace, lifecycle foundation, capability broker, and redacted diagnostic export. Linux userspace, terminal, compute backends, and local AI are planned for M2–M4.</string>
+    <string name="home_onboarding_cta">Got it</string>
+    <string name="home_milestone_banner_title">Milestone M1 — Awaiting Device Acceptance</string>
+    <string name="home_milestone_banner_body">Build %1$s (%2$s) • Commit %3$s. Capabilities shown below come directly from runtime inspection.</string>
+    <string name="home_workspace_card_title">App-Owned Workspace</string>
+    <string name="home_workspace_usage">%1$s used of %2$s quota • %3$d files</string>
+    <string name="home_workspace_free">Partition free: %1$s • SAF grants: %2$d</string>
+    <string name="home_task_card_title">Background Maintenance (WorkManager)</string>
+    <string name="home_task_run">Run Integrity Check</string>
+    <string name="home_task_cancel">Cancel Task</string>
+    <string name="home_task_status">Status: %1$s (%2$d%%)</string>
+    <string name="home_task_policy_note">Uses deferrable WorkManager constraints only. No permanent background daemon, boot hack, or exact alarm.</string>
+    <string name="home_capabilities_card_title">Capability Summary</string>
+    <string name="home_capabilities_counts">%1$d available • %2$d need attention • %3$d planned/not configured</string>
+    <string name="home_quick_diagnostics">Open Diagnostics &amp; Export</string>
+    <string name="home_quick_about">Version &amp; Build Provenance</string>
+
+    <!-- Workspace -->
+    <string name="workspace_title">Workspace</string>
+    <string name="workspace_subtitle">App-private storage (schema v%1$d)</string>
+    <string name="workspace_create_note">New Note</string>
+    <string name="workspace_import_saf">Import via SAF</string>
+    <string name="workspace_clear_cache">Clear Cache</string>
+    <string name="workspace_run_check">Integrity Check</string>
+    <string name="workspace_empty_dir">No files in this directory yet.</string>
+    <string name="workspace_reserved_notice">The runtime/ directory is intentionally reserved and read-only until M2 execution engines are implemented.</string>
+    <string name="workspace_saf_title">User-Selected SAF Grants</string>
+    <string name="workspace_saf_empty">No external documents selected. DroidNux never scans shared storage or SD cards.</string>
+    <string name="workspace_create_dialog_title">Create workspace note</string>
+    <string name="workspace_filename_label">File name (e.g. note.txt)</string>
+    <string name="workspace_content_label">Content</string>
+    <string name="workspace_delete_title">Delete file?</string>
+    <string name="workspace_delete_body">Delete %1$s permanently from app-private workspace?</string>
+    <string name="workspace_integrity_title">Last Integrity Report</string>
+    <string name="workspace_integrity_summary">Checked: %1$s • Dirs: %2$d • Files: %3$d • Healthy: %4$s</string>
+    <string name="workspace_backup_included">Included in backup</string>
+    <string name="workspace_backup_excluded">Excluded from backup</string>
+    <string name="workspace_file_preview_title">File Preview</string>
+
+    <!-- Capabilities -->
+    <string name="capabilities_title">Capabilities &amp; Permissions</string>
+    <string name="capabilities_separation_note">Android Native and Workstation domains are strictly separated. Grants never transfer between domains.</string>
+    <string name="capabilities_notification_rationale_title">Allow optional task notifications?</string>
+    <string name="capabilities_notification_rationale_body">DroidNux can notify you when a user-initiated workspace integrity check finishes in the background. Everything works normally if you decline.</string>
+    <string name="capabilities_audit_title">Recent Capability Audit Log</string>
+    <string name="capabilities_audit_empty">No capability or permission events recorded yet.</string>
+    <string name="capabilities_clear_audit">Clear Audit Log</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_privacy_banner">Zero automatic upload. Exports are generated locally inside app-private storage, redacted, and shared only when you explicitly choose Save or Share.</string>
+    <string name="diagnostics_preview_export">Preview &amp; Export</string>
+    <string name="diagnostics_clear_logs">Clear Logs</string>
+    <string name="diagnostics_filter_all">All</string>
+    <string name="diagnostics_logs_title">Bounded App Logs (%1$d entries)</string>
+    <string name="diagnostics_logs_empty">No logs matching this filter.</string>
+    <string name="diagnostics_last_export_title">Last Exported Bundle</string>
+    <string name="diagnostics_preview_title">Diagnostic Export Preview (Schema v%1$d)</string>
+    <string name="diagnostics_included_header">Included in ZIP</string>
+    <string name="diagnostics_excluded_header">Strictly excluded</string>
+    <string name="diagnostics_redactions_header">Redaction rules applied</string>
+    <string name="diagnostics_export_save_saf">Save ZIP (SAF)</string>
+    <string name="diagnostics_export_share">Share ZIP</string>
+    <string name="diagnostics_share_chooser">Share DroidNux Diagnostic Bundle</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_appearance">Appearance &amp; Language</string>
+    <string name="settings_theme_label">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic color (Android 12+)</string>
+    <string name="settings_dynamic_color_desc">Use wallpaper-derived Material 3 palette where supported</string>
+    <string name="settings_language_label">Language</string>
+    <string name="settings_lang_system">System</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_bn">বাংলা</string>
+    <string name="settings_section_workspace">Storage &amp; Diagnostics</string>
+    <string name="settings_quota_label">Workspace quota limit</string>
+    <string name="settings_logs_label">Maximum retained log entries</string>
+    <string name="settings_task_notify">Task completion notifications</string>
+    <string name="settings_task_notify_desc">Optional notice after background integrity check finishes</string>
+    <string name="settings_section_privacy">Privacy &amp; Backup Policy</string>
+    <string name="settings_privacy_summary">App-private storage is default. Only datastore settings and workspace/metadata/ are included in Android backup rules. Caches, ephemeral files, projects, imports, reserved runtime/, and diagnostics/ are excluded from cloud backup.</string>
+    <string name="settings_reset_onboarding">Show onboarding card again</string>
+
+    <!-- About -->
+    <string name="about_title">About &amp; Provenance</string>
+    <string name="about_section_build">Build &amp; Version Metadata</string>
+    <string name="about_section_sdk">SDK &amp; Toolchain Pins</string>
+    <string name="about_section_invariants">Architecture Invariants</string>
+    <string name="about_invariants_body">• Independent native app — no Termux, PRoot, root, or Ternux required.\n• Offline-first in M1 — zero INTERNET permission and zero open sockets.\n• AccessibilityService is excluded from autonomous AI-agent tools.\n• No permanent background-execution promise.\n• Hardware presence never implies verified GPU/NPU acceleration.\n• CI build success does not equal owner physical-device acceptance.</string>
+    <string name="about_section_licenses">M1 Core Dependencies (Open Source)</string>
+    <string name="about_licenses_body">Kotlin, kotlinx.coroutines, kotlinx.serialization (Apache-2.0) • AndroidX Core, AppCompat, Activity, Lifecycle, Navigation, DataStore, WorkManager, Jetpack Compose &amp; Material 3 (Apache-2.0) • JUnit 4 (EPL-1.0, test only) • Robolectric &amp; Turbine (MIT / Apache-2.0, test only).</string>
+</resources>

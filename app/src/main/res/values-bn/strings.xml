@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DroidNux</string>
+    <string name="notification_channel_tasks">ব্যাকগ্রাউন্ড কাজ</string>
+    <string name="notification_channel_tasks_desc">ব্যবহারকারীর শুরু করা রক্ষণাবেক্ষণ কাজ শেষ হলে ঐচ্ছিক বিজ্ঞপ্তি</string>
+    <string name="notification_integrity_done_title">ওয়ার্কস্পেস অখণ্ডতা যাচাই শেষ হয়েছে</string>
+    <string name="notification_integrity_done_healthy">%1$dটি ডিরেক্টরি ও %2$dটি ফাইল কোনো সমস্যা ছাড়াই যাচাই হয়েছে।</string>
+    <string name="notification_integrity_done_issues">%1$dটি সমস্যাসহ শেষ হয়েছে। বিস্তারিত জানতে ডায়াগনস্টিকস খুলুন।</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">হোম</string>
+    <string name="nav_workspace">ওয়ার্কস্পেস</string>
+    <string name="nav_capabilities">সক্ষমতা</string>
+    <string name="nav_diagnostics">ডায়াগনস্টিকস</string>
+    <string name="nav_settings">সেটিংস</string>
+    <string name="nav_about">তথ্য</string>
+
+    <!-- Common -->
+    <string name="action_refresh">রিফ্রেশ</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_confirm">নিশ্চিত করুন</string>
+    <string name="action_delete">মুছুন</string>
+    <string name="action_dismiss">বন্ধ করুন</string>
+    <string name="action_close">বন্ধ</string>
+    <string name="action_back">পিছনে</string>
+    <string name="action_save">সংরক্ষণ</string>
+    <string name="action_share">শেয়ার</string>
+    <string name="action_open_settings">সেটিংস খুলুন</string>
+    <string name="action_request_permission">অনুমতি দিন</string>
+    <string name="action_revoke">বাতিল করুন</string>
+    <string name="status_loading">লোড হচ্ছে…</string>
+    <string name="domain_android_native">অ্যান্ড্রয়েড নেটিভ</string>
+    <string name="domain_workstation">ওয়ার্কস্টেশন</string>
+
+    <!-- Home -->
+    <string name="home_subtitle">M1 নেটিভ প্ল্যাটফর্ম ফাউন্ডেশন</string>
+    <string name="home_onboarding_title">ব্যক্তিগত ও স্বতন্ত্র অ্যান্ড্রয়েড ফাউন্ডেশন</string>
+    <string name="home_onboarding_body">DroidNux Termux, PRoot, রুট অ্যাক্সেস বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। M1-এ অ্যাপ শেল, ওয়ার্কস্পেস, লাইফসাইকেল ভিত্তি, সক্ষমতা ব্রোকার এবং গোপনীয়তা-সংরক্ষিত ডায়াগনস্টিক এক্সপোর্ট যুক্ত করা হয়েছে। Linux ইউজারস্পেস, টার্মিনাল, কম্পিউট ব্যাকএন্ড ও লোকাল AI পরের M2–M4 মাইলস্টোনের জন্য পরিকল্পিত।</string>
+    <string name="home_onboarding_cta">বুঝেছি</string>
+    <string name="home_milestone_banner_title">মাইলস্টোন M1 — ডিভাইস যাচাইয়ের অপেক্ষায়</string>
+    <string name="home_milestone_banner_body">বিল্ড %1$s (%2$s) • কমিট %3$s। নিচের সব তথ্য সরাসরি রানটাইম পরীক্ষা থেকে নেওয়া।</string>
+    <string name="home_workspace_card_title">অ্যাপ-মালিকানাধীন ওয়ার্কস্পেস</string>
+    <string name="home_workspace_usage">কোটা %2$s এর মধ্যে %1$s ব্যবহৃত • %3$dটি ফাইল</string>
+    <string name="home_workspace_free">ফাঁকা স্থান: %1$s • SAF অনুমতি: %2$d</string>
+    <string name="home_task_card_title">ব্যাকগ্রাউন্ড রক্ষণাবেক্ষণ (WorkManager)</string>
+    <string name="home_task_run">অখণ্ডতা যাচাই চালান</string>
+    <string name="home_task_cancel">কাজ বাতিল করুন</string>
+    <string name="home_task_status">অবস্থা: %1$s (%2$d%%)</string>
+    <string name="home_task_policy_note">শুধুমাত্র স্থগিতযোগ্য WorkManager শর্ত ব্যবহৃত হয়। কোনো স্থায়ী ব্যাকগ্রাউন্ড ডেমন বা বুট হ্যাক নেই।</string>
+    <string name="home_capabilities_card_title">সক্ষমতার সারসংক্ষেপ</string>
+    <string name="home_capabilities_counts">%1$dটি উপলব্ধ • %2$dটি মনোযোগ প্রয়োজন • %3$dটি পরিকল্পিত/কনফিগার নয়</string>
+    <string name="home_quick_diagnostics">ডায়াগনস্টিকস ও এক্সপোর্ট খুলুন</string>
+    <string name="home_quick_about">সংস্করণ ও বিল্ড উৎস</string>
+
+    <!-- Workspace -->
+    <string name="workspace_title">ওয়ার্কস্পেস</string>
+    <string name="workspace_subtitle">অ্যাপ-প্রাইভেট স্টোরেজ (স্কিমা v%1$d)</string>
+    <string name="workspace_create_note">নতুন নোট</string>
+    <string name="workspace_import_saf">SAF দিয়ে আনুন</string>
+    <string name="workspace_clear_cache">ক্যাশ মুছুন</string>
+    <string name="workspace_run_check">অখণ্ডতা যাচাই</string>
+    <string name="workspace_empty_dir">এই ডিরেক্টরিতে এখনও কোনো ফাইল নেই।</string>
+    <string name="workspace_reserved_notice">M2 এক্সিকিউশন ইঞ্জিন যুক্ত না হওয়া পর্যন্ত runtime/ ডিরেক্টরিটি সংরক্ষিত ও পঠনযোগ্য নয়।</string>
+    <string name="workspace_saf_title">ব্যবহারকারীর নির্বাচিত SAF অনুমতি</string>
+    <string name="workspace_saf_empty">কোনো বাহ্যিক নথি নির্বাচিত নয়। DroidNux কখনোই শেয়ার্ড স্টোরেজ বা SD কার্ড স্ক্যান করে না।</string>
+    <string name="workspace_create_dialog_title">ওয়ার্কস্পেস নোট তৈরি করুন</string>
+    <string name="workspace_filename_label">ফাইলের নাম (যেমন note.txt)</string>
+    <string name="workspace_content_label">বিষয়বস্তু</string>
+    <string name="workspace_delete_title">ফাইল মুছে ফেলবেন?</string>
+    <string name="workspace_delete_body">অ্যাপ-প্রাইভেট ওয়ার্কস্পেস থেকে %1$s স্থায়ীভাবে মুছে ফেলবেন?</string>
+    <string name="workspace_integrity_title">সর্বশেষ অখণ্ডতা প্রতিবেদন</string>
+    <string name="workspace_integrity_summary">যাচাই: %1$s • ডিরেক্টরি: %2$d • ফাইল: %3$d • সুস্থ: %4$s</string>
+    <string name="workspace_backup_included">ব্যাকআপে অন্তর্ভুক্ত</string>
+    <string name="workspace_backup_excluded">ব্যাকআপ থেকে বাদ</string>
+    <string name="workspace_file_preview_title">ফাইল প্রিভিউ</string>
+
+    <!-- Capabilities -->
+    <string name="capabilities_title">সক্ষমতা ও অনুমতি</string>
+    <string name="capabilities_separation_note">অ্যান্ড্রয়েড নেটিভ এবং ওয়ার্কস্টেশন ডোমেইন সম্পূর্ণ আলাদা। অনুমতি এক ডোমেইন থেকে অন্যটিতে স্থানান্তর হয় না।</string>
+    <string name="capabilities_notification_rationale_title">ঐচ্ছিক টাস্ক বিজ্ঞপ্তির অনুমতি দেবেন?</string>
+    <string name="capabilities_notification_rationale_body">ব্যাকগ্রাউন্ডে আপনার শুরু করা ওয়ার্কস্পেস অখণ্ডতা যাচাই শেষ হলে DroidNux আপনাকে জানাতে পারে। অনুমতি না দিলেও অ্যাপটি সম্পূর্ণ স্বাভাবিকভাবে কাজ করবে।</string>
+    <string name="capabilities_audit_title">সাম্প্রতিক সক্ষমতা অডিট লগ</string>
+    <string name="capabilities_audit_empty">এখনও কোনো সক্ষমতা বা অনুমতি ইভেন্ট রেকর্ড হয়নি।</string>
+    <string name="capabilities_clear_audit">অডিট লগ মুছুন</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">ডায়াগনস্টিকস</string>
+    <string name="diagnostics_privacy_banner">কোনো স্বয়ংক্রিয় আপলোড নেই। এক্সপোর্ট শুধুমাত্র লোকাল অ্যাপ-প্রাইভেট স্টোরেজে তৈরি ও রিড্যাক্ট হয়, এবং আপনি সংরক্ষণ বা শেয়ার নির্বাচন করলেই তা বাইরে যায়।</string>
+    <string name="diagnostics_preview_export">প্রিভিউ ও এক্সপোর্ট</string>
+    <string name="diagnostics_clear_logs">লগ মুছুন</string>
+    <string name="diagnostics_filter_all">সব</string>
+    <string name="diagnostics_logs_title">সীমিত অ্যাপ লগ (%1$dটি এন্ট্রি)</string>
+    <string name="diagnostics_logs_empty">এই ফিল্টারে কোনো লগ নেই।</string>
+    <string name="diagnostics_last_export_title">সর্বশেষ এক্সপোর্টকৃত বান্ডিল</string>
+    <string name="diagnostics_preview_title">ডায়াগনস্টিক এক্সপোর্ট প্রিভিউ (স্কিমা v%1$d)</string>
+    <string name="diagnostics_included_header">ZIP-এ অন্তর্ভুক্ত</string>
+    <string name="diagnostics_excluded_header">সম্পূর্ণ বাদ দেওয়া হয়েছে</string>
+    <string name="diagnostics_redactions_header">প্রয়োগকৃত রিডাকশন নিয়ম</string>
+    <string name="diagnostics_export_save_saf">ZIP সংরক্ষণ (SAF)</string>
+    <string name="diagnostics_export_share">ZIP শেয়ার করুন</string>
+    <string name="diagnostics_share_chooser">DroidNux ডায়াগনস্টিক বান্ডিল শেয়ার করুন</string>
+
+    <!-- Settings -->
+    <string name="settings_title">সেটিংস</string>
+    <string name="settings_section_appearance">থিম ও ভাষা</string>
+    <string name="settings_theme_label">থিম</string>
+    <string name="settings_theme_system">সিস্টেম</string>
+    <string name="settings_theme_light">হালকা</string>
+    <string name="settings_theme_dark">গাঢ়</string>
+    <string name="settings_dynamic_color">ডায়নামিক কালার (Android 12+)</string>
+    <string name="settings_dynamic_color_desc">সমর্থিত ডিভাইসে ওয়ালপেপার-ভিত্তিক Material 3 রঙ ব্যবহার করুন</string>
+    <string name="settings_language_label">ভাষা</string>
+    <string name="settings_lang_system">সিস্টেম</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_bn">বাংলা</string>
+    <string name="settings_section_workspace">স্টোরেজ ও ডায়াগনস্টিকস</string>
+    <string name="settings_quota_label">ওয়ার্কস্পেস কোটা সীমা</string>
+    <string name="settings_logs_label">সর্বোচ্চ সংরক্ষিত লগ সংখ্যা</string>
+    <string name="settings_task_notify">টাস্ক সমাপ্তির বিজ্ঞপ্তি</string>
+    <string name="settings_task_notify_desc">ব্যাকগ্রাউন্ড অখণ্ডতা যাচাই শেষ হলে ঐচ্ছিক বিজ্ঞপ্তি</string>
+    <string name="settings_section_privacy">গোপনীয়তা ও ব্যাকআপ নীতি</string>
+    <string name="settings_privacy_summary">অ্যাপ-প্রাইভেট স্টোরেজ ডিফল্ট। ব্যাকআপে শুধুমাত্র datastore সেটিংস ও workspace/metadata/ থাকে। ক্যাশ, অস্থায়ী ফাইল, প্রজেক্ট, ইমপোর্ট, runtime/ এবং diagnostics/ ক্লাউড ব্যাকআপ থেকে বাদ দেওয়া হয়েছে।</string>
+    <string name="settings_reset_onboarding">অনবোর্ডিং কার্ড আবার দেখান</string>
+
+    <!-- About -->
+    <string name="about_title">তথ্য ও বিল্ড উৎস</string>
+    <string name="about_section_build">বিল্ড ও সংস্করণ তথ্য</string>
+    <string name="about_section_sdk">SDK ও টুলচেইন পিন</string>
+    <string name="about_section_invariants">আর্কিটেকচার নীতিমালা</string>
+    <string name="about_invariants_body">• স্বতন্ত্র নেটিভ অ্যাপ — Termux, PRoot, রুট বা Ternux প্রয়োজন নেই।\n• M1 অফলাইন-ফার্স্ট — কোনো INTERNET অনুমতি বা ওপেন সকেট নেই।\n• AccessibilityService স্বয়ংক্রিয় AI এজেন্ট টুল থেকে বাদ দেওয়া হয়েছে।\n• স্থায়ী ব্যাকগ্রাউন্ড চলার কোনো মিথ্যা প্রতিশ্রুতি নেই।\n• হার্ডওয়্যার থাকা মানেই যাচাইকৃত GPU/NPU অ্যাক্সেলারেশন নয়।\n• CI বিল্ড সফল হওয়া মানে ফিজিক্যাল ডিভাইস গ্রহণযোগ্যতা নয়।</string>
+    <string name="about_section_licenses">M1 মূল ডিপেন্ডেন্সি (ওপেন সোর্স)</string>
+    <string name="about_licenses_body">Kotlin, kotlinx.coroutines, kotlinx.serialization (Apache-2.0) • AndroidX Core, AppCompat, Activity, Lifecycle, Navigation, DataStore, WorkManager, Jetpack Compose ও Material 3 (Apache-2.0) • JUnit 4 (EPL-1.0, টেস্ট) • Robolectric ও Turbine (MIT / Apache-2.0, টেস্ট)।</string>
+</resources>

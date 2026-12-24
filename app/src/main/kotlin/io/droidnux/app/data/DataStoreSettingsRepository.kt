@@ -1,0 +1,129 @@
+package io.droidnux.app.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import io.droidnux.core.model.AppLanguage
+import io.droidnux.core.model.AppResult
+import io.droidnux.core.model.AppSettings
+import io.droidnux.core.model.DroidNuxError
+import io.droidnux.core.model.ErrorCode
+import io.droidnux.core.model.ThemeMode
+import io.droidnux.core.settings.DefaultSettingsValidator
+import io.droidnux.core.settings.SettingsRepository
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+
+private val Context.droidNuxDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "droidnux_settings",
+)
+
+class DataStoreSettingsRepository(
+    context: Context,
+) : SettingsRepository {
+
+    private val dataStore = context.applicationContext.droidNuxDataStore
+
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
+        val LANGUAGE = stringPreferencesKey("app_language")
+        val WORKSPACE_QUOTA_MB = longPreferencesKey("workspace_quota_mb")
+        val MAX_LOG_ENTRIES = intPreferencesKey("max_log_entries")
+        val TASK_NOTIFICATIONS = booleanPreferencesKey("task_notifications_enabled")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+    }
+
+    override val settings: Flow<AppSettings> = dataStore.data
+        .catch { exception ->
+            if (exception is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw exception
+            }
+        }
+        .map { prefs ->
+            val theme = prefs[Keys.THEME_MODE]?.let { raw ->
+                ThemeMode.entries.firstOrNull { it.name == raw }
+            } ?: ThemeMode.SYSTEM
+            val lang = prefs[Keys.LANGUAGE]?.let { raw ->
+                AppLanguage.entries.firstOrNull { it.name == raw }
+            } ?: AppLanguage.SYSTEM
+            val quota = (prefs[Keys.WORKSPACE_QUOTA_MB] ?: AppSettings.DEFAULT_WORKSPACE_QUOTA_MB)
+                .coerceIn(AppSettings.MIN_WORKSPACE_QUOTA_MB, AppSettings.MAX_WORKSPACE_QUOTA_MB)
+            val maxLogs = (prefs[Keys.MAX_LOG_ENTRIES] ?: AppSettings.DEFAULT_MAX_LOG_ENTRIES)
+                .coerceIn(AppSettings.MIN_LOG_ENTRIES, AppSettings.MAX_LOG_ENTRIES)
+            AppSettings(
+                themeMode = theme,
+                dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: false,
+                language = lang,
+                workspaceQuotaMb = quota,
+                maxLogEntries = maxLogs,
+                taskNotificationsEnabled = prefs[Keys.TASK_NOTIFICATIONS] ?: false,
+                onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            )
+        }
+
+    override suspend fun updateThemeMode(mode: ThemeMode): AppResult<Unit> = editSafely {
+        it[Keys.THEME_MODE] = mode.name
+    }
+
+    override suspend fun updateDynamicColorEnabled(enabled: Boolean): AppResult<Unit> = editSafely {
+        it[Keys.DYNAMIC_COLOR] = enabled
+    }
+
+    override suspend fun updateLanguage(language: AppLanguage): AppResult<Unit> = editSafely {
+        it[Keys.LANGUAGE] = language.name
+    }
+
+    override suspend fun updateWorkspaceQuotaMb(quotaMb: Long): AppResult<Unit> {
+        return when (val check = DefaultSettingsValidator.validateQuotaMb(quotaMb)) {
+            is AppResult.Failure -> check
+            is AppResult.Success -> editSafely { it[Keys.WORKSPACE_QUOTA_MB] = check.value }
+        }
+    }
+
+    override suspend fun updateMaxLogEntries(maxEntries: Int): AppResult<Unit> {
+        return when (val check = DefaultSettingsValidator.validateMaxLogEntries(maxEntries)) {
+            is AppResult.Failure -> check
+            is AppResult.Success -> editSafely { it[Keys.MAX_LOG_ENTRIES] = check.value }
+        }
+    }
+
+    override suspend fun updateTaskNotificationsEnabled(enabled: Boolean): AppResult<Unit> = editSafely {
+        it[Keys.TASK_NOTIFICATIONS] = enabled
+    }
+
+    override suspend fun markOnboardingCompleted(): AppResult<Unit> = editSafely {
+        it[Keys.ONBOARDING_COMPLETED] = true
+    }
+
+    override suspend fun resetOnboarding(): AppResult<Unit> = editSafely {
+        it[Keys.ONBOARDING_COMPLETED] = false
+    }
+
+    private suspend fun editSafely(
+        block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit,
+    ): AppResult<Unit> = try {
+        dataStore.edit { block(it) }
+        AppResult.Success(Unit)
+    } catch (e: IOException) {
+        AppResult.Failure(
+            DroidNuxError(
+                code = ErrorCode.SETTINGS_INVALID,
+                message = "Failed to persist application setting",
+                subsystem = "settings",
+                detail = e.javaClass.simpleName,
+            ),
+        )
+    }
+}

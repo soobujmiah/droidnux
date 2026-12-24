@@ -1,0 +1,191 @@
+package io.droidnux.core.model
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.MessageDigest
+import java.time.Instant
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class ErrorCode {
+    WORKSPACE_PATH_INVALID,
+    WORKSPACE_QUOTA_EXCEEDED,
+    WORKSPACE_LOW_SPACE,
+    WORKSPACE_IO_ERROR,
+    WORKSPACE_NOT_FOUND,
+    WORKSPACE_ALREADY_EXISTS,
+    WORKSPACE_MIGRATION_FAILED,
+    PERMISSION_DENIED,
+    PERMISSION_REVOKED,
+    CAPABILITY_UNAVAILABLE,
+    CAPABILITY_NOT_IMPLEMENTED,
+    SETTINGS_INVALID,
+    TASK_CANCELLED,
+    TASK_EXECUTION_FAILED,
+    DIAGNOSTIC_EXPORT_FAILED,
+    DIAGNOSTIC_SCHEMA_INVALID,
+    SAF_GRANT_INVALID,
+    SAF_GRANT_REVOKED,
+    UNEXPECTED_ERROR,
+}
+
+@Serializable
+enum class ErrorSeverity {
+    INFO,
+    WARNING,
+    ERROR,
+    CRITICAL,
+}
+
+@Serializable
+data class DroidNuxError(
+    val code: ErrorCode,
+    val message: String,
+    val severity: ErrorSeverity = ErrorSeverity.ERROR,
+    val subsystem: String = "core",
+    val recoverable: Boolean = true,
+    val detail: String? = null,
+)
+
+sealed interface AppResult<out T> {
+    data class Success<T>(val value: T) : AppResult<T>
+    data class Failure(val error: DroidNuxError) : AppResult<Nothing>
+}
+
+inline fun <T, R> AppResult<T>.map(transform: (T) -> R): AppResult<R> = when (this) {
+    is AppResult.Success -> AppResult.Success(transform(value))
+    is AppResult.Failure -> this
+}
+
+fun <T> AppResult<T>.getOrNull(): T? = when (this) {
+    is AppResult.Success -> value
+    is AppResult.Failure -> null
+}
+
+fun <T> AppResult<T>.errorOrNull(): DroidNuxError? = when (this) {
+    is AppResult.Success -> null
+    is AppResult.Failure -> error
+}
+
+fun interface Clock {
+    fun nowEpochMillis(): Long
+}
+
+fun Clock.nowIsoUtc(): String = Instant.ofEpochMilli(nowEpochMillis()).toString()
+
+object SystemClock : Clock {
+    override fun nowEpochMillis(): Long = System.currentTimeMillis()
+}
+
+object Sha256 {
+    fun digestHex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.toHexStringLower()
+    }
+
+    fun digestUtf8Hex(text: String): String = digestHex(text.toByteArray(Charsets.UTF_8))
+
+    fun digestFileHex(path: Path): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        Files.newInputStream(path).use { input ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().toHexStringLower()
+    }
+
+    private fun ByteArray.toHexStringLower(): String {
+        val hexChars = "0123456789abcdef"
+        val out = CharArray(size * 2)
+        for (i in indices) {
+            val v = this[i].toInt() and 0xFF
+            out[i * 2] = hexChars[v ushr 4]
+            out[i * 2 + 1] = hexChars[v and 0x0F]
+        }
+        return String(out)
+    }
+}
+
+@Serializable
+data class BuildInfo(
+    @SerialName("application_id") val applicationId: String,
+    @SerialName("version_name") val versionName: String,
+    @SerialName("version_code") val versionCode: Int,
+    @SerialName("build_variant") val buildVariant: String,
+    @SerialName("source_commit") val sourceCommit: String,
+    @SerialName("ci_workflow") val ciWorkflow: String,
+    @SerialName("ci_run_id") val ciRunId: String,
+    @SerialName("ci_run_url") val ciRunUrl: String,
+    @SerialName("build_origin") val buildOrigin: String,
+    @SerialName("build_timestamp") val buildTimestamp: String,
+    @SerialName("min_sdk") val minSdk: Int,
+    @SerialName("target_sdk") val targetSdk: Int,
+    @SerialName("compile_sdk") val compileSdk: String,
+    @SerialName("gradle_version") val gradleVersion: String,
+    @SerialName("agp_version") val agpVersion: String,
+    @SerialName("kotlin_version") val kotlinVersion: String,
+    @SerialName("compose_bom") val composeBom: String,
+    @SerialName("is_debuggable") val isDebuggable: Boolean,
+)
+
+/**
+ * Intentionally coarse, non-identifying device metadata safe for diagnostics.
+ * Must NEVER include serial number, ANDROID_ID, IMEI, MAC address, phone number, or location.
+ */
+@Serializable
+data class DeviceProfile(
+    @SerialName("manufacturer") val manufacturer: String,
+    @SerialName("model") val model: String,
+    @SerialName("android_release") val androidRelease: String,
+    @SerialName("android_api") val androidApi: Int,
+    @SerialName("primary_abi") val primaryAbi: String,
+    @SerialName("supported_abis") val supportedAbis: List<String>,
+    @SerialName("total_ram_mb") val totalRamMb: Long,
+    @SerialName("available_ram_mb") val availableRamMb: Long,
+    @SerialName("low_memory") val isLowMemory: Boolean,
+    @SerialName("thermal_status") val thermalStatus: String,
+    @SerialName("power_save_mode") val isPowerSaveMode: Boolean,
+    @SerialName("workspace_partition_free_mb") val workspacePartitionFreeMb: Long,
+)
+
+@Serializable
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+@Serializable
+enum class AppLanguage(val tag: String) {
+    SYSTEM(""),
+    ENGLISH("en"),
+    BANGLA("bn"),
+}
+
+@Serializable
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColorEnabled: Boolean = false,
+    val language: AppLanguage = AppLanguage.SYSTEM,
+    val workspaceQuotaMb: Long = DEFAULT_WORKSPACE_QUOTA_MB,
+    val maxLogEntries: Int = DEFAULT_MAX_LOG_ENTRIES,
+    val taskNotificationsEnabled: Boolean = false,
+    val onboardingCompleted: Boolean = false,
+) {
+    companion object {
+        const val MIN_WORKSPACE_QUOTA_MB = 64L
+        const val MAX_WORKSPACE_QUOTA_MB = 8192L
+        const val DEFAULT_WORKSPACE_QUOTA_MB = 512L
+        val ALLOWED_QUOTA_OPTIONS_MB = listOf(128L, 256L, 512L, 1024L, 2048L)
+
+        const val MIN_LOG_ENTRIES = 100
+        const val MAX_LOG_ENTRIES = 2000
+        const val DEFAULT_MAX_LOG_ENTRIES = 500
+        val ALLOWED_LOG_OPTIONS = listOf(200, 500, 1000, 2000)
+    }
+}

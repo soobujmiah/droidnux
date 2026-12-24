@@ -1,0 +1,236 @@
+package io.droidnux.app.ui.screens
+
+import android.os.Build
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.droidnux.app.R
+import io.droidnux.app.ui.MainUiState
+import io.droidnux.app.ui.components.DroidNuxCard
+import io.droidnux.app.ui.components.SectionHeader
+import io.droidnux.core.model.AppLanguage
+import io.droidnux.core.model.AppSettings
+import io.droidnux.core.model.ThemeMode
+
+@Composable
+fun SettingsScreen(
+    state: MainUiState,
+    onSelectTheme: (ThemeMode) -> Unit,
+    onToggleDynamicColor: (Boolean) -> Unit,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectQuotaMb: (Long) -> Unit,
+    onSelectMaxLogs: (Int) -> Unit,
+    onToggleTaskNotifications: (Boolean) -> Unit,
+    onResetOnboarding: () -> Unit,
+    onNavigateAbout: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val settings = state.settings
+    val supportsDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.settings_title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
+
+        item {
+            DroidNuxCard {
+                SectionHeader(stringResource(R.string.settings_section_appearance))
+                Text(
+                    text = stringResource(R.string.settings_theme_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = settings.themeMode == ThemeMode.SYSTEM,
+                        onClick = { onSelectTheme(ThemeMode.SYSTEM) },
+                        label = { Text(stringResource(R.string.settings_theme_system)) },
+                    )
+                    FilterChip(
+                        selected = settings.themeMode == ThemeMode.LIGHT,
+                        onClick = { onSelectTheme(ThemeMode.LIGHT) },
+                        label = { Text(stringResource(R.string.settings_theme_light)) },
+                    )
+                    FilterChip(
+                        selected = settings.themeMode == ThemeMode.DARK,
+                        onClick = { onSelectTheme(ThemeMode.DARK) },
+                        label = { Text(stringResource(R.string.settings_theme_dark)) },
+                    )
+                }
+
+                if (supportsDynamicColor) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_dynamic_color),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_dynamic_color_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = settings.dynamicColorEnabled,
+                            onCheckedChange = onToggleDynamicColor,
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_language_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = settings.language == AppLanguage.SYSTEM,
+                        onClick = { onSelectLanguage(AppLanguage.SYSTEM) },
+                        label = { Text(stringResource(R.string.settings_lang_system)) },
+                    )
+                    FilterChip(
+                        selected = settings.language == AppLanguage.ENGLISH,
+                        onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
+                        label = { Text(stringResource(R.string.settings_lang_en)) },
+                    )
+                    FilterChip(
+                        selected = settings.language == AppLanguage.BANGLA,
+                        onClick = { onSelectLanguage(AppLanguage.BANGLA) },
+                        label = { Text(stringResource(R.string.settings_lang_bn)) },
+                    )
+                }
+            }
+        }
+
+        item {
+            DroidNuxCard {
+                SectionHeader(stringResource(R.string.settings_section_workspace))
+                Text(
+                    text = stringResource(R.string.settings_quota_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AppSettings.ALLOWED_QUOTA_OPTIONS_MB.forEach { optionMb ->
+                        FilterChip(
+                            selected = settings.workspaceQuotaMb == optionMb,
+                            onClick = { onSelectQuotaMb(optionMb) },
+                            label = { Text("$optionMb MiB") },
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_logs_label),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AppSettings.ALLOWED_LOG_OPTIONS.forEach { optionCount ->
+                        FilterChip(
+                            selected = settings.maxLogEntries == optionCount,
+                            onClick = { onSelectMaxLogs(optionCount) },
+                            label = { Text("$optionCount") },
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_task_notify),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_task_notify_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.taskNotificationsEnabled,
+                        onCheckedChange = onToggleTaskNotifications,
+                    )
+                }
+            }
+        }
+
+        item {
+            DroidNuxCard {
+                SectionHeader(stringResource(R.string.settings_section_privacy))
+                Text(
+                    text = stringResource(R.string.settings_privacy_summary),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = onResetOnboarding,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.settings_reset_onboarding))
+                }
+                OutlinedButton(
+                    onClick = onNavigateAbout,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.nav_about))
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}

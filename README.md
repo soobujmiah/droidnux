@@ -34,12 +34,23 @@ DroidNux aims to make an Android device behave like a capable personal workstati
 
 ## Current status
 
-M0 product definition, architecture research, threat model, 13 active ADR baselines and applicable owner decisions are complete. M1 Native Platform Foundation is the next milestone and has not started. No runtime, hardware backend or production feature is claimed as implemented or device-qualified.
+- **M0 — Product and architecture baseline:** COMPLETE (13 accepted ADRs, research register, threat model, owner decisions).
+- **M1 — Native platform foundation:** **COMPLETE (owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36, `arm64-v8a`).**
+  - Kotlin/Compose shell, `:core` pure JVM library, app-owned workspace + SAF, WorkManager integrity task, separated `ANDROID_NATIVE` vs `WORKSTATION` capability broker, Schema v1 diagnostic export, EN/BN resources, and GitHub Actions CI APK pipeline.
+  - Evidence: PR #2 CI run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) + owner-returned `manifest.json` & `capabilities.json` (SHA-256 verified 64/64 against `checksums.sha256` screenshot) + `logs.jsonl` screenshot (8 clean entries, 0 errors, `18 ms`/`12 ms` integrity checks) + owner sign-off.
+  - Scope limitation: API 29–35 hardware coverage remains open (`QUAL-01` `IN_PROGRESS`), release signing secrets are not yet configured, and all M2–M8 capabilities remain `NOT_STARTED`.
+- **M2 — Independent execution and terminal:** **NEXT GATE (`NOT_STARTED`).** Kickoff plan: [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md).
 
 - Product requirements: [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md)
 - Feature catalogue: [docs/FEATURE_CATALOG.md](docs/FEATURE_CATALOG.md)
 - Milestone plan: [docs/ROADMAP.md](docs/ROADMAP.md)
 - Progress tracker: [docs/PROGRESS.md](docs/PROGRESS.md)
+- Build, release and diagnostics: [docs/BUILD_RELEASE_DIAGNOSTICS.md](docs/BUILD_RELEASE_DIAGNOSTICS.md)
+- M1 API compatibility matrix & toolchain pins: [docs/architecture/M1_API_COMPATIBILITY_MATRIX.md](docs/architecture/M1_API_COMPATIBILITY_MATRIX.md)
+- M1 implementation architecture: [docs/architecture/M1_IMPLEMENTATION.md](docs/architecture/M1_IMPLEMENTATION.md)
+- M1 testing strategy: [docs/testing/M1_TESTING_STRATEGY.md](docs/testing/M1_TESTING_STRATEGY.md)
+- M1 owner physical-device checklist: [docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md)
+- M2 execution & terminal kickoff plan: [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md)
 - Architecture overview: [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)
 - Android capability and lifecycle: [docs/architecture/ANDROID_CAPABILITY_STACK.md](docs/architecture/ANDROID_CAPABILITY_STACK.md)
 - Linux userspace: [docs/architecture/LINUX_ENVIRONMENT.md](docs/architecture/LINUX_ENVIRONMENT.md)

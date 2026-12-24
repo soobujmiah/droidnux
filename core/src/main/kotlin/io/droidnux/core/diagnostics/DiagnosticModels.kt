@@ -1,0 +1,371 @@
+package io.droidnux.core.diagnostics
+
+import io.droidnux.core.capability.CapabilityDescriptor
+import io.droidnux.core.lifecycle.TaskSnapshot
+import io.droidnux.core.logging.LogEntry
+import io.droidnux.core.logging.LogRedactor
+import io.droidnux.core.model.AppResult
+import io.droidnux.core.model.BuildInfo
+import io.droidnux.core.model.Clock
+import io.droidnux.core.model.DeviceProfile
+import io.droidnux.core.model.DroidNuxError
+import io.droidnux.core.model.ErrorCode
+import io.droidnux.core.model.ErrorSeverity
+import io.droidnux.core.model.Sha256
+import io.droidnux.core.model.SystemClock
+import io.droidnux.core.model.nowIsoUtc
+import io.droidnux.core.workspace.WorkspaceSnapshot
+import java.io.ByteArrayOutputStream
+import java.nio.file.Path
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+object DiagnosticSchema {
+    const val CURRENT_SCHEMA_VERSION = 1
+    const val MANIFEST_FILE = "manifest.json"
+    const val CAPABILITIES_FILE = "capabilities.json"
+    const val LOGS_FILE = "logs.jsonl"
+    const val CHECKSUMS_FILE = "checksums.sha256"
+}
+
+@Serializable
+data class DiagnosticAppSection(
+    @SerialName("application_id") val applicationId: String,
+    @SerialName("version_name") val versionName: String,
+    @SerialName("version_code") val versionCode: Int,
+    @SerialName("build_variant") val buildVariant: String,
+    @SerialName("min_sdk") val minSdk: Int,
+    @SerialName("target_sdk") val targetSdk: Int,
+    @SerialName("compile_sdk") val compileSdk: String,
+)
+
+@Serializable
+data class DiagnosticBuildSection(
+    @SerialName("source_commit") val sourceCommit: String,
+    @SerialName("workflow") val workflow: String,
+    @SerialName("run_id") val runId: String,
+    @SerialName("run_url") val runUrl: String,
+    @SerialName("build_origin") val buildOrigin: String,
+    @SerialName("build_timestamp") val buildTimestamp: String,
+    @SerialName("gradle_version") val gradleVersion: String,
+    @SerialName("agp_version") val agpVersion: String,
+    @SerialName("kotlin_version") val kotlinVersion: String,
+    @SerialName("compose_bom") val composeBom: String,
+)
+
+@Serializable
+data class DiagnosticSubsystemStatus(
+    @SerialName("status") val status: String,
+    @SerialName("detail") val detail: String,
+)
+
+@Serializable
+data class DiagnosticErrorRecord(
+    @SerialName("code") val code: String,
+    @SerialName("tag") val tag: String,
+    @SerialName("timestamp") val timestampIso: String,
+    @SerialName("message") val message: String,
+)
+
+@Serializable
+data class DiagnosticBody(
+    @SerialName("feature_states") val featureStates: Map<String, String>,
+    @SerialName("subsystems") val subsystems: Map<String, DiagnosticSubsystemStatus>,
+    @SerialName("errors") val errors: List<DiagnosticErrorRecord>,
+    @SerialName("log_files") val logFiles: List<String>,
+    @SerialName("log_entry_count") val logEntryCount: Int,
+)
+
+@Serializable
+data class DiagnosticManifest(
+    @SerialName("schema_version") val schemaVersion: Int,
+    @SerialName("exported_at") val exportedAtIso: String,
+    @SerialName("app") val app: DiagnosticAppSection,
+    @SerialName("build") val build: DiagnosticBuildSection,
+    @SerialName("device") val device: DeviceProfile,
+    @SerialName("diagnostics") val diagnostics: DiagnosticBody,
+    @SerialName("redactions_applied") val redactionsApplied: List<String>,
+)
+
+data class DiagnosticBundleInput(
+    val buildInfo: BuildInfo,
+    val deviceProfile: DeviceProfile,
+    val capabilities: List<CapabilityDescriptor>,
+    val workspaceSnapshot: WorkspaceSnapshot?,
+    val taskSnapshot: TaskSnapshot,
+    val logs: List<LogEntry>,
+    val redactionRulesApplied: Set<String>,
+)
+
+data class BuiltDiagnosticBundle(
+    val fileName: String,
+    val manifest: DiagnosticManifest,
+    val zipBytes: ByteArray,
+    val sha256: String,
+)
+
+data class DiagnosticExportPreview(
+    val schemaVersion: Int,
+    val includedItems: List<String>,
+    val excludedItems: List<String>,
+    val logEntryCount: Int,
+    val errorCount: Int,
+    val redactionsApplied: List<String>,
+)
+
+data class DiagnosticExportResult(
+    val fileName: String,
+    val outputPath: Path,
+    val byteSize: Long,
+    val sha256: String,
+    val manifest: DiagnosticManifest,
+)
+
+object DiagnosticSchemaValidator {
+    private val prohibitedSubstrings = listOf(
+        "-----BEGIN " + "PRIVATE KEY-----",
+        "-----BEGIN " + "RSA PRIVATE KEY-----",
+        "-----BEGIN " + "EC PRIVATE KEY-----",
+        "-----BEGIN " + "OPENSSH PRIVATE KEY-----",
+        "gh" + "p_",
+        "gh" + "o_",
+        "AK" + "IA",
+    )
+
+    fun validate(manifest: DiagnosticManifest, rawJsonPayload: String): AppResult<Unit> {
+        if (manifest.schemaVersion != DiagnosticSchema.CURRENT_SCHEMA_VERSION) {
+            return failure("Unsupported diagnostic schema version: ${manifest.schemaVersion}")
+        }
+        if (manifest.app.applicationId.isBlank() || manifest.app.versionName.isBlank()) {
+            return failure("Diagnostic app identity fields are blank")
+        }
+        if (manifest.app.versionCode <= 0) {
+            return failure("Diagnostic versionCode must be positive")
+        }
+        if (manifest.build.sourceCommit.isBlank()) {
+            return failure("Diagnostic source commit is blank")
+        }
+        if (manifest.device.androidApi <= 0 || manifest.device.primaryAbi.isBlank()) {
+            return failure("Diagnostic device API/ABI fields are invalid")
+        }
+        val leaked = prohibitedSubstrings.firstOrNull { rawJsonPayload.contains(it) }
+        if (leaked != null) {
+            return failure("Diagnostic payload rejected by privacy filter")
+        }
+        return AppResult.Success(Unit)
+    }
+
+    private fun failure(message: String) = AppResult.Failure(
+        DroidNuxError(
+            code = ErrorCode.DIAGNOSTIC_SCHEMA_INVALID,
+            message = message,
+            severity = ErrorSeverity.ERROR,
+            subsystem = "diagnostics",
+            recoverable = false,
+        ),
+    )
+}
+
+class DiagnosticBundleBuilder(
+    private val clock: Clock = SystemClock,
+    private val json: Json = Json {
+        prettyPrint = true
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    },
+    private val compactJson: Json = Json {
+        prettyPrint = false
+        encodeDefaults = true
+    },
+) {
+
+    fun buildPreview(input: DiagnosticBundleInput): DiagnosticExportPreview {
+        val errorCount = input.logs.count { it.errorCode != null }
+        val redactions = computeAppliedRules(input)
+        return DiagnosticExportPreview(
+            schemaVersion = DiagnosticSchema.CURRENT_SCHEMA_VERSION,
+            includedItems = listOf(
+                "App version, versionCode, build variant and application ID",
+                "Source commit SHA, CI workflow/run identifier and toolchain pins",
+                "Coarse device metadata (manufacturer, model, Android API, ABI, RAM, thermal state)",
+                "Android Native and Workstation capability states (${input.capabilities.size} entries)",
+                "App-owned workspace summary and last integrity task state",
+                "Bounded redacted app-owned logs (${input.logs.size} entries) and structured error codes",
+                "SHA-256 checksums for every file inside the diagnostic zip",
+            ),
+            excludedItems = listOf(
+                "Passwords, tokens, cookies, API keys and signing material",
+                "Workspace file contents and user-imported documents",
+                "Shared storage, Downloads, DCIM or SD-card contents",
+                "Serial numbers, ANDROID_ID, IMEI, MAC addresses and location",
+                "Private messages, prompts or automatic cloud upload",
+            ),
+            logEntryCount = input.logs.size,
+            errorCount = errorCount,
+            redactionsApplied = redactions,
+        )
+    }
+
+    fun buildBundle(input: DiagnosticBundleInput): AppResult<BuiltDiagnosticBundle> {
+        val exportedAt = clock.nowIsoUtc()
+        val redactions = computeAppliedRules(input)
+        val errors = input.logs
+            .filter { it.errorCode != null }
+            .takeLast(50)
+            .map { entry ->
+                DiagnosticErrorRecord(
+                    code = entry.errorCode.orEmpty(),
+                    tag = LogRedactor.redact(entry.tag).sanitized,
+                    timestampIso = entry.timestampIso,
+                    message = LogRedactor.redact(entry.message).sanitized,
+                )
+            }
+
+        val featureStates = input.capabilities.associate { it.id to it.status.name }
+        val subsystems = linkedMapOf(
+            "workspace" to if (input.workspaceSnapshot != null) {
+                DiagnosticSubsystemStatus(
+                    status = if (input.workspaceSnapshot.lastIntegrityReport?.healthy == false) "ATTENTION" else "READY",
+                    detail = "schema=v${input.workspaceSnapshot.schemaVersion}; files=${input.workspaceSnapshot.totalFileCount}; " +
+                        "usedBytes=${input.workspaceSnapshot.totalUsedBytes}; quotaBytes=${input.workspaceSnapshot.quotaBytes}; " +
+                        "safGrants=${input.workspaceSnapshot.safGrantCount}",
+                )
+            } else {
+                DiagnosticSubsystemStatus("UNKNOWN", "Workspace snapshot unavailable")
+            },
+            "lifecycle_tasks" to DiagnosticSubsystemStatus(
+                status = input.taskSnapshot.status.name,
+                detail = "kind=${input.taskSnapshot.kind.name}; progress=${input.taskSnapshot.progressPercent}%",
+            ),
+            "linux_userspace" to DiagnosticSubsystemStatus(
+                status = "NOT_IMPLEMENTED",
+                detail = "Scheduled for M2 per ADR-0002",
+            ),
+            "hardware_compute_broker" to DiagnosticSubsystemStatus(
+                status = "NOT_IMPLEMENTED",
+                detail = "Scheduled for M3 per ADR-0004",
+            ),
+            "local_ai" to DiagnosticSubsystemStatus(
+                status = "NOT_IMPLEMENTED",
+                detail = "Scheduled for M4 per ADR-0005",
+            ),
+            "local_hosting" to DiagnosticSubsystemStatus(
+                status = "DISABLED",
+                detail = "Scheduled for M7 per ADR-0011; zero open listeners in M1",
+            ),
+        )
+
+        val manifest = DiagnosticManifest(
+            schemaVersion = DiagnosticSchema.CURRENT_SCHEMA_VERSION,
+            exportedAtIso = exportedAt,
+            app = DiagnosticAppSection(
+                applicationId = input.buildInfo.applicationId,
+                versionName = input.buildInfo.versionName,
+                versionCode = input.buildInfo.versionCode,
+                buildVariant = input.buildInfo.buildVariant,
+                minSdk = input.buildInfo.minSdk,
+                targetSdk = input.buildInfo.targetSdk,
+                compileSdk = input.buildInfo.compileSdk,
+            ),
+            build = DiagnosticBuildSection(
+                sourceCommit = input.buildInfo.sourceCommit,
+                workflow = input.buildInfo.ciWorkflow,
+                runId = input.buildInfo.ciRunId,
+                runUrl = input.buildInfo.ciRunUrl,
+                buildOrigin = input.buildInfo.buildOrigin,
+                buildTimestamp = input.buildInfo.buildTimestamp,
+                gradleVersion = input.buildInfo.gradleVersion,
+                agpVersion = input.buildInfo.agpVersion,
+                kotlinVersion = input.buildInfo.kotlinVersion,
+                composeBom = input.buildInfo.composeBom,
+            ),
+            device = input.deviceProfile,
+            diagnostics = DiagnosticBody(
+                featureStates = featureStates,
+                subsystems = subsystems,
+                errors = errors,
+                logFiles = listOf(DiagnosticSchema.LOGS_FILE),
+                logEntryCount = input.logs.size,
+            ),
+            redactionsApplied = redactions,
+        )
+
+        val manifestJson = json.encodeToString(DiagnosticManifest.serializer(), manifest)
+        val capabilitiesJson = json.encodeToString(
+            ListSerializer(CapabilityDescriptor.serializer()),
+            input.capabilities,
+        )
+        val sanitizedLogs = input.logs.map { entry ->
+            entry.copy(
+                tag = LogRedactor.redact(entry.tag).sanitized,
+                message = LogRedactor.redact(entry.message).sanitized,
+            )
+        }
+        val logsJsonl = buildString {
+            sanitizedLogs.forEach { entry ->
+                append(compactJson.encodeToString(LogEntry.serializer(), entry))
+                append('\n')
+            }
+        }
+
+        val combinedForValidation = manifestJson + "\n" + capabilitiesJson + "\n" + logsJsonl
+        when (val validation = DiagnosticSchemaValidator.validate(manifest, combinedForValidation)) {
+            is AppResult.Failure -> return validation
+            is AppResult.Success -> Unit
+        }
+
+        val manifestBytes = manifestJson.toByteArray(Charsets.UTF_8)
+        val capabilitiesBytes = capabilitiesJson.toByteArray(Charsets.UTF_8)
+        val logsBytes = logsJsonl.toByteArray(Charsets.UTF_8)
+
+        val checksums = buildString {
+            append("${Sha256.digestHex(manifestBytes)}  ${DiagnosticSchema.MANIFEST_FILE}\n")
+            append("${Sha256.digestHex(capabilitiesBytes)}  ${DiagnosticSchema.CAPABILITIES_FILE}\n")
+            append("${Sha256.digestHex(logsBytes)}  ${DiagnosticSchema.LOGS_FILE}\n")
+        }
+        val checksumsBytes = checksums.toByteArray(Charsets.UTF_8)
+
+        val zipStreamOut = ByteArrayOutputStream()
+        ZipOutputStream(zipStreamOut).use { zip ->
+            writeZipEntry(zip, DiagnosticSchema.MANIFEST_FILE, manifestBytes)
+            writeZipEntry(zip, DiagnosticSchema.CAPABILITIES_FILE, capabilitiesBytes)
+            writeZipEntry(zip, DiagnosticSchema.LOGS_FILE, logsBytes)
+            writeZipEntry(zip, DiagnosticSchema.CHECKSUMS_FILE, checksumsBytes)
+        }
+        val zipBytes = zipStreamOut.toByteArray()
+        val safeTimestamp = exportedAt.replace(":", "-").replace(".", "-")
+        val fileName = "droidnux-diagnostics-v${input.buildInfo.versionCode}-$safeTimestamp.zip"
+
+        return AppResult.Success(
+            BuiltDiagnosticBundle(
+                fileName = fileName,
+                manifest = manifest,
+                zipBytes = zipBytes,
+                sha256 = Sha256.digestHex(zipBytes),
+            ),
+        )
+    }
+
+    private fun writeZipEntry(zip: ZipOutputStream, name: String, data: ByteArray) {
+        val entry = ZipEntry(name).apply {
+            // Deterministic epoch timestamp avoids leaking unrelated host clock noise in entry headers.
+            time = 0L
+        }
+        zip.putNextEntry(entry)
+        zip.write(data)
+        zip.closeEntry()
+    }
+
+    private fun computeAppliedRules(input: DiagnosticBundleInput): List<String> {
+        val rules = linkedSetOf<String>()
+        rules.addAll(input.redactionRulesApplied)
+        input.logs.forEach { entry ->
+            rules.addAll(LogRedactor.redact(entry.message).appliedRules)
+        }
+        return rules.sorted()
+    }
+}

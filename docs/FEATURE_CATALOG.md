@@ -1,18 +1,18 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities. Initial status for every feature is NOT_STARTED; planning documents do not imply implementation.
+Canonical inventory of intended product capabilities (132 total IDs). The 11 M1 entries marked `VERIFIED` below are scoped strictly to CI (runs `51450040015` / `51451434249` / `51518643036`) and owner-accepted debug APK testing on Xiaomi `25053RT47C` (Android 16 / API 36, `arm64-v8a`) on `2026-12-24`; 2 cross-milestone entries (`AND-06`, `QUAL-01`) remain `IN_PROGRESS`; all 119 M2–M8 entries remain `NOT_STARTED`.
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
 | ID | Domain | Feature | Acceptance summary | Status |
 |---|---|---|---|---|
-| APP-01 | App | Native application shell | Installs and launches independently | NOT_STARTED |
-| APP-02 | App | Dashboard and navigation | Runtime, service and job state visible | NOT_STARTED |
-| APP-03 | App | Responsive accessible UI | Adaptive layouts, semantics and keyboard checks pass | NOT_STARTED |
-| APP-04 | App | Bangla/English localization | Locale consistency and review pass | NOT_STARTED |
-| APP-05 | App | Onboarding and permission center | Permissions explained and requested just-in-time | NOT_STARTED |
-| APP-06 | App | Theme system | Light/dark themes and preferences persist | NOT_STARTED |
-| CORE-01 | Core | App-owned workspace | Private storage layout, quotas and recovery defined | NOT_STARTED |
+| APP-01 | App | Native application shell | Installs and launches independently | VERIFIED |
+| APP-02 | App | Dashboard and navigation | Runtime, service and job state visible | VERIFIED |
+| APP-03 | App | Responsive accessible UI | Adaptive layouts, semantics and keyboard checks pass | VERIFIED |
+| APP-04 | App | Bangla/English localization | Locale consistency and review pass | VERIFIED |
+| APP-05 | App | Onboarding and permission center | Permissions explained and requested just-in-time | VERIFIED |
+| APP-06 | App | Theme system | Light/dark themes and preferences persist | VERIFIED |
+| CORE-01 | Core | App-owned workspace | Private storage layout, quotas and recovery defined | VERIFIED |
 | CORE-02 | Core | Process/runtime supervisor | Start, stop, status and recovery are testable | NOT_STARTED |
 | CORE-03 | Core | Service registry | Dependencies, health and lifecycle declared | NOT_STARTED |
 | CORE-04 | Core | IPC and event system | Versioned and authenticated interfaces | NOT_STARTED |
@@ -64,14 +64,14 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 | INT-02 | Integration | Optional Ternux adapter | Disconnecting it does not affect core app | NOT_STARTED |
 | INT-03 | Integration | Extension framework | Capability permissions and isolation | NOT_STARTED |
 | INT-04 | Integration | MCP/tool adapters | Explicit permissions and audit trail | NOT_STARTED |
-| OPS-01 | Operations | Logs/diagnostics | Redacted export and retention controls | NOT_STARTED |
+| OPS-01 | Operations | Logs/diagnostics | Redacted export and retention controls | VERIFIED |
 | OPS-02 | Operations | Backup/restore | Integrity validation and restore drill | NOT_STARTED |
 | OPS-03 | Operations | Signed update/rollback | Safe migration and rollback tested | NOT_STARTED |
-| SEC-01 | Security | Threat model/permission inventory | Trust boundaries and mitigations documented | NOT_STARTED |
+| SEC-01 | Security | Threat model/permission inventory | Trust boundaries and mitigations documented | VERIFIED |
 | SEC-02 | Security | Secret vault | Secrets encrypted, scoped and excluded from logs | NOT_STARTED |
 | SEC-03 | Security | Network exposure controls | Loopback/off by default; explicit opt-in | NOT_STARTED |
 | SEC-04 | Security | Extension isolation | Untrusted code cannot inherit unrestricted authority | NOT_STARTED |
-| QUAL-01 | Quality | Device/API compatibility matrix | Claims tied to tested device/build combinations | NOT_STARTED |
+| QUAL-01 | Quality | Device/API compatibility matrix | Claims tied to tested device/build combinations | IN_PROGRESS |
 | QUAL-02 | Quality | Performance/thermal qualification | Sustained workloads and thresholds recorded | NOT_STARTED |
 | QUAL-03 | Quality | Release readiness suite | Regression, security and rollback gates pass | NOT_STARTED |
 
@@ -83,17 +83,17 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 
 ## Additional platform and workstation capabilities
 
-The following IDs extend the canonical inventory. All remain NOT_STARTED until implementation evidence is recorded.
+The following IDs extend the canonical inventory. Except for M1 items marked `VERIFIED` or `IN_PROGRESS` below (`AND-01`, `AND-06`, `AND-07`), all remain `NOT_STARTED`.
 
 | ID | Domain | Feature | Acceptance summary | Status |
 |---|---|---|---|---|
-| AND-01 | Android | Capability discovery broker | Reports provider, permission, identity, API and support state | NOT_STARTED |
+| AND-01 | Android | Capability discovery broker | Reports provider, permission, identity, API and support state | VERIFIED |
 | AND-02 | Android | Shizuku adapter | Binder lifecycle, UID/permission checks, typed operations and fallback verified | NOT_STARTED |
 | AND-03 | Android | Shizuku UserService bridge | Isolated service lifecycle, death/reconnect and API limitations tested | NOT_STARTED |
 | AND-04 | Android | Accessibility workflow service | User-directed, disclosed, scoped and revocable workflows pass policy review | NOT_STARTED |
 | AND-05 | Android | Special access center | Accessibility, notification listener, overlay, usage, VPN and exact alarm states explained | NOT_STARTED |
-| AND-06 | Android | Android system integration adapters | Public SDK APIs used before privileged alternatives; version matrix tested | NOT_STARTED |
-| AND-07 | Android | Permission and capability audit log | Sensitive operations have actor, scope, result and redacted evidence | NOT_STARTED |
+| AND-06 | Android | Android system integration adapters | Public SDK APIs used before privileged alternatives; version matrix tested | IN_PROGRESS |
+| AND-07 | Android | Permission and capability audit log | Sensitive operations have actor, scope, result and redacted evidence | VERIFIED |
 | AND-08 | Android | Boot restoration policy | Only eligible, previously enabled work restored within API/OEM policy | NOT_STARTED |
 | AND-09 | Android | Persistent service notification | Accurate status and stop/pause controls; no false process-lock claim | NOT_STARTED |
 | AND-10 | Android | OEM background diagnostics | Battery/autostart restrictions detected where possible and explained | NOT_STARTED |

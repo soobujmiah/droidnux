@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Guard against accidental calls to APIs above minSdk 29 while compileSdk is 37.2. -->
+    <issue id="NewApi" severity="error" />
+    <issue id="InlinedApi" severity="warning" />
+    <issue id="FullBackupContent" severity="error" />
+    <issue id="DataExtractionRules" severity="error" />
+    <issue id="HardcodedText" severity="warning" />
+    <issue id="ObsoleteSdkInt" severity="warning" />
+</lint>
