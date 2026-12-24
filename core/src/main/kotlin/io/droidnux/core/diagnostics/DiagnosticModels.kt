@@ -309,12 +309,12 @@ class DiagnosticBundleBuilder(
                     status = if (input.execution.installedRootfsCount > 0) "READY" else "L0_ONLY",
                     detail = "engine=${input.execution.engineId}; tier=${input.execution.engineTier}; " +
                         "isolation=${input.execution.isolationLevel}; rootfs=${input.execution.installedRootfsCount}; " +
-                        "pageSize=${input.execution.pageSizeBytes}B; spike=${input.execution.spikeStatus}",
+                        "pageSize=${input.execution.pageSizeBytes}B (runtime OS page size); spike=${input.execution.spikeStatus}",
                 )
             } else {
                 DiagnosticSubsystemStatus(
                     status = "L0_ONLY",
-                    detail = "L1 zproot/PRoot engine pending M2.4 device spike (ADR-0002)",
+                    detail = "L1 zproot/PRoot engine pending isolated device spike (ADR-0002)",
                 )
             },
             "terminal_pty" to if (input.execution != null) {
@@ -345,7 +345,7 @@ class DiagnosticBundleBuilder(
             ),
             "local_hosting" to DiagnosticSubsystemStatus(
                 status = "DISABLED",
-                detail = "Scheduled for M7 per ADR-0011; zero open listeners in M2",
+                detail = "Scheduled for M7 per ADR-0011; zero open listeners",
             ),
         )
 
@@ -460,7 +460,7 @@ class DiagnosticBundleBuilder(
         appendLine("Device: ${manifest.device.manufacturer} ${manifest.device.model} | Android ${manifest.device.androidRelease} (API ${manifest.device.androidApi}) | ABI ${manifest.device.primaryAbi}")
         appendLine("RAM: ${manifest.device.availableRamMb}/${manifest.device.totalRamMb} MB | Free storage: ${manifest.device.workspacePartitionFreeMb} MB | Thermal: ${manifest.device.thermalStatus}")
         manifest.execution?.let { ex ->
-            appendLine("Execution: engine=${ex.engineId} tier=${ex.engineTier} available=${ex.engineAvailable} isolation=${ex.isolationLevel} pageSize=${ex.pageSizeBytes}B activeSessions=${ex.activeSessions} rootfs=${ex.installedRootfsCount} lastExit=${ex.lastExitCode ?: "none"}")
+            appendLine("Execution: engine=${ex.engineId} tier=${ex.engineTier} available=${ex.engineAvailable} isolation=${ex.isolationLevel} osPageSize=${ex.pageSizeBytes}B (ELF LOAD alignment checked separately in CI) activeSessions=${ex.activeSessions} rootfs=${ex.installedRootfsCount} lastExit=${ex.lastExitCode ?: "none"}")
         }
         manifest.hardwareRuntime?.let { hr ->
             appendLine("HardwareRuntime: cpu=${hr.cpuAbi}/${hr.cpuCores}c (${hr.cpuSimd}, native=${hr.cpuNativeKernelLoaded}) | gles=${hr.glesVersion.ifBlank { "n/a" }} | vkLoader=${hr.vulkanLoaderPresent} vkApi=${hr.vulkanApiVersion.ifBlank { "n/a" }} vkGfx=${hr.vulkanGraphicsQueue} vkCompute=${hr.vulkanComputeQueue} | npu=${hr.npuStatus} (hint=${hr.npuHintDetected}, nnapiExcluded=${hr.nnapiDefaultExcluded})")

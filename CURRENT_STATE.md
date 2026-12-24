@@ -3,22 +3,23 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m3-implemented-pr-pending-device-qualification
+status: m3-partially-device-qualified-stabilization-pr
 strategic_priority: null
-maturity: M0–M2.x merged on main (046a50d, run 51538923515); M3 Hardware Runtime Platform (0.3.0-m3 / versionCode 4) implemented on arena/bb73afc7-droidnux awaiting Android M3 CI + Xiaomi 25053RT47C physical-device qualification; zero M4–M8 features started
+maturity: M0–M2.x + M3 (0.3.0-m3 / versionCode 4) merged on main (PR #5, 15fdfd28c9ded6bace02f96155b39635b7f75612, post-merge CI 51550642406 SUCCESS); physical-device Schema v3 export on Xiaomi 25053RT47C (2026-12-24T09:20:56.435Z) verified CPU native + Vulkan 1.3.284 SPIR-V compute + NPU safe refusal (HW-01, CPU-01, GPU-01, NPU-03 VERIFIED); follow-up stabilization fixes on arena/4168f481-droidnux; zero M4–M8 features started
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: M2.x main 046a50d (run 51538923515 PASS) + M2.x Xiaomi 25053RT47C export (summary-2.txt/manifest-3.json/capabilities-3.json) + M3 code/tests/SPIR-V/C11 native runtime (IMPLEMENTED_UNVERIFIED until device export)
+evidence_level: M2.x main 046a50d (run 51538923515 PASS) + M3 main 15fdfd2 (post-merge CI 51550642406 PASS, core 42/42, app 22/22, lint 0E/18W, 8/8 .so 0x4000, Khronos spirv-val PASS) + owner Xiaomi 25053RT47C Schema v3 export (summary-3.txt / manifest-4.json / capabilities-4.json / droidnux-logs.txt, all 4 SHA-256 matched 64/64 against droidnux-checksums.txt)
 active_blockers:
   - Production release signing secrets not configured in GitHub Actions (unsigned-release-not-installable)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; Robolectric JVM checks are not hardware proof)
-  - TERM-01 live-typing verification on Xiaomi 25053RT47C still open (IN_PROGRESS)
-  - L1 Linux userspace engine (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) awaits isolated device spike (ADR-0002)
-  - M3 GPU compute (Vulkan SPIR-V) and CPU C11 runtime await Xiaomi 25053RT47C physical-device execution; NPU adapter intentionally unbundled (UNAVAILABLE, NPU-02 NOT_STARTED)
-next_gate: Green Android M3 CI + M3 PR review + owner Xiaomi 25053RT47C qualification of droidnux-m3-debug.apk (Runtime Verify Compute + Benchmarks + Schema v3 export + TERM-01 re-test)
+  - TERM-01 live-typing verification on Xiaomi 25053RT47C still open (IN_PROGRESS; no terminal input report submitted yet)
+  - AND-06 remains IN_PROGRESS (public SDK adapters; full version-matrix verification pending)
+  - L1 Linux userspace engine (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) awaits isolated device spike (ADR-0002 PENDING_DEVICE_SPIKE)
+  - M3 partial gaps: GPU-02 (on-device GPU-failure->CPU fallback trace not yet exercised), NPU-01 (hardware hint only; no vendor SDK bundled), HW-02 (AUTO-mode + live fallback trace), HW-03 (exported latency/p95/thermal delta added in follow-up PR; sustained thermal stays QUAL-02); NPU-02 NOT_STARTED
+next_gate: Owner review of stabilization PR (arena/4168f481-droidnux) + optional Xiaomi 25053RT47C re-test (TERM-01 live-typing checklist + updated Schema v3 export verifying fresh capabilities.json & latency/p95/thermal fields) before approving M4 scope
 ```
 
-DroidNux is an independent Android-native personal computing and automation platform. M0 product definition, architecture research, threat model, active ADR baselines and applicable owner decisions are complete. **M1 — Native Platform Foundation** is implemented in `:core` and `:app` with a passing GitHub Actions CI pipeline, and awaits owner physical-device acceptance.
+DroidNux is an independent Android-native personal computing and automation platform. M0–M3 are merged on `main` (`15fdfd28c9ded6bace02f96155b39635b7f75612`). **Claude Code handoff is cancelled**; the current Agent continues stabilization and future owner-approved work.
 
 ## Current milestone
 
@@ -86,8 +87,9 @@ Diagnostic export must be privacy-preserving: no secrets, tokens, credentials, p
 
 - Owner accepted 13 active architecture decision baselines on 2026-12-24; this does not claim implementation or device qualification.
 - Owner approved SKB membership outcome `SYNC_NOT_REQUIRED` on 2026-12-24. No SKB bootstrap, generated `.repo/` state, participation approval or registry registration will be performed at this stage. Reassess now that M1 establishes an authoritative GitHub Actions build/test signal.
-- Product feature catalogue: 132 planned feature IDs — **17 `VERIFIED`** (11 M1 + 6 M2: `CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; scoped to CI + Xiaomi `25053RT47C` / Android 16 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01` live-typing UX follow-up), and 112 `NOT_STARTED` (all M3–M8 untouched).
-- Roadmap: 9 milestone gates (M0–M8); M0 complete, M1 complete (owner-accepted 2026-12-24), M2 next.
+- Product feature catalogue: 132 planned feature IDs — **21 `VERIFIED`** (11 M1 + 6 M2 + **4 M3: `HW-01`, `CPU-01`, `GPU-01`, `NPU-03`**, scoped to Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`), **4 `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`, `HW-02`, `HW-03`), and **104 `NOT_STARTED`** (`NPU-02` unbundled/deferred to M4 + 103 M4–M8 entries).
+- Roadmap: 9 milestone gates (M0–M8); M0–M2 COMPLETE, M2.x merged (`046a50d`), M3 merged (`15fdfd2`, **partially device-qualified** on Xiaomi `25053RT47C`).
+- M3 qualification & final report: [docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md), [docs/research/M3_FINAL_HANDOFF_REPORT.md](docs/research/M3_FINAL_HANDOFF_REPORT.md).
 - M1 API compatibility decision (see [docs/architecture/M1_API_COMPATIBILITY_MATRIX.md](docs/architecture/M1_API_COMPATIBILITY_MATRIX.md)): `minSdk = 29` (Android 10, selected with rationale from the API-feature matrix rather than assumed), `targetSdk = 36` (Android 16, Google Play 2026-08-31+ requirement), `compileSdk = 37.2` (required by Compose BOM `2026.11.01`).
 - AccessibilityService is excluded from autonomous AI-agent tools under the documented Google Play policy boundary.
 - Shizuku provider selection remains deferred; no provider is required for core operation.
@@ -103,4 +105,4 @@ The Snapdragon 8s Gen 4 product page advertises a Hexagon NPU, but no NPU access
 
 ## Evidence boundary
 
-M1 is merged on `main` (`d8a17d1`, PR #2) and owner-accepted on Xiaomi `25053RT47C` (Android 16 / API 36). M2 (`0.2.0-m2`, `7deef2c`, run `51527469971`) is **owner-accepted on `2026-12-24`** on Xiaomi `25053RT47C` (Android 16 / API 36) with real `libdroidnux_pty.so` execution (`page_size_bytes: 4096`, 3 PTY sessions spawned, 0 errors, 0 seccomp failures, Schema v2 `summary.txt` verified). **`TERM-01` remains `IN_PROGRESS`** due to the owner-reported live-typing visibility defect (typed text shown only after Enter). API 29–35 hardware (`QUAL-01`) and `zproot` vs `PRoot` device benchmarks remain open. No M3–M8 capability is implemented.
+M1 is merged on `main` (`d8a17d1`, PR #2) and owner-accepted on Xiaomi `25053RT47C` (Android 16 / API 36). M2 (`0.2.0-m2`, `7deef2c`, run `51527469971`, PR #3 `e19cf6a`) is **owner-accepted on `2026-12-24`** on Xiaomi `25053RT47C` (Android 16 / API 36) with real `libdroidnux_pty.so` execution. M2.x (`0.2.1-m2x`, PR #4 `046a50d`, run `51538923515`) is merged. **M3 (`0.3.0-m3`, `versionCode = 4`, PR #5 `15fdfd28c9ded6bace02f96155b39635b7f75612`, post-merge CI `51550642406` `SUCCESS`)** now has cryptographic owner physical-device evidence on **Xiaomi `25053RT47C`** (`2026-12-24T09:20:56.435Z`, all 4 files verified 64/64 against `droidnux-checksums.txt`): CPU native `libdroidnux_runtime.so` (`ARM64 NEON + DotProd + I8MM`, `vec_dot_f32_4096=181.62 MFLOP/s`, `gemm_f32_32x32=473.76 MFLOP/s`), Vulkan `1.3.284` compute on `Adreno (TM) 825` (`vec_transform_i32_4096=0.68 MOps/s`, bit-exact `CORRECT_EXECUTION`, `stability=true`, `cancel=true`, `errors=0`), and `NPU=UNAVAILABLE (hint=true, nnapiExcluded=true)`. Accordingly **`HW-01`, `CPU-01`, `GPU-01`, `NPU-03` are `VERIFIED`** (scoped to `25053RT47C` / API 36 / `15fdfd2`), while **`GPU-02`, `NPU-01`, `HW-02`, `HW-03` remain `IMPLEMENTED_UNVERIFIED`**, **`NPU-02` + M4–M8 remain `NOT_STARTED`**, and **`TERM-01`, `QUAL-01`, `AND-06` remain `IN_PROGRESS`**. The 4 `TERMINATED_BY_LIFECYCLE` (`sig=9`) entries at `09:19:09Z` were traced to explicit user-confirmed **Stop All** (not an involuntary crash); minor observability/reaping/stale-capability fixes ship on `arena/4168f481-droidnux`.

@@ -67,6 +67,7 @@ class ProcessSupervisor(
     private val engineMap: Map<String, ExecutionEngine> = engines.associateBy { it.descriptor.id }
     private val stateMutex = Mutex()
     private val sessionsMap = LinkedHashMap<String, SessionRuntime>()
+    private val buffersMap = ConcurrentHashMap<String, AnsiTerminalBuffer>()
     private val activeHandles = ConcurrentHashMap<String, RunningProcessHandle>()
 
     private val _sessions = MutableStateFlow<List<ManagedSessionSnapshot>>(emptyList())
@@ -101,7 +102,7 @@ class ProcessSupervisor(
         engineMap.values.map { it.descriptor }
 
     fun getTerminalBuffer(sessionId: String): AnsiTerminalBuffer? =
-        sessionsMap[sessionId]?.buffer
+        buffersMap[sessionId]
 
     suspend fun selectSession(sessionId: String) {
         stateMutex.withLock {
@@ -218,6 +219,7 @@ class ProcessSupervisor(
         )
 
         activeHandles[sessionId] = handle
+        buffersMap[sessionId] = runtime.buffer
         stateMutex.withLock {
             sessionsMap[sessionId] = runtime
             _activeSessionId.value = sessionId
@@ -336,12 +338,15 @@ class ProcessSupervisor(
 
     suspend fun closeSession(sessionId: String) {
         val handle = activeHandles.remove(sessionId)
+        buffersMap.remove(sessionId)
         if (handle != null) {
             handle.sendSignal(ProcessSignal.SIGTERM)
             handle.close()
         }
+        var closedPriorState: ProcessState? = null
         stateMutex.withLock {
             val rt = sessionsMap.remove(sessionId)
+            closedPriorState = rt?.state
             rt?.timeoutJob?.cancel()
             rt?.outputJob?.cancel()
             rt?.completionJob?.cancel()
@@ -350,29 +355,37 @@ class ProcessSupervisor(
             }
             publishLocked()
         }
+        closedPriorState?.let { prior ->
+            onEvent("INFO", "supervisor", "Closed session=$sessionId priorState=${prior.name}", null)
+        }
         onAudit("session.close", "ALLOWED", "session=$sessionId")
     }
 
-    suspend fun stopAll(reason: ProcessState = ProcessState.TERMINATED_BY_LIFECYCLE) {
+    suspend fun stopAll(
+        reason: ProcessState = ProcessState.TERMINATED_BY_LIFECYCLE,
+        trigger: String = "lifecycle",
+    ) {
         val entries = activeHandles.entries.toList()
         for ((id, handle) in entries) {
             activeHandles.remove(id)
             runCatching { handle.sendSignal(ProcessSignal.SIGKILL) }
             runCatching { handle.close() }
+            val started = stateMutex.withLock { sessionsMap[id]?.startedAtEpochMillis } ?: clock.nowEpochMillis()
+            val finished = clock.nowEpochMillis()
             finishSessionLocked(
                 id,
                 ExecutionResult(
                     sessionId = id,
                     state = reason,
                     signal = ProcessSignal.SIGKILL.posixNumber,
-                    startedAtEpochMillis = sessionsMap[id]?.startedAtEpochMillis ?: clock.nowEpochMillis(),
-                    finishedAtEpochMillis = clock.nowEpochMillis(),
-                    elapsedMillis = 0L,
-                    errorMessage = "Stopped: ${reason.name}",
+                    startedAtEpochMillis = started,
+                    finishedAtEpochMillis = finished,
+                    elapsedMillis = (finished - started).coerceAtLeast(0L),
+                    errorMessage = "Stopped: ${reason.name} (trigger=$trigger)",
                 ),
             )
         }
-        onEvent("INFO", "supervisor", "Stopped ${entries.size} active session(s) reason=$reason", null)
+        onEvent("INFO", "supervisor", "Stopped ${entries.size} active session(s) reason=$reason trigger=$trigger", null)
     }
 
     private suspend fun finishSessionLocked(sessionId: String, result: ExecutionResult) {

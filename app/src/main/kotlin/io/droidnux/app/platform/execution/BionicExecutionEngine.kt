@@ -66,7 +66,7 @@ class BionicExecutionEngine(
                     !shellExists ->
                         "System shell not executable at $shellPath."
                     else ->
-                        "Ready via libdroidnux_pty.so (page size ${ptyBridge.pageSizeBytes()} B) spawning $shellPath."
+                        "Ready via libdroidnux_pty.so (runtime OS page size ${ptyBridge.pageSizeBytes()} B) spawning $shellPath."
                 },
                 limitations = "Bionic userspace only (no glibc/GNU packages). Runs strictly inside the Android app sandbox under SELinux/seccomp.",
             )
@@ -288,7 +288,12 @@ class BionicExecutionEngine(
             withContext(Dispatchers.IO) {
                 runCatching { ptyBridge.signalForeground(pfd.fd, pid, ProcessSignal.SIGHUP.posixNumber) }
                 runCatching { pfd.close() }
-                runCatching { ptyBridge.waitProcess(pid, nonBlocking = true) }
+                // Bounded non-blocking reap retry (max ~50 ms) to avoid leaving transient zombies after SIGKILL/SIGTERM.
+                for (attempt in 0 until 5) {
+                    val wr = runCatching { ptyBridge.waitProcess(pid, nonBlocking = true) }.getOrNull() ?: break
+                    if (wr.rc != 0 || wr.exited) break
+                    delay(10L)
+                }
             }
         }
     }

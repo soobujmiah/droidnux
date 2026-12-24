@@ -217,7 +217,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
                 requiredApiLevel = 29,
                 isOptional = true,
                 isUserGrantable = false,
-                detail = "RootfsStore ready (files/workspace/runtime/rootfs/). L1 engines (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) await M2.4 device spike (ADR-0002).",
+                detail = "RootfsStore ready (files/workspace/runtime/rootfs/). L1 engines (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) await isolated device spike (ADR-0002).",
                 limitations = "No external Termux/PRoot dependency bundled. Ptraced guests are not a VM security boundary.",
                 evidenceLevel = "E0",
                 lastCheckedEpochMillis = SystemClock.nowEpochMillis(),

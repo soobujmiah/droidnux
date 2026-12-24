@@ -238,7 +238,10 @@ class DroidNuxViewModel(
 
     fun stopAllTerminalSessions() {
         viewModelScope.launch {
-            container.processSupervisor.stopAll(ProcessState.TERMINATED_BY_LIFECYCLE)
+            container.processSupervisor.stopAll(
+                reason = ProcessState.TERMINATED_BY_LIFECYCLE,
+                trigger = "user_stop_all",
+            )
             showBanner("Stopped active sessions", isError = false)
             refreshDiagnosticsAndAudit()
         }
@@ -588,9 +591,11 @@ class DroidNuxViewModel(
     }
 
     fun prepareDiagnosticPreview() {
-        val input = buildDiagnosticInput()
-        val preview = container.diagnosticExporter.preview(input)
-        _uiState.update { it.copy(exportPreview = preview) }
+        viewModelScope.launch {
+            val input = buildDiagnosticInput()
+            val preview = container.diagnosticExporter.preview(input)
+            _uiState.update { it.copy(exportPreview = preview) }
+        }
     }
 
     fun dismissDiagnosticPreview() {
@@ -766,9 +771,13 @@ class DroidNuxViewModel(
                             gpuComputeError = container.vulkanComputeBackend.lastError,
                         )
                     }
+                    val freshCaps = container.capabilityBroker.inspectAll()
+                    val freshSummaries = container.capabilityBroker.summarize()
                     _uiState.update {
                         it.copy(
                             hardwareSnapshot = snapAfter,
+                            capabilities = freshCaps,
+                            capabilitySummaries = freshSummaries,
                             lastComputeTrace = trace,
                             isRunningRuntimeTask = false,
                         )
@@ -834,9 +843,13 @@ class DroidNuxViewModel(
                     gpuComputeError = container.vulkanComputeBackend.lastError,
                 )
             }
+            val freshCaps = container.capabilityBroker.inspectAll()
+            val freshSummaries = container.capabilityBroker.summarize()
             _uiState.update {
                 it.copy(
                     hardwareSnapshot = snapAfter,
+                    capabilities = freshCaps,
+                    capabilitySummaries = freshSummaries,
                     lastBenchmarkReport = report,
                     isRunningRuntimeTask = false,
                 )
@@ -857,7 +870,7 @@ class DroidNuxViewModel(
         _uiState.update { it.copy(statusMessage = message, isErrorMessage = isError) }
     }
 
-    private fun buildDiagnosticInput(): DiagnosticBundleInput {
+    private suspend fun buildDiagnosticInput(): DiagnosticBundleInput {
         val state = _uiState.value
         val build = state.buildInfo ?: container.buildInfoProvider.getBuildInfo()
         val device = container.deviceInfoProvider.captureProfile()
@@ -867,10 +880,12 @@ class DroidNuxViewModel(
             ((it.finishedAtEpochMillis ?: it.startedAtEpochMillis) - it.startedAtEpochMillis).coerceAtLeast(0L)
         }
         val l0 = state.executionEngines.firstOrNull { it.id == ProcessSpec.DEFAULT_L0_ENGINE_ID }
+        // Re-inspect capabilities at export time so capabilities.json matches live manifest.json backend evidence.
+        val freshCaps = container.capabilityBroker.inspectAll()
         return DiagnosticBundleInput(
             buildInfo = build,
             deviceProfile = device,
-            capabilities = state.capabilities,
+            capabilities = freshCaps,
             workspaceSnapshot = state.workspaceSnapshot,
             taskSnapshot = state.taskSnapshot,
             logs = container.logStore.snapshot(LogLevel.DEBUG),
@@ -929,8 +944,14 @@ class DroidNuxViewModel(
                         )
                     },
                     benchmarkSummary = bench?.let { r ->
-                        "stability=${r.stabilityPassed}; cancel=${r.cancellationLatencyOk}; " +
-                            r.workloads.joinToString(" | ") { w -> "${w.workloadId}:${w.backendId}=${w.throughputLabel}" }
+                        "stability=${r.stabilityPassed}; cancel=${r.cancellationLatencyOk}; thermal=${r.thermalBefore.name}->${r.thermalAfter.name}; " +
+                            r.workloads.joinToString(" | ") { w ->
+                                "${w.workloadId}:${w.backendId}=${w.throughputLabel} " +
+                                    "(med=${String.format(java.util.Locale.US, "%.2f", w.medianMs)}ms," +
+                                    "p95=${String.format(java.util.Locale.US, "%.2f", w.p95Ms)}ms," +
+                                    "iters=${w.iterations},warmup=${w.warmupIterations}," +
+                                    "fallback=${if (w.fallbackUsed) w.fallbackReason ?: "yes" else "none"})"
+                            }
                     },
                 )
             },

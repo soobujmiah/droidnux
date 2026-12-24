@@ -1,6 +1,6 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities (132 total IDs). **17 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance) and **6 M2 (`CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; CI run `51527469971` + owner-accepted Xiaomi `25053RT47C` Android 16 debug APK `7deef2c` on `2026-12-24`)**; **3 entries remain `IN_PROGRESS`** (`AND-06`, `QUAL-01`, and `TERM-01` — fix shipped in M2.x `0.2.1-m2x`, pending owner live-typing acceptance on Xiaomi `25053RT47C`); **8 M3 entries are `IMPLEMENTED_UNVERIFIED`** (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `NPU-01`, `NPU-03`, `HW-02`, `HW-03` — implemented in M3 `0.3.0-m3`, awaiting physical-device qualification); **`NPU-02` remains `NOT_STARTED` (unbundled/deferred to M4 per owner decision)** along with all 103 M4–M8 entries (`104 NOT_STARTED` total).
+Canonical inventory of intended product capabilities (132 total IDs). **21 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **6 M2 (`CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; CI run `51527469971` + owner-accepted Xiaomi `25053RT47C` Android 16 debug APK `7deef2c` on `2026-12-24`)**, and **4 M3 (`HW-01`, `CPU-01`, `GPU-01`, `NPU-03`; post-merge CI `51550642406` + owner Schema v3 export `2026-12-24T09:20:56.435Z` on Xiaomi `25053RT47C` / Adreno 825 / Vulkan `1.3.284` / Android 16 API 36, scoped strictly to tested kernels & safe refusal)**; **3 entries remain `IN_PROGRESS`** (`AND-06`, `QUAL-01`, and `TERM-01` — pending owner live-typing acceptance on Xiaomi `25053RT47C`); **4 M3 entries remain `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`, `HW-02`, `HW-03` — specific evidence gaps recorded in `docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md`); **`NPU-02` remains `NOT_STARTED` (unbundled/deferred to M4 per owner decision)** along with all 103 M4–M8 entries (`104 NOT_STARTED` total).
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
@@ -22,13 +22,13 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 | TERM-03 | Terminal | Sessions and tabs | Multiple sessions and explicit restore semantics | VERIFIED |
 | TERM-04 | Terminal | Independent command environment | No Termux/PRoot dependency | VERIFIED |
 | TERM-05 | Terminal | SSH client | Host verification and key isolation | NOT_STARTED |
-| HW-01 | Hardware | Capability discovery | API, provider, driver and evidence level reported | IMPLEMENTED_UNVERIFIED |
-| CPU-01 | CPU | CPU execution backend | Correctness, threading and sustained tests pass | IMPLEMENTED_UNVERIFIED |
-| GPU-01 | GPU | GPU compute backend | Supported API produces correct output on qualified devices | IMPLEMENTED_UNVERIFIED |
+| HW-01 | Hardware | Capability discovery | API, provider, driver and evidence level reported | VERIFIED |
+| CPU-01 | CPU | CPU execution backend | Correctness, threading and sustained tests pass | VERIFIED |
+| GPU-01 | GPU | GPU compute backend | Supported API produces correct output on qualified devices | VERIFIED |
 | GPU-02 | GPU | GPU memory/synchronization | Resource lifecycle and fallback tested | IMPLEMENTED_UNVERIFIED |
 | NPU-01 | NPU | NPU provider discovery | Provider and access verified per device | IMPLEMENTED_UNVERIFIED |
 | NPU-02 | NPU | NPU execution backend | Correctness, placement, cancellation and soak tests pass | NOT_STARTED |
-| NPU-03 | NPU | NPU fallback/recovery | Unsupported paths fail safely and observably | IMPLEMENTED_UNVERIFIED |
+| NPU-03 | NPU | NPU fallback/recovery | Unsupported paths fail safely and observably | VERIFIED |
 | HW-02 | Hardware | Unified runtime broker | Routing uses capability and qualification metadata | IMPLEMENTED_UNVERIFIED |
 | HW-03 | Hardware | Benchmark suite | Correctness, latency, throughput and thermals measured | IMPLEMENTED_UNVERIFIED |
 | AI-01 | AI | Model catalogue | Source, licence, format, size and compatibility recorded | NOT_STARTED |
@@ -166,4 +166,3 @@ The following additional stable IDs cover cross-domain agent execution, installa
 | DEV-04 | Developer | Native build toolchain | Clang/LLVM, CMake, Ninja, Make and pkg-config are installable and verified on supported targets | NOT_STARTED |
 | DEV-05 | Developer | Language runtime catalogue | Python, Node.js, Java/Kotlin, Rust, Go and PHP support is reported per distribution and architecture | NOT_STARTED |
 | DEV-06 | Developer | Toolchain package provenance | Package source, version, signature/hash, licence and dependency graph are inspectable | NOT_STARTED |
-nd dependency graph are inspectable | NOT_STARTED |
