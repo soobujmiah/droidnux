@@ -115,7 +115,7 @@ class DiagnosticBundleBuilderTest {
         )
 
         val preview = builder.buildPreview(input)
-        assertEquals(2, preview.schemaVersion)
+        assertEquals(3, preview.schemaVersion)
         assertEquals(1, preview.errorCount)
         assertTrue(preview.redactionsApplied.contains("email_address"))
 
@@ -151,7 +151,7 @@ class DiagnosticBundleBuilderTest {
         assertFalse(logsRaw.contains("me@example.com"))
 
         val parsed = Json.decodeFromString(DiagnosticManifest.serializer(), manifestRaw)
-        assertEquals(2, parsed.schemaVersion)
+        assertEquals(3, parsed.schemaVersion)
         assertEquals("abcdef123456", parsed.build.sourceCommit)
         assertEquals("42", parsed.build.runId)
         assertEquals(36, parsed.device.androidApi)

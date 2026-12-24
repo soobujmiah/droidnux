@@ -25,13 +25,47 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 object DiagnosticSchema {
-    const val CURRENT_SCHEMA_VERSION = 2
+    const val CURRENT_SCHEMA_VERSION = 3
     const val MANIFEST_FILE = "manifest.json"
     const val CAPABILITIES_FILE = "capabilities.json"
     const val LOGS_FILE = "logs.jsonl"
     const val CHECKSUMS_FILE = "checksums.sha256"
     const val SUMMARY_FILE = "summary.txt"
 }
+
+@Serializable
+data class DiagnosticBackendSummary(
+    @SerialName("id") val id: String,
+    @SerialName("kind") val kind: String,
+    @SerialName("available") val available: Boolean,
+    @SerialName("evidence_tier") val evidenceTier: String,
+    @SerialName("provider") val provider: String,
+    @SerialName("detail") val detail: String,
+)
+
+@Serializable
+data class DiagnosticHardwareRuntimeSection(
+    @SerialName("cpu_abi") val cpuAbi: String,
+    @SerialName("cpu_cores") val cpuCores: Int,
+    @SerialName("cpu_simd") val cpuSimd: String,
+    @SerialName("cpu_native_kernel_loaded") val cpuNativeKernelLoaded: Boolean,
+    @SerialName("gles_version") val glesVersion: String,
+    @SerialName("gles_renderer") val glesRenderer: String,
+    @SerialName("vulkan_loader_present") val vulkanLoaderPresent: Boolean,
+    @SerialName("vulkan_api_version") val vulkanApiVersion: String,
+    @SerialName("vulkan_device_name") val vulkanDeviceName: String,
+    @SerialName("vulkan_graphics_queue") val vulkanGraphicsQueue: Boolean,
+    @SerialName("vulkan_compute_queue") val vulkanComputeQueue: Boolean,
+    @SerialName("npu_hint_detected") val npuHintDetected: Boolean,
+    @SerialName("npu_status") val npuStatus: String,
+    @SerialName("nnapi_default_excluded") val nnapiDefaultExcluded: Boolean = true,
+    @SerialName("last_selection_reason") val lastSelectionReason: String? = null,
+    @SerialName("last_fallback_reason") val lastFallbackReason: String? = null,
+    @SerialName("last_gpu_error") val lastGpuError: String? = null,
+    @SerialName("thermal_level") val thermalLevel: String = "UNKNOWN",
+    @SerialName("backends") val backends: List<DiagnosticBackendSummary> = emptyList(),
+    @SerialName("benchmark_summary") val benchmarkSummary: String? = null,
+)
 
 @Serializable
 data class DiagnosticExecutionSection(
@@ -108,6 +142,7 @@ data class DiagnosticManifest(
     @SerialName("device") val device: DeviceProfile,
     @SerialName("diagnostics") val diagnostics: DiagnosticBody,
     @SerialName("execution") val execution: DiagnosticExecutionSection? = null,
+    @SerialName("hardware_runtime") val hardwareRuntime: DiagnosticHardwareRuntimeSection? = null,
     @SerialName("redactions_applied") val redactionsApplied: List<String>,
 )
 
@@ -120,6 +155,7 @@ data class DiagnosticBundleInput(
     val logs: List<LogEntry>,
     val redactionRulesApplied: Set<String>,
     val execution: DiagnosticExecutionSection? = null,
+    val hardwareRuntime: DiagnosticHardwareRuntimeSection? = null,
 )
 
 data class BuiltDiagnosticBundle(
@@ -290,10 +326,19 @@ class DiagnosticBundleBuilder(
             } else {
                 DiagnosticSubsystemStatus("UNKNOWN", "Execution telemetry unavailable")
             },
-            "hardware_compute_broker" to DiagnosticSubsystemStatus(
-                status = "NOT_IMPLEMENTED",
-                detail = "Scheduled for M3 per ADR-0004",
-            ),
+            "hardware_compute_broker" to if (input.hardwareRuntime != null) {
+                val hr = input.hardwareRuntime
+                DiagnosticSubsystemStatus(
+                    status = "AVAILABLE",
+                    detail = "cpu=${hr.cpuSimd}; vkGfx=${hr.vulkanGraphicsQueue}; vkCompute=${hr.vulkanComputeQueue}; " +
+                        "npu=${hr.npuStatus}; nnapiExcluded=${hr.nnapiDefaultExcluded}",
+                )
+            } else {
+                DiagnosticSubsystemStatus(
+                    status = "AVAILABLE",
+                    detail = "M3 RuntimeBroker registered (no snapshot captured yet)",
+                )
+            },
             "local_ai" to DiagnosticSubsystemStatus(
                 status = "NOT_IMPLEMENTED",
                 detail = "Scheduled for M4 per ADR-0005",
@@ -337,6 +382,7 @@ class DiagnosticBundleBuilder(
                 logEntryCount = input.logs.size,
             ),
             execution = input.execution,
+            hardwareRuntime = input.hardwareRuntime,
             redactionsApplied = redactions,
         )
 
@@ -415,6 +461,12 @@ class DiagnosticBundleBuilder(
         appendLine("RAM: ${manifest.device.availableRamMb}/${manifest.device.totalRamMb} MB | Free storage: ${manifest.device.workspacePartitionFreeMb} MB | Thermal: ${manifest.device.thermalStatus}")
         manifest.execution?.let { ex ->
             appendLine("Execution: engine=${ex.engineId} tier=${ex.engineTier} available=${ex.engineAvailable} isolation=${ex.isolationLevel} pageSize=${ex.pageSizeBytes}B activeSessions=${ex.activeSessions} rootfs=${ex.installedRootfsCount} lastExit=${ex.lastExitCode ?: "none"}")
+        }
+        manifest.hardwareRuntime?.let { hr ->
+            appendLine("HardwareRuntime: cpu=${hr.cpuAbi}/${hr.cpuCores}c (${hr.cpuSimd}, native=${hr.cpuNativeKernelLoaded}) | gles=${hr.glesVersion.ifBlank { "n/a" }} | vkLoader=${hr.vulkanLoaderPresent} vkApi=${hr.vulkanApiVersion.ifBlank { "n/a" }} vkGfx=${hr.vulkanGraphicsQueue} vkCompute=${hr.vulkanComputeQueue} | npu=${hr.npuStatus} (hint=${hr.npuHintDetected}, nnapiExcluded=${hr.nnapiDefaultExcluded})")
+            hr.lastSelectionReason?.let { appendLine("RuntimeSelection: $it") }
+            hr.lastFallbackReason?.let { appendLine("RuntimeFallback: $it") }
+            hr.benchmarkSummary?.let { appendLine("Benchmarks: $it") }
         }
         appendLine("Errors: ${manifest.diagnostics.errors.size} | Logs: ${sanitizedLogs.size} | Redactions: ${manifest.redactionsApplied.joinToString().ifEmpty { "none" }}")
         appendLine("--- Subsystems ---")
