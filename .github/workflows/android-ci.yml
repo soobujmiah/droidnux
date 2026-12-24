@@ -1,4 +1,4 @@
-name: Android M2.x CI
+name: Android M3 CI
 
 on:
   push:
@@ -54,12 +54,34 @@ jobs:
           echo "::notice title=Host PTY Core Tests::$(tail -n 1 /tmp/pty-host-test.txt)"
           rm -f /tmp/test_pty_core
 
+      - name: Run host M3 C11 CPU kernel & SPIR-V validator tests
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -O2 app/src/main/cpp/runtime_cpu.c app/src/main/cpp/test_runtime_cpu.c -lm -o /tmp/test_runtime_cpu
+          /tmp/test_runtime_cpu | tee /tmp/cpu-host-test.txt
+          echo "::notice title=Host CPU Kernel Tests::$(tail -n 1 /tmp/cpu-host-test.txt)"
+          rm -f /tmp/test_runtime_cpu
+
+          gcc -std=c11 -Wall -Wextra -Werror -O2 app/src/main/cpp/spirv_validator.c app/src/main/cpp/test_spirv_validator.c -o /tmp/test_spirv_validator
+          /tmp/test_spirv_validator app/src/main/assets/kernels/vec_transform_i32.spv | tee /tmp/spirv-host-test.txt
+          echo "::notice title=Host SPIR-V Validator Tests::$(tail -n 1 /tmp/spirv-host-test.txt)"
+          rm -f /tmp/test_spirv_validator
+
       - name: Set up Android SDK (API 37.2 / Build-Tools 37.0.0 / NDK r29 / CMake 3.31.6)
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
           packages: "platform-tools platforms;android-37.2 build-tools;37.0.0 ndk;29.0.14206865 cmake;3.31.6"
+
+      - name: Validate precompiled SPIR-V 1.0 kernel with Khronos spirv-val (NDK shader-tools)
+        run: |
+          spirv_val="$ANDROID_HOME/ndk/${NDK_VERSION}/shader-tools/linux-x86_64/spirv-val"
+          if [[ -x "$spirv_val" ]]; then
+            "$spirv_val" --target-env vulkan1.0 app/src/main/assets/kernels/vec_transform_i32.spv
+            echo "::notice title=Khronos spirv-val::PASS (vulkan1.0, vec_transform_i32.spv)"
+          else
+            echo "::warning title=Khronos spirv-val::spirv-val binary not found at $spirv_val (structural C11 validator passed)"
+          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -191,7 +213,7 @@ jobs:
             exit 1
           fi
 
-      - name: Verify 16 KB ELF LOAD alignment for libdroidnux_pty.so
+      - name: Verify 16 KB ELF LOAD alignment for all native libraries (libdroidnux_pty.so & libdroidnux_runtime.so)
         run: |
           python3 - <<'PYEOF'
           import re, subprocess, tempfile, zipfile
@@ -279,16 +301,16 @@ jobs:
             "$apksigner" verify --print-certs "$release_apk" > "$out_dir/release-signature.txt"
           fi
 
-          cp "$debug_apk" "$out_dir/droidnux-m2x-debug.apk"
+          cp "$debug_apk" "$out_dir/droidnux-m3-debug.apk"
           cp "$release_apk" "$out_dir/$(basename "$release_apk")"
 
           (
             cd "$out_dir"
-            sha256sum droidnux-m2x-debug.apk "$(basename "$release_apk")" > SHA256SUMS.txt
+            sha256sum droidnux-m3-debug.apk "$(basename "$release_apk")" > SHA256SUMS.txt
           )
 
-          debug_sha="$(sha256sum "$out_dir/droidnux-m2x-debug.apk" | awk '{print $1}')"
-          debug_size="$(stat -c%s "$out_dir/droidnux-m2x-debug.apk")"
+          debug_sha="$(sha256sum "$out_dir/droidnux-m3-debug.apk" | awk '{print $1}')"
+          debug_size="$(stat -c%s "$out_dir/droidnux-m3-debug.apk")"
           release_file="$(basename "$release_apk")"
           release_sha="$(sha256sum "$out_dir/$release_file" | awk '{print $1}')"
           release_size="$(stat -c%s "$out_dir/$release_file")"
@@ -327,7 +349,7 @@ jobs:
               },
               "native_elf_alignment": elf_align,
               "debug_apk": {
-                  "filename": "droidnux-m2x-debug.apk",
+                  "filename": "droidnux-m3-debug.apk",
                   "size_bytes": ${debug_size},
                   "sha256": "${debug_sha}",
                   "signing_status": "debug-keystore-not-production",
@@ -345,12 +367,12 @@ jobs:
           PYEOF
 
           {
-            echo "## DroidNux M2.x CI Build Summary"
+            echo "## DroidNux M3 CI Build Summary"
             echo ""
             echo "- **Source commit:** \`${GITHUB_SHA}\`"
             echo "- **Run:** [${GITHUB_RUN_ID}](${run_url})"
             echo "- **Build timestamp:** \`${DROIDNUX_BUILD_TIMESTAMP}\`"
-            echo "- **Debug APK:** \`droidnux-m2x-debug.apk\` (${debug_size} bytes)"
+            echo "- **Debug APK:** \`droidnux-m3-debug.apk\` (${debug_size} bytes)"
             echo "- **Debug SHA-256:** \`${debug_sha}\`"
             echo "- **Release APK:** \`${release_file}\` (${release_size} bytes, \`${release_status}\`)"
             echo "- **Release SHA-256:** \`${release_sha}\`"
@@ -361,12 +383,12 @@ jobs:
             cat "$out_dir/merged-permissions.txt"
             echo '```'
             echo ""
-            echo "> **Honesty notice:** CI pass proves buildability and automated checks only. Physical-device acceptance remains pending owner testing of \`droidnux-m2x-debug.apk\`."
+            echo "> **Honesty notice:** CI pass proves buildability and automated checks only. GPU compute and hardware qualification require owner testing of \`droidnux-m3-debug.apk\` on physical hardware."
           } >> "$GITHUB_STEP_SUMMARY"
 
           echo "debug_sha=$debug_sha" >> "$GITHUB_OUTPUT"
           echo "release_status=$release_status" >> "$GITHUB_OUTPUT"
-          echo "::notice title=APK Metadata::debug=droidnux-m2x-debug.apk size=${debug_size} sha256=${debug_sha} | release=${release_file} size=${release_size} sha256=${release_sha} status=${release_status}"
+          echo "::notice title=APK Metadata::debug=droidnux-m3-debug.apk size=${debug_size} sha256=${debug_sha} | release=${release_file} size=${release_size} sha256=${release_sha} status=${release_status}"
           echo "::notice title=Badging::$(head -n 1 "$out_dir/debug-badging.txt")"
           perms_oneline="$(tr '\n' '; ' < "$out_dir/merged-permissions.txt")"
           echo "::notice title=Merged Permissions::${perms_oneline}"
@@ -377,11 +399,11 @@ jobs:
       - name: Upload Debug APK & provenance metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m2x-debug-apk
+          name: droidnux-m3-debug-apk
           retention-days: 30
           if-no-files-found: error
           path: |
-            artifacts/droidnux-m2x-debug.apk
+            artifacts/droidnux-m3-debug.apk
             artifacts/build-manifest.json
             artifacts/SHA256SUMS.txt
             artifacts/merged-permissions.txt
@@ -392,7 +414,7 @@ jobs:
       - name: Upload Release APK artifact (clearly marked signing status)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m2x-release-apk
+          name: droidnux-m3-release-apk
           retention-days: 30
           if-no-files-found: error
           path: |
@@ -404,7 +426,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m2x-reports
+          name: droidnux-m3-reports
           retention-days: 14
           if-no-files-found: warn
           path: |

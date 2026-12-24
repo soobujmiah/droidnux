@@ -3,18 +3,19 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m2x-stabilization-pr-open-awaiting-owner-test
+status: m3-implemented-pr-pending-device-qualification
 strategic_priority: null
-maturity: M0, M1, and M2 complete on main (e19cf6a); M2.x stabilization (0.2.1-m2x / versionCode 3) implemented on arena/37f95a8b-droidnux addressing TERM-01 live typing, stale M1 probes, API 29–35 CI matrix, and signing/spike audits; M3 execution proposal ready (no M3 code yet)
+maturity: M0–M2.x merged on main (046a50d, run 51538923515); M3 Hardware Runtime Platform (0.3.0-m3 / versionCode 4) implemented on arena/bb73afc7-droidnux awaiting Android M3 CI + Xiaomi 25053RT47C physical-device qualification; zero M4–M8 features started
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: M2 main e19cf6a (run 51534566070 PASS) + M2.x :core/:app code + TerminalInputControllerTest + DroidNuxTerminalInputTest + DroidNuxApiCompatTest (API 29/31/33/35) pending M2.x CI & Xiaomi 25053RT47C testing
+evidence_level: M2.x main 046a50d (run 51538923515 PASS) + M2.x Xiaomi 25053RT47C export (summary-2.txt/manifest-3.json/capabilities-3.json) + M3 code/tests/SPIR-V/C11 native runtime (IMPLEMENTED_UNVERIFIED until device export)
 active_blockers:
-  - Production release signing secrets not configured in GitHub Actions (HTTP 403 to integration token; CI logs unsigned-release-not-installable)
+  - Production release signing secrets not configured in GitHub Actions (unsigned-release-not-installable)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; Robolectric JVM checks are not hardware proof)
-  - TERM-01 live-typing fix (0.2.1-m2x) awaits owner verification on Xiaomi 25053RT47C before promoting TERM-01 to VERIFIED
+  - TERM-01 live-typing verification on Xiaomi 25053RT47C still open (IN_PROGRESS)
   - L1 Linux userspace engine (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) awaits isolated device spike (ADR-0002)
-next_gate: Green Android M2.x CI + PR #4 review/merge + owner verification of TERM-01 live typing on droidnux-m2x-debug.apk; then begin M3 Hardware Runtime Platform on a dedicated M3 branch (docs/architecture/M3_EXECUTION_PLAN.md)
+  - M3 GPU compute (Vulkan SPIR-V) and CPU C11 runtime await Xiaomi 25053RT47C physical-device execution; NPU adapter intentionally unbundled (UNAVAILABLE, NPU-02 NOT_STARTED)
+next_gate: Green Android M3 CI + M3 PR review + owner Xiaomi 25053RT47C qualification of droidnux-m3-debug.apk (Runtime Verify Compute + Benchmarks + Schema v3 export + TERM-01 re-test)
 ```
 
 DroidNux is an independent Android-native personal computing and automation platform. M0 product definition, architecture research, threat model, active ADR baselines and applicable owner decisions are complete. **M1 — Native Platform Foundation** is implemented in `:core` and `:app` with a passing GitHub Actions CI pipeline, and awaits owner physical-device acceptance.
