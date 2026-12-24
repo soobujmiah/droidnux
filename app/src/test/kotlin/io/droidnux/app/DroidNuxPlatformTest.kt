@@ -82,9 +82,12 @@ class DroidNuxPlatformTest {
         assertTrue(ptyCap.status == CapabilityStatus.AVAILABLE || ptyCap.status == CapabilityStatus.UNAVAILABLE)
         val linuxCap = wsCaps.first { it.id == CapabilityIds.WORKSTATION_LINUX_USERSPACE }
         assertEquals(CapabilityStatus.NOT_CONFIGURED, linuxCap.status)
+        val brokerCap = wsCaps.first { it.id == CapabilityIds.WORKSTATION_COMPUTE_BROKER }
+        assertEquals(CapabilityStatus.AVAILABLE, brokerCap.status)
         val remainingFuture = wsCaps.filter {
             it.id != CapabilityIds.WORKSTATION_TERMINAL_PTY &&
-                it.id != CapabilityIds.WORKSTATION_LINUX_USERSPACE
+                it.id != CapabilityIds.WORKSTATION_LINUX_USERSPACE &&
+                it.id != CapabilityIds.WORKSTATION_COMPUTE_BROKER
         }
         assertTrue(remainingFuture.isNotEmpty())
         assertTrue(remainingFuture.all { it.status == CapabilityStatus.NOT_IMPLEMENTED })

@@ -15,6 +15,9 @@ import io.droidnux.app.platform.WorkManagerTaskScheduler
 import io.droidnux.app.platform.execution.BionicExecutionEngine
 import io.droidnux.app.platform.execution.SpikeEngineDescriptors
 import io.droidnux.app.platform.execution.UnbundledSpikeEngine
+import io.droidnux.app.platform.hardware.AndroidHardwareDiscovery
+import io.droidnux.app.platform.hardware.NativeRuntimeBridge
+import io.droidnux.app.platform.hardware.VulkanGpuComputeBackend
 import io.droidnux.app.platform.pty.NativePtyBridge
 import io.droidnux.app.platform.pty.PtyBridge
 import io.droidnux.core.audit.AuditLogRepository
@@ -30,6 +33,10 @@ import io.droidnux.core.capability.DefaultCapabilityBroker
 import io.droidnux.core.capability.RiskTier
 import io.droidnux.core.capability.StaticCapabilityProbe
 import io.droidnux.core.capability.buildFutureWorkstationProbes
+import io.droidnux.core.hardware.CpuComputeBackend
+import io.droidnux.core.hardware.EvidenceTier
+import io.droidnux.core.hardware.RuntimeBroker
+import io.droidnux.core.hardware.UnbundledNpuRuntimeAdapter
 import io.droidnux.core.execution.EngineAvailability
 import io.droidnux.core.execution.ExecutionEngine
 import io.droidnux.core.execution.LocalRootfsStore
@@ -73,6 +80,12 @@ interface AppContainer {
     val logStore: LogStore
     val auditLogStore: AuditLogRepository
     val diagnosticExporter: AndroidDiagnosticExporter
+    val nativeRuntimeBridge: NativeRuntimeBridge
+    val hardwareDiscovery: AndroidHardwareDiscovery
+    val cpuComputeBackend: CpuComputeBackend
+    val vulkanComputeBackend: VulkanGpuComputeBackend
+    val npuRuntimeAdapter: UnbundledNpuRuntimeAdapter
+    val runtimeBroker: RuntimeBroker
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -212,8 +225,64 @@ class DefaultAppContainer(context: Context) : AppContainer {
         },
     )
 
+    override val nativeRuntimeBridge: NativeRuntimeBridge = NativeRuntimeBridge()
+
+    override val hardwareDiscovery: AndroidHardwareDiscovery = AndroidHardwareDiscovery(
+        context = appContext,
+        deviceInfoProvider = deviceInfoProvider,
+        nativeBridge = nativeRuntimeBridge,
+        clock = SystemClock,
+    )
+
+    override val cpuComputeBackend: CpuComputeBackend = CpuComputeBackend(
+        availableCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1),
+        nativeExecutor = nativeRuntimeBridge,
+    )
+
+    override val vulkanComputeBackend: VulkanGpuComputeBackend = VulkanGpuComputeBackend(
+        spirvLoader = { AndroidHardwareDiscovery.loadSpirvAsset(appContext) },
+        vulkanProbeProvider = nativeRuntimeBridge::probeVulkan,
+        vulkanExecProvider = nativeRuntimeBridge::execVulkanVecTransformI32,
+    )
+
+    override val npuRuntimeAdapter: UnbundledNpuRuntimeAdapter = UnbundledNpuRuntimeAdapter()
+
+    override val runtimeBroker: RuntimeBroker = RuntimeBroker(
+        cpuBackend = cpuComputeBackend,
+        gpuBackend = vulkanComputeBackend,
+        npuAdapter = npuRuntimeAdapter,
+    )
+
+    private val m3ComputeBrokerProbe = StaticCapabilityProbe {
+        val cpuDesc = cpuComputeBackend.descriptor()
+        val gpuDesc = vulkanComputeBackend.descriptor()
+        val npuDesc = npuRuntimeAdapter.descriptor()
+        val evidence = when {
+            gpuDesc.evidenceTier >= EvidenceTier.CORRECT_EXECUTION -> "E2"
+            cpuDesc.evidenceTier >= EvidenceTier.CORRECT_EXECUTION -> "E1"
+            else -> "E0"
+        }
+        CapabilityDescriptor(
+            id = CapabilityIds.WORKSTATION_COMPUTE_BROKER,
+            domain = CapabilityDomain.WORKSTATION,
+            title = "CPU / GPU / NPU Runtime Broker",
+            provider = CapabilityProviderType.PUBLIC_SDK,
+            status = CapabilityStatus.AVAILABLE,
+            riskTier = RiskTier.R1,
+            requiredApiLevel = 29,
+            isOptional = false,
+            isUserGrantable = false,
+            detail = "CPU=${cpuDesc.evidenceTier.name}; GPU=${gpuDesc.evidenceTier.name} (${if (gpuDesc.available) "compute queue found" else "unavailable"}); NPU=${npuDesc.providerLabel}.",
+            limitations = "Graphics API != GPU compute. NPU adapter kept unbundled (UNAVAILABLE). Physical-device qualification required before claiming VERIFIED.",
+            evidenceLevel = evidence,
+            lastCheckedEpochMillis = SystemClock.nowEpochMillis(),
+        )
+    }
+
     override val capabilityBroker: CapabilityBroker = DefaultCapabilityBroker(
-        probes = capabilityProbes.buildAll() + m2WorkstationProbes + buildFutureWorkstationProbes { SystemClock.nowEpochMillis() },
+        probes = capabilityProbes.buildAll() + m2WorkstationProbes + listOf(m3ComputeBrokerProbe) +
+            buildFutureWorkstationProbes { SystemClock.nowEpochMillis() }
+                .filterNot { it.id == CapabilityIds.WORKSTATION_COMPUTE_BROKER },
     )
 
     override val notificationHelper: AndroidNotificationHelper = AndroidNotificationHelper(appContext)
