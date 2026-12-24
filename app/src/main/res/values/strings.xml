@@ -31,7 +31,10 @@
     <string name="terminal_env_dialog_title">Execution Environments &amp; Rootfs</string>
     <string name="terminal_engines_header">Registered Execution Engines</string>
     <string name="terminal_rootfs_empty">No Linux distribution rootfs installed yet. L1 engine selection awaits the M2.4 device spike (ADR-0002).</string>
-    <string name="terminal_input_hint">Enter command (Enter to send)</string>
+    <string name="terminal_input_hint">Type command (live preview at cursor)</string>
+    <string name="terminal_input_hint_live">Live PTY (streams keystrokes immediately)</string>
+    <string name="terminal_mode_line">Line (IME)</string>
+    <string name="terminal_mode_live">Live PTY</string>
     <string name="terminal_send">Send</string>
     <string name="terminal_copy">Copy</string>
     <string name="terminal_paste">Paste</string>

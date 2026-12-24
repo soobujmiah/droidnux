@@ -20,7 +20,7 @@ evidence_level: E0 (live upstream GitHub metadata & README audit; zero physical-
 | Companion Android push | `2026-12-11T19:36:46Z` | N/A |
 | Implementation language | Zig (`0.16.0`) clean-room ptrace tracer | C (mature GNU/Linux tracer) |
 | License | **MIT** | **GPL-2.0 (copyleft)** |
-| GitHub stars / open issues | `5` stars / `0` open issues | `2,688` stars / `109` open issues |
+| GitHub stars / open issues | `6` stars / `0` open issues (app `3` stars / `0` open issues; re-audited `2026-12-24` M2.x) | `2,688` stars / `109` open issues |
 | Upstream maturity warning | `zproot-android` explicitly states it is **not yet a usable Linux container**; M9 (Alpine) & M10 (`PT_INTERP` loader) await device verification | Widely used externally (Termux `proot-distro`), known ptrace overhead and Android seccomp/W^X edge cases |
 | Core dependency decision | **NOT bundled** in DroidNux M2 | **NOT bundled** in DroidNux M2 |
 

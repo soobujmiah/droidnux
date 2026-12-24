@@ -5,7 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -93,6 +95,9 @@ fun DroidNuxApp(
         val useNavigationRail = maxWidth >= 600.dp
 
         Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
             topBar = {
                 if (currentRoute != DroidNuxDestination.ABOUT.route) {
                     val dest = DroidNuxDestination.entries.firstOrNull { it.route == currentRoute }
@@ -175,7 +180,8 @@ fun DroidNuxApp(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding),
             ) {
                 if (useNavigationRail && currentRoute != DroidNuxDestination.ABOUT.route) {
                     NavigationRail {
