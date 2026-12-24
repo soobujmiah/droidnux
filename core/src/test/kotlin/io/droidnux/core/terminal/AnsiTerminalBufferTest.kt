@@ -52,4 +52,32 @@ class AnsiTerminalBufferTest {
         assertEquals(6, buf.rows)
         assertEquals(32, buf.cols)
     }
+
+    @Test
+    fun resizeShrinkAndGrow_restoresScrollbackAndPreventsBlankGaps() {
+        // Case 1: mostly empty screen (cursor near top) — shrinking must drop trailing blank rows, not real lines.
+        val sparse = AnsiTerminalBuffer(rows = 12, cols = 40, maxScrollbackLines = 50)
+        sparse.appendText("$ echo ok\r\nok\r\n$ ")
+        sparse.resize(newRows = 6, newCols = 40)
+        assertEquals(0, sparse.scrollbackSize())
+        assertEquals(2, sparse.cursorRow)
+        sparse.resize(newRows = 12, newCols = 40)
+        assertEquals(2, sparse.cursorRow)
+        assertTrue(sparse.toPlainText(includeScrollback = false).startsWith("$ echo ok\nok\n$"))
+
+        // Case 2: full screen — shrink pushes top rows to scrollback; grow pulls them exact-order back down.
+        val full = AnsiTerminalBuffer(rows = 10, cols = 40, maxScrollbackLines = 50)
+        repeat(10) { i ->
+            full.appendText("L$i")
+            if (i < 9) full.appendText("\r\n")
+        }
+        assertEquals(9, full.cursorRow)
+        full.resize(newRows = 6, newCols = 40)
+        assertEquals(4, full.scrollbackSize())
+        assertEquals(5, full.cursorRow)
+        full.resize(newRows = 10, newCols = 40)
+        assertEquals(0, full.scrollbackSize())
+        assertEquals(9, full.cursorRow)
+        assertEquals((0..9).joinToString("\n") { "L$it" }, full.toPlainText(includeScrollback = false))
+    }
 }

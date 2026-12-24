@@ -18,6 +18,7 @@ import io.droidnux.core.model.ErrorCode
 import io.droidnux.core.model.ThemeMode
 import io.droidnux.core.settings.DefaultSettingsValidator
 import io.droidnux.core.settings.SettingsRepository
+import io.droidnux.core.terminal.TerminalExtraKeys
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -41,6 +42,10 @@ class DataStoreSettingsRepository(
         val MAX_LOG_ENTRIES = intPreferencesKey("max_log_entries")
         val TASK_NOTIFICATIONS = booleanPreferencesKey("task_notifications_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val TARGET_FPS = intPreferencesKey("target_fps")
+        val TERMINAL_KEY_ROW_COUNT = intPreferencesKey("terminal_key_row_count")
+        val TERMINAL_KEY_SIZE = intPreferencesKey("terminal_key_size")
+        val TERMINAL_EXTRA_KEYS = stringPreferencesKey("terminal_extra_keys")
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -62,6 +67,15 @@ class DataStoreSettingsRepository(
                 .coerceIn(AppSettings.MIN_WORKSPACE_QUOTA_MB, AppSettings.MAX_WORKSPACE_QUOTA_MB)
             val maxLogs = (prefs[Keys.MAX_LOG_ENTRIES] ?: AppSettings.DEFAULT_MAX_LOG_ENTRIES)
                 .coerceIn(AppSettings.MIN_LOG_ENTRIES, AppSettings.MAX_LOG_ENTRIES)
+            val rawFps = prefs[Keys.TARGET_FPS] ?: AppSettings.DEFAULT_TARGET_FPS
+            val targetFps = if (rawFps == 0 || rawFps in AppSettings.MIN_MANUAL_FPS..AppSettings.MAX_MANUAL_FPS) {
+                rawFps
+            } else {
+                AppSettings.DEFAULT_TARGET_FPS
+            }
+            val keyRowCount = (prefs[Keys.TERMINAL_KEY_ROW_COUNT] ?: AppSettings.DEFAULT_KEY_ROW_COUNT).coerceIn(1, 2)
+            val keySize = (prefs[Keys.TERMINAL_KEY_SIZE] ?: AppSettings.DEFAULT_KEY_SIZE).coerceIn(0, 2)
+            val extraKeys = TerminalExtraKeys.decodeIds(prefs[Keys.TERMINAL_EXTRA_KEYS])
             AppSettings(
                 themeMode = theme,
                 dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: false,
@@ -70,6 +84,10 @@ class DataStoreSettingsRepository(
                 maxLogEntries = maxLogs,
                 taskNotificationsEnabled = prefs[Keys.TASK_NOTIFICATIONS] ?: false,
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+                targetFps = targetFps,
+                terminalKeyRowCount = keyRowCount,
+                terminalKeySize = keySize,
+                terminalExtraKeys = extraKeys,
             )
         }
 
@@ -109,6 +127,25 @@ class DataStoreSettingsRepository(
 
     override suspend fun resetOnboarding(): AppResult<Unit> = editSafely {
         it[Keys.ONBOARDING_COMPLETED] = false
+    }
+
+    override suspend fun updateTargetFps(fps: Int): AppResult<Unit> {
+        return when (val check = DefaultSettingsValidator.validateTargetFps(fps)) {
+            is AppResult.Failure -> check
+            is AppResult.Success -> editSafely { it[Keys.TARGET_FPS] = check.value }
+        }
+    }
+
+    override suspend fun updateTerminalKeyLayout(
+        rowCount: Int,
+        sizeLevel: Int,
+        extraKeys: List<String>,
+    ): AppResult<Unit> = editSafely {
+        it[Keys.TERMINAL_KEY_ROW_COUNT] = rowCount.coerceIn(1, 2)
+        it[Keys.TERMINAL_KEY_SIZE] = sizeLevel.coerceIn(0, 2)
+        it[Keys.TERMINAL_EXTRA_KEYS] = TerminalExtraKeys.encodeIds(
+            if (extraKeys.isEmpty()) TerminalExtraKeys.DEFAULT_KEY_IDS else extraKeys,
+        )
     }
 
     private suspend fun editSafely(

@@ -26,6 +26,8 @@ import io.droidnux.core.hardware.HardwareCapabilityState
 import io.droidnux.core.lifecycle.TaskSnapshot
 import io.droidnux.core.model.AppResult
 import io.droidnux.core.model.ThemeMode
+import io.droidnux.core.model.getOrNull
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -106,6 +108,43 @@ class DroidNuxHardwareIntegrationTest {
         assertEquals(DiagnosticSchema.CURRENT_SCHEMA_VERSION, bundle.manifest.schemaVersion)
         assertTrue(bundle.plainTextSummary.contains("HardwareRuntime:"))
         assertTrue(bundle.plainTextSummary.contains("npu=UNAVAILABLE"))
+        // Verify workstation.compute_broker capability reflects live backend evidence (not stale E0) after CPU execution.
+        val brokerCap = runBlocking { app.container.capabilityBroker.inspectAll() }
+            .first { it.id == io.droidnux.core.capability.CapabilityIds.WORKSTATION_COMPUTE_BROKER }
+        assertTrue(brokerCap.detail.contains("CPU=CORRECT_EXECUTION") || brokerCap.detail.contains("CPU=SUSTAINED_STABILITY"))
+        assertTrue(brokerCap.evidenceLevel == "E1" || brokerCap.evidenceLevel == "E2")
+    }
+
+    @Test
+    fun capabilityProbes_containNoStaleM1M2BaselineStrings_andSummaryClarifiesOsPageSize() {
+        val app = ApplicationProvider.getApplicationContext<Context>() as DroidNuxApplication
+        val caps = runBlocking { app.container.capabilityBroker.inspectAll() }
+        assertTrue(caps.none { it.detail.contains("M1–M2 baseline") || it.limitations.contains("M1–M2 baseline") })
+        assertTrue(caps.none { it.limitations.contains("arrives in M3") })
+        assertTrue(caps.none { it.detail.contains("in M2") || it.limitations.contains("in M2") })
+        val bundle = DiagnosticBundleBuilder().buildBundle(
+            DiagnosticBundleInput(
+                buildInfo = app.container.buildInfoProvider.getBuildInfo(),
+                deviceProfile = app.container.deviceInfoProvider.captureProfile(),
+                capabilities = caps,
+                workspaceSnapshot = null,
+                taskSnapshot = TaskSnapshot(),
+                logs = emptyList(),
+                redactionRulesApplied = emptySet(),
+                execution = io.droidnux.core.diagnostics.DiagnosticExecutionSection(
+                    engineId = "l0-bionic-sh",
+                    engineTier = "L0_BIONIC",
+                    isolationLevel = "APP_SANDBOX_ONLY",
+                    engineAvailable = true,
+                    pageSizeBytes = 4096,
+                    activeSessions = 0,
+                    totalSessionsTracked = 0,
+                    installedRootfsCount = 0,
+                ),
+            ),
+        ).getOrNull()!!
+        assertTrue(bundle.plainTextSummary.contains("osPageSize=4096B"))
+        assertTrue(bundle.plainTextSummary.contains("ELF LOAD alignment checked separately in CI"))
     }
 
     @Test

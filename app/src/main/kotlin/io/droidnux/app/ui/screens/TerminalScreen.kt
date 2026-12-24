@@ -1,19 +1,23 @@
 package io.droidnux.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,6 +78,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.droidnux.app.R
@@ -87,10 +93,15 @@ import io.droidnux.core.execution.ProcessSignal
 import io.droidnux.core.execution.ProcessState
 import io.droidnux.core.execution.PtyDimensions
 import io.droidnux.core.terminal.TerminalCellStyle
+import io.droidnux.core.terminal.TerminalExtraKeySpec
+import io.droidnux.core.terminal.TerminalExtraKeys
 import io.droidnux.core.terminal.TerminalInputController
 import io.droidnux.core.terminal.TerminalInputMode
+import io.droidnux.core.terminal.TerminalKeyKind
 import io.droidnux.core.terminal.TerminalRenderedLine
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TerminalScreen(
     state: MainUiState,
@@ -108,6 +119,7 @@ fun TerminalScreen(
     onVerifyRootfs: (String) -> Unit,
     onRemoveRootfs: (String) -> Unit,
     onCopyText: (String) -> Unit,
+    onUpdateKeyLayout: (rowCount: Int, sizeLevel: Int, extraKeys: List<String>) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val activeSession = state.terminalSessions.firstOrNull { it.sessionId == state.activeTerminalSessionId }
@@ -121,6 +133,21 @@ fun TerminalScreen(
     var altSticky by remember { mutableStateOf(false) }
     var showEnvDialog by remember { mutableStateOf(false) }
     var showStopAllConfirm by remember { mutableStateOf(false) }
+    var showKeyConfigDialog by remember { mutableStateOf(false) }
+    var lastAppliedDims by remember(activeSession?.sessionId) { mutableStateOf<PtyDimensions?>(null) }
+    var pendingDims by remember(activeSession?.sessionId) { mutableStateOf<PtyDimensions?>(null) }
+
+    // Debounce PTY resize during IME open/close animations to avoid per-frame SIGWINCH & full viewport rebuilds.
+    LaunchedEffect(activeSession?.sessionId, pendingDims) {
+        val targetId = activeSession?.sessionId ?: return@LaunchedEffect
+        val targetDims = pendingDims ?: return@LaunchedEffect
+        if (targetDims == lastAppliedDims) return@LaunchedEffect
+        if (lastAppliedDims != null) {
+            delay(120L)
+        }
+        lastAppliedDims = targetDims
+        onResize(targetId, targetDims)
+    }
 
     val clipboardManager = LocalClipboardManager.current
     val density = LocalDensity.current
@@ -305,6 +332,18 @@ fun TerminalScreen(
             Spacer(Modifier.weight(1f))
         } else {
             val isRunning = activeSession.state == ProcessState.RUNNING
+            var cursorBlinkOn by remember(activeSession.sessionId) { mutableStateOf(true) }
+            LaunchedEffect(activeSession.sessionId, isRunning) {
+                if (isRunning) {
+                    cursorBlinkOn = true
+                    while (true) {
+                        delay(530L)
+                        cursorBlinkOn = !cursorBlinkOn
+                    }
+                } else {
+                    cursorBlinkOn = false
+                }
+            }
             if (!isRunning) {
                 InfoBanner(
                     title = formatSessionStateTitle(activeSession),
@@ -331,7 +370,10 @@ fun TerminalScreen(
                                 .coerceIn(PtyDimensions.MIN_COLS, PtyDimensions.MAX_COLS)
                             val rows = (size.height / lineHeightPx).toInt()
                                 .coerceIn(PtyDimensions.MIN_ROWS, PtyDimensions.MAX_ROWS)
-                            onResize(activeSession.sessionId, PtyDimensions(rows = rows, cols = cols))
+                            val nextDims = PtyDimensions(rows = rows, cols = cols)
+                            if (nextDims != pendingDims) {
+                                pendingDims = nextDims
+                            }
                         }
                     },
                 color = Color(0xFF0E1418),
@@ -344,10 +386,11 @@ fun TerminalScreen(
                             .fillMaxSize()
                             .padding(8.dp),
                     ) {
-                        items(renderedLines) { line ->
+                        itemsIndexed(renderedLines, key = { idx, _ -> idx }) { _, line ->
                             Text(
                                 text = line.toAnnotatedString(
                                     draftOverlay = if (line.isCursorRow) viewportDraftOverlay else "",
+                                    showCursor = cursorBlinkOn,
                                 ),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
@@ -359,128 +402,155 @@ fun TerminalScreen(
                 }
             }
 
-            // Extra-keys toolbar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                FilterChip(
-                    selected = inputMode == TerminalInputMode.LINE_IME_SAFE,
-                    onClick = {
-                        inputMode = TerminalInputMode.LINE_IME_SAFE
-                        commandInput = TextFieldValue("")
-                        committedLiveText = ""
-                    },
-                    modifier = Modifier.testTag("terminal_mode_line"),
-                    label = { Text(stringResource(R.string.terminal_mode_line)) },
-                )
-                FilterChip(
-                    selected = inputMode == TerminalInputMode.LIVE_PTY,
-                    onClick = {
-                        inputMode = TerminalInputMode.LIVE_PTY
-                        commandInput = TextFieldValue("")
-                        committedLiveText = ""
-                    },
-                    modifier = Modifier.testTag("terminal_mode_live"),
-                    label = { Text(stringResource(R.string.terminal_mode_live)) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x1B)) },
-                    label = { Text("Esc") },
-                )
-                FilterChip(
-                    selected = ctrlSticky,
-                    onClick = { ctrlSticky = !ctrlSticky },
-                    label = { Text("Ctrl") },
-                )
-                FilterChip(
-                    selected = altSticky,
-                    onClick = { altSticky = !altSticky },
-                    label = { Text("Alt") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte())) },
-                    label = { Text("Tab") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onSendRaw(activeSession.sessionId, "\u001B[D".toByteArray()) },
-                    label = { Text("←") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onSendRaw(activeSession.sessionId, "\u001B[B".toByteArray()) },
-                    label = { Text("↓") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onSendRaw(activeSession.sessionId, "\u001B[A".toByteArray()) },
-                    label = { Text("↑") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onSendRaw(activeSession.sessionId, "\u001B[C".toByteArray()) },
-                    label = { Text("→") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
+            // Customizable extra-keys shortcut bar (persisted in AppSettings)
+            val keyRowCount = state.settings.terminalKeyRowCount.coerceIn(1, 2)
+            val keySizeLevel = state.settings.terminalKeySize.coerceIn(0, 2)
+            val keyHeight = when (keySizeLevel) {
+                0 -> 28.dp
+                2 -> 42.dp
+                else -> 34.dp
+            }
+            val keyFontSize = when (keySizeLevel) {
+                0 -> 11.sp
+                2 -> 14.sp
+                else -> 12.sp
+            }
+            val activeExtraKeys = remember(state.settings.terminalExtraKeys) {
+                TerminalExtraKeys.resolve(state.settings.terminalExtraKeys)
+            }
+            val onPressExtraKey: (TerminalExtraKeySpec) -> Unit = { spec ->
+                when (spec.kind) {
+                    TerminalKeyKind.MODIFIER_CTRL -> ctrlSticky = !ctrlSticky
+                    TerminalKeyKind.MODIFIER_ALT -> altSticky = !altSticky
+                    TerminalKeyKind.SIGNAL_INT -> {
                         commandInput = TextFieldValue("")
                         committedLiveText = ""
                         onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT)
-                    },
-                    label = { Text("^C") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        commandInput = TextFieldValue("")
-                        committedLiveText = ""
-                        onSendRaw(activeSession.sessionId, byteArrayOf(0x04))
-                    },
-                    label = { Text("^D") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        commandInput = TextFieldValue("")
-                        committedLiveText = ""
-                        onSendRaw(activeSession.sessionId, byteArrayOf(0x0C))
-                    },
-                    label = { Text("^L") },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onCopyText(activeSession.terminalText) },
-                    label = { Text(stringResource(R.string.terminal_copy)) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = {
-                        val pasted = clipboardManager.getText()?.text.orEmpty()
-                        if (pasted.isNotEmpty()) {
-                            if (inputMode == TerminalInputMode.LIVE_PTY) {
-                                onSendRaw(activeSession.sessionId, pasted.toByteArray(Charsets.UTF_8))
-                            } else {
-                                val nextText = commandInput.text + pasted.replace("\r\n", " ").replace('\n', ' ')
-                                commandInput = TextFieldValue(
-                                    text = nextText,
-                                    selection = TextRange(nextText.length),
-                                )
-                            }
+                    }
+                    TerminalKeyKind.RAW_BYTES -> {
+                        if (spec.id in CLEAR_DRAFT_KEY_IDS) {
+                            commandInput = TextFieldValue("")
+                            committedLiveText = ""
                         }
-                    },
-                    label = { Text(stringResource(R.string.terminal_paste)) },
-                )
-                FilterChip(
-                    selected = false,
-                    onClick = { onClearBuffer(activeSession.sessionId) },
-                    label = { Text(stringResource(R.string.terminal_clear)) },
-                )
+                        onSendRaw(activeSession.sessionId, spec.rawBytes)
+                    }
+                }
+            }
+            val splitIndex = if (keyRowCount == 2 && activeExtraKeys.size > 1) {
+                (activeExtraKeys.size + 1) / 2
+            } else {
+                activeExtraKeys.size
+            }
+            val row1Keys = activeExtraKeys.take(splitIndex)
+            val row2Keys = activeExtraKeys.drop(splitIndex)
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_mode_line),
+                        selected = inputMode == TerminalInputMode.LINE_IME_SAFE,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        modifier = Modifier.testTag("terminal_mode_line"),
+                        onClick = {
+                            inputMode = TerminalInputMode.LINE_IME_SAFE
+                            commandInput = TextFieldValue("")
+                            committedLiveText = ""
+                        },
+                    )
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_mode_live),
+                        selected = inputMode == TerminalInputMode.LIVE_PTY,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        modifier = Modifier.testTag("terminal_mode_live"),
+                        onClick = {
+                            inputMode = TerminalInputMode.LIVE_PTY
+                            commandInput = TextFieldValue("")
+                            committedLiveText = ""
+                        },
+                    )
+                    row1Keys.forEach { spec ->
+                        val isModSelected = (spec.kind == TerminalKeyKind.MODIFIER_CTRL && ctrlSticky) ||
+                            (spec.kind == TerminalKeyKind.MODIFIER_ALT && altSticky)
+                        ExtraKeyChip(
+                            label = spec.label,
+                            selected = isModSelected,
+                            height = keyHeight,
+                            fontSize = keyFontSize,
+                            onClick = { onPressExtraKey(spec) },
+                        )
+                    }
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_copy),
+                        selected = false,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        onClick = { onCopyText(activeSession.terminalText) },
+                    )
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_paste),
+                        selected = false,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        onClick = {
+                            val pasted = clipboardManager.getText()?.text.orEmpty()
+                            if (pasted.isNotEmpty()) {
+                                if (inputMode == TerminalInputMode.LIVE_PTY) {
+                                    onSendRaw(activeSession.sessionId, pasted.toByteArray(Charsets.UTF_8))
+                                } else {
+                                    val nextText = commandInput.text + pasted.replace("\r\n", " ").replace('\n', ' ')
+                                    commandInput = TextFieldValue(
+                                        text = nextText,
+                                        selection = TextRange(nextText.length),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_clear),
+                        selected = false,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        onClick = { onClearBuffer(activeSession.sessionId) },
+                    )
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_keys_button),
+                        selected = showKeyConfigDialog,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        onClick = { showKeyConfigDialog = true },
+                    )
+                }
+
+                if (row2Keys.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        row2Keys.forEach { spec ->
+                            val isModSelected = (spec.kind == TerminalKeyKind.MODIFIER_CTRL && ctrlSticky) ||
+                                (spec.kind == TerminalKeyKind.MODIFIER_ALT && altSticky)
+                            ExtraKeyChip(
+                                label = spec.label,
+                                selected = isModSelected,
+                                height = keyHeight,
+                                fontSize = keyFontSize,
+                                onClick = { onPressExtraKey(spec) },
+                            )
+                        }
+                    }
+                }
             }
 
             // Command input with hardware key support & history navigation
@@ -517,6 +587,14 @@ fun TerminalScreen(
                     },
                     enabled = isRunning,
                     singleLine = true,
+                    prefix = {
+                        Text(
+                            text = "$ ",
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF7DD3FC),
+                        )
+                    },
                     placeholder = {
                         Text(
                             stringResource(
@@ -720,6 +798,173 @@ fun TerminalScreen(
             },
         )
     }
+
+    if (showKeyConfigDialog) {
+        var draftRows by remember(state.settings.terminalKeyRowCount) {
+            mutableIntStateOf(state.settings.terminalKeyRowCount.coerceIn(1, 2))
+        }
+        var draftSize by remember(state.settings.terminalKeySize) {
+            mutableIntStateOf(state.settings.terminalKeySize.coerceIn(0, 2))
+        }
+        var draftKeys by remember(state.settings.terminalExtraKeys) {
+            mutableStateOf(TerminalExtraKeys.resolve(state.settings.terminalExtraKeys).map { it.id })
+        }
+
+        AlertDialog(
+            onDismissRequest = { showKeyConfigDialog = false },
+            title = { Text(stringResource(R.string.terminal_keys_dialog_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.terminal_keys_rows_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = draftRows == 1,
+                            onClick = { draftRows = 1 },
+                            label = { Text(stringResource(R.string.terminal_keys_rows_1)) },
+                        )
+                        FilterChip(
+                            selected = draftRows == 2,
+                            onClick = { draftRows = 2 },
+                            label = { Text(stringResource(R.string.terminal_keys_rows_2)) },
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.terminal_keys_size_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = draftSize == 0,
+                            onClick = { draftSize = 0 },
+                            label = { Text(stringResource(R.string.terminal_keys_size_compact)) },
+                        )
+                        FilterChip(
+                            selected = draftSize == 1,
+                            onClick = { draftSize = 1 },
+                            label = { Text(stringResource(R.string.terminal_keys_size_medium)) },
+                        )
+                        FilterChip(
+                            selected = draftSize == 2,
+                            onClick = { draftSize = 2 },
+                            label = { Text(stringResource(R.string.terminal_keys_size_large)) },
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.terminal_keys_select_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        TerminalExtraKeys.catalog.forEach { spec ->
+                            val isIncluded = spec.id in draftKeys
+                            FilterChip(
+                                selected = isIncluded,
+                                onClick = {
+                                    draftKeys = if (isIncluded) {
+                                        if (draftKeys.size > 1) draftKeys.filterNot { it == spec.id } else draftKeys
+                                    } else {
+                                        draftKeys + spec.id
+                                    }
+                                },
+                                label = { Text(spec.label, fontFamily = FontFamily.Monospace) },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateKeyLayout(draftRows, draftSize, draftKeys)
+                        showKeyConfigDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.terminal_keys_save))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            draftRows = 1
+                            draftSize = 1
+                            draftKeys = TerminalExtraKeys.DEFAULT_KEY_IDS
+                        },
+                    ) {
+                        Text(stringResource(R.string.terminal_keys_reset))
+                    }
+                    TextButton(onClick = { showKeyConfigDialog = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                }
+            },
+        )
+    }
+}
+
+private val CLEAR_DRAFT_KEY_IDS = setOf("CTRL_C", "CTRL_D", "CTRL_L", "CTRL_U", "CTRL_Z")
+
+@Composable
+private fun ExtraKeyChip(
+    label: String,
+    selected: Boolean,
+    height: Dp,
+    fontSize: TextUnit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(7.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
+        ),
+        modifier = modifier.height(height),
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                fontSize = fontSize,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
 }
 
 private fun formatSessionStateTitle(session: ManagedSessionSnapshot): String = when (session.state) {
@@ -731,7 +976,10 @@ private fun formatSessionStateTitle(session: ManagedSessionSnapshot): String = w
     else -> session.state.name
 }
 
-private fun TerminalRenderedLine.toAnnotatedString(draftOverlay: String = ""): AnnotatedString = buildAnnotatedString {
+private fun TerminalRenderedLine.toAnnotatedString(
+    draftOverlay: String = "",
+    showCursor: Boolean = true,
+): AnnotatedString = buildAnnotatedString {
     var renderedLen = 0
     runs.forEach { run ->
         val fg = resolveAnsiColor(run.style.fgColor, defaultColor = Color(0xFFE2E8F0))
@@ -767,7 +1015,13 @@ private fun TerminalRenderedLine.toAnnotatedString(draftOverlay: String = ""): A
             append(draftOverlay)
             pop()
         }
-        pushStyle(SpanStyle(color = Color(0xFF0E1418), background = Color(0xFF7DD3FC)))
+        pushStyle(
+            if (showCursor) {
+                SpanStyle(color = Color(0xFF0E1418), background = Color(0xFF7DD3FC))
+            } else {
+                SpanStyle(color = Color.Transparent, background = Color.Transparent)
+            },
+        )
         append(" ")
         pop()
     }

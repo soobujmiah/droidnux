@@ -197,6 +197,38 @@ class ProcessSupervisorTest {
         assertEquals(1, supervisor.sessions.value.size)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun supervisor_logsCloseAndStopAllTriggerAndRemovesBuffer() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = FakeEngine(l0Descriptor())
+        val events = mutableListOf<String>()
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(engine),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            scope = backgroundScope,
+            onEvent = { _, _, msg, _ -> events += msg },
+        )
+
+        val id1 = supervisor.startSession("Tab 1", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        val id2 = supervisor.startSession("Tab 2", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        runCurrent()
+        assertNotNull(supervisor.getTerminalBuffer(id1))
+
+        supervisor.stopAll(ProcessState.TERMINATED_BY_LIFECYCLE, trigger = "user_stop_all")
+        runCurrent()
+        assertTrue(events.any { it.contains("Stopped 2 active session(s)") && it.contains("trigger=user_stop_all") })
+        assertTrue(supervisor.sessions.value.all { it.errorMessage?.contains("trigger=user_stop_all") == true })
+        assertTrue(supervisor.sessions.value.all { (it.finishedAtEpochMillis ?: 0L) >= it.startedAtEpochMillis })
+
+        supervisor.closeSession(id2)
+        assertTrue(events.any { it.contains("Closed session=$id2") && it.contains("TERMINATED_BY_LIFECYCLE") })
+        assertEquals(null, supervisor.getTerminalBuffer(id2))
+        assertNotNull(supervisor.getTerminalBuffer(id1))
+        assertEquals(1, supervisor.sessions.value.size)
+    }
+
     @Test
     fun supervisor_refusesUnavailableEngine() = runTest {
         val (root, projects) = workspaceDirs()

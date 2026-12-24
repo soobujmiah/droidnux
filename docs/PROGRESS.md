@@ -4,14 +4,14 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 
 ## Overall state
 
-- Product stage: M0–M2.x merged on `main` (`046a50d`, run `51538923515`); **M3 Hardware Runtime Platform (`0.3.0-m3`, `versionCode = 4`) implemented (`IMPLEMENTED_UNVERIFIED`) on `arena/bb73afc7-droidnux`**; zero M4–M8 features started
-- Current milestone: M3 — Hardware Runtime Platform (`IMPLEMENTED_UNVERIFIED`; awaiting `Android M3 CI` & owner Xiaomi `25053RT47C` qualification; `TERM-01`/`QUAL-01` remain `IN_PROGRESS`, `NPU-02` remains `NOT_STARTED`)
-- Completed milestones: M0 — Product and architecture baseline; M1 — Native platform foundation (PR #2 merged at `d8a17d1`); M2 — Independent execution and terminal (CI run `51527469971` + Xiaomi `25053RT47C` evidence, accepted `2026-12-24`)
-- Verified product features: **17 `VERIFIED`** (11 M1 + 6 M2: `CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`), 112 M3–M8 `NOT_STARTED`
-- Reference device: Xiaomi `25053RT47C` (Redmi Turbo 4 Pro) / Android 16 (API 36), `arm64-v8a`
+- Product stage: M0–M2.x + M3 (`0.3.0-m3`, `versionCode = 4`, PR #5 `15fdfd2`, post-merge CI [`51550642406`](https://github.com/soobujmiah/droidnux/actions/runs/51550642406) `SUCCESS`) merged on `main`; **M3 partially device-qualified on Xiaomi `25053RT47C`** (`2026-12-24T09:20:56.435Z`); stabilization fixes on `arena/4168f481-droidnux`; zero M4–M8 features started
+- Current milestone: Post-M3 Physical-Device Qualification & Stabilization (`HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03` **`VERIFIED`** on Xiaomi `25053RT47C` / API 36; `GPU-02`, `NPU-01` `IMPLEMENTED_UNVERIFIED`; `TERM-01`, `QUAL-01`, `AND-06` `IN_PROGRESS`; `NPU-02` `NOT_STARTED`)
+- Completed milestones: M0 — Product and architecture baseline; M1 — Native platform foundation (PR #2 `d8a17d1`); M2 — Independent execution and terminal (PR #3 `e19cf6a`, accepted `2026-12-24`); M2.x — Stabilization & Polish (PR #4 `046a50d`, CI `51538923515`)
+- Verified product features: **23 `VERIFIED`** (11 M1 + 6 M2 + **6 M3: `HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03`**, scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01` — 5/5 functional checks PASS on `3c7b6a5`; IME-resize debounce fix pending quick owner re-check), **2 `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`), **104 `NOT_STARTED`** (`NPU-02` + 103 M4–M8)
+- Reference device: Xiaomi `25053RT47C` (Redmi Turbo 4 Pro) / Android 16 (API 36), `arm64-v8a`, Adreno 825 (Vulkan `1.3.284`)
 - Delivery model: GitHub Actions/CI build, owner-run APK testing, diagnostic export and report-driven iteration
 - Local builds and local agent-run device tests: not required in the current phase
-- Next gate: M2 kickoff — implement `ExecutionEngine`, `ProcessSupervisor`, `PtyBroker` (JNI/NDK PTY), `RootfsStore`, Compose terminal UI, and `zproot` vs `PRoot` device-spike harness per `ADR-0002`.
+- Next gate: Review PR #6 (`arena/4168f481-droidnux`), quick keyboard-open speed re-check for `TERM-01` IME-resize debounce fix, optional on-device `GPU-02` fallback exercise, then approve M4 scope.
 
 ## Milestone tracker
 
@@ -20,7 +20,7 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 | M0 — Product and architecture baseline | COMPLETE | Product/architecture baseline, 13 accepted ADRs, research register, threat model, cloud delivery/diagnostic contract and owner-approved SYNC_NOT_REQUIRED decision | Documentation exit criteria and applicable owner decisions recorded; runtime/device evidence deferred to implementing milestones |
 | M1 — Native platform foundation | COMPLETE (owner-accepted 2026-12-24; Android 16 scope) | `:core` + `:app` source, CI runs [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015), [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249), [`51518643036`](https://github.com/soobujmiah/droidnux/actions/runs/51518643036); Xiaomi `25053RT47C` (API 36) `manifest.json` + `capabilities.json` (SHA-256 64/64 match), `logs.jsonl` + `checksums.sha256` screenshots (8 clean entries, `18 ms`/`12 ms` integrity checks) | Owner accepted on `2026-12-24` (`"সব ঠিক আছে..."`). API 29–35 hardware stays tracked under `QUAL-01` (`IN_PROGRESS`). |
 | M2 — Independent execution and terminal | COMPLETE (owner-accepted 2026-12-24; Android 16 scope, `TERM-01` live-typing follow-up open) | `Android M2 CI` run [`51527469971`](https://github.com/soobujmiah/droidnux/actions/runs/51527469971) (`7deef2c`, `25` `:core` + `9` `:app` tests, host `gcc` PTY PASS, `0x4000` ELF alignment PASS) + Xiaomi `25053RT47C` Schema v2 export (`summary.txt`, `manifest-2.json`, `capabilities-2.json`; `page_size=4096`, 3 PTY sessions, 0 errors, `"1 file"` verified) | Owner accepted on `2026-12-24` noting typed text showed after Enter (tracked under `TERM-01` `IN_PROGRESS`); API 29–35 hardware stays in `QUAL-01`. |
-| M3 — Hardware runtime platform | NOT_STARTED | — | CI APK + owner acceptance report; backend evidence required |
+| M3 — Hardware runtime platform | PARTIALLY DEVICE-QUALIFIED (PR #5 `15fdfd2`; 4 `VERIFIED`, 4 `IMPLEMENTED_UNVERIFIED`, `NPU-02` `NOT_STARTED`) | Post-merge CI [`51550642406`](https://github.com/soobujmiah/droidnux/actions/runs/51550642406) (`15fdfd2`, `42/42` `:core`, `22/22` `:app`, `0E/18W`, `8/8` `.so` `0x4000`, Khronos `spirv-val` PASS) + Xiaomi `25053RT47C` Schema v3 export (`2026-12-24T09:20:56.435Z`, all 4 SHA-256 matched) | Close `GPU-02`/`HW-02`/`HW-03` evidence gaps; `NPU-01`/`NPU-02` await M4 vendor SDK decision; see [M3_HARDWARE_QUALIFICATION_REPORT.md](testing/M3_HARDWARE_QUALIFICATION_REPORT.md) |
 | M4 — Local AI and model platform | NOT_STARTED | — | CI APK + owner acceptance report; model/backend evidence required |
 | M5 — Automation and persistent services | NOT_STARTED | — | CI APK + owner acceptance report |
 | M6 — Developer workspace and software ecosystem | NOT_STARTED | — | CI APK + owner acceptance report |
@@ -37,7 +37,19 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 - DEFERRED: explicitly postponed with decision and revisit condition.
 - OUT_OF_SCOPE: owner-approved exclusion.
 
-The canonical feature-level inventory is FEATURE_CATALOG.md: **17 `VERIFIED`** (11 M1 + 6 M2: `CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`), and 112 M3–M8 features `NOT_STARTED`.
+The canonical feature-level inventory is FEATURE_CATALOG.md: **23 `VERIFIED`** (11 M1 + 6 M2 + **6 M3: `HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03`**, scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`), **2 `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`), and **104 `NOT_STARTED`** (`NPU-02` + 103 M4–M8).
+
+## M3 physical-device qualification & stabilization snapshot — 2026-12-24
+
+| Gate | State | Evidence / remaining work |
+|---|---|---|
+| Capability discovery (`HW-01`) | `VERIFIED` (API 36 `25053RT47C`) | `manifest-4.json` reports ARM64 NEON+DotProd+I8MM, GLES `3.2`, Adreno 825, Vulkan `1.3.284`, `vkGfx=true`, `vkCompute=true`, `npu=UNAVAILABLE (hint=true)`. Stale `capabilities-4.json` startup-snapshot bug fixed on `arena/4168f481-droidnux`. |
+| CPU runtime baseline (`CPU-01`) | `VERIFIED` (synthetic kernels, API 36) | `libdroidnux_runtime.so` loaded (`native=true`), 2 bit-exact verifications + 3 benchmark runs (`181.62 MFLOP/s` dot, `473.76 MFLOP/s` GEMM, `stability=true`, `cancel=true`, `errors=0`). Not LLM inference or sustained thermal soak (`QUAL-02`). |
+| GPU compute dispatch (`GPU-01`) | `VERIFIED` (`VEC_TRANSFORM_I32`, Adreno 825) | Vulkan `1.3.284` (`driver=2150760496`), 848 B SPIR-V 1.0 bit-exact (`09:19:53Z`, `fallback=none`, `0.68 MOps/s` per-dispatch micro-benchmark including instance/pipeline teardown & `local_size_x=1`). |
+| GPU memory/sync & fallback (`GPU-02`) | `IMPLEMENTED_UNVERIFIED` | Repeated dispatch clean, **but** live GPU-failure→CPU fallback was not exercised on-device (`last_fallback_reason=null`). |
+| NPU discovery / fallback / exec (`NPU-01`, `NPU-03`, `NPU-02`) | `NPU-03 VERIFIED`; `NPU-01 IMPLEMENTED_UNVERIFIED`; `NPU-02 NOT_STARTED` | `UNAVAILABLE`, `hint=true`, `nnapiExcluded=true`, `errors=0`. No vendor SDK bundled. |
+| Broker & benchmarks (`HW-02`, `HW-03`) | `VERIFIED` (API 36 `25053RT47C`, `3c7b6a5`) | Live **`AUTO`** routing selected qualified `gpu-vulkan-spirv` (`CORRECT_EXECUTION`) matching `capabilities.json` (`E2`); repeatable benchmarks captured (`med`/`p95`, `iters=5`, `warmup=2`, `thermal=NONE->NONE`, `fallback=none`, `stability=true`, `cancel=true`). Sustained thermal soak = `QUAL-02`. |
+| Session lifecycle audit (`4 × SIGKILL`) | `EXPLAINED` (+ minor observability fixes) | User-confirmed **Stop All** (`stopAllTerminalSessions()` → `TERMINATED_BY_LIFECYCLE`, `sig=9`), NOT crash; fixed `elapsedMillis`, `closeSession()` log, `trigger=user_stop_all`, `buffersMap`, bounded `waitpid` reap retry. |
 
 ## M1 execution snapshot — 2026-12-24 (CLOSED — owner-accepted)
 
@@ -113,8 +125,8 @@ M0 is COMPLETE as a documentation/research/architecture baseline. No runtime cap
 
 ## Documentation baseline snapshot
 
-- Stable feature catalogue entries: 132 (`11 VERIFIED` for M1 Android 16 scope, `2 IN_PROGRESS`, `119 NOT_STARTED`).
-- Long-term milestone gates: 9 (M0–M8; M0 COMPLETE, M1 COMPLETE — owner-accepted 2026-12-24, M2 next).
+- Stable feature catalogue entries: 132 (**21 `VERIFIED`** for M1+M2+M3-partial Android 16 scope, `3 IN_PROGRESS`, `4 IMPLEMENTED_UNVERIFIED`, `104 NOT_STARTED`).
+- Long-term milestone gates: 9 (M0–M8; M0–M2 COMPLETE, M2.x merged `046a50d`, M3 merged `15fdfd2` and partially device-qualified on Xiaomi `25053RT47C`).
 - Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all owner-accepted on 2026-12-24.
 - M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md (baseline complete; runtime tests deferred).
 - M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.

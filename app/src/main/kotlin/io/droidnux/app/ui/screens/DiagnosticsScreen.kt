@@ -26,11 +26,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -41,7 +47,10 @@ import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.LogLevelBadge
 import io.droidnux.app.ui.components.SectionHeader
+import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.formatBytes
+import io.droidnux.core.diagnostics.QualificationCheckItem
+import io.droidnux.core.diagnostics.QualificationCheckStatus
 import io.droidnux.core.logging.LogLevel
 
 @Composable
@@ -58,13 +67,28 @@ fun DiagnosticsScreen(
     onSaveTextExport: (label: String, content: String, uri: Uri) -> Unit,
     onCopySummary: (String) -> Unit,
     onLaunchShare: () -> Unit,
+    onCopyFullReport: () -> Unit = {},
+    onSaveFullReportUri: (Uri) -> Unit = {},
+    onUpdateChecklistItem: (id: String, status: QualificationCheckStatus, note: String?) -> Unit = { _, _, _ -> },
+    onResetChecklist: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var noteDialogItem by remember { mutableStateOf<QualificationCheckItem?>(null) }
+    var noteDraft by remember { mutableStateOf("") }
+    var checklistExpanded by remember { mutableStateOf(true) }
+
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
         if (uri != null) {
             onSaveExportUri(uri)
+        }
+    }
+    val saveFullReportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri != null) {
+            onSaveFullReportUri(uri)
         }
     }
     val saveSummaryTxtLauncher = rememberLauncherForActivityResult(
@@ -123,20 +147,159 @@ fun DiagnosticsScreen(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             )
             Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onCopyFullReport,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("diagnostics_copy_full_report"),
+            ) {
+                Text(stringResource(R.string.diagnostics_copy_full_report))
+            }
+            Spacer(Modifier.height(6.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
-                    onClick = onPreparePreview,
-                    modifier = Modifier.weight(1f),
-                ) {
+                OutlinedButton(onClick = onPreparePreview) {
                     Text(stringResource(R.string.diagnostics_preview_export))
                 }
-                OutlinedButton(
-                    onClick = onClearLogs,
-                ) {
+                OutlinedButton(onClick = { saveFullReportLauncher.launch("droidnux-full-report.txt") }) {
+                    Text(stringResource(R.string.diagnostics_save_full_report))
+                }
+                OutlinedButton(onClick = onClearLogs) {
                     Text(stringResource(R.string.diagnostics_clear_logs))
+                }
+            }
+        }
+
+        if (state.checklistItems.isNotEmpty()) {
+            val passed = state.checklistItems.count { it.status == QualificationCheckStatus.PASS }
+            val failed = state.checklistItems.count { it.status == QualificationCheckStatus.FAIL }
+            val skipped = state.checklistItems.count { it.status == QualificationCheckStatus.SKIPPED }
+            val pending = state.checklistItems.count { it.status == QualificationCheckStatus.PENDING }
+            item {
+                DroidNuxCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.diagnostics_checklist_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.testTag("diagnostics_checklist_header"),
+                            )
+                            Text(
+                                text = stringResource(R.string.diagnostics_checklist_counts, passed, failed, skipped, pending),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row {
+                            TextButton(onClick = onResetChecklist) {
+                                Text(stringResource(R.string.diagnostics_checklist_reset))
+                            }
+                            TextButton(onClick = { checklistExpanded = !checklistExpanded }) {
+                                Text(if (checklistExpanded) "−" else "+")
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.diagnostics_checklist_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (checklistExpanded) {
+                        HorizontalDivider()
+                        state.checklistItems.forEach { item ->
+                            val (badgeBg, badgeFg) = when (item.status) {
+                                QualificationCheckStatus.PASS ->
+                                    MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                                QualificationCheckStatus.FAIL ->
+                                    MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+                                QualificationCheckStatus.SKIPPED ->
+                                    MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+                                QualificationCheckStatus.PENDING ->
+                                    MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "${item.definition.id} • ${item.definition.title}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    StatusBadge(
+                                        label = item.status.name,
+                                        containerColor = badgeBg,
+                                        contentColor = badgeFg,
+                                    )
+                                }
+                                Text(
+                                    text = item.definition.instructions,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (!item.observedHint.isNullOrBlank()) {
+                                    Text(
+                                        text = "Observed: ${item.observedHint}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                if (item.note.isNotBlank()) {
+                                    Text(
+                                        text = "Note: ${item.note}",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    FilterChip(
+                                        selected = item.status == QualificationCheckStatus.PASS,
+                                        onClick = { onUpdateChecklistItem(item.definition.id, QualificationCheckStatus.PASS, null) },
+                                        label = { Text(stringResource(R.string.diagnostics_checklist_pass)) },
+                                    )
+                                    FilterChip(
+                                        selected = item.status == QualificationCheckStatus.FAIL,
+                                        onClick = { onUpdateChecklistItem(item.definition.id, QualificationCheckStatus.FAIL, null) },
+                                        label = { Text(stringResource(R.string.diagnostics_checklist_fail)) },
+                                    )
+                                    FilterChip(
+                                        selected = item.status == QualificationCheckStatus.SKIPPED,
+                                        onClick = { onUpdateChecklistItem(item.definition.id, QualificationCheckStatus.SKIPPED, null) },
+                                        label = { Text(stringResource(R.string.diagnostics_checklist_skip)) },
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            noteDialogItem = item
+                                            noteDraft = item.note
+                                        },
+                                    ) {
+                                        Text(stringResource(R.string.diagnostics_checklist_note))
+                                    }
+                                }
+                            }
+                            HorizontalDivider()
+                        }
+                    }
                 }
             }
         }
@@ -332,6 +495,37 @@ fun DiagnosticsScreen(
             confirmButton = {
                 TextButton(onClick = onDismissPreview) {
                     Text(stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
+
+    noteDialogItem?.let { item ->
+        AlertDialog(
+            onDismissRequest = { noteDialogItem = null },
+            title = { Text(stringResource(R.string.diagnostics_checklist_note_dialog_title, item.definition.id)) },
+            text = {
+                OutlinedTextField(
+                    value = noteDraft,
+                    onValueChange = { noteDraft = it.take(500) },
+                    label = { Text(stringResource(R.string.diagnostics_checklist_note_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 4,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdateChecklistItem(item.definition.id, item.status, noteDraft.trim())
+                        noteDialogItem = null
+                    },
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { noteDialogItem = null }) {
+                    Text(stringResource(R.string.action_cancel))
                 }
             },
         )

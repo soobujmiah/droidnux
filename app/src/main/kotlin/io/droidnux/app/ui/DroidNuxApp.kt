@@ -5,10 +5,18 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,20 +103,33 @@ fun DroidNuxApp(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
+        val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val showBottomBar = !useNavigationRail &&
+            currentRoute != DroidNuxDestination.ABOUT.route &&
+            !(isImeVisible && currentRoute == DroidNuxDestination.TERMINAL.route)
+        val systemAndCutout = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
         Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
+            modifier = Modifier.fillMaxSize(),
+            contentWindowInsets = if (currentRoute == DroidNuxDestination.ABOUT.route) {
+                systemAndCutout
+            } else {
+                systemAndCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+            },
             topBar = {
                 if (currentRoute != DroidNuxDestination.ABOUT.route) {
                     val dest = DroidNuxDestination.entries.firstOrNull { it.route == currentRoute }
                     val isSubPage = currentRoute == DroidNuxDestination.SETTINGS.route ||
                         currentRoute == DroidNuxDestination.RUNTIME.route
                     TopAppBar(
+                        expandedHeight = 44.dp,
+                        windowInsets = WindowInsets.statusBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                         title = {
                             Text(
                                 text = if (dest != null) stringResource(dest.labelRes) else stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -156,8 +178,10 @@ fun DroidNuxApp(
                 }
             },
             bottomBar = {
-                if (!useNavigationRail && currentRoute != DroidNuxDestination.ABOUT.route) {
-                    NavigationBar {
+                if (showBottomBar) {
+                    NavigationBar(
+                        windowInsets = systemAndCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                    ) {
                         topLevelDestinations.forEach { dest ->
                             val label = stringResource(dest.labelRes)
                             NavigationBarItem(
@@ -183,10 +207,11 @@ fun DroidNuxApp(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding),
+                    .consumeWindowInsets(innerPadding)
+                    .imePadding(),
             ) {
                 if (useNavigationRail && currentRoute != DroidNuxDestination.ABOUT.route) {
-                    NavigationRail {
+                    NavigationRail(windowInsets = WindowInsets(0, 0, 0, 0)) {
                         topLevelDestinations.forEach { dest ->
                             val label = stringResource(dest.labelRes)
                             NavigationRailItem(
@@ -244,6 +269,7 @@ fun DroidNuxApp(
                             onVerifyRootfs = viewModel::verifyRootfs,
                             onRemoveRootfs = viewModel::removeRootfs,
                             onCopyText = { text -> copyToClipboard("DroidNux Terminal", text) },
+                            onUpdateKeyLayout = viewModel::updateTerminalKeyLayout,
                         )
                     }
                     composable(DroidNuxDestination.WORKSPACE.route) {
@@ -276,6 +302,7 @@ fun DroidNuxApp(
                             onSelectPreference = viewModel::setBackendPreference,
                             onVerifyCompute = viewModel::runComputeVerification,
                             onRunBenchmarks = viewModel::runRuntimeBenchmarks,
+                            onOpenChecklist = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
                         )
                     }
                     composable(DroidNuxDestination.DIAGNOSTICS.route) {
@@ -306,6 +333,14 @@ fun DroidNuxApp(
                                     context.startActivity(intent)
                                 }
                             },
+                            onCopyFullReport = {
+                                viewModel.copyFullDiagnosticReport { text ->
+                                    copyToClipboard("DroidNux Full Diagnostic Report", text)
+                                }
+                            },
+                            onSaveFullReportUri = viewModel::saveFullDiagnosticReportToUri,
+                            onUpdateChecklistItem = viewModel::updateChecklistItem,
+                            onResetChecklist = viewModel::resetChecklist,
                         )
                     }
                     composable(DroidNuxDestination.SETTINGS.route) {
@@ -317,6 +352,7 @@ fun DroidNuxApp(
                             onSelectQuotaMb = viewModel::updateQuotaMb,
                             onSelectMaxLogs = viewModel::updateMaxLogEntries,
                             onToggleTaskNotifications = viewModel::updateTaskNotifications,
+                            onSelectTargetFps = viewModel::updateTargetFps,
                             onResetOnboarding = viewModel::resetOnboarding,
                             onNavigateAbout = { navigateTo(DroidNuxDestination.ABOUT) },
                         )

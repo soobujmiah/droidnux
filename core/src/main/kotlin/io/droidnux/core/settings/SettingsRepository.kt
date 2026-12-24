@@ -19,9 +19,24 @@ interface SettingsRepository {
     suspend fun updateTaskNotificationsEnabled(enabled: Boolean): AppResult<Unit>
     suspend fun markOnboardingCompleted(): AppResult<Unit>
     suspend fun resetOnboarding(): AppResult<Unit>
+    suspend fun updateTargetFps(fps: Int): AppResult<Unit>
+    suspend fun updateTerminalKeyLayout(rowCount: Int, sizeLevel: Int, extraKeys: List<String>): AppResult<Unit>
 }
 
 object DefaultSettingsValidator {
+    fun validateTargetFps(fps: Int): AppResult<Int> =
+        if (fps == 0 || fps in AppSettings.MIN_MANUAL_FPS..AppSettings.MAX_MANUAL_FPS) {
+            AppResult.Success(fps)
+        } else {
+            AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Target refresh rate must be Auto (0) or between ${AppSettings.MIN_MANUAL_FPS} and ${AppSettings.MAX_MANUAL_FPS} Hz",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "settings",
+                ),
+            )
+        }
     fun validateQuotaMb(quotaMb: Long): AppResult<Long> =
         if (quotaMb in AppSettings.MIN_WORKSPACE_QUOTA_MB..AppSettings.MAX_WORKSPACE_QUOTA_MB) {
             AppResult.Success(quotaMb)

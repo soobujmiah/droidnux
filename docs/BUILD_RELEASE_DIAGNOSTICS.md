@@ -2,7 +2,7 @@
 
 - Project: DroidNux
 - Delivery model: cloud/GitHub Actions-based builds with owner-run APK acceptance.
-- Status: normative workflow specification; **M1 (`PR #2`), M2 (`PR #3`), & M2.x (`PR #4`, `046a50d`, run `51538923515`) merged on `main`. M3 (`0.3.0-m3`, `versionCode = 4`) updates CI to `Android M3 CI` (`droidnux-m3-debug.apk`), adds host C11 CPU kernel + SPIR-V validator + optional Khronos `spirv-val` checks, verifies 16 KiB ELF alignment on BOTH `libdroidnux_pty.so` and `libdroidnux_runtime.so`, and upgrades diagnostics to backward-compatible Schema v3 (`hardware_runtime`).**
+- Status: normative workflow specification; **M1 (`PR #2`), M2 (`PR #3`), M2.x (`PR #4`, `046a50d`, run `51538923515`), and M3 (`PR #5`, `15fdfd2`, post-merge CI `51550642406` `SUCCESS`) merged on `main`. M3 (`0.3.0-m3`, `versionCode = 4`) runs `Android M3 CI` (`droidnux-m3-debug.apk`), host C11 CPU kernel + SPIR-V validator + Khronos `spirv-val`, `0x4000` (16 KiB) ELF `LOAD` alignment on 8/8 `.so` libs (`libdroidnux_pty.so` & `libdroidnux_runtime.so` + transitive), and Diagnostic Schema v3 (`hardware_runtime`). Post-M3 stabilization (`arena/4168f481-droidnux`) clarifies `osPageSize` (runtime `sysconf(_SC_PAGESIZE)` = `4096B` on Xiaomi `25053RT47C`) vs ELF `LOAD` alignment (`16 KiB / 0x4000` in CI), refreshes `capabilities.json` on export, and adds `median_ms`/`p95_ms`/`thermal` to `benchmark_summary`.**
 
 ## 1. Milestone delivery
 
@@ -158,3 +158,16 @@ These states must not be conflated. Hardware/backend claims require evidence fro
   - Merged transitively by `androidx.core`: `io.droidnux.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (signature-level internal isolation).
 - **Implemented diagnostic export:** `io.droidnux.core.diagnostics.DiagnosticBundleBuilder` + `io.droidnux.app.data.AndroidDiagnosticExporter` emit Schema v1 ZIP (`manifest.json`, `capabilities.json`, `logs.jsonl`, `checksums.sha256`) with `LogRedactor`, `DiagnosticSchemaValidator`, preview modal, SAF save, and scoped `FileProvider` share.
 - **Note on docs-only commits:** Pushes to `arena/**` trigger fresh CI runs whose `BuildConfig` metadata matches that commit; always verify the SHA-256 and `build-manifest.json` bundled with the exact downloaded artifact.
+
+## 9. M3 CI & Physical-Device Evidence Record (2026-12-24)
+
+- **PR #5 merge (`main`):** `15fdfd28c9ded6bace02f96155b39635b7f75612` (`2026-12-24T08:58:46Z`), post-merge `Android M3 CI` [`51550642406`](https://github.com/soobujmiah/droidnux/actions/runs/51550642406) (`SUCCESS`: `:core` `42/42`, `:app` `22/22`, lint `0E/18W`, `8/8` `.so` `0x4000`, Khronos `spirv-val` PASS).
+- **Post-merge `main` artifacts (`51550642406`, `0.3.0-m3-debug`, code `4`):**
+  - `droidnux-m3-debug.apk`: artifact `17754805070`, `42,809,334` B, SHA-256 `a644453819613345d3c744519c1171a62928deb45efaefdeb89d0969dab14555`.
+  - `app-release-unsigned.apk`: artifact `17753518700`, `4,300,650` B, SHA-256 `bb87a08a9ad1275a5c588b05b0c40b6d2a528cea6ba6afb19c37c3cafd7fbe52` (`unsigned-release-not-installable`).
+- **Owner physical-device Schema v3 export (`2026-12-24T09:20:56.435Z`, Xiaomi `25053RT47C`, Android 16 / API 36, `arm64-v8a`):**
+  - `manifest-4.json` == `fcd4089d50d1e613fd608ea6e122ad183e09156182278accba2a8afce95511c6` (64/64 match vs `droidnux-checksums.txt`)
+  - `capabilities-4.json` == `2cf5863b43983ab3d55ab860a007adda1e655d1fe50ae0d17463bf4e7d5e4a3b` (64/64 match)
+  - `droidnux-logs.txt` (`logs.jsonl`) == `853e8fc1e49c16a375f2d64da7d13754c18cc53acf816e5a98c86d3a167b9c8c` (64/64 match)
+  - `summary-3.txt` == `656bf834da93f150d64fec9d3cc85c8d6e44fb8c8ff88a70ce9f934cc03904f0` (64/64 match)
+- **Runtime OS page size vs ELF alignment:** Runtime `sysconf(_SC_PAGESIZE)` on `25053RT47C` is **`4096 B`** (labeled `osPageSize=4096B` in `summary.txt` after stabilization PR); ELF `LOAD` segment alignment in CI `readelf -lW` is **`0x4000` (16 KiB)** across all 8 `.so` libs (`libdroidnux_pty.so` & `libdroidnux_runtime.so` included). These are distinct properties — a 4 KiB-page OS happily executes 16 KiB-aligned ELFs.

@@ -116,7 +116,19 @@
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">ডায়াগনস্টিকস</string>
-    <string name="diagnostics_privacy_banner">কোনো স্বয়ংক্রিয় আপলোড নেই। এক্সপোর্ট শুধুমাত্র লোকাল অ্যাপ-প্রাইভেট স্টোরেজে তৈরি ও রিড্যাক্ট হয়, এবং আপনি সংরক্ষণ বা শেয়ার নির্বাচন করলেই তা বাইরে যায়।</string>
+    <string name="diagnostics_privacy_banner">কোনো স্বয়ংক্রিয় আপলোড নেই। এক্সপোর্ট ও কপি করা রিপোর্ট লোকালি তৈরি ও রিড্যাক্ট হয়, এবং আপনি কপি, সংরক্ষণ বা শেয়ার করলেই বাইরে যায়।</string>
+    <string name="diagnostics_copy_full_report">পূর্ণ রিপোর্ট কপি (ডেভের জন্য)</string>
+    <string name="diagnostics_save_full_report">পূর্ণ সংরক্ষণ (.txt)</string>
+    <string name="diagnostics_checklist_title">ডিভাইস যাচাই চেকলিস্ট</string>
+    <string name="diagnostics_checklist_subtitle">এই টেস্টগুলো ডিভাইসে সম্পন্ন করুন। অটো হিন্ট শুধু পর্যবেক্ষণ — PASS/FAIL শুধু আপনি নির্ধারণ করবেন। পূর্ণ রিপোর্ট কপি করলে এসব ফলাফল যুক্ত থাকবে।</string>
+    <string name="diagnostics_checklist_counts">%1$dটি পাস • %2$dটি ফেইল • %3$dটি স্কিপ • %4$dটি বাকি</string>
+    <string name="diagnostics_checklist_reset">রিসেট</string>
+    <string name="diagnostics_checklist_note">নোট</string>
+    <string name="diagnostics_checklist_note_dialog_title">পর্যবেক্ষণ নোট (%1$s)</string>
+    <string name="diagnostics_checklist_note_label">আপনি কী দেখলেন?</string>
+    <string name="diagnostics_checklist_pass">PASS</string>
+    <string name="diagnostics_checklist_fail">FAIL</string>
+    <string name="diagnostics_checklist_skip">SKIP</string>
     <string name="diagnostics_preview_export">প্রিভিউ ও এক্সপোর্ট</string>
     <string name="diagnostics_clear_logs">লগ মুছুন</string>
     <string name="diagnostics_filter_all">সব</string>
@@ -178,4 +190,24 @@
     <string name="runtime_device_summary">প্ল্যাটফর্ম স্ন্যাপশট</string>
     <string name="runtime_registry_title">হার্ডওয়্যার সক্ষমতা রেজিস্ট্রি</string>
     <string name="runtime_benchmark_title">বেঞ্চমার্ক ও নির্ভরযোগ্যতা রিপোর্ট</string>
+    <string name="runtime_qualification_hint">যাচাইয়ের ক্রম: ১) GPU অগ্রাধিকার → কম্পিউট যাচাই  ২) অটো → কম্পিউট যাচাই  ৩) বেঞ্চমার্ক চালান (২ বার)  ৪) ডায়াগনস্টিকস → চেকলিস্ট ও পূর্ণ রিপোর্ট কপি।</string>
+    <string name="runtime_open_checklist">চেকলিস্ট ও পূর্ণ রিপোর্ট কপি</string>
+
+    <!-- Target FPS & Customizable Terminal Keys -->
+    <string name="settings_fps_label">ডিসপ্লে রিফ্রেশ রেট / টার্গেট FPS</string>
+    <string name="settings_fps_auto">অটো</string>
+    <string name="settings_fps_status">অনুরোধকৃত: %1$s • ডিভাইসের সর্বোচ্চ: %2$d Hz</string>
+    <string name="settings_fps_note">Android বা OEM ডিসপ্লে নীতি অনুরোধকৃত রিফ্রেশ রেট সীমিত বা পরিবর্তন করতে পারে।</string>
+    <string name="terminal_keys_button">কী</string>
+    <string name="terminal_keys_dialog_title">শর্টকাট কী কাস্টমাইজ করুন</string>
+    <string name="terminal_keys_rows_label">টুলবার সারি</string>
+    <string name="terminal_keys_rows_1">১ সারি</string>
+    <string name="terminal_keys_rows_2">২ সারি</string>
+    <string name="terminal_keys_size_label">কী-এর আকার</string>
+    <string name="terminal_keys_size_compact">ছোট</string>
+    <string name="terminal_keys_size_medium">মাঝারি</string>
+    <string name="terminal_keys_size_large">বড়</string>
+    <string name="terminal_keys_select_label">যোগ বা বাদ দিতে কী-তে ট্যাপ করুন</string>
+    <string name="terminal_keys_reset">রিসেট</string>
+    <string name="terminal_keys_save">সংরক্ষণ</string>
 </resources>

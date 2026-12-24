@@ -116,7 +116,19 @@
 
     <!-- Diagnostics -->
     <string name="diagnostics_title">Diagnostics</string>
-    <string name="diagnostics_privacy_banner">Zero automatic upload. Exports are generated locally inside app-private storage, redacted, and shared only when you explicitly choose Save or Share.</string>
+    <string name="diagnostics_privacy_banner">Zero automatic upload. Exports and copied reports are generated locally, redacted, and shared only when you explicitly choose Copy, Save, or Share.</string>
+    <string name="diagnostics_copy_full_report">Copy Full Report (For Dev)</string>
+    <string name="diagnostics_save_full_report">Save Full (.txt)</string>
+    <string name="diagnostics_checklist_title">On-Device Verification Checklist</string>
+    <string name="diagnostics_checklist_subtitle">Complete these checks on your device. Auto hints are read-only observations — only you mark PASS/FAIL. Results are included when you copy the full report.</string>
+    <string name="diagnostics_checklist_counts">%1$d passed • %2$d failed • %3$d skipped • %4$d pending</string>
+    <string name="diagnostics_checklist_reset">Reset</string>
+    <string name="diagnostics_checklist_note">Note</string>
+    <string name="diagnostics_checklist_note_dialog_title">Observation note (%1$s)</string>
+    <string name="diagnostics_checklist_note_label">What did you observe?</string>
+    <string name="diagnostics_checklist_pass">PASS</string>
+    <string name="diagnostics_checklist_fail">FAIL</string>
+    <string name="diagnostics_checklist_skip">SKIP</string>
     <string name="diagnostics_preview_export">Preview &amp; Export</string>
     <string name="diagnostics_clear_logs">Clear Logs</string>
     <string name="diagnostics_filter_all">All</string>
@@ -178,4 +190,24 @@
     <string name="runtime_device_summary">Platform Snapshot</string>
     <string name="runtime_registry_title">Hardware Capability Registry</string>
     <string name="runtime_benchmark_title">Benchmark &amp; Reliability Report</string>
+    <string name="runtime_qualification_hint">Recommended check order: 1) Prefer GPU → Verify Compute  2) Auto → Verify Compute  3) Run Benchmarks (twice)  4) Open Diagnostics → Checklist &amp; Copy Full Report.</string>
+    <string name="runtime_open_checklist">Checklist &amp; Copy Full Report</string>
+
+    <!-- Target FPS & Customizable Terminal Keys -->
+    <string name="settings_fps_label">Display Refresh Rate / Target FPS</string>
+    <string name="settings_fps_auto">Auto</string>
+    <string name="settings_fps_status">Requested: %1$s • Device max: %2$d Hz</string>
+    <string name="settings_fps_note">Android or OEM display policy may clamp or override the requested refresh rate.</string>
+    <string name="terminal_keys_button">Keys</string>
+    <string name="terminal_keys_dialog_title">Customize Shortcut Keys</string>
+    <string name="terminal_keys_rows_label">Toolbar Rows</string>
+    <string name="terminal_keys_rows_1">1 Row</string>
+    <string name="terminal_keys_rows_2">2 Rows</string>
+    <string name="terminal_keys_size_label">Key Size</string>
+    <string name="terminal_keys_size_compact">Compact</string>
+    <string name="terminal_keys_size_medium">Medium</string>
+    <string name="terminal_keys_size_large">Large</string>
+    <string name="terminal_keys_select_label">Tap keys to add or remove</string>
+    <string name="terminal_keys_reset">Reset</string>
+    <string name="terminal_keys_save">Save</string>
 </resources>

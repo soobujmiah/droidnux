@@ -115,4 +115,18 @@ class VulkanGpuComputeBackendTest {
         assertEquals(2, parsed.extensionsSample.size)
         assertEquals(null, parsed.probeError)
     }
+
+    @Test
+    fun syncDiscovery_reportsDiscoveredWithoutClaimingInitializedOrVerified() {
+        val backend = VulkanGpuComputeBackend(
+            spirvLoader = { fakeSpirv },
+            vulkanProbeProvider = { computeProbe() },
+            vulkanExecProvider = { _, _ -> error("must not execute during syncDiscovery") },
+        )
+        backend.syncDiscovery(computeProbe())
+        val desc = backend.descriptor()
+        assertFalse(desc.available)
+        assertEquals(EvidenceTier.DISCOVERED, desc.evidenceTier)
+        assertTrue(desc.detail.contains("not yet initialized"))
+    }
 }

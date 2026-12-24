@@ -46,6 +46,7 @@ fun RuntimeScreen(
     onSelectPreference: (BackendPreference) -> Unit,
     onVerifyCompute: () -> Unit,
     onRunBenchmarks: () -> Unit,
+    onOpenChecklist: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val snapshot = state.hardwareSnapshot
@@ -132,6 +133,15 @@ fun RuntimeScreen(
                     if (state.isRunningRuntimeTask) {
                         CircularProgressIndicator()
                     }
+                }
+                HorizontalDivider()
+                Text(
+                    text = stringResource(R.string.runtime_qualification_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onOpenChecklist) {
+                    Text(stringResource(R.string.runtime_open_checklist))
                 }
             }
         }

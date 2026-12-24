@@ -244,7 +244,7 @@ fun buildFutureWorkstationProbes(nowEpochMillisProvider: () -> Long): List<Capab
             requiredApiLevel = 29,
             isOptional = true,
             isUserGrantable = false,
-            detail = "Planned for M3 (ADR-0004). No accelerator execution or NPU claim is made in M2.",
+            detail = "M3 compute broker placeholder (replaced dynamically by AppContainer).",
             limitations = "SoC specs do not prove third-party compute access.",
             evidenceLevel = "E0",
             lastCheckedEpochMillis = nowEpochMillisProvider(),
@@ -262,7 +262,7 @@ fun buildFutureWorkstationProbes(nowEpochMillisProvider: () -> Long): List<Capab
             isOptional = true,
             isUserGrantable = false,
             detail = "Planned for M4 (ADR-0005, ADR-0014). Models remain untrusted and require separate permission grants.",
-            limitations = "No model runtime or weights are bundled in M2.",
+            limitations = "No model runtime or weights are bundled.",
             evidenceLevel = "E0",
             lastCheckedEpochMillis = nowEpochMillisProvider(),
         )
@@ -278,8 +278,8 @@ fun buildFutureWorkstationProbes(nowEpochMillisProvider: () -> Long): List<Capab
             requiredApiLevel = 29,
             isOptional = true,
             isUserGrantable = false,
-            detail = "Planned for M7 (ADR-0011). Disabled by default; no listening sockets exist in M2.",
-            limitations = "Loopback-only default when implemented; zero network exposure in M2.",
+            detail = "Planned for M7 (ADR-0011). Disabled by default; no listening sockets exist.",
+            limitations = "Loopback-only default when implemented; zero network exposure.",
             evidenceLevel = "E0",
             lastCheckedEpochMillis = nowEpochMillisProvider(),
         )
