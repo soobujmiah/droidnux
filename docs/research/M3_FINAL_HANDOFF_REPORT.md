@@ -18,9 +18,9 @@ release_signing: unsigned-release-not-installable
 - Owner-provided real-device Schema v3 export (`summary-3.txt`, `manifest-4.json`, `capabilities-4.json`, `droidnux-logs.txt`, all **64/64 SHA-256 verified** vs `droidnux-checksums.txt`) proves **CPU native (`libdroidnux_runtime.so`)** and **Vulkan `1.3.284` SPIR-V compute on `Adreno (TM) 825`** executed bit-exact with `errors=0`, `stability=true`, `cancel=true`, and safe `NPU=UNAVAILABLE`.
 
 ## 2. Updated Feature Catalogue Counts (`132` rows)
-- **`VERIFIED`: `21`** (`11` M1 + `6` M2 + `4` M3: `HW-01`, `CPU-01`, `GPU-01`, `NPU-03` — scoped to `Xiaomi 25053RT47C` / Android 16 API 36).
-- **`IN_PROGRESS`: `3`** (`TERM-01`, `QUAL-01`, `AND-06`).
-- **`IMPLEMENTED_UNVERIFIED`: `4`** (`GPU-02`, `NPU-01`, `HW-02`, `HW-03` — exact gaps in `docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md`).
+- **`VERIFIED`: `23`** (`11` M1 + `6` M2 + `6` M3: `HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03` — scoped to `Xiaomi 25053RT47C` / Android 16 API 36).
+- **`IN_PROGRESS`: `3`** (`TERM-01` — 5/5 functional checks PASS on `3c7b6a5`, IME-resize debounce fix awaiting quick owner re-check; `QUAL-01`; `AND-06`).
+- **`IMPLEMENTED_UNVERIFIED`: `2`** (`GPU-02` — no on-device GPU-failure→CPU fallback yet; `NPU-01` — hint only, no vendor SDK).
 - **`NOT_STARTED`: `104`** (`NPU-02` + all 103 M4–M8 rows).
 
 ## 3. Session Lifecycle Investigation (`4 × TERMINATED_BY_LIFECYCLE`, `sig=9`)

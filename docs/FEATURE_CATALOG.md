@@ -1,6 +1,6 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities (132 total IDs). **21 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **6 M2 (`CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; CI run `51527469971` + owner-accepted Xiaomi `25053RT47C` Android 16 debug APK `7deef2c` on `2026-12-24`)**, and **4 M3 (`HW-01`, `CPU-01`, `GPU-01`, `NPU-03`; post-merge CI `51550642406` + owner Schema v3 export `2026-12-24T09:20:56.435Z` on Xiaomi `25053RT47C` / Adreno 825 / Vulkan `1.3.284` / Android 16 API 36, scoped strictly to tested kernels & safe refusal)**; **3 entries remain `IN_PROGRESS`** (`AND-06`, `QUAL-01`, and `TERM-01` — pending owner live-typing acceptance on Xiaomi `25053RT47C`); **4 M3 entries remain `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`, `HW-02`, `HW-03` — specific evidence gaps recorded in `docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md`); **`NPU-02` remains `NOT_STARTED` (unbundled/deferred to M4 per owner decision)** along with all 103 M4–M8 entries (`104 NOT_STARTED` total).
+Canonical inventory of intended product capabilities (132 total IDs). **23 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **6 M2 (`CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; CI run `51527469971` + owner-accepted Xiaomi `25053RT47C` Android 16 debug APK `7deef2c` on `2026-12-24`)**, and **6 M3 (`HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03`; post-merge CI `51550642406` + owner Full Report `3c7b6a5` / `51589121990` on `2026-12-24T14:07:09.738Z`, Xiaomi `25053RT47C` / Adreno 825 / Vulkan `1.3.284` / Android 16 API 36, scoped strictly to tested kernels, short synthetic suite & safe refusal)**; **3 entries remain `IN_PROGRESS`** (`AND-06`, `QUAL-01`, and `TERM-01` — all 5 functional typing checks passed on `3c7b6a5`; awaiting owner re-check of IME-resize debounce fix for slow keyboard open); **2 M3 entries remain `IMPLEMENTED_UNVERIFIED`** (`GPU-02` — no on-device GPU-failure→CPU fallback triggered yet; `NPU-01` — hardware hint only, no vendor SDK); **`NPU-02` remains `NOT_STARTED` (unbundled/deferred to M4 per owner decision)** along with all 103 M4–M8 entries (`104 NOT_STARTED` total).
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
@@ -29,8 +29,8 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 | NPU-01 | NPU | NPU provider discovery | Provider and access verified per device | IMPLEMENTED_UNVERIFIED |
 | NPU-02 | NPU | NPU execution backend | Correctness, placement, cancellation and soak tests pass | NOT_STARTED |
 | NPU-03 | NPU | NPU fallback/recovery | Unsupported paths fail safely and observably | VERIFIED |
-| HW-02 | Hardware | Unified runtime broker | Routing uses capability and qualification metadata | IMPLEMENTED_UNVERIFIED |
-| HW-03 | Hardware | Benchmark suite | Correctness, latency, throughput and thermals measured | IMPLEMENTED_UNVERIFIED |
+| HW-02 | Hardware | Unified runtime broker | Routing uses capability and qualification metadata | VERIFIED |
+| HW-03 | Hardware | Benchmark suite | Correctness, latency, throughput and thermals measured | VERIFIED |
 | AI-01 | AI | Model catalogue | Source, licence, format, size and compatibility recorded | NOT_STARTED |
 | AI-02 | AI | Model import/download | Resumable transfer, checksum and storage controls | NOT_STARTED |
 | AI-03 | AI | Inference session manager | Cancellation, memory budgets and lifecycle work | NOT_STARTED |

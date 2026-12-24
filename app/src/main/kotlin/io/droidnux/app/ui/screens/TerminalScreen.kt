@@ -90,6 +90,7 @@ import io.droidnux.core.terminal.TerminalCellStyle
 import io.droidnux.core.terminal.TerminalInputController
 import io.droidnux.core.terminal.TerminalInputMode
 import io.droidnux.core.terminal.TerminalRenderedLine
+import kotlinx.coroutines.delay
 
 @Composable
 fun TerminalScreen(
@@ -121,6 +122,20 @@ fun TerminalScreen(
     var altSticky by remember { mutableStateOf(false) }
     var showEnvDialog by remember { mutableStateOf(false) }
     var showStopAllConfirm by remember { mutableStateOf(false) }
+    var lastAppliedDims by remember(activeSession?.sessionId) { mutableStateOf<PtyDimensions?>(null) }
+    var pendingDims by remember(activeSession?.sessionId) { mutableStateOf<PtyDimensions?>(null) }
+
+    // Debounce PTY resize during IME open/close animations to avoid per-frame SIGWINCH & full viewport rebuilds.
+    LaunchedEffect(activeSession?.sessionId, pendingDims) {
+        val targetId = activeSession?.sessionId ?: return@LaunchedEffect
+        val targetDims = pendingDims ?: return@LaunchedEffect
+        if (targetDims == lastAppliedDims) return@LaunchedEffect
+        if (lastAppliedDims != null) {
+            delay(120L)
+        }
+        lastAppliedDims = targetDims
+        onResize(targetId, targetDims)
+    }
 
     val clipboardManager = LocalClipboardManager.current
     val density = LocalDensity.current
@@ -331,7 +346,10 @@ fun TerminalScreen(
                                 .coerceIn(PtyDimensions.MIN_COLS, PtyDimensions.MAX_COLS)
                             val rows = (size.height / lineHeightPx).toInt()
                                 .coerceIn(PtyDimensions.MIN_ROWS, PtyDimensions.MAX_ROWS)
-                            onResize(activeSession.sessionId, PtyDimensions(rows = rows, cols = cols))
+                            val nextDims = PtyDimensions(rows = rows, cols = cols)
+                            if (nextDims != pendingDims) {
+                                pendingDims = nextDims
+                            }
                         }
                     },
                 color = Color(0xFF0E1418),

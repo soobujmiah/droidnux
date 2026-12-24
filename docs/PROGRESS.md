@@ -5,13 +5,13 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 ## Overall state
 
 - Product stage: M0–M2.x + M3 (`0.3.0-m3`, `versionCode = 4`, PR #5 `15fdfd2`, post-merge CI [`51550642406`](https://github.com/soobujmiah/droidnux/actions/runs/51550642406) `SUCCESS`) merged on `main`; **M3 partially device-qualified on Xiaomi `25053RT47C`** (`2026-12-24T09:20:56.435Z`); stabilization fixes on `arena/4168f481-droidnux`; zero M4–M8 features started
-- Current milestone: Post-M3 Physical-Device Qualification & Stabilization (`HW-01`, `CPU-01`, `GPU-01`, `NPU-03` **`VERIFIED`** on Xiaomi `25053RT47C` / API 36; `GPU-02`, `NPU-01`, `HW-02`, `HW-03` `IMPLEMENTED_UNVERIFIED`; `TERM-01`, `QUAL-01`, `AND-06` `IN_PROGRESS`; `NPU-02` `NOT_STARTED`)
+- Current milestone: Post-M3 Physical-Device Qualification & Stabilization (`HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03` **`VERIFIED`** on Xiaomi `25053RT47C` / API 36; `GPU-02`, `NPU-01` `IMPLEMENTED_UNVERIFIED`; `TERM-01`, `QUAL-01`, `AND-06` `IN_PROGRESS`; `NPU-02` `NOT_STARTED`)
 - Completed milestones: M0 — Product and architecture baseline; M1 — Native platform foundation (PR #2 `d8a17d1`); M2 — Independent execution and terminal (PR #3 `e19cf6a`, accepted `2026-12-24`); M2.x — Stabilization & Polish (PR #4 `046a50d`, CI `51538923515`)
-- Verified product features: **21 `VERIFIED`** (11 M1 + 6 M2 + **4 M3: `HW-01`, `CPU-01`, `GPU-01`, `NPU-03`**, scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`), **4 `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`, `HW-02`, `HW-03`), **104 `NOT_STARTED`** (`NPU-02` + 103 M4–M8)
+- Verified product features: **23 `VERIFIED`** (11 M1 + 6 M2 + **6 M3: `HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03`**, scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01` — 5/5 functional checks PASS on `3c7b6a5`; IME-resize debounce fix pending quick owner re-check), **2 `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`), **104 `NOT_STARTED`** (`NPU-02` + 103 M4–M8)
 - Reference device: Xiaomi `25053RT47C` (Redmi Turbo 4 Pro) / Android 16 (API 36), `arm64-v8a`, Adreno 825 (Vulkan `1.3.284`)
 - Delivery model: GitHub Actions/CI build, owner-run APK testing, diagnostic export and report-driven iteration
 - Local builds and local agent-run device tests: not required in the current phase
-- Next gate: Review stabilization PR (`arena/4168f481-droidnux`), complete remaining owner checks (`TERM-01` checklist, optional fresh Schema v3 export confirming refreshed `capabilities.json` + latency/p95/thermal summary + GPU fallback trace), then approve M4 scope.
+- Next gate: Review PR #6 (`arena/4168f481-droidnux`), quick keyboard-open speed re-check for `TERM-01` IME-resize debounce fix, optional on-device `GPU-02` fallback exercise, then approve M4 scope.
 
 ## Milestone tracker
 
@@ -37,7 +37,7 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 - DEFERRED: explicitly postponed with decision and revisit condition.
 - OUT_OF_SCOPE: owner-approved exclusion.
 
-The canonical feature-level inventory is FEATURE_CATALOG.md: **21 `VERIFIED`** (11 M1 + 6 M2 + **4 M3: `HW-01`, `CPU-01`, `GPU-01`, `NPU-03`**, scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`), **4 `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`, `HW-02`, `HW-03`), and **104 `NOT_STARTED`** (`NPU-02` + 103 M4–M8).
+The canonical feature-level inventory is FEATURE_CATALOG.md: **23 `VERIFIED`** (11 M1 + 6 M2 + **6 M3: `HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03`**, scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`), **2 `IMPLEMENTED_UNVERIFIED`** (`GPU-02`, `NPU-01`), and **104 `NOT_STARTED`** (`NPU-02` + 103 M4–M8).
 
 ## M3 physical-device qualification & stabilization snapshot — 2026-12-24
 
@@ -48,7 +48,7 @@ The canonical feature-level inventory is FEATURE_CATALOG.md: **21 `VERIFIED`** (
 | GPU compute dispatch (`GPU-01`) | `VERIFIED` (`VEC_TRANSFORM_I32`, Adreno 825) | Vulkan `1.3.284` (`driver=2150760496`), 848 B SPIR-V 1.0 bit-exact (`09:19:53Z`, `fallback=none`, `0.68 MOps/s` per-dispatch micro-benchmark including instance/pipeline teardown & `local_size_x=1`). |
 | GPU memory/sync & fallback (`GPU-02`) | `IMPLEMENTED_UNVERIFIED` | Repeated dispatch clean, **but** live GPU-failure→CPU fallback was not exercised on-device (`last_fallback_reason=null`). |
 | NPU discovery / fallback / exec (`NPU-01`, `NPU-03`, `NPU-02`) | `NPU-03 VERIFIED`; `NPU-01 IMPLEMENTED_UNVERIFIED`; `NPU-02 NOT_STARTED` | `UNAVAILABLE`, `hint=true`, `nnapiExcluded=true`, `errors=0`. No vendor SDK bundled. |
-| Broker & benchmarks (`HW-02`, `HW-03`) | `IMPLEMENTED_UNVERIFIED` | `PREFER_GPU` observed; `AUTO` + live fallback trace missing; `summary-3.txt` lacked `median_ms`/`p95_ms`/`thermal_before->after` (fixed on `arena/4168f481-droidnux`). |
+| Broker & benchmarks (`HW-02`, `HW-03`) | `VERIFIED` (API 36 `25053RT47C`, `3c7b6a5`) | Live **`AUTO`** routing selected qualified `gpu-vulkan-spirv` (`CORRECT_EXECUTION`) matching `capabilities.json` (`E2`); repeatable benchmarks captured (`med`/`p95`, `iters=5`, `warmup=2`, `thermal=NONE->NONE`, `fallback=none`, `stability=true`, `cancel=true`). Sustained thermal soak = `QUAL-02`. |
 | Session lifecycle audit (`4 × SIGKILL`) | `EXPLAINED` (+ minor observability fixes) | User-confirmed **Stop All** (`stopAllTerminalSessions()` → `TERMINATED_BY_LIFECYCLE`, `sig=9`), NOT crash; fixed `elapsedMillis`, `closeSession()` log, `trigger=user_stop_all`, `buffersMap`, bounded `waitpid` reap retry. |
 
 ## M1 execution snapshot — 2026-12-24 (CLOSED — owner-accepted)

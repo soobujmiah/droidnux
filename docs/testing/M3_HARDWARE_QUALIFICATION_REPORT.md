@@ -76,3 +76,18 @@ export_timestamp: 2026-12-24T09:20:56.435Z
 - Two UX/observability gaps surfaced and fixed in the follow-up commit on `arena/4168f481-droidnux`:
   1. `VulkanGpuComputeBackend.syncDiscovery()` now reflects read-only `DISCOVERED` state with `"Compute queue discovered; not yet initialized (run Prefer GPU -> Verify Compute)."` instead of falsely printing `"Vulkan compute unavailable."` when `vkCompute=true` before first verification.
   2. Added **On-Device Verification Checklist** (11 checks persisted in `files/diagnostics/qualification_checklist.json`, read-only auto hints never auto-passing manual `TERM-01*` checks) and one-tap **Copy Full Report (For Dev / Agent)** (plus **Save Full (.txt)**) directly on `DiagnosticsScreen`, embedding checklist + `manifest.json` + `capabilities.json` + full redacted `logs.jsonl` + audit events + SHA-256 section checksums without requiring ZIP export.
+
+## 8. Owner Full Diagnostic & Qualification Report (`3c7b6a5`, run `51589121990`, `2026-12-24T14:07:09.738Z`)
+- Captured via one-tap **Copy Full Report (For Dev / Agent)** on Xiaomi `25053RT47C` (`Android 16 / API 36`, `arm64-v8a`, `Adreno (TM) 825`, `Vulkan 1.3.284`, `driver=2150760496`): **`59/59` logs, `25` audit events, `errors=[]`, `redactions_applied=[]`, `11/11` checklist `PASS`**.
+- **Section SHA-256 digests:** `manifest.json` `f20f1fc3134cf0e6185454218b317fb78c70d0a79d6020da34978c9964d376b5`; `capabilities.json` `2b84440d166647e9e73ef74dd15f1ee4ca91b7225a5a4d22d125be8920c7476a`; `logs.jsonl` `364fb4470a4e05de9bfe38dd1c95051b5296d1136fa682789a83064f4702a632`; `summary.txt` `e908c0e754b56c66e823e4b56b98fe0313b946ac60b1112e11131b6727191b25`.
+- **Measured benchmarks (`thermal=NONE->NONE`, `stability=true`, `cancel=true`, `iters=5`, `warmup=2`, `fallback=none`):**
+  - `vec_transform_i32_4096` (`gpu-vulkan-spirv`): **`0.49 MOps/s`** (`med=16.82 ms`, `p95=17.11 ms`) — per-dispatch setup/teardown + `local_size_x=1`, not shader ALU peak.
+  - `vec_dot_f32_4096` (`cpu-baseline`): **`155.88 MFLOP/s`** (`med=0.05 ms`, `p95=0.07 ms`).
+  - `gemm_f32_32x32` (`cpu-baseline`): **`387.88 MFLOP/s`** (`med=0.17 ms`, `p95=0.22 ms`).
+- **Promotions applied (scoped strictly to `25053RT47C` / API 36 / `3c7b6a5`):**
+  - **`HW-02` → `VERIFIED`:** live `AUTO` selected qualified `gpu-vulkan-spirv` (`CORRECT_EXECUTION`) matching `capabilities.json` (`evidence_level=E2`).
+  - **`HW-03` → `VERIFIED`:** full `med`/`p95`/`iters`/`warmup`/`thermal`/`fallback` telemetry captured cleanly (short synthetic suite only; sustained thermal soak remains `QUAL-02`).
+- **Honest items kept unchanged:**
+  - **`GPU-02` → `IMPLEMENTED_UNVERIFIED`:** repeated GPU runs passed with `0` errors, **but** no on-device GPU-failure→CPU fallback (`last_fallback_reason` non-null) was triggered.
+  - **`NPU-01` → `IMPLEMENTED_UNVERIFIED`**, **`NPU-02` → `NOT_STARTED`**.
+  - **`TERM-01` → `IN_PROGRESS`:** all 5 functional typing checks (`TERM-01a`–`TERM-01e`, incl. Bangla IME, Live PTY, Paste, non-overlapping soft keyboard) passed, **but** owner noted slow keyboard opening; root cause identified (un-debounced `onSizeChanged` → per-frame `buffer.resize` + `SIGWINCH` + `LazyColumn` rebuild during IME animation) and fixed via 120 ms resize debounce in `TerminalScreen.kt`. Exited/stopped tabs intentionally stay open for output review (`TERM-01a`/`SYS-01` notes).
