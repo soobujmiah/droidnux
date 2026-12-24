@@ -140,7 +140,7 @@ class DefaultCapabilityBroker(
             CapabilityStatus.NOT_IMPLEMENTED -> AppResult.Failure(
                 DroidNuxError(
                     code = ErrorCode.CAPABILITY_NOT_IMPLEMENTED,
-                    message = "Capability $capabilityId is planned for a future milestone and is not implemented in M1",
+                    message = "Capability $capabilityId is planned for a future milestone and is not implemented yet",
                     severity = ErrorSeverity.INFO,
                     subsystem = "capability-broker",
                 ),

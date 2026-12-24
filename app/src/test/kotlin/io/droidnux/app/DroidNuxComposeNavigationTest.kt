@@ -3,10 +3,12 @@ package io.droidnux.app
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -65,6 +67,8 @@ class DroidNuxComposeNavigationTest {
         composeRule.onNodeWithText("Capabilities & Permissions").assertIsDisplayed()
         composeRule.onNodeWithText("Workstation").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("capabilities_list")
+            .performScrollToNode(hasText("Native Terminal & PTY (L0 Bionic)"))
         composeRule.onNodeWithText("Native Terminal & PTY (L0 Bionic)").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_diagnostics").performClick()
