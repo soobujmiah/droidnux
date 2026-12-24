@@ -67,7 +67,7 @@ class NativeRuntimeBridge : NativeCpuKernelExecutor {
     companion object {
         fun parseVulkanProbe(raw: String): VulkanDiscoveryInfo {
             val parts = raw.split('|')
-            if (parts.size < 17) {
+            if (parts.size < 15) {
                 return VulkanDiscoveryInfo(
                     loaderPresent = false,
                     instanceCreated = false,
@@ -75,8 +75,8 @@ class NativeRuntimeBridge : NativeCpuKernelExecutor {
                     probeError = "Malformed native Vulkan probe response",
                 )
             }
-            val exts = parts[15].split(',').map { it.trim() }.filter { it.isNotEmpty() }
-            val err = parts.subList(16, parts.size).joinToString("|").trim().ifEmpty { null }
+            val exts = parts[13].split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            val err = parts.subList(14, parts.size).joinToString("|").trim().ifEmpty { null }
             return VulkanDiscoveryInfo(
                 loaderPresent = parts[0] == "1",
                 instanceCreated = parts[1] == "1",

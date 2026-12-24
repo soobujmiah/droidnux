@@ -93,16 +93,18 @@ class AndroidHardwareDiscovery(
     }
 
     private fun probeEglGles(): GraphicsApiInfo {
-        var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
-        var contextEgl: EGLContext = EGL14.EGL_NO_CONTEXT
-        var surface: EGLSurface = EGL14.EGL_NO_SURFACE
+        var display: EGLDisplay? = null
+        var contextEgl: EGLContext? = null
+        var surface: EGLSurface? = null
         return try {
-            display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-            if (display == EGL14.EGL_NO_DISPLAY) {
+            val noDisplay = EGL14.EGL_NO_DISPLAY
+            val d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            if (d == null || d == noDisplay) {
                 return GraphicsApiInfo("", "", "", "", false, "EGL_DEFAULT_DISPLAY unavailable")
             }
+            display = d
             val version = IntArray(2)
-            if (!EGL14.eglInitialize(display, version, 0, version, 1)) {
+            if (!EGL14.eglInitialize(d, version, 0, version, 1)) {
                 return GraphicsApiInfo("", "", "", "", false, "eglInitialize returned false")
             }
             val eglVer = "${version[0]}.${version[1]}"
@@ -116,20 +118,22 @@ class AndroidHardwareDiscovery(
             )
             val configs = arrayOfNulls<EGLConfig>(1)
             val numCfg = IntArray(1)
-            if (!EGL14.eglChooseConfig(display, cfgAttr, 0, configs, 0, 1, numCfg, 0) || numCfg[0] == 0 || configs[0] == null) {
+            if (!EGL14.eglChooseConfig(d, cfgAttr, 0, configs, 0, 1, numCfg, 0) || numCfg[0] == 0 || configs[0] == null) {
                 return GraphicsApiInfo("", "", "", eglVer, false, "No EGL ES2 pbuffer config available")
             }
             val ctxAttr = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
-            contextEgl = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, ctxAttr, 0)
-            if (contextEgl == EGL14.EGL_NO_CONTEXT) {
+            val ctx = EGL14.eglCreateContext(d, configs[0], EGL14.EGL_NO_CONTEXT, ctxAttr, 0)
+            if (ctx == null || ctx == EGL14.EGL_NO_CONTEXT) {
                 return GraphicsApiInfo("", "", "", eglVer, false, "eglCreateContext failed")
             }
+            contextEgl = ctx
             val surfAttr = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
-            surface = EGL14.eglCreatePbufferSurface(display, configs[0], surfAttr, 0)
-            if (surface == EGL14.EGL_NO_SURFACE) {
+            val surf = EGL14.eglCreatePbufferSurface(d, configs[0], surfAttr, 0)
+            if (surf == null || surf == EGL14.EGL_NO_SURFACE) {
                 return GraphicsApiInfo("", "", "", eglVer, false, "eglCreatePbufferSurface failed")
             }
-            if (!EGL14.eglMakeCurrent(display, surface, surface, contextEgl)) {
+            surface = surf
+            if (!EGL14.eglMakeCurrent(d, surf, surf, ctx)) {
                 return GraphicsApiInfo("", "", "", eglVer, false, "eglMakeCurrent failed")
             }
             val glesVer = GLES20.glGetString(GLES20.GL_VERSION).orEmpty()
@@ -154,11 +158,12 @@ class AndroidHardwareDiscovery(
             )
         } finally {
             try {
-                if (display != EGL14.EGL_NO_DISPLAY) {
-                    EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-                    if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
-                    if (contextEgl != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, contextEgl)
-                    EGL14.eglTerminate(display)
+                val d = display
+                if (d != null && d != EGL14.EGL_NO_DISPLAY) {
+                    EGL14.eglMakeCurrent(d, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                    surface?.takeIf { it != EGL14.EGL_NO_SURFACE }?.let { EGL14.eglDestroySurface(d, it) }
+                    contextEgl?.takeIf { it != EGL14.EGL_NO_CONTEXT }?.let { EGL14.eglDestroyContext(d, it) }
+                    EGL14.eglTerminate(d)
                 }
             } catch (_: Throwable) {
                 // Best-effort EGL teardown.
