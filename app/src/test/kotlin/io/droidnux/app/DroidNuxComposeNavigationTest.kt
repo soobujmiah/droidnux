@@ -49,7 +49,8 @@ class DroidNuxComposeNavigationTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("M2 Independent Execution & Terminal").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
+        composeRule.onNodeWithText("Quick Actions").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_terminal").performClick()
         composeRule.waitForIdle()
@@ -58,20 +59,30 @@ class DroidNuxComposeNavigationTest {
         composeRule.onNodeWithText("Registered Execution Engines").assertIsDisplayed()
         composeRule.onNodeWithText("Close").performClick()
 
+        composeRule.onNodeWithTag("nav_ai").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Chat").assertIsDisplayed()
+        composeRule.onNodeWithText("Models").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("ai_import_model_button").assertIsDisplayed()
+        composeRule.onNodeWithText("Search").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("ai_run_rerank_button").assertIsDisplayed()
+
         composeRule.onNodeWithTag("nav_workspace").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("New Note").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("nav_capabilities").performClick()
+        composeRule.onNodeWithTag("nav_settings").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Capabilities & Permissions").assertIsDisplayed()
-        composeRule.onNodeWithText("Workstation").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("capabilities_list")
-            .performScrollToNode(hasText("Native Terminal & PTY (L0 Bionic)"))
-        composeRule.onNodeWithText("Native Terminal & PTY (L0 Bionic)").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_run_selftest_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_list")
+            .performScrollToNode(hasText("Appearance & Language"))
+        composeRule.onNodeWithText("Appearance & Language").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("nav_diagnostics").performClick()
+        composeRule.onNodeWithTag("settings_list")
+            .performScrollToNode(hasText("Diagnostics"))
+        composeRule.onNodeWithText("Diagnostics").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("diagnostics_copy_full_report").assertIsDisplayed()
         composeRule.onNodeWithTag("diagnostics_checklist_header").assertIsDisplayed()
@@ -79,9 +90,5 @@ class DroidNuxComposeNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Strictly excluded").assertIsDisplayed()
         composeRule.onNodeWithText("Close").performClick()
-
-        composeRule.onNodeWithTag("nav_settings").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Appearance & Language").assertIsDisplayed()
     }
 }

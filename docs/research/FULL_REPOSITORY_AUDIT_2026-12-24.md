@@ -1,7 +1,9 @@
 # DroidNux Full Repository Audit & Current State Report (2026-12-24)
 
-- **Audit type:** Read-only repository inspection, evidence reconciliation, and gap analysis (strictly documentation-only; zero source code or CI changes).
-- **Repository:** `soobujmiah/droidnux`, branch `arena/2e876a36-droidnux` (`HEAD` commit `1f77bdf`, PR #10 open over `main` `dde7d8f4feb79d08818268c399b15410d772ff66`).
+> **Post-audit update (`0.5.0-m4`, PR #11):** PR #10 (`0.4.3-m4`) is **merged on `main` at `bff76e2`**. Findings **`AUD-01`, `AUD-02`, `AUD-03` (`AI-09`), `AUD-05`, `AUD-06`, `AUD-07`, and `AUD-08`** are resolved in `0.5.0-m4` (code fixes await CI + device test); live status is tracked in [`../PROGRESS.md`](../PROGRESS.md). Consolidated device evidence & test reports live in [`../testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](../testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md). The body below preserves the original `2026-12-24` audit snapshot verbatim.
+
+- **Audit type:** Read-only repository inspection, evidence reconciliation, and gap analysis (original baseline; zero source code or CI changes at audit time).
+- **Repository (at audit time):** `soobujmiah/droidnux`, branch `arena/2e876a36-droidnux` (`HEAD` commit `1f77bdf`, later merged into `main` at `bff76e2`).
 - **Latest physical-device evidence:**
   - `0.4.2-m4-debug` (`versionCode = 7`, commit `852398a`, CI `51648584630`) — archived in [`docs/testing/evidence/0.4.2-m4-2026-12-24/`](../testing/evidence/0.4.2-m4-2026-12-24/).
   - `0.4.3-m4-debug` (`versionCode = 8`, PR #10 synthetic merge ref `a7ca117bbb1ceda9a786500bc7f7ed0957036ae9`, CI `51662160979`) — archived in [`docs/testing/evidence/0.4.3-m4-2026-12-24/`](../testing/evidence/0.4.3-m4-2026-12-24/).

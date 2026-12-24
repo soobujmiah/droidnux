@@ -244,7 +244,7 @@ fun buildFutureWorkstationProbes(nowEpochMillisProvider: () -> Long): List<Capab
             requiredApiLevel = 29,
             isOptional = true,
             isUserGrantable = false,
-            detail = "M3 compute broker placeholder (replaced dynamically by AppContainer).",
+            detail = "M3 compute broker default entry (replaced dynamically by AppContainer).",
             limitations = "SoC specs do not prove third-party compute access.",
             evidenceLevel = "E0",
             lastCheckedEpochMillis = nowEpochMillisProvider(),

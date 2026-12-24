@@ -1,6 +1,6 @@
 # M3 Hardware Qualification Report
 
-> **Post-M4 update (`2026-12-24`, `0.4.1-m4` `7444b28` / `DroidNux CI` `51640774732`):** On Xiaomi `25053RT47C` (API 36), `GPU-02` (17× `gpu-vulkan-spirv` `ok=true` + 3× synthetic GPU→CPU fallback drill `BIT_EXACT_MATCH`) and `TERM-01a..e` (5/5 PASS) subsequently verified (`7/8` M3 IDs now `VERIFIED`). Only `NPU-01` (unbundled discovery) and `NPU-02` (QNN/LiteRT execution backend) remain open. See [M4_AI_PLATFORM_QUALIFICATION_REPORT.md](M4_AI_PLATFORM_QUALIFICATION_REPORT.md). The body below preserves the original `15fdfd2` M3 snapshot verbatim.
+> **Consolidated digest:** See [`DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](DEVICE_EVIDENCE_AND_TEST_REPORTS.md). This report preserves the original M3 (`15fdfd2` / PR #5) qualification snapshot (`arena/4168f481-droidnux` became merged PR #6 `7b39afd`); later `0.4.1-m4` (`7444b28` / `51640774732`) verified `GPU-02` (17× `gpu-vulkan-spirv` `ok=true` + 3× synthetic GPU→CPU fallback drill) and `TERM-01a..e` (5/5 PASS), bringing M3 to **`7/8 VERIFIED`**. Only `NPU-01` (unbundled discovery) and `NPU-02` (QNN/LiteRT execution backend) remain open.
 
 ```yaml
 date: 2026-12-24

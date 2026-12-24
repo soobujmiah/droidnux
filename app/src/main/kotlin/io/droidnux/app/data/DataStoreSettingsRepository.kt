@@ -39,6 +39,7 @@ class DataStoreSettingsRepository(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color_enabled")
         val LANGUAGE = stringPreferencesKey("app_language")
         val WORKSPACE_QUOTA_MB = longPreferencesKey("workspace_quota_mb")
+        val MODEL_QUOTA_MB = longPreferencesKey("model_storage_quota_mb")
         val MAX_LOG_ENTRIES = intPreferencesKey("max_log_entries")
         val TASK_NOTIFICATIONS = booleanPreferencesKey("task_notifications_enabled")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
@@ -69,6 +70,12 @@ class DataStoreSettingsRepository(
             } else {
                 rawQuota.coerceIn(AppSettings.MIN_WORKSPACE_QUOTA_MB, AppSettings.MAX_WORKSPACE_QUOTA_MB)
             }
+            val rawModelQuota = prefs[Keys.MODEL_QUOTA_MB] ?: AppSettings.DEFAULT_MODEL_QUOTA_MB
+            val modelQuota = if (rawModelQuota == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB) {
+                AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB
+            } else {
+                rawModelQuota.coerceIn(AppSettings.MIN_MODEL_QUOTA_MB, AppSettings.MAX_MODEL_QUOTA_MB)
+            }
             val maxLogs = (prefs[Keys.MAX_LOG_ENTRIES] ?: AppSettings.DEFAULT_MAX_LOG_ENTRIES)
                 .coerceIn(AppSettings.MIN_LOG_ENTRIES, AppSettings.MAX_LOG_ENTRIES)
             val rawFps = prefs[Keys.TARGET_FPS] ?: AppSettings.DEFAULT_TARGET_FPS
@@ -85,6 +92,7 @@ class DataStoreSettingsRepository(
                 dynamicColorEnabled = prefs[Keys.DYNAMIC_COLOR] ?: false,
                 language = lang,
                 workspaceQuotaMb = quota,
+                modelStorageQuotaMb = modelQuota,
                 maxLogEntries = maxLogs,
                 taskNotificationsEnabled = prefs[Keys.TASK_NOTIFICATIONS] ?: false,
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
@@ -111,6 +119,13 @@ class DataStoreSettingsRepository(
         return when (val check = DefaultSettingsValidator.validateQuotaMb(quotaMb)) {
             is AppResult.Failure -> check
             is AppResult.Success -> editSafely { it[Keys.WORKSPACE_QUOTA_MB] = check.value }
+        }
+    }
+
+    override suspend fun updateModelStorageQuotaMb(quotaMb: Long): AppResult<Unit> {
+        return when (val check = DefaultSettingsValidator.validateModelQuotaMb(quotaMb)) {
+            is AppResult.Failure -> check
+            is AppResult.Success -> editSafely { it[Keys.MODEL_QUOTA_MB] = check.value }
         }
     }
 

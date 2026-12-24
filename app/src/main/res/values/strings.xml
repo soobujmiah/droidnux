@@ -10,7 +10,7 @@
     <!-- Navigation -->
     <string name="nav_home">Home</string>
     <string name="nav_terminal">Terminal</string>
-    <string name="nav_workspace">Workspace</string>
+    <string name="nav_workspace">Files</string>
     <string name="nav_capabilities">Capabilities</string>
     <string name="nav_diagnostics">Diagnostics</string>
     <string name="nav_settings">Settings</string>
@@ -64,9 +64,9 @@
     <string name="domain_workstation">Workstation</string>
 
     <!-- Home -->
-    <string name="home_subtitle">M2 Independent Execution &amp; Terminal</string>
+    <string name="home_subtitle">Offline Linux, Terminal &amp; Local AI Workstation</string>
     <string name="home_onboarding_title">Private, standalone Android foundation</string>
-    <string name="home_onboarding_body">DroidNux runs offline in app-private storage without Termux, PRoot, root access, or Shizuku. M2 adds a native JNI/NDK PTY terminal (L0 Bionic shell), process supervisor, rootfs store, and upgraded Schema v2 diagnostics. L1 Linux engines (zproot vs PRoot) await device spike; compute and local AI remain planned for M3–M4.</string>
+    <string name="home_onboarding_body">DroidNux runs offline in app-private storage without Termux, PRoot, root access, or Shizuku. Use Terminal for the native L0 Bionic PTY shell, AI for local llama.cpp GGUF chat and embeddings, Files for your quota-managed workspace, and Settings for the 13-step One-Click Self-Test.</string>
     <string name="home_onboarding_cta">Got it</string>
     <string name="home_milestone_banner_title">Milestone M2 — Execution &amp; Terminal (Awaiting Device Acceptance)</string>
     <string name="home_milestone_banner_body">Build %1$s (%2$s) • Commit %3$s. Capabilities shown below come directly from runtime inspection.</string>
@@ -91,7 +91,7 @@
     <string name="workspace_clear_cache">Clear Cache</string>
     <string name="workspace_run_check">Integrity Check</string>
     <string name="workspace_empty_dir">No files in this directory yet.</string>
-    <string name="workspace_reserved_notice">The runtime/ directory is intentionally reserved and read-only until M2 execution engines are implemented.</string>
+    <string name="workspace_reserved_notice">The runtime/ directory is managed by DroidNux execution engines and rootfs storage; keep user notes and scripts in workspace/.</string>
     <string name="workspace_saf_title">User-Selected SAF Grants</string>
     <string name="workspace_saf_empty">No external documents selected. DroidNux never scans shared storage or SD cards.</string>
     <string name="workspace_create_dialog_title">Create workspace note</string>
@@ -176,8 +176,8 @@
     <string name="about_section_build">Build &amp; Version Metadata</string>
     <string name="about_section_sdk">SDK &amp; Toolchain Pins</string>
     <string name="about_section_invariants">Architecture Invariants</string>
-    <string name="about_invariants_body">• Independent native app — no Termux, PRoot, root, or Ternux required.\n• Offline-first in M1 — zero INTERNET permission and zero open sockets.\n• AccessibilityService is excluded from autonomous AI-agent tools.\n• No permanent background-execution promise.\n• Hardware presence never implies verified GPU/NPU acceleration.\n• CI build success does not equal owner physical-device acceptance.</string>
-    <string name="about_section_licenses">M1 Core Dependencies (Open Source)</string>
+    <string name="about_invariants_body">• Independent native app — no Termux, root, or Shizuku required.\n• Offline-first — zero INTERNET permission and zero open sockets.\n• AccessibilityService is excluded from autonomous AI-agent tools.\n• No permanent background-execution promise.\n• Hardware presence never implies verified GPU/NPU acceleration.\n• CI build success does not equal owner physical-device acceptance.</string>
+    <string name="about_section_licenses">Core Dependencies (Open Source)</string>
     <string name="about_licenses_body">Kotlin, kotlinx.coroutines, kotlinx.serialization (Apache-2.0) • AndroidX Core, AppCompat, Activity, Lifecycle, Navigation, DataStore, WorkManager, Jetpack Compose &amp; Material 3 (Apache-2.0) • JUnit 4 (EPL-1.0, test only) • Robolectric &amp; Turbine (MIT / Apache-2.0, test only).</string>
 
     <!-- M3 Hardware Runtime Platform -->
@@ -218,7 +218,7 @@
     <string name="terminal_keys_save">Save</string>
 
     <!-- M4 Local AI & Model Platform -->
-    <string name="nav_ai">AI Platform</string>
+    <string name="nav_ai">AI</string>
     <string name="home_quick_ai">Local AI Platform (M4)</string>
     <string name="runtime_test_fallback_synthetic">Test Fallback (Synthetic)</string>
     <string name="ai_title">Local AI &amp; Model Platform</string>
@@ -248,4 +248,73 @@
     <string name="ai_agent_offline_lock">Offline-Only Lock (block network tools)</string>
     <string name="ai_agent_pause_all">Pause All Agents (kill switch)</string>
     <string name="ai_agent_drills_hint">Test policy enforcement dry-runs (R0 allowed, R2/R4 confirmation required, offline network lock, and prompt-injection blocking). AccessibilityService is strictly excluded.</string>
+
+    <!-- 0.5.0-m4 UI/UX polish + Settings one-click self-test -->
+    <string name="action_copy">Copy</string>
+    <string name="home_offline_badge">OFFLINE</string>
+    <string name="home_hero_subtitle">Your private, offline Android terminal, file workspace, and local AI workstation.</string>
+    <string name="home_quick_actions_title">Quick Actions</string>
+    <string name="home_tile_terminal_sub">Open local shell</string>
+    <string name="home_tile_terminal_active">%1$d active</string>
+    <string name="home_tile_ai_sub">%1$d local models</string>
+    <string name="home_tile_files_sub">%1$s used</string>
+    <string name="home_tile_selftest_title">Self-Test</string>
+    <string name="home_tile_selftest_sub">Run 13 checks</string>
+    <string name="home_tile_selftest_done">%1$d/%2$d passed</string>
+    <string name="home_pulse_title">System Pulse</string>
+    <string name="home_pulse_shell">Shell Engine</string>
+    <string name="home_pulse_ai">Local AI</string>
+    <string name="home_pulse_hardware">Compute GPU</string>
+    <string name="home_pulse_device">RAM &amp; Thermal</string>
+    <string name="home_open_hardware">Hardware Details</string>
+    <string name="home_storage_title">Storage Usage</string>
+    <string name="home_storage_workspace">Workspace</string>
+    <string name="home_storage_models">AI Models</string>
+    <string name="home_task_title">Background Maintenance</string>
+    <string name="home_task_subtitle">Workspace Integrity Check (WorkManager)</string>
+
+    <string name="ai_tab_chat">Chat</string>
+    <string name="ai_tab_models">Models</string>
+    <string name="ai_tab_search">Search</string>
+    <string name="ai_no_model_badge">No model loaded</string>
+    <string name="ai_chat_empty_title">Start offline AI chat</string>
+    <string name="ai_chat_empty_body">Import and load a local GGUF LLM (such as Qwen or Llama) in the Models tab. Nothing ever leaves your device.</string>
+    <string name="ai_open_models_button">Browse Models</string>
+    <string name="ai_chat_ready_hint">Your model runs privately on CPU via llama.cpp v1.2.0. Prompts are never logged or sent online.</string>
+    <string name="ai_llm_prompt_placeholder">Message your offline model…</string>
+    <string name="ai_send_button">Send</string>
+    <string name="ai_model_storage_label">Model Storage</string>
+    <string name="ai_manage_quota">Quota</string>
+    <string name="ai_importing_label">Importing…</string>
+    <string name="ai_model_unsupported_runtime">Needs SD Runtime</string>
+
+    <string name="runtime_cpu_title">CPU Engine</string>
+    <string name="runtime_gpu_title">GPU &amp; Vulkan</string>
+    <string name="runtime_npu_title">NPU Runtime Adapter (Unbundled)</string>
+    <string name="runtime_npu_body">SoC presence does not imply third-party app access. Vendor NPU SDKs are not bundled and NNAPI is excluded by default; DroidNux safely falls back to CPU/GPU.</string>
+    <string name="runtime_selftest_hint">Need the full automated fallback drill and qualification report? Run One-Click Self-Test in Settings.</string>
+
+    <string name="settings_selftest_section">Diagnostics &amp; Qualification</string>
+    <string name="settings_selftest_title">One-Click Full Debug Self-Test</string>
+    <string name="settings_selftest_body">Runs 13 non-destructive checks automatically: storage &amp; quotas, WorkManager, PTY shell smoke, CPU kernels, Vulkan GPU, fallback drill, benchmarks, NPU safe refusal, GGUF parser, LLM generation + cancel, embeddings, 5 agent security cases, and offline manifest audit. Exports Plain Text and JSON reports.</string>
+    <string name="settings_selftest_run_button">Run Full Self-Test</string>
+    <string name="settings_selftest_running">Running self-test…</string>
+    <string name="settings_selftest_show_steps">Show step breakdown</string>
+    <string name="settings_selftest_hide_steps">Hide step breakdown</string>
+    <string name="settings_selftest_fmt_text">Plain Text</string>
+    <string name="settings_selftest_fmt_json">JSON</string>
+    <string name="settings_selftest_save_txt">Save .txt</string>
+    <string name="settings_selftest_save_json">Save .json</string>
+    <string name="settings_fps_active_auto">Auto (device default up to %1$d Hz)</string>
+    <string name="settings_fps_active_hz">Requested %1$d Hz (device max %2$d Hz)</string>
+    <string name="settings_model_quota_label">AI model storage quota (separate from workspace)</string>
+    <string name="settings_model_quota_auto">Active: Auto (device free space minus 512 MiB reserve)</string>
+    <string name="settings_model_quota_active_mb">Active: %1$d MiB</string>
+    <string name="settings_privacy_section">AI &amp; Offline Privacy</string>
+    <string name="settings_offline_lock_note">Blocks outbound network tools and keeps all execution local.</string>
+    <string name="settings_advanced_section">Advanced &amp; Developer Tools</string>
+    <string name="settings_nav_runtime_sub">CPU, Vulkan GPU, NPU policy &amp; benchmarks</string>
+    <string name="settings_nav_caps_sub">Android permissions, risk tiers &amp; audit trail</string>
+    <string name="settings_nav_diag_sub">Logs, ZIP bundle export &amp; device checklist</string>
+    <string name="settings_open_about">About DroidNux</string>
 </resources>

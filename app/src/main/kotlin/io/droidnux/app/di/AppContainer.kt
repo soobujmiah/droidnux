@@ -102,6 +102,7 @@ interface AppContainer {
         get() = NativeLlamaBridge()
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
     fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {}
+    fun inspectManifestPermissions(): List<String> = emptyList()
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -118,6 +119,22 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {
         diagnosticsPersistence.saveChecklistAsync(entries)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun inspectManifestPermissions(): List<String> = try {
+        val pm = appContext.packageManager
+        val pkgInfo = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(
+                appContext.packageName,
+                android.content.pm.PackageManager.PackageInfoFlags.of(android.content.pm.PackageManager.GET_PERMISSIONS.toLong()),
+            )
+        } else {
+            pm.getPackageInfo(appContext.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
+        }
+        pkgInfo.requestedPermissions?.toList().orEmpty()
+    } catch (_: Exception) {
+        emptyList()
     }
 
     override val buildInfoProvider: BuildInfoProvider = AndroidBuildInfoProvider()
@@ -332,6 +349,11 @@ class DefaultAppContainer(context: Context) : AppContainer {
             ggufCount > 0 || llamaReady -> "E1"
             else -> "E0"
         }
+        val embMode = when {
+            llamaReady && llamaBridge.isModelLoaded() -> "LOCAL_HASH_128+LLAMA_CPP_NEURAL_READY"
+            llamaReady -> "LOCAL_HASH_128+LLAMA_CPP_NEURAL_AVAILABLE"
+            else -> "LOCAL_HASH_128"
+        }
         CapabilityDescriptor(
             id = CapabilityIds.WORKSTATION_LOCAL_AI,
             domain = CapabilityDomain.WORKSTATION,
@@ -342,8 +364,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             requiredApiLevel = 29,
             isOptional = false,
             isUserGrantable = false,
-            detail = "M4 offline platform: models=${models.size}, gguf=$ggufCount, llamaCpp=${if (llamaReady) "READY_CPU" else "UNAVAILABLE"}, gpuOffload=${llamaBridge.supportsGpuOffload}, embeddings=LOCAL_HASH_128, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
-            limitations = "CPU llama.cpp v1.2.0 only (ggml-vulkan GPU offload, NPU vendor SDK, OCR/VLM, ASR, and image-gen are not yet bundled).",
+            detail = "M4 offline platform: models=${models.size}, gguf=$ggufCount, llamaCpp=${if (llamaReady) "READY_CPU" else "UNAVAILABLE"}, gpuOffload=${llamaBridge.supportsGpuOffload}, embeddings=$embMode, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
+            limitations = "CPU llama.cpp v1.2.0 only (ggml-vulkan GPU offload, NPU vendor SDK, OCR/VLM, ASR, and Stable Diffusion image-gen are not yet bundled).",
             evidenceLevel = evidence,
             lastCheckedEpochMillis = SystemClock.nowEpochMillis(),
         )

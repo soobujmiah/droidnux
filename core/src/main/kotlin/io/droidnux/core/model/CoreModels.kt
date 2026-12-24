@@ -202,6 +202,7 @@ data class AppSettings(
     val dynamicColorEnabled: Boolean = false,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val workspaceQuotaMb: Long = DEFAULT_WORKSPACE_QUOTA_MB,
+    val modelStorageQuotaMb: Long = DEFAULT_MODEL_QUOTA_MB,
     val maxLogEntries: Int = DEFAULT_MAX_LOG_ENTRIES,
     val taskNotificationsEnabled: Boolean = false,
     val onboardingCompleted: Boolean = false,
@@ -218,6 +219,13 @@ data class AppSettings(
         const val AUTO_QUOTA_RESERVE_BYTES = 256L * 1024L * 1024L
         val ALLOWED_QUOTA_OPTIONS_MB = listOf(0L, 512L, 1024L, 2048L, 4096L, 8192L)
 
+        // Dedicated model storage quota (AUD-02): independent from the 512 MiB workspace default.
+        const val DEFAULT_MODEL_QUOTA_MB = 4096L
+        const val MIN_MODEL_QUOTA_MB = 256L
+        const val MAX_MODEL_QUOTA_MB = 1_048_576L
+        const val AUTO_MODEL_QUOTA_RESERVE_BYTES = 512L * 1024L * 1024L
+        val ALLOWED_MODEL_QUOTA_OPTIONS_MB = listOf(0L, 1024L, 2048L, 4096L, 8192L, 16384L)
+
         fun resolveQuotaBytes(quotaMb: Long, partitionFreeBytes: Long): Long {
             val minBytes = MIN_WORKSPACE_QUOTA_MB * 1024L * 1024L
             return if (quotaMb == UNLIMITED_WORKSPACE_QUOTA_MB) {
@@ -228,6 +236,19 @@ data class AppSettings(
                 }
             } else {
                 quotaMb.coerceIn(MIN_WORKSPACE_QUOTA_MB, MAX_WORKSPACE_QUOTA_MB) * 1024L * 1024L
+            }
+        }
+
+        fun resolveModelQuotaBytes(quotaMb: Long, partitionFreeBytes: Long): Long {
+            val minBytes = MIN_MODEL_QUOTA_MB * 1024L * 1024L
+            return if (quotaMb == UNLIMITED_WORKSPACE_QUOTA_MB) {
+                if (partitionFreeBytes > 0L) {
+                    (partitionFreeBytes - AUTO_MODEL_QUOTA_RESERVE_BYTES).coerceAtLeast(minBytes)
+                } else {
+                    DEFAULT_MODEL_QUOTA_MB * 1024L * 1024L
+                }
+            } else {
+                quotaMb.coerceIn(MIN_MODEL_QUOTA_MB, MAX_MODEL_QUOTA_MB) * 1024L * 1024L
             }
         }
 

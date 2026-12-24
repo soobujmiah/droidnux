@@ -2,7 +2,7 @@
 
 - Project: DroidNux
 - Delivery model: cloud/GitHub Actions-based builds with owner-run APK acceptance.
-- Status: normative workflow specification; **M1 (`PR #2`), M2 (`PR #3`), M2.x (`PR #4`), M3 (`PR #5`), PR #6 (`7b39afd`), and M4 foundation (`PR #8`, `0.4.1-m4`, `7444b28`, CI `51640774732` `SUCCESS`) merged on `main`. Current branch (`arena/e9528465-droidnux`, `0.4.2-m4`, `versionCode = 7`) runs neutral `DroidNux CI` (`droidnux-debug.apk`), host C11 PTY/CPU/SPIR-V tests + Khronos `spirv-val`, pinned `ggml-org/llama.cpp` `v1.2.0` (`7b923e60`) offline CPU build (`libdroidnux_llama.so`), `0x4000` (16 KiB) ELF `LOAD` alignment across ALL `.so` libs, and Diagnostic Schema v4 (`hardware_runtime` + `ai_platform`).**
+- Status: normative workflow specification; **M1 (`PR #2` `d8a17d1`), M2 (`PR #3` `e19cf6a`), M2.x (`PR #4` `046a50d`), M3 (`PR #5` `15fdfd2`), PR #6 (`7b39afd`), PR #8 (`0.4.1-m4` `7444b28`), PR #9 (`0.4.2-m4` `dde7d8f`), and PR #10 (`0.4.3-m4` `bff76e2`, CI `51662160979` `SUCCESS`) merged on `main`. Current branch (`arena/af9c6d40-droidnux`, `0.5.0-m4`, `versionCode = 9`, PR #11) runs `DroidNux CI` uploading `droidnux-debug-apk` (30d), `droidnux-release-apk` (30d, unsigned R8 check), and `droidnux-reports` (14d), verifies host C11 PTY/CPU/SPIR-V tests + Khronos `spirv-val`, pinned `ggml-org/llama.cpp` `v1.2.0` (`7b923e60`) offline CPU build (`libdroidnux_llama.so`), `0x4000` (16 KiB) ELF `LOAD` alignment across ALL `.so` libs, Diagnostic Schema v4 ZIP (`hardware_runtime` + `ai_platform`), and the `0.5.0-m4` One-Click 13-step Self-Test report (`schema_version = 1`, Plain Text `.txt` + JSON `.json`).** See [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) for the consolidated build/device ledger.
 
 ## 1. Milestone delivery
 
@@ -170,4 +170,27 @@ These states must not be conflated. Hardware/backend claims require evidence fro
   - `capabilities-4.json` == `2cf5863b43983ab3d55ab860a007adda1e655d1fe50ae0d17463bf4e7d5e4a3b` (64/64 match)
   - `droidnux-logs.txt` (`logs.jsonl`) == `853e8fc1e49c16a375f2d64da7d13754c18cc53acf816e5a98c86d3a167b9c8c` (64/64 match)
   - `summary-3.txt` == `656bf834da93f150d64fec9d3cc85c8d6e44fb8c8ff88a70ce9f934cc03904f0` (64/64 match)
-- **Runtime OS page size vs ELF alignment:** Runtime `sysconf(_SC_PAGESIZE)` on `25053RT47C` is **`4096 B`** (labeled `osPageSize=4096B` in `summary.txt` after stabilization PR); ELF `LOAD` segment alignment in CI `readelf -lW` is **`0x4000` (16 KiB)** across all 8 `.so` libs (`libdroidnux_pty.so` & `libdroidnux_runtime.so` included). These are distinct properties — a 4 KiB-page OS happily executes 16 KiB-aligned ELFs.
+- **Runtime OS page size vs ELF alignment:** Runtime `sysconf(_SC_PAGESIZE)` on `25053RT47C` is **`4096 B`** (labeled `osPageSize=4096B` in `summary.txt`); ELF `LOAD` segment alignment in CI `readelf -lW` is **`0x4000` (16 KiB)** across all `.so` libs (`libdroidnux_pty.so`, `libdroidnux_runtime.so`, `libdroidnux_llama.so` + transitive). These are distinct properties — a 4 KiB-page OS happily executes 16 KiB-aligned ELFs.
+
+## 10. `0.5.0-m4` One-Click 13-Step Self-Test Report Contract (`schema_version = 1`)
+
+Added in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models):
+
+1. Workspace & separate `models/` quota check (`AUD-02`)
+2. `WorkManager` integrity check
+3. L0 Bionic PTY shell smoke (`echo`/`exit`)
+4. CPU native kernel verification
+5. Vulkan GPU compute dispatch
+6. Synthetic GPU→CPU fallback drill
+7. Compute benchmark & cancellation latency
+8. NPU safe refusal (`nnapiExcluded=true`)
+9. GGUF v2/v3 KV parser self-check (`LLM` vs `DIFFUSION_SD` + bounds safety, `AUD-03`/`AI-09`)
+10. Local LLM generation + mid-stream `Stop` cancel (skips honestly if no loadable LLM imported, `AUD-04`)
+11. Lexical + neural embedding check (skips neural if no LLM loaded)
+12. `AgentPolicyBroker` 5-case security suite (`R0`–`R4`, offline lock, prompt injection)
+13. Live merged manifest permission audit (zero `INTERNET`, `SYSTEM_ALERT_WINDOW`, `BIND_ACCESSIBILITY_SERVICE`)
+
+Exports in **Plain Text (`.txt`)** and **JSON (`.json`, `schema_version = 1`)** via Copy, SAF Save, or `FileProvider` Share. All CI APK artifact names uploaded by `.github/workflows/android-ci.yml`:
+- `droidnux-debug-apk` (retention: 30 days, installable debug-signed APK)
+- `droidnux-release-apk` (retention: 30 days, R8-checked **unsigned — not installable**)
+- `droidnux-reports` (retention: 14 days, Lint/unit/readelf/manifest reports)

@@ -10,7 +10,7 @@
     <!-- Navigation -->
     <string name="nav_home">হোম</string>
     <string name="nav_terminal">টার্মিনাল</string>
-    <string name="nav_workspace">ওয়ার্কস্পেস</string>
+    <string name="nav_workspace">ফাইল</string>
     <string name="nav_capabilities">সক্ষমতা</string>
     <string name="nav_diagnostics">ডায়াগনস্টিকস</string>
     <string name="nav_settings">সেটিংস</string>
@@ -64,9 +64,9 @@
     <string name="domain_workstation">ওয়ার্কস্টেশন</string>
 
     <!-- Home -->
-    <string name="home_subtitle">M2 স্বতন্ত্র এক্সিকিউশন ও টার্মিনাল</string>
+    <string name="home_subtitle">অফলাইন Linux, টার্মিনাল ও লোকাল AI ওয়ার্কস্টেশন</string>
     <string name="home_onboarding_title">ব্যক্তিগত ও স্বতন্ত্র অ্যান্ড্রয়েড ফাউন্ডেশন</string>
-    <string name="home_onboarding_body">DroidNux Termux, PRoot, রুট অ্যাক্সেস বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। M2-এ নেটিভ JNI/NDK PTY টার্মিনাল (L0 Bionic শেল), প্রসেস সুপারভাইজর, rootfs স্টোর এবং স্কিমা v2 ডায়াগনস্টিকস যুক্ত হয়েছে। L1 Linux ইঞ্জিন (zproot বনাম PRoot) ডিভাইস স্পাইকের অপেক্ষায়; কম্পিউট ও লোকাল AI পরের M3–M4 মাইলস্টোনের জন্য পরিকল্পিত।</string>
+    <string name="home_onboarding_body">DroidNux কোনো Termux, PRoot, রুট বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। Terminal-এ নেটিভ L0 Bionic PTY শেল, AI-তে লোকাল llama.cpp GGUF চ্যাট ও এমবেডিং, Files-এ কোটা-নিয়ন্ত্রিত ওয়ার্কস্পেস এবং Settings-এ ১৩-ধাপের ওয়ান-ক্লিক সেল্ফ-টেস্ট ব্যবহার করুন।</string>
     <string name="home_onboarding_cta">বুঝেছি</string>
     <string name="home_milestone_banner_title">মাইলস্টোন M2 — এক্সিকিউশন ও টার্মিনাল (ডিভাইস যাচাইয়ের অপেক্ষায়)</string>
     <string name="home_milestone_banner_body">বিল্ড %1$s (%2$s) • কমিট %3$s। নিচের সব তথ্য সরাসরি রানটাইম পরীক্ষা থেকে নেওয়া।</string>
@@ -91,7 +91,7 @@
     <string name="workspace_clear_cache">ক্যাশ মুছুন</string>
     <string name="workspace_run_check">অখণ্ডতা যাচাই</string>
     <string name="workspace_empty_dir">এই ডিরেক্টরিতে এখনও কোনো ফাইল নেই।</string>
-    <string name="workspace_reserved_notice">M2 এক্সিকিউশন ইঞ্জিন যুক্ত না হওয়া পর্যন্ত runtime/ ডিরেক্টরিটি সংরক্ষিত ও পঠনযোগ্য নয়।</string>
+    <string name="workspace_reserved_notice">runtime/ ডিরেক্টরিটি DroidNux এক্সিকিউশন ইঞ্জিন ও rootfs স্টোরেজের জন্য ব্যবহৃত হয়; ব্যবহারকারীর ফাইল workspace/-এ রাখুন।</string>
     <string name="workspace_saf_title">ব্যবহারকারীর নির্বাচিত SAF অনুমতি</string>
     <string name="workspace_saf_empty">কোনো বাহ্যিক নথি নির্বাচিত নয়। DroidNux কখনোই শেয়ার্ড স্টোরেজ বা SD কার্ড স্ক্যান করে না।</string>
     <string name="workspace_create_dialog_title">ওয়ার্কস্পেস নোট তৈরি করুন</string>
@@ -176,8 +176,8 @@
     <string name="about_section_build">বিল্ড ও সংস্করণ তথ্য</string>
     <string name="about_section_sdk">SDK ও টুলচেইন পিন</string>
     <string name="about_section_invariants">আর্কিটেকচার নীতিমালা</string>
-    <string name="about_invariants_body">• স্বতন্ত্র নেটিভ অ্যাপ — Termux, PRoot, রুট বা Ternux প্রয়োজন নেই।\n• M1 অফলাইন-ফার্স্ট — কোনো INTERNET অনুমতি বা ওপেন সকেট নেই।\n• AccessibilityService স্বয়ংক্রিয় AI এজেন্ট টুল থেকে বাদ দেওয়া হয়েছে।\n• স্থায়ী ব্যাকগ্রাউন্ড চলার কোনো মিথ্যা প্রতিশ্রুতি নেই।\n• হার্ডওয়্যার থাকা মানেই যাচাইকৃত GPU/NPU অ্যাক্সেলারেশন নয়।\n• CI বিল্ড সফল হওয়া মানে ফিজিক্যাল ডিভাইস গ্রহণযোগ্যতা নয়।</string>
-    <string name="about_section_licenses">M1 মূল ডিপেন্ডেন্সি (ওপেন সোর্স)</string>
+    <string name="about_invariants_body">• স্বতন্ত্র নেটিভ অ্যাপ — Termux, রুট বা Shizuku প্রয়োজন নেই।\n• অফলাইন-ফার্স্ট — কোনো INTERNET অনুমতি বা ওপেন সকেট নেই।\n• AccessibilityService স্বয়ংক্রিয় AI এজেন্ট টুল থেকে বাদ দেওয়া হয়েছে।\n• স্থায়ী ব্যাকগ্রাউন্ড চলার কোনো মিথ্যা প্রতিশ্রুতি নেই।\n• হার্ডওয়্যার থাকা মানেই যাচাইকৃত GPU/NPU অ্যাক্সেলারেশন নয়।\n• CI বিল্ড সফল হওয়া মানে ফিজিক্যাল ডিভাইস গ্রহণযোগ্যতা নয়।</string>
+    <string name="about_section_licenses">মূল ডিপেন্ডেন্সি (ওপেন সোর্স)</string>
     <string name="about_licenses_body">Kotlin, kotlinx.coroutines, kotlinx.serialization (Apache-2.0) • AndroidX Core, AppCompat, Activity, Lifecycle, Navigation, DataStore, WorkManager, Jetpack Compose ও Material 3 (Apache-2.0) • JUnit 4 (EPL-1.0, টেস্ট) • Robolectric ও Turbine (MIT / Apache-2.0, টেস্ট)।</string>
 
     <!-- M3 Hardware Runtime Platform -->
@@ -218,7 +218,7 @@
     <string name="terminal_keys_save">সংরক্ষণ</string>
 
     <!-- M4 Local AI & Model Platform -->
-    <string name="nav_ai">AI প্ল্যাটফর্ম</string>
+    <string name="nav_ai">AI</string>
     <string name="home_quick_ai">লোকাল AI প্ল্যাটফর্ম (M4)</string>
     <string name="runtime_test_fallback_synthetic">ফলব্যাক টেস্ট (সিন্থেটিক)</string>
     <string name="ai_title">লোকাল AI ও মডেল প্ল্যাটফর্ম</string>
@@ -248,4 +248,73 @@
     <string name="ai_agent_offline_lock">অফলাইন-অনলি লক (নেটওয়ার্ক টুল ব্লক)</string>
     <string name="ai_agent_pause_all">সব এজেন্ট পজ করুন (কিল সুইচ)</string>
     <string name="ai_agent_drills_hint">পলিসি ড্রাই-রান যাচাই করুন (R0 অনুমোদিত, R2/R4 নিশ্চিতকরণ প্রয়োজন, অফলাইন নেটওয়ার্ক লক, এবং প্রম্পট-ইনজেকশন ব্লক)। AccessibilityService সম্পূর্ণ বাদ দেওয়া হয়েছে।</string>
+
+    <!-- 0.5.0-m4 UI/UX polish + Settings one-click self-test -->
+    <string name="action_copy">কপি</string>
+    <string name="home_offline_badge">অফলাইন</string>
+    <string name="home_hero_subtitle">আপনার ব্যক্তিগত, অফলাইন Android টার্মিনাল, ফাইল ওয়ার্কস্পেস ও লোকাল AI ওয়ার্কস্টেশন।</string>
+    <string name="home_quick_actions_title">দ্রুত কাজ</string>
+    <string name="home_tile_terminal_sub">লোকাল শেল খুলুন</string>
+    <string name="home_tile_terminal_active">%1$d সক্রিয়</string>
+    <string name="home_tile_ai_sub">%1$d লোকাল মডেল</string>
+    <string name="home_tile_files_sub">%1$s ব্যবহৃত</string>
+    <string name="home_tile_selftest_title">সেল্ফ-টেস্ট</string>
+    <string name="home_tile_selftest_sub">১৩টি পরীক্ষা চালান</string>
+    <string name="home_tile_selftest_done">%1$d/%2$d সফল</string>
+    <string name="home_pulse_title">সিস্টেম পালস</string>
+    <string name="home_pulse_shell">শেল ইঞ্জিন</string>
+    <string name="home_pulse_ai">লোকাল AI</string>
+    <string name="home_pulse_hardware">কম্পিউট GPU</string>
+    <string name="home_pulse_device">RAM ও থার্মাল</string>
+    <string name="home_open_hardware">হার্ডওয়্যার বিবরণ</string>
+    <string name="home_storage_title">স্টোরেজ ব্যবহার</string>
+    <string name="home_storage_workspace">ওয়ার্কস্পেস</string>
+    <string name="home_storage_models">AI মডেল</string>
+    <string name="home_task_title">ব্যাকগ্রাউন্ড রক্ষণাবেক্ষণ</string>
+    <string name="home_task_subtitle">ওয়ার্কস্পেস ইন্টিগ্রিটি চেক (WorkManager)</string>
+
+    <string name="ai_tab_chat">চ্যাট</string>
+    <string name="ai_tab_models">মডেল</string>
+    <string name="ai_tab_search">সার্চ</string>
+    <string name="ai_no_model_badge">কোনো মডেল লোড নেই</string>
+    <string name="ai_chat_empty_title">অফলাইন AI চ্যাট শুরু করুন</string>
+    <string name="ai_chat_empty_body">মডেল ট্যাব থেকে একটি লোকাল GGUF LLM (যেমন Qwen বা Llama) ইম্পোর্ট ও লোড করুন। কোনো তথ্য ডিভাইসের বাইরে যায় না।</string>
+    <string name="ai_open_models_button">মডেল দেখুন</string>
+    <string name="ai_chat_ready_hint">আপনার মডেল llama.cpp v1.2.0 দিয়ে সম্পূর্ণ অফলাইনে CPU-তে চলছে। প্রম্পট কখনো লগ বা অনলাইনে পাঠানো হয় না।</string>
+    <string name="ai_llm_prompt_placeholder">অফলাইন মডেলকে লিখুন…</string>
+    <string name="ai_send_button">পাঠান</string>
+    <string name="ai_model_storage_label">মডেল স্টোরেজ</string>
+    <string name="ai_manage_quota">কোটা</string>
+    <string name="ai_importing_label">ইম্পোর্ট হচ্ছে…</string>
+    <string name="ai_model_unsupported_runtime">SD রানটাইম প্রয়োজন</string>
+
+    <string name="runtime_cpu_title">CPU ইঞ্জিন</string>
+    <string name="runtime_gpu_title">GPU ও Vulkan</string>
+    <string name="runtime_npu_title">NPU Runtime Adapter (Unbundled)</string>
+    <string name="runtime_npu_body">SoC-তে NPU থাকা মানেই থার্ড-পার্টি অ্যাপ অ্যাক্সেস নয়। ভেন্ডর NPU SDK বান্ডেল করা হয়নি এবং NNAPI ডিফল্টভাবে বাদ দেওয়া হয়েছে; DroidNux নিরাপদে CPU/GPU ব্যবহার করে।</string>
+    <string name="runtime_selftest_hint">সম্পূর্ণ স্বয়ংক্রিয় ফলব্যাক ড্রিল ও কোয়ালিফিকেশন রিপোর্টের জন্য সেটিংসে ওয়ান-ক্লিক সেল্ফ-টেস্ট চালান।</string>
+
+    <string name="settings_selftest_section">ডায়াগনস্টিক্স ও কোয়ালিফিকেশন</string>
+    <string name="settings_selftest_title">ওয়ান-ক্লিক ফুল ডিবাগ সেল্ফ-টেস্ট</string>
+    <string name="settings_selftest_body">এক ক্লিকে ১৩টি নিরাপদ পরীক্ষা চালায়: স্টোরেজ ও কোটা, WorkManager, PTY শেল, CPU কার্নেল, Vulkan GPU, ফলব্যাক ড্রিল, বেঞ্চমার্ক, NPU নিরাপদ রিফিউজাল, GGUF পার্সার, LLM জেনারেশন ও বাতিল, এমবেডিং, ৫টি এজেন্ট নিরাপত্তা পরীক্ষা এবং অফলাইন ম্যানিফেস্ট অডিট। প্লেইন টেক্সট ও JSON রিপোর্ট এক্সপোর্ট করে।</string>
+    <string name="settings_selftest_run_button">ফুল সেল্ফ-টেস্ট চালান</string>
+    <string name="settings_selftest_running">সেল্ফ-টেস্ট চলছে…</string>
+    <string name="settings_selftest_show_steps">ধাপগুলোর বিবরণ দেখুন</string>
+    <string name="settings_selftest_hide_steps">ধাপগুলোর বিবরণ লুকান</string>
+    <string name="settings_selftest_fmt_text">প্লেইন টেক্সট</string>
+    <string name="settings_selftest_fmt_json">JSON</string>
+    <string name="settings_selftest_save_txt">.txt সংরক্ষণ</string>
+    <string name="settings_selftest_save_json">.json সংরক্ষণ</string>
+    <string name="settings_fps_active_auto">অটো (ডিভাইস ডিফল্ট, সর্বোচ্চ %1$d Hz)</string>
+    <string name="settings_fps_active_hz">অনুরোধকৃত %1$d Hz (সর্বোচ্চ %2$d Hz)</string>
+    <string name="settings_model_quota_label">AI মডেল স্টোরেজ কোটা (ওয়ার্কস্পেস থেকে আলাদা)</string>
+    <string name="settings_model_quota_auto">সক্রিয়: অটো (ফ্রি স্পেস বিয়োগ 512 MiB রিজার্ভ)</string>
+    <string name="settings_model_quota_active_mb">সক্রিয়: %1$d MiB</string>
+    <string name="settings_privacy_section">AI ও অফলাইন গোপনীয়তা</string>
+    <string name="settings_offline_lock_note">বাইরের নেটওয়ার্ক টুল ব্লক করে এবং সব কাজ লোকালি রাখে।</string>
+    <string name="settings_advanced_section">অ্যাডভান্সড ও ডেভেলপার টুলস</string>
+    <string name="settings_nav_runtime_sub">CPU, Vulkan GPU, NPU নীতি ও বেঞ্চমার্ক</string>
+    <string name="settings_nav_caps_sub">Android পারমিশন, রিস্ক টিয়ার ও অডিট ট্রেইল</string>
+    <string name="settings_nav_diag_sub">লগ, ZIP বান্ডেল এক্সপোর্ট ও ডিভাইস চেকলিস্ট</string>
+    <string name="settings_open_about">DroidNux সম্পর্কে</string>
 </resources>

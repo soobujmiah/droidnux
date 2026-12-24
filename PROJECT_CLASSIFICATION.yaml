@@ -8,8 +8,9 @@ classification:
   risk_level: consequential
 platform:
   primary: android
-  minimum_api: undecided
-  target_api: selected_at_M1
+  minimum_api: 29
+  target_api: 36
+  compile_sdk: "37.2"
 data:
   default: local_private
   personal_data: possible_user_workspace_content

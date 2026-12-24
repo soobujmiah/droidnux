@@ -1,27 +1,23 @@
 # Membership decision — droidnux
 
-- Repository: soobujmiah/droidnux
-- Evaluated: 2026-12-24
-- Evaluated by: agent on the owner's behalf
-- Outcome: SYNC_NOT_REQUIRED
+- Repository: `soobujmiah/droidnux`
+- Original M0 evaluation: `2026-12-24` (`SYNC_NOT_REQUIRED` — owner-approved while documentation-only)
+- Status update: `2026-12-24` (post-PR #10 `bff76e2` / `0.5.0-m4` audit) — **live Android source & CI signal now exist; owner reassessment pending (do NOT auto-enrol)**
 - Separation statement required: no
 - Public projection permitted: not applicable
-- Rationale: DroidNux is a legitimate engineering product repository, but its current repository state is a human-maintained product/architecture documentation baseline. It has no application source, authoritative build/test signal or generated repository state. Under the canonical SKB repository-membership standard, a repository with no mechanical build/test signal is recorded as SYNC_NOT_REQUIRED rather than registered merely for symmetry. This is not an exclusion or separation boundary. Reassess after M1 establishes an authoritative cloud build and deterministic test signal.
-- Owner confirmation: explicitly approved by the repository owner on 2026-12-24 — SYNC_NOT_REQUIRED.
 
-## Evidence
+## Current Evidence (updated `2026-12-24`)
 
-- Primary type: android-app; secondary type: ai-ml.
-- Product manifest and classification are present.
-- Android application source and build configuration are not present.
-- GitHub Actions APK/build/test workflow is not yet implemented; no authoritative CI build/test signal exists.
-- No .repo/project.yaml exists. Generated state must not be fabricated or hand-written.
-- The owner has selected GitHub Actions/CI as the future build and APK delivery path. That planned workflow does not constitute a current build/test signal.
+- Primary type: `android-app`; secondary type: `ai-ml`.
+- Product manifest and classification are present (`PROJECT_CLASSIFICATION.yaml`: `minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.2`).
+- Native Android/Kotlin/Compose/C++/CMake application source IS now present (`:core`, `:app`, `libdroidnux_pty.so`, `libdroidnux_runtime.so`, `libdroidnux_llama.so`).
+- Authoritative GitHub Actions CI (`DroidNux CI`, `.github/workflows/android-ci.yml`) IS live and passing through PR #10 (`bff76e2`, CI `51662160979`), publishing `droidnux-debug-apk`, `droidnux-release-apk`, and `droidnux-reports`.
+- Physical-device Schema v4 evidence exists for Xiaomi `25053RT47C` (API 36) under `docs/testing/evidence/`.
+- No `.repo/project.yaml` exists yet. Generated state must never be fabricated or hand-written.
 
-## Required handling
+## Required handling (until owner explicitly changes decision)
 
-- Do not bootstrap SKB tooling in this repository.
-- Do not create or hand-edit generated .repo state.
-- Do not add a participation approval or register DroidNux in the SKB registry.
-- Keep human-authored project documentation and evidence in this repository.
-- Reassess membership after M1 introduces an actual build/test signal; do not auto-enrol.
+- Keep `SYNC_NOT_REQUIRED` recorded as the active owner-approved baseline until the owner explicitly requests SKB enrolment/bootstrap.
+- Do not bootstrap SKB tooling or hand-edit generated `.repo/` state.
+- Do not register DroidNux in any external SKB registry without explicit owner approval.
+- Keep human-authored documentation and evidence synchronized using [`docs/DOCUMENTATION_MAP.md`](../../docs/DOCUMENTATION_MAP.md).
