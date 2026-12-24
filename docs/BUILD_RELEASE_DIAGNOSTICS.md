@@ -2,7 +2,7 @@
 
 - Project: DroidNux
 - Delivery model: cloud/GitHub Actions-based builds with owner-run APK acceptance.
-- Status: normative workflow specification; **M1 (`PR #2`), M2 (`PR #3`), M2.x (`PR #4`, `046a50d`, run `51538923515`), and M3 (`PR #5`, `15fdfd2`, post-merge CI `51550642406` `SUCCESS`) merged on `main`. M3 (`0.3.0-m3`, `versionCode = 4`) runs `Android M3 CI` (`droidnux-m3-debug.apk`), host C11 CPU kernel + SPIR-V validator + Khronos `spirv-val`, `0x4000` (16 KiB) ELF `LOAD` alignment on 8/8 `.so` libs (`libdroidnux_pty.so` & `libdroidnux_runtime.so` + transitive), and Diagnostic Schema v3 (`hardware_runtime`). Post-M3 stabilization (`arena/4168f481-droidnux`) clarifies `osPageSize` (runtime `sysconf(_SC_PAGESIZE)` = `4096B` on Xiaomi `25053RT47C`) vs ELF `LOAD` alignment (`16 KiB / 0x4000` in CI), refreshes `capabilities.json` on export, and adds `median_ms`/`p95_ms`/`thermal` to `benchmark_summary`.**
+- Status: normative workflow specification; **M1 (`PR #2`), M2 (`PR #3`), M2.x (`PR #4`), M3 (`PR #5`), PR #6 (`7b39afd`), and M4 foundation (`PR #8`, `0.4.1-m4`, `7444b28`, CI `51640774732` `SUCCESS`) merged on `main`. Current branch (`arena/e9528465-droidnux`, `0.4.2-m4`, `versionCode = 7`) runs neutral `DroidNux CI` (`droidnux-debug.apk`), host C11 PTY/CPU/SPIR-V tests + Khronos `spirv-val`, pinned `ggml-org/llama.cpp` `v1.2.0` (`7b923e60`) offline CPU build (`libdroidnux_llama.so`), `0x4000` (16 KiB) ELF `LOAD` alignment across ALL `.so` libs, and Diagnostic Schema v4 (`hardware_runtime` + `ai_platform`).**
 
 ## 1. Milestone delivery
 

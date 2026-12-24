@@ -1,6 +1,6 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities (132 total IDs). **23 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **6 M2 (`CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; CI run `51527469971` + owner-accepted Xiaomi `25053RT47C` Android 16 debug APK `7deef2c` on `2026-12-24`)**, and **6 M3 (`HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03`; post-merge CI `51550642406` + owner Full Report `3c7b6a5` / `51589121990` on `2026-12-24T14:07:09.738Z`, Xiaomi `25053RT47C` / Adreno 825 / Vulkan `1.3.284` / Android 16 API 36)**; **3 entries remain `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`); **16 entries are `IMPLEMENTED_UNVERIFIED`** (2 M3: `GPU-02` with synthetic fallback drill, `NPU-01`; plus 14 M4 foundation: `AI-01`–`08`, `AGT-01`–`03`, `AGT-05`–`07` — neural LLM/OCR/speech/NPU runtimes unbundled and honestly labeled `UNAVAILABLE`); **90 entries remain `NOT_STARTED`** (`NPU-02` + `AGT-04` + M5–M8).
+Canonical inventory of intended product capabilities (132 total IDs). **36 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **7 M2 (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02`; `TERM-01a..e` 5/5 PASS & `exit` auto-close verified on `0.4.1-m4` `7444b28` / CI `51640774732`)**, **7 M3 (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02` [w/ synthetic fallback drill], `HW-02`, `HW-03`, `NPU-03`; Adreno 825 / Vulkan `1.3.284` / API 36)**, and **11 M4 foundation/security (`AI-01`–`03`, `AI-05` [lexical hash baseline, non-neural], `AGT-01`–`03`, `AGT-05`–`07`, `SEC-07`; `0.4.1-m4` Schema v4 `15/15 PASS`)**; **3 entries are `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `AI-04` [`llama.cpp v1.2.0` CPU JNI in `0.4.2-m4`]); **4 entries are `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08` — honest unbundled adapters); **89 entries remain `NOT_STARTED`** (`NPU-02`, `AGT-04`, `LNX-03`–`09`, M5–M8).
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
@@ -83,7 +83,7 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 
 ## Additional platform and workstation capabilities
 
-The following IDs extend the canonical inventory. Verified/active entries (`AND-01`, `AND-06`, `AND-07`, `LNX-01`, `LNX-02`) reflect CI + Xiaomi `25053RT47C` evidence; all M3–M8 entries remain `NOT_STARTED`.
+The following IDs extend the canonical inventory. Verified/active entries (`AND-01`, `AND-06`, `AND-07`, `LNX-01`, `LNX-02`, `AGT-01`–`03`, `AGT-05`–`07`, `SEC-07`) reflect CI + Xiaomi `25053RT47C` evidence; remaining `LNX-03`–`09`, `DEV-01`–`06`, `COMP-01`–`05`, `AUTO-07`–`08`, `SVC-06`–`07`, `WS-04`–`05`, `PKG-04`, `HOST-05`–`07`, `INT-05`–`06`, `SEC-05`/`06`/`08`/`09`, `QUAL-04`–`07`, `AGT-04`/`08`–`12`, `AND-08`–`11` entries remain `NOT_STARTED`.
 
 | ID | Domain | Feature | Acceptance summary | Status |
 |---|---|---|---|---|

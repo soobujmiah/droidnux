@@ -263,7 +263,7 @@ class ModelAndAiPlatformTest {
         val text = withLlama.getValue(ModelModality.TEXT)
         assertEquals("text-llama-cpp-cpu", text.id)
         assertTrue(text.available)
-        assertEquals(EvidenceTier.BUILD_VALIDATED, text.evidenceTier)
+        assertEquals(EvidenceTier.INITIALIZED, text.evidenceTier)
         assertTrue(text.limitations.contains("ggml-vulkan"))
 
         assertFalse(withLlama.getValue(ModelModality.VISION_OCR).available)

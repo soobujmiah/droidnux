@@ -184,7 +184,7 @@ object UnbundledAiAdapters {
             modality = ModelModality.TEXT,
             backendKind = BackendKind.CPU,
             available = textRuntimeAvailable,
-            evidenceTier = if (textRuntimeAvailable) EvidenceTier.BUILD_VALIDATED else EvidenceTier.NONE,
+            evidenceTier = if (textRuntimeAvailable) EvidenceTier.INITIALIZED else EvidenceTier.NONE,
             providerLabel = if (textRuntimeAvailable) {
                 textRuntimeLabel
             } else {
