@@ -122,7 +122,7 @@ class DiagnosticBundleBuilderTest {
         val bundle = builder.buildBundle(input).getOrNull()
         assertNotNull(bundle)
         assertEquals(Sha256.digestHex(bundle!!.zipBytes), bundle.sha256)
-        assertTrue(bundle.plainTextSummary.contains("Schema v3"))
+        assertTrue(bundle.plainTextSummary.contains("Schema v4"))
         assertTrue(bundle.plainTextSummary.contains("l0-bionic-sh"))
         assertFalse(bundle.plainTextSummary.contains("super-secret-token"))
 
