@@ -1242,7 +1242,7 @@ class DroidNuxViewModel(
                     showBanner("Imported ${m.displayName} (${m.format.name})", isError = false)
                 }
                 is AppResult.Failure -> {
-                    container.logStore.append(LogLevel.WARNING, "ai-models", res.error.message, res.error.code.name)
+                    container.logStore.append(LogLevel.WARN, "ai-models", res.error.message, res.error.code.name)
                     showBanner(res.error.message, isError = true)
                 }
             }
@@ -1305,7 +1305,7 @@ class DroidNuxViewModel(
                     showBanner("Reranked ${ranked.size} docs in ${session.elapsedMs} ms", isError = false)
                 }
                 is AppResult.Failure -> {
-                    container.logStore.append(LogLevel.WARNING, "ai-inference", res.error.message, res.error.code.name)
+                    container.logStore.append(LogLevel.WARN, "ai-inference", res.error.message, res.error.code.name)
                     showBanner(res.error.message, isError = true)
                 }
             }
