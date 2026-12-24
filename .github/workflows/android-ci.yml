@@ -1,4 +1,4 @@
-name: Android M1 CI
+name: Android M2 CI
 
 on:
   push:
@@ -23,6 +23,8 @@ env:
   JDK_VERSION: "21"
   COMPILE_SDK_PACKAGE: "platforms;android-37.2"
   BUILD_TOOLS_VERSION: "37.0.0"
+  NDK_VERSION: "29.0.14206865"
+  CMAKE_VERSION: "3.31.6"
 
 jobs:
   build-and-verify:
@@ -45,12 +47,19 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JDK_VERSION }}
 
-      - name: Set up Android SDK (API 37.2 / Build-Tools 37.0.0)
+      - name: Run host POSIX PTY C11 core tests (gcc -Wall -Wextra -Werror)
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -O2 app/src/main/cpp/pty_core.c app/src/main/cpp/test_pty_core.c -o /tmp/test_pty_core
+          /tmp/test_pty_core | tee /tmp/pty-host-test.txt
+          echo "::notice title=Host PTY Core Tests::$(tail -n 1 /tmp/pty-host-test.txt)"
+          rm -f /tmp/test_pty_core
+
+      - name: Set up Android SDK (API 37.2 / Build-Tools 37.0.0 / NDK r29 / CMake 3.31.6)
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
-          packages: "platform-tools platforms;android-37.2 build-tools;37.0.0"
+          packages: "platform-tools platforms;android-37.2 build-tools;37.0.0 ndk;29.0.14206865 cmake;3.31.6"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -182,6 +191,38 @@ jobs:
             exit 1
           fi
 
+      - name: Verify 16 KB ELF LOAD alignment for libdroidnux_pty.so
+        run: |
+          python3 - <<'PYEOF'
+          import re, subprocess, tempfile, zipfile
+          from pathlib import Path
+
+          apk = Path("app/build/outputs/apk/debug/app-debug.apk")
+          if not apk.exists():
+              raise SystemExit("ERROR: debug APK missing")
+          results = []
+          with zipfile.ZipFile(apk) as zf, tempfile.TemporaryDirectory() as td:
+              sos = sorted(n for n in zf.namelist() if n.startswith("lib/") and n.endswith(".so"))
+              if not sos:
+                  raise SystemExit("ERROR: no native .so libraries found inside debug APK")
+              for name in sos:
+                  target = Path(td) / Path(name).name
+                  target.write_bytes(zf.read(name))
+                  out = subprocess.check_output(["readelf", "-lW", str(target)], text=True)
+                  # readelf -lW places each LOAD segment on a single line; last column is Align (0x4000 == 16384).
+                  aligns = [line.split()[-1] for line in out.splitlines() if line.strip().startswith("LOAD")]
+                  if not aligns:
+                      raise SystemExit(f"ERROR: could not parse LOAD alignments for {name}\n{out}")
+                  min_align = min(int(a, 16) for a in aligns)
+                  results.append(f"{name}=0x{min_align:x}")
+                  if min_align < 16384:
+                      raise SystemExit(f"ERROR: {name} has LOAD alignment 0x{min_align:x} (< 0x4000 / 16 KiB)")
+          summary = "; ".join(results)
+          print(f"::notice title=16KB ELF Alignment PASS::{summary}")
+          Path("artifacts").mkdir(exist_ok=True)
+          Path("artifacts/elf-alignment.txt").write_text(summary + "\n", encoding="utf-8")
+          PYEOF
+
       - name: Build Release APK (R8 shrunk; signed only when secrets exist)
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -238,16 +279,16 @@ jobs:
             "$apksigner" verify --print-certs "$release_apk" > "$out_dir/release-signature.txt"
           fi
 
-          cp "$debug_apk" "$out_dir/droidnux-m1-debug.apk"
+          cp "$debug_apk" "$out_dir/droidnux-m2-debug.apk"
           cp "$release_apk" "$out_dir/$(basename "$release_apk")"
 
           (
             cd "$out_dir"
-            sha256sum droidnux-m1-debug.apk "$(basename "$release_apk")" > SHA256SUMS.txt
+            sha256sum droidnux-m2-debug.apk "$(basename "$release_apk")" > SHA256SUMS.txt
           )
 
-          debug_sha="$(sha256sum "$out_dir/droidnux-m1-debug.apk" | awk '{print $1}')"
-          debug_size="$(stat -c%s "$out_dir/droidnux-m1-debug.apk")"
+          debug_sha="$(sha256sum "$out_dir/droidnux-m2-debug.apk" | awk '{print $1}')"
+          debug_size="$(stat -c%s "$out_dir/droidnux-m2-debug.apk")"
           release_file="$(basename "$release_apk")"
           release_sha="$(sha256sum "$out_dir/$release_file" | awk '{print $1}')"
           release_size="$(stat -c%s "$out_dir/$release_file")"
@@ -261,6 +302,7 @@ jobs:
 
           badging = Path("$out_dir/debug-badging.txt").read_text(encoding="utf-8")
           perms = [line.strip() for line in Path("$out_dir/merged-permissions.txt").read_text(encoding="utf-8").splitlines() if line.strip()]
+          elf_align = Path("$out_dir/elf-alignment.txt").read_text(encoding="utf-8").strip() if Path("$out_dir/elf-alignment.txt").exists() else ""
 
           manifest = {
               "repository": "${GITHUB_REPOSITORY}",
@@ -280,9 +322,12 @@ jobs:
                   "target_sdk": 36,
                   "min_sdk": 29,
                   "build_tools": "${BUILD_TOOLS_VERSION}",
+                  "ndk": "${NDK_VERSION}",
+                  "cmake": "${CMAKE_VERSION}",
               },
+              "native_elf_alignment": elf_align,
               "debug_apk": {
-                  "filename": "droidnux-m1-debug.apk",
+                  "filename": "droidnux-m2-debug.apk",
                   "size_bytes": ${debug_size},
                   "sha256": "${debug_sha}",
                   "signing_status": "debug-keystore-not-production",
@@ -300,27 +345,28 @@ jobs:
           PYEOF
 
           {
-            echo "## DroidNux M1 CI Build Summary"
+            echo "## DroidNux M2 CI Build Summary"
             echo ""
             echo "- **Source commit:** \`${GITHUB_SHA}\`"
             echo "- **Run:** [${GITHUB_RUN_ID}](${run_url})"
             echo "- **Build timestamp:** \`${DROIDNUX_BUILD_TIMESTAMP}\`"
-            echo "- **Debug APK:** \`droidnux-m1-debug.apk\` (${debug_size} bytes)"
+            echo "- **Debug APK:** \`droidnux-m2-debug.apk\` (${debug_size} bytes)"
             echo "- **Debug SHA-256:** \`${debug_sha}\`"
             echo "- **Release APK:** \`${release_file}\` (${release_size} bytes, \`${release_status}\`)"
             echo "- **Release SHA-256:** \`${release_sha}\`"
+            echo "- **Native ELF 16 KB alignment:** \`$(cat "$out_dir/elf-alignment.txt" 2>/dev/null || echo unavailable)\`"
             echo ""
             echo "### Merged APK Permissions"
             echo '```text'
             cat "$out_dir/merged-permissions.txt"
             echo '```'
             echo ""
-            echo "> **Honesty notice:** CI pass proves buildability and automated checks only. Physical-device acceptance remains pending owner testing of \`droidnux-m1-debug.apk\`."
+            echo "> **Honesty notice:** CI pass proves buildability and automated checks only. Physical-device acceptance remains pending owner testing of \`droidnux-m2-debug.apk\`."
           } >> "$GITHUB_STEP_SUMMARY"
 
           echo "debug_sha=$debug_sha" >> "$GITHUB_OUTPUT"
           echo "release_status=$release_status" >> "$GITHUB_OUTPUT"
-          echo "::notice title=APK Metadata::debug=droidnux-m1-debug.apk size=${debug_size} sha256=${debug_sha} | release=${release_file} size=${release_size} sha256=${release_sha} status=${release_status}"
+          echo "::notice title=APK Metadata::debug=droidnux-m2-debug.apk size=${debug_size} sha256=${debug_sha} | release=${release_file} size=${release_size} sha256=${release_sha} status=${release_status}"
           echo "::notice title=Badging::$(head -n 1 "$out_dir/debug-badging.txt")"
           perms_oneline="$(tr '\n' '; ' < "$out_dir/merged-permissions.txt")"
           echo "::notice title=Merged Permissions::${perms_oneline}"
@@ -331,21 +377,22 @@ jobs:
       - name: Upload Debug APK & provenance metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m1-debug-apk
+          name: droidnux-m2-debug-apk
           retention-days: 30
           if-no-files-found: error
           path: |
-            artifacts/droidnux-m1-debug.apk
+            artifacts/droidnux-m2-debug.apk
             artifacts/build-manifest.json
             artifacts/SHA256SUMS.txt
             artifacts/merged-permissions.txt
             artifacts/debug-badging.txt
             artifacts/debug-signature.txt
+            artifacts/elf-alignment.txt
 
       - name: Upload Release APK artifact (clearly marked signing status)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m1-release-apk
+          name: droidnux-m2-release-apk
           retention-days: 30
           if-no-files-found: error
           path: |
@@ -357,7 +404,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m1-reports
+          name: droidnux-m2-reports
           retention-days: 14
           if-no-files-found: warn
           path: |

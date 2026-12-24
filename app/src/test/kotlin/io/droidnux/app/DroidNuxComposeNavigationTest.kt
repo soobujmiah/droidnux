@@ -47,7 +47,14 @@ class DroidNuxComposeNavigationTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("M1 Native Platform Foundation").assertIsDisplayed()
+        composeRule.onNodeWithText("M2 Independent Execution & Terminal").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("nav_terminal").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("terminal_env_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Registered Execution Engines").assertIsDisplayed()
+        composeRule.onNodeWithText("Close").performClick()
 
         composeRule.onNodeWithTag("nav_workspace").performClick()
         composeRule.waitForIdle()
@@ -58,7 +65,7 @@ class DroidNuxComposeNavigationTest {
         composeRule.onNodeWithText("Capabilities & Permissions").assertIsDisplayed()
         composeRule.onNodeWithText("Workstation").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Independent Linux Userspace").assertIsDisplayed()
+        composeRule.onNodeWithText("Native Terminal & PTY (L0 Bionic)").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_diagnostics").performClick()
         composeRule.waitForIdle()

@@ -18,7 +18,9 @@ class DroidNuxInstrumentationSmokeTest {
 
     @Test
     fun appLaunchesAndNavigatesTopLevelDestinations() {
-        composeRule.onNodeWithText("M1 Native Platform Foundation").assertIsDisplayed()
+        composeRule.onNodeWithText("M2 Independent Execution & Terminal").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_terminal").performClick()
+        composeRule.onNodeWithTag("terminal_env_button").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_capabilities").performClick()
         composeRule.onNodeWithText("Capabilities & Permissions").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_diagnostics").performClick()

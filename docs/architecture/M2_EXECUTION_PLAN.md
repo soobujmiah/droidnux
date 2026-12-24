@@ -56,3 +56,11 @@ Keep the DroidNux-owned abstraction independent of any external engine:
 - Do not promise background process survival or phantom-process-killer bypass; report process death/signal kills honestly and tie any future persistent service to `ADR-0003` (M5).
 - Verify exact `arm64-v8a` native binary compatibility and Android 16 page-size (`4 KB` vs `16 KB` ELF alignment — `-Wl,-z,max-page-size=16384`!).
 - Record real CI evidence and owner-tested Xiaomi `25053RT47C` diagnostic reports before promoting any M2 feature to `VERIFIED`.
+
+## Implementation status (`2026-12-24`)
+
+- **M2.1 (`:core`):** Implemented (`ExecutionModels.kt`, `ProcessSupervisor.kt`, `RootfsModels.kt`, `AnsiTerminalBuffer.kt`, Schema v2 `DiagnosticModels.kt`, `CoreModels.kt`, `WorkspaceModels.kt`, `CapabilityModels.kt` + JVM unit tests).
+- **M2.2 (Native PTY & L0 engine):** Implemented (`app/src/main/cpp/{pty_core.h,pty_core.c,pty_jni.c,CMakeLists.txt,test_pty_core.c}`, `NativePtyBridge.kt`, `BionicExecutionEngine.kt`, `EngineRegistry.kt`, NDK `29.0.14206865`, CMake `3.31.6`, `-Wl,-z,max-page-size=16384`, `TIOCGPGRP` foreground signal routing). Host `gcc` test passed locally (`0.59s`).
+- **M2.3 (Compose Terminal UI & M1 polish):** Implemented (`TerminalScreen.kt`, 5-tab navigation + top-bar `Settings`, Schema v2 `.txt` export + copy summary, `"1 file"` pluralization fix, EN/BN strings, Compose/Robolectric & smoke tests).
+- **M2.4 (`zproot` vs `PRoot` feasibility spike):** Live upstream comparison documented in [docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md](../research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md); neither engine is bundled (`PENDING_DEVICE_SPIKE` / `REFERENCE_ONLY_LICENCE_GATED`).
+- **Overall M2 status:** `IMPLEMENTED_UNVERIFIED` pending green `Android M2 CI` and owner acceptance of `droidnux-m2-debug.apk` on Xiaomi `25053RT47C` (Android 16 / API 36). See [M2_IMPLEMENTATION.md](M2_IMPLEMENTATION.md).

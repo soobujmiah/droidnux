@@ -3,16 +3,17 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m1-complete-ready-for-m2
+status: m2-implemented-awaiting-ci-and-device-acceptance
 strategic_priority: null
-maturity: M0 baseline complete; M1 native platform foundation accepted on Xiaomi 25053RT47C (Android 16 / API 36, arm64-v8a); M2 planning ready
+maturity: M0 & M1 complete (PR #2 merged at d8a17d1); M2 independent L0 execution & Compose terminal implemented on branch arena/9a9c3832-droidnux awaiting CI and Xiaomi 25053RT47C Android 16 acceptance
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: M0 docs + 13 accepted ADRs + M1 :core/:app source + green CI (runs 51450040015, 51451434249, 51518643036) + owner-verified Xiaomi 25053RT47C (Android 16 / API 36) diagnostic export (manifest.json + capabilities.json SHA-256 exact match, logs.jsonl + checksums.sha256 screenshots) + owner acceptance 2026-12-24
+evidence_level: M0 docs + 13 accepted ADRs + M1 merged PR #2 (d8a17d1, run 51522280677) + Xiaomi 25053RT47C M1 acceptance + M2 :core/:app/C11 code + local host gcc PTY test PASS (0.59s)
 active_blockers:
   - Production release signing secrets not yet configured in GitHub Actions (release APK built unsigned for R8 verification only)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS)
-next_gate: M2 Independent Execution and Terminal — implement ExecutionEngine/ProcessSupervisor/PtyBroker/RootfsStore, native JNI PTY, Compose terminal UI, and L0 Bionic + zproot vs PRoot device-spike harness per ADR-0002 and docs/architecture/M2_EXECUTION_PLAN.md
+  - L1 Linux userspace engine (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) awaits M2.4 device spike (ADR-0002)
+next_gate: Green Android M2 CI run (incl. NDK r29 / CMake 3.31.6 + 16 KiB ELF LOAD check) followed by owner physical-device testing of droidnux-m2-debug.apk on Xiaomi 25053RT47C (Android 16 / API 36)
 ```
 
 DroidNux is an independent Android-native personal computing and automation platform. M0 product definition, architecture research, threat model, active ADR baselines and applicable owner decisions are complete. **M1 — Native Platform Foundation** is implemented in `:core` and `:app` with a passing GitHub Actions CI pipeline, and awaits owner physical-device acceptance.
@@ -38,7 +39,11 @@ M1 — Native platform foundation: **COMPLETE (owner-accepted 2026-12-24; scope:
   - Owner confirmed acceptance on `2026-12-24` and directed moving forward to M2. Sub-items without separate attached logs (offline restart, TalkBack/large fonts, Bangla copy review, theme restart, SAF import/revoke, `../` rejection, `POST_NOTIFICATIONS` denial path) are accepted on owner verbal confirmation; API 29–35 hardware remains untested (`QUAL-01` `IN_PROGRESS`).
   - Follow-up UX items carried into M2+: uploader-friendly `.txt` diagnostic option/copy-summary for hosts blocking `.jsonl`/`.sha256`, singular/plural formatting (`"1 files"` -> `"1 file"`), 17 benign Lint warnings, and optional JaCoCo/Kover coverage tooling.
 
-M2 — Independent execution and terminal: **NOT_STARTED** (kickoff plan in [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md)).
+M2 — Independent execution and terminal: **`IMPLEMENTED_UNVERIFIED` (branch `arena/9a9c3832-droidnux`, `0.2.0-m2` / `versionCode = 2`, awaiting CI & owner Xiaomi `25053RT47C` Android 16 testing).**
+- Standalone `L0` Android-native Bionic PTY execution (`app/src/main/cpp/libdroidnux_pty.so`, C11, `-Wl,-z,max-page-size=16384`, `TIOCGPGRP` foreground signal routing), `ProcessSupervisor`, `CommandPolicy`, `LocalRootfsStore`, `PackageManagerBridge`, `AnsiTerminalBuffer`, 5-tab Compose Terminal UI (incl. hardware keys, extra-keys bar, ANSI colors, multi-session tabs, Environments & Rootfs dialog), Diagnostic Schema v2 (`execution` + `summary.txt` + `.txt` SAF export + copy summary), `"1 file"` pluralization fix, zero new Android permissions or Gradle dependencies.
+- Host `gcc -std=c11 -Wall -Wextra -Werror` test `test_pty_core.c`: **PASS** (`page_size=4096`, `missing_exe rc=-2`, echo, `stty size 37 111`, foreground `SIGINT` vs `sleep 30`, `exit 42`).
+- M2.4 comparative spike report: [docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md](docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md) (`zproot` MIT `12de5d196953` vs `PRoot` GPL-2.0 `25dc6a313489` / `v5.5.0`; neither bundled).
+- Docs: [docs/architecture/M2_IMPLEMENTATION.md](docs/architecture/M2_IMPLEMENTATION.md), [docs/testing/M2_TESTING_STRATEGY.md](docs/testing/M2_TESTING_STRATEGY.md), [docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md).
 
 ## Delivery and acceptance policy
 
@@ -70,7 +75,7 @@ Diagnostic export must be privacy-preserving: no secrets, tokens, credentials, p
 
 - Owner accepted 13 active architecture decision baselines on 2026-12-24; this does not claim implementation or device qualification.
 - Owner approved SKB membership outcome `SYNC_NOT_REQUIRED` on 2026-12-24. No SKB bootstrap, generated `.repo/` state, participation approval or registry registration will be performed at this stage. Reassess now that M1 establishes an authoritative GitHub Actions build/test signal.
-- Product feature catalogue: 132 planned feature IDs — 11 `VERIFIED` for M1 scope (`APP-01`–`APP-06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; scoped to CI + Xiaomi `25053RT47C` / Android 16 debug APK), 2 `IN_PROGRESS` (`AND-06`, `QUAL-01`), and 119 `NOT_STARTED` (all M2–M8 untouched).
+- Product feature catalogue: 132 planned feature IDs — 11 `VERIFIED` for M1 scope (`APP-01`–`APP-06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; scoped to CI + Xiaomi `25053RT47C` / Android 16 debug APK), **7 `IMPLEMENTED_UNVERIFIED` for M2** (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02`), 2 `IN_PROGRESS` (`AND-06`, `QUAL-01`), and 112 `NOT_STARTED` (all M3–M8 untouched).
 - Roadmap: 9 milestone gates (M0–M8); M0 complete, M1 complete (owner-accepted 2026-12-24), M2 next.
 - M1 API compatibility decision (see [docs/architecture/M1_API_COMPATIBILITY_MATRIX.md](docs/architecture/M1_API_COMPATIBILITY_MATRIX.md)): `minSdk = 29` (Android 10, selected with rationale from the API-feature matrix rather than assumed), `targetSdk = 36` (Android 16, Google Play 2026-08-31+ requirement), `compileSdk = 37.2` (required by Compose BOM `2026.11.01`).
 - AccessibilityService is excluded from autonomous AI-agent tools under the documented Google Play policy boundary.
@@ -87,4 +92,4 @@ The Snapdragon 8s Gen 4 product page advertises a Hexagon NPU, but no NPU access
 
 ## Evidence boundary
 
-M1 implements the native Android shell (`:core` + `:app`), workspace/SAF layer, WorkManager lifecycle task, capability broker, privacy-preserving schema v1 diagnostic export, EN/BN resources, and GitHub Actions CI APK pipeline. No terminal, Linux userspace, CPU/GPU/NPU backend, local AI model/agent, cron scheduler, boot restoration, developer package ecosystem, or hosting feature (M2–M8) is implemented. **No physical-device validation is claimed yet** — M1 remains awaiting owner testing of the exact CI-generated `droidnux-m1-debug.apk` and returned diagnostic bundle.
+M1 is merged on `main` (`d8a17d1`, PR #2) and owner-accepted on Xiaomi `25053RT47C` (Android 16 / API 36). M2 adds standalone L0 native PTY execution (`libdroidnux_pty.so`), `ProcessSupervisor`, `CommandPolicy`, `LocalRootfsStore`, `AnsiTerminalBuffer`, Compose Terminal UI, Schema v2 diagnostics + `.txt` exports, and the live-source `zproot` vs `PRoot` feasibility report (`docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md`). **No M2 physical-device acceptance is claimed yet** — M2 stays `IMPLEMENTED_UNVERIFIED` pending green Android M2 CI and owner testing of `droidnux-m2-debug.apk`. No M3–M8 capability is implemented.

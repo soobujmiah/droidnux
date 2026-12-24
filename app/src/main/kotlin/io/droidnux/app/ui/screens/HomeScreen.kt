@@ -44,6 +44,7 @@ fun HomeScreen(
     onDismissOnboarding: () -> Unit,
     onRunIntegrityCheck: () -> Unit,
     onCancelIntegrityCheck: () -> Unit,
+    onNavigateTerminal: () -> Unit,
     onNavigateWorkspace: () -> Unit,
     onNavigateCapabilities: () -> Unit,
     onNavigateDiagnostics: () -> Unit,
@@ -254,6 +255,16 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Button(
+                    onClick = onNavigateTerminal,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    val activeCount = state.terminalSessions.count { it.state.name == "RUNNING" }
+                    val suffix = if (activeCount > 0) " ($activeCount active)" else ""
+                    Text(stringResource(R.string.home_quick_terminal) + suffix)
+                }
                 OutlinedButton(
                     onClick = onNavigateDiagnostics,
                     modifier = Modifier.fillMaxWidth(),

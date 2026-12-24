@@ -12,13 +12,35 @@ import io.droidnux.app.platform.AndroidNotificationHelper
 import io.droidnux.app.platform.BuildInfoProvider
 import io.droidnux.app.platform.DeviceInfoProvider
 import io.droidnux.app.platform.WorkManagerTaskScheduler
+import io.droidnux.app.platform.execution.BionicExecutionEngine
+import io.droidnux.app.platform.execution.SpikeEngineDescriptors
+import io.droidnux.app.platform.execution.UnbundledSpikeEngine
+import io.droidnux.app.platform.pty.NativePtyBridge
+import io.droidnux.app.platform.pty.PtyBridge
 import io.droidnux.core.audit.AuditLogRepository
+import io.droidnux.core.audit.AuditOutcome
 import io.droidnux.core.audit.BoundedAuditLogStore
 import io.droidnux.core.capability.CapabilityBroker
+import io.droidnux.core.capability.CapabilityDescriptor
+import io.droidnux.core.capability.CapabilityDomain
+import io.droidnux.core.capability.CapabilityIds
+import io.droidnux.core.capability.CapabilityProviderType
+import io.droidnux.core.capability.CapabilityStatus
 import io.droidnux.core.capability.DefaultCapabilityBroker
+import io.droidnux.core.capability.RiskTier
+import io.droidnux.core.capability.StaticCapabilityProbe
 import io.droidnux.core.capability.buildFutureWorkstationProbes
+import io.droidnux.core.execution.EngineAvailability
+import io.droidnux.core.execution.ExecutionEngine
+import io.droidnux.core.execution.LocalRootfsStore
+import io.droidnux.core.execution.PackageManagerBridge
+import io.droidnux.core.execution.ProcessSpec
+import io.droidnux.core.execution.ProcessSupervisor
+import io.droidnux.core.execution.RootfsStore
+import io.droidnux.core.execution.UnconfiguredPackageManagerBridge
 import io.droidnux.core.lifecycle.TaskScheduler
 import io.droidnux.core.logging.BoundedLogStore
+import io.droidnux.core.logging.LogLevel
 import io.droidnux.core.logging.LogStore
 import io.droidnux.core.model.SystemClock
 import io.droidnux.core.settings.SettingsRepository
@@ -28,15 +50,21 @@ import io.droidnux.core.workspace.WorkspaceRepository
 import kotlinx.coroutines.flow.first
 
 /**
- * Explicit manual constructor-based dependency container for M1.
- * Chosen over Hilt/KSP to keep M1 builds fast, reflection-free, deterministic,
- * zero annotation-processor churn across AGP 9/Kotlin 2.5, and trivially testable.
+ * Explicit manual constructor-based dependency container for M1/M2.
+ * Chosen over Hilt/KSP to keep builds fast, reflection-free, deterministic,
+ * and trivially substitutable in Robolectric tests.
  */
 interface AppContainer {
+    val workspaceRootPath: java.nio.file.Path
     val buildInfoProvider: BuildInfoProvider
     val deviceInfoProvider: DeviceInfoProvider
     val settingsRepository: SettingsRepository
     val workspaceRepository: WorkspaceRepository
+    val rootfsStore: RootfsStore
+    val packageManagerBridge: PackageManagerBridge
+    val ptyBridge: PtyBridge
+    val executionEngines: List<ExecutionEngine>
+    val processSupervisor: ProcessSupervisor
     val safDocumentAdapter: SafDocumentAdapter
     val capabilityProbes: AndroidCapabilityProbes
     val capabilityBroker: CapabilityBroker
@@ -49,6 +77,8 @@ interface AppContainer {
 
 class DefaultAppContainer(context: Context) : AppContainer {
     private val appContext = context.applicationContext
+    private val workspaceRoot = appContext.filesDir.toPath().resolve(WorkspaceLayout.ROOT_DIR_NAME)
+    override val workspaceRootPath: java.nio.file.Path get() = workspaceRoot
 
     private val diagnosticsPersistence = AppDiagnosticsPersistence(
         appContext.filesDir.toPath().resolve("diagnostics"),
@@ -77,9 +107,55 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val workspaceRepository: WorkspaceRepository = LocalWorkspaceManager(
-        workspaceRoot = appContext.filesDir.toPath().resolve(WorkspaceLayout.ROOT_DIR_NAME),
+        workspaceRoot = workspaceRoot,
         clock = SystemClock,
         freeSpaceBytesProvider = { deviceInfoProvider.workspacePartitionFreeBytes() },
+    )
+
+    override val rootfsStore: RootfsStore = LocalRootfsStore(
+        workspaceRoot = workspaceRoot,
+        clock = SystemClock,
+        freeSpaceBytesProvider = { deviceInfoProvider.workspacePartitionFreeBytes() },
+    )
+
+    override val packageManagerBridge: PackageManagerBridge = UnconfiguredPackageManagerBridge()
+
+    override val ptyBridge: PtyBridge = NativePtyBridge()
+
+    private val bionicEngine: ExecutionEngine = BionicExecutionEngine(
+        ptyBridge = ptyBridge,
+        clock = SystemClock,
+    )
+
+    override val executionEngines: List<ExecutionEngine> = listOf(
+        bionicEngine,
+        UnbundledSpikeEngine(SpikeEngineDescriptors.zproot),
+        UnbundledSpikeEngine(SpikeEngineDescriptors.prootReference),
+    )
+
+    override val processSupervisor: ProcessSupervisor = ProcessSupervisor(
+        workspaceRoot = workspaceRoot,
+        engines = executionEngines,
+        allowedExecutablesProvider = { engineId ->
+            if (engineId == ProcessSpec.DEFAULT_L0_ENGINE_ID) BionicExecutionEngine.ALLOWED_EXECUTABLES else emptySet()
+        },
+        clock = SystemClock,
+        onEvent = { level, tag, message, code ->
+            val logLevel = runCatching { LogLevel.valueOf(level) }.getOrDefault(LogLevel.INFO)
+            logStore.append(logLevel, tag, message, code)
+        },
+        onAudit = { action, outcome, detail ->
+            val auditOutcome = runCatching { AuditOutcome.valueOf(outcome) }.getOrDefault(AuditOutcome.SUCCEEDED)
+            auditLogStore.record(
+                actor = "execution-supervisor",
+                domain = CapabilityDomain.WORKSTATION,
+                capabilityId = CapabilityIds.WORKSTATION_TERMINAL_PTY,
+                action = action,
+                riskTier = RiskTier.R2,
+                outcome = auditOutcome,
+                detail = detail,
+            )
+        },
     )
 
     override val safDocumentAdapter: SafDocumentAdapter = SafDocumentAdapter(
@@ -94,8 +170,50 @@ class DefaultAppContainer(context: Context) : AppContainer {
         deviceInfoProvider = deviceInfoProvider,
     )
 
+    private val m2WorkstationProbes = listOf(
+        StaticCapabilityProbe {
+            val desc = bionicEngine.descriptor
+            CapabilityDescriptor(
+                id = CapabilityIds.WORKSTATION_TERMINAL_PTY,
+                domain = CapabilityDomain.WORKSTATION,
+                title = "Native Terminal & PTY (L0 Bionic)",
+                provider = CapabilityProviderType.PUBLIC_SDK,
+                status = if (desc.availability == EngineAvailability.AVAILABLE) {
+                    CapabilityStatus.AVAILABLE
+                } else {
+                    CapabilityStatus.UNAVAILABLE
+                },
+                riskTier = RiskTier.R2,
+                requiredApiLevel = 29,
+                isOptional = false,
+                isUserGrantable = false,
+                detail = desc.detail,
+                limitations = desc.limitations,
+                evidenceLevel = if (desc.availability == EngineAvailability.AVAILABLE) "E1" else "E0",
+                lastCheckedEpochMillis = SystemClock.nowEpochMillis(),
+            )
+        },
+        StaticCapabilityProbe {
+            CapabilityDescriptor(
+                id = CapabilityIds.WORKSTATION_LINUX_USERSPACE,
+                domain = CapabilityDomain.WORKSTATION,
+                title = "Linux Userspace Rootfs Engine (L1)",
+                provider = CapabilityProviderType.FUTURE_WORKSTATION,
+                status = CapabilityStatus.NOT_CONFIGURED,
+                riskTier = RiskTier.R2,
+                requiredApiLevel = 29,
+                isOptional = true,
+                isUserGrantable = false,
+                detail = "RootfsStore ready (files/workspace/runtime/rootfs/). L1 engines (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) await M2.4 device spike (ADR-0002).",
+                limitations = "No external Termux/PRoot dependency bundled. Ptraced guests are not a VM security boundary.",
+                evidenceLevel = "E0",
+                lastCheckedEpochMillis = SystemClock.nowEpochMillis(),
+            )
+        },
+    )
+
     override val capabilityBroker: CapabilityBroker = DefaultCapabilityBroker(
-        probes = capabilityProbes.buildAll() + buildFutureWorkstationProbes { SystemClock.nowEpochMillis() },
+        probes = capabilityProbes.buildAll() + m2WorkstationProbes + buildFutureWorkstationProbes { SystemClock.nowEpochMillis() },
     )
 
     override val notificationHelper: AndroidNotificationHelper = AndroidNotificationHelper(appContext)

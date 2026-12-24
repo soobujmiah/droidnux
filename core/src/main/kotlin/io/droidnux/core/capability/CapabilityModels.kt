@@ -235,40 +235,6 @@ class StaticCapabilityProbe(
 fun buildFutureWorkstationProbes(nowEpochMillisProvider: () -> Long): List<CapabilityProbe> = listOf(
     StaticCapabilityProbe {
         CapabilityDescriptor(
-            id = CapabilityIds.WORKSTATION_LINUX_USERSPACE,
-            domain = CapabilityDomain.WORKSTATION,
-            title = "Independent Linux Userspace",
-            provider = CapabilityProviderType.FUTURE_WORKSTATION,
-            status = CapabilityStatus.NOT_IMPLEMENTED,
-            riskTier = RiskTier.R2,
-            requiredApiLevel = 29,
-            isOptional = false,
-            isUserGrantable = false,
-            detail = "Planned for M2 (ADR-0002). No Termux or PRoot app dependency.",
-            limitations = "Engine selection (Bionic baseline vs zproot vs PRoot reference) requires M2 device spike.",
-            evidenceLevel = "E0",
-            lastCheckedEpochMillis = nowEpochMillisProvider(),
-        )
-    },
-    StaticCapabilityProbe {
-        CapabilityDescriptor(
-            id = CapabilityIds.WORKSTATION_TERMINAL_PTY,
-            domain = CapabilityDomain.WORKSTATION,
-            title = "Native Terminal & PTY",
-            provider = CapabilityProviderType.FUTURE_WORKSTATION,
-            status = CapabilityStatus.NOT_IMPLEMENTED,
-            riskTier = RiskTier.R2,
-            requiredApiLevel = 29,
-            isOptional = false,
-            isUserGrantable = false,
-            detail = "Planned for M2. Process supervisor and interactive terminal are not included in M1.",
-            limitations = "Unavailable until M2 execution milestone.",
-            evidenceLevel = "E0",
-            lastCheckedEpochMillis = nowEpochMillisProvider(),
-        )
-    },
-    StaticCapabilityProbe {
-        CapabilityDescriptor(
             id = CapabilityIds.WORKSTATION_COMPUTE_BROKER,
             domain = CapabilityDomain.WORKSTATION,
             title = "CPU / GPU / NPU Runtime Broker",
@@ -278,7 +244,7 @@ fun buildFutureWorkstationProbes(nowEpochMillisProvider: () -> Long): List<Capab
             requiredApiLevel = 29,
             isOptional = true,
             isUserGrantable = false,
-            detail = "Planned for M3 (ADR-0004). No accelerator execution or NPU claim is made in M1.",
+            detail = "Planned for M3 (ADR-0004). No accelerator execution or NPU claim is made in M2.",
             limitations = "SoC specs do not prove third-party compute access.",
             evidenceLevel = "E0",
             lastCheckedEpochMillis = nowEpochMillisProvider(),
@@ -296,7 +262,7 @@ fun buildFutureWorkstationProbes(nowEpochMillisProvider: () -> Long): List<Capab
             isOptional = true,
             isUserGrantable = false,
             detail = "Planned for M4 (ADR-0005, ADR-0014). Models remain untrusted and require separate permission grants.",
-            limitations = "No model runtime or weights are bundled in M1.",
+            limitations = "No model runtime or weights are bundled in M2.",
             evidenceLevel = "E0",
             lastCheckedEpochMillis = nowEpochMillisProvider(),
         )
@@ -312,8 +278,8 @@ fun buildFutureWorkstationProbes(nowEpochMillisProvider: () -> Long): List<Capab
             requiredApiLevel = 29,
             isOptional = true,
             isUserGrantable = false,
-            detail = "Planned for M7 (ADR-0011). Disabled by default; no listening sockets exist in M1.",
-            limitations = "Loopback-only default when implemented; zero network exposure in M1.",
+            detail = "Planned for M7 (ADR-0011). Disabled by default; no listening sockets exist in M2.",
+            limitations = "Loopback-only default when implemented; zero network exposure in M2.",
             evidenceLevel = "E0",
             lastCheckedEpochMillis = nowEpochMillisProvider(),
         )

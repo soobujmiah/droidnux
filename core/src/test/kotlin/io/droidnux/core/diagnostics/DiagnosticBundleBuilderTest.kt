@@ -100,16 +100,31 @@ class DiagnosticBundleBuilderTest {
                 ),
             ),
             redactionRulesApplied = setOf("bearer_token"),
+            execution = DiagnosticExecutionSection(
+                engineId = "l0-bionic-sh",
+                engineTier = "L0_BIONIC",
+                isolationLevel = "APP_SANDBOX_ONLY",
+                engineAvailable = true,
+                pageSizeBytes = 16384,
+                activeSessions = 1,
+                totalSessionsTracked = 2,
+                installedRootfsCount = 0,
+                lastExitCode = 0,
+                lastElapsedMs = 42L,
+            ),
         )
 
         val preview = builder.buildPreview(input)
-        assertEquals(1, preview.schemaVersion)
+        assertEquals(2, preview.schemaVersion)
         assertEquals(1, preview.errorCount)
         assertTrue(preview.redactionsApplied.contains("email_address"))
 
         val bundle = builder.buildBundle(input).getOrNull()
         assertNotNull(bundle)
         assertEquals(Sha256.digestHex(bundle!!.zipBytes), bundle.sha256)
+        assertTrue(bundle.plainTextSummary.contains("Schema v2"))
+        assertTrue(bundle.plainTextSummary.contains("l0-bionic-sh"))
+        assertFalse(bundle.plainTextSummary.contains("super-secret-token"))
 
         val files = linkedMapOf<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bundle.zipBytes)).use { zip ->
@@ -124,6 +139,7 @@ class DiagnosticBundleBuilderTest {
                 DiagnosticSchema.MANIFEST_FILE,
                 DiagnosticSchema.CAPABILITIES_FILE,
                 DiagnosticSchema.LOGS_FILE,
+                DiagnosticSchema.SUMMARY_FILE,
                 DiagnosticSchema.CHECKSUMS_FILE,
             ),
             files.keys,
@@ -135,15 +151,16 @@ class DiagnosticBundleBuilderTest {
         assertFalse(logsRaw.contains("me@example.com"))
 
         val parsed = Json.decodeFromString(DiagnosticManifest.serializer(), manifestRaw)
-        assertEquals(1, parsed.schemaVersion)
+        assertEquals(2, parsed.schemaVersion)
         assertEquals("abcdef123456", parsed.build.sourceCommit)
         assertEquals("42", parsed.build.runId)
         assertEquals(36, parsed.device.androidApi)
+        assertEquals(16384, parsed.execution?.pageSizeBytes)
 
         val checksumLines = String(files[DiagnosticSchema.CHECKSUMS_FILE]!!, Charsets.UTF_8)
             .trim()
             .lines()
-        assertEquals(3, checksumLines.size)
+        assertEquals(4, checksumLines.size)
         checksumLines.forEach { line ->
             val (expectedHash, name) = line.split("  ")
             assertEquals(expectedHash, Sha256.digestHex(files[name]!!))

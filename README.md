@@ -39,7 +39,9 @@ DroidNux aims to make an Android device behave like a capable personal workstati
   - Kotlin/Compose shell, `:core` pure JVM library, app-owned workspace + SAF, WorkManager integrity task, separated `ANDROID_NATIVE` vs `WORKSTATION` capability broker, Schema v1 diagnostic export, EN/BN resources, and GitHub Actions CI APK pipeline.
   - Evidence: PR #2 CI run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) + owner-returned `manifest.json` & `capabilities.json` (SHA-256 verified 64/64 against `checksums.sha256` screenshot) + `logs.jsonl` screenshot (8 clean entries, 0 errors, `18 ms`/`12 ms` integrity checks) + owner sign-off.
   - Scope limitation: API 29–35 hardware coverage remains open (`QUAL-01` `IN_PROGRESS`), release signing secrets are not yet configured, and all M2–M8 capabilities remain `NOT_STARTED`.
-- **M2 — Independent execution and terminal:** **NEXT GATE (`NOT_STARTED`).** Kickoff plan: [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md).
+- **M2 — Independent execution and terminal:** **`IMPLEMENTED_UNVERIFIED` (branch `arena/9a9c3832-droidnux`, `0.2.0-m2` / `versionCode = 2`, awaiting CI & owner Xiaomi `25053RT47C` Android 16 testing).**
+  - Standalone `L0` Android-native Bionic PTY (`app/src/main/cpp/libdroidnux_pty.so`, C11, NDK `29.0.14206865`, CMake `3.31.6`, `-Wl,-z,max-page-size=16384`, `TIOCGPGRP` foreground signal routing), `ProcessSupervisor`, `CommandPolicy`, `LocalRootfsStore`, `AnsiTerminalBuffer`, 5-tab Compose Terminal UI, Diagnostic Schema v2 (`execution` + `summary.txt` + `.txt` SAF export + copy summary), `"1 file"` pluralization fix, zero new permissions or Gradle deps.
+  - M2 docs: [M2 implementation](docs/architecture/M2_IMPLEMENTATION.md), [M2 `zproot` vs `PRoot` spike report](docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md), [M2 testing strategy](docs/testing/M2_TESTING_STRATEGY.md), [M2 owner checklist](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md).
 
 - Product requirements: [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md)
 - Feature catalogue: [docs/FEATURE_CATALOG.md](docs/FEATURE_CATALOG.md)

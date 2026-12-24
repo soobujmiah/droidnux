@@ -1,0 +1,667 @@
+package io.droidnux.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.droidnux.app.R
+import io.droidnux.app.ui.MainUiState
+import io.droidnux.app.ui.components.DroidNuxCard
+import io.droidnux.app.ui.components.InfoBanner
+import io.droidnux.app.ui.components.KeyValueRow
+import io.droidnux.core.execution.EngineAvailability
+import io.droidnux.core.execution.ManagedSessionSnapshot
+import io.droidnux.core.execution.ProcessSignal
+import io.droidnux.core.execution.ProcessState
+import io.droidnux.core.execution.PtyDimensions
+import io.droidnux.core.terminal.TerminalCellStyle
+import io.droidnux.core.terminal.TerminalRenderedLine
+
+@Composable
+fun TerminalScreen(
+    state: MainUiState,
+    renderedLinesProvider: (String) -> List<TerminalRenderedLine>,
+    onStartSession: () -> Unit,
+    onSelectSession: (String) -> Unit,
+    onCloseSession: (String) -> Unit,
+    onStopAll: () -> Unit,
+    onSendCommand: (String, String) -> Unit,
+    onSendRaw: (String, ByteArray) -> Unit,
+    onSendSignal: (String, ProcessSignal) -> Unit,
+    onResize: (String, PtyDimensions) -> Unit,
+    onClearBuffer: (String) -> Unit,
+    onRefreshEnvironments: () -> Unit,
+    onVerifyRootfs: (String) -> Unit,
+    onRemoveRootfs: (String) -> Unit,
+    onCopyText: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeSession = state.terminalSessions.firstOrNull { it.sessionId == state.activeTerminalSessionId }
+        ?: state.terminalSessions.lastOrNull()
+    var commandInput by remember(activeSession?.sessionId) { mutableStateOf("") }
+    var historyCursor by remember(activeSession?.sessionId) { mutableIntStateOf(-1) }
+    var ctrlSticky by remember { mutableStateOf(false) }
+    var altSticky by remember { mutableStateOf(false) }
+    var showEnvDialog by remember { mutableStateOf(false) }
+    var showStopAllConfirm by remember { mutableStateOf(false) }
+
+    val clipboardManager = LocalClipboardManager.current
+    val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    val l0Engine = state.executionEngines.firstOrNull()
+    val l0Available = l0Engine?.availability == EngineAvailability.AVAILABLE
+
+    val renderedLines = if (activeSession != null) {
+        remember(activeSession.sessionId, activeSession.bufferRevision) {
+            renderedLinesProvider(activeSession.sessionId)
+        }
+    } else {
+        emptyList()
+    }
+
+    LaunchedEffect(activeSession?.sessionId, activeSession?.bufferRevision) {
+        if (renderedLines.isNotEmpty()) {
+            listState.scrollToItem(renderedLines.lastIndex)
+        }
+    }
+
+    val sendInputWithModifiers: (String) -> Unit = { raw ->
+        if (activeSession != null && activeSession.state == ProcessState.RUNNING) {
+            val payload = when {
+                ctrlSticky && raw.length == 1 -> {
+                    val ch = raw[0].uppercaseChar()
+                    if (ch in '@'..'_') byteArrayOf((ch.code - 64).toByte()) else raw.toByteArray(Charsets.UTF_8)
+                }
+                altSticky -> byteArrayOf(0x1B) + raw.toByteArray(Charsets.UTF_8)
+                else -> raw.toByteArray(Charsets.UTF_8)
+            }
+            ctrlSticky = false
+            altSticky = false
+            onSendRaw(activeSession.sessionId, payload)
+        }
+    }
+
+    val submitCommand: () -> Unit = {
+        if (activeSession != null && activeSession.state == ProcessState.RUNNING) {
+            val text = commandInput
+            commandInput = ""
+            historyCursor = -1
+            if (ctrlSticky && text.length == 1) {
+                sendInputWithModifiers(text)
+            } else {
+                onSendCommand(activeSession.sessionId, text)
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Header row: title + environment info + stop-all
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.terminal_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    text = if (activeSession != null) {
+                        "${activeSession.engineId} • ${activeSession.isolationLevel.name} • ${activeSession.rows}×${activeSession.cols}"
+                    } else {
+                        "L0 Bionic • APP_SANDBOX_ONLY • page ${state.ptyPageSizeBytes} B"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = {
+                        onRefreshEnvironments()
+                        showEnvDialog = true
+                    },
+                    modifier = Modifier.testTag("terminal_env_button"),
+                ) {
+                    Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.terminal_env_button))
+                }
+                if (state.terminalSessions.any { it.state == ProcessState.RUNNING }) {
+                    IconButton(onClick = { showStopAllConfirm = true }) {
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.terminal_stop_all))
+                    }
+                }
+                SmallFloatingActionButton(
+                    onClick = onStartSession,
+                    modifier = Modifier.testTag("terminal_new_session"),
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.terminal_new_session))
+                }
+            }
+        }
+
+        // Session tabs strip
+        if (state.terminalSessions.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                state.terminalSessions.forEach { session ->
+                    InputChip(
+                        selected = session.sessionId == activeSession?.sessionId,
+                        onClick = { onSelectSession(session.sessionId) },
+                        label = {
+                            val tag = if (session.state == ProcessState.RUNNING) "●" else "○"
+                            Text("$tag ${session.title}", maxLines = 1)
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { onCloseSession(session.sessionId) },
+                                modifier = Modifier
+                                    .height(20.dp)
+                                    .width(20.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.terminal_close_session),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        // Terminal viewport or honest empty/unavailable state
+        if (activeSession == null) {
+            DroidNuxCard(modifier = Modifier.fillMaxWidth()) {
+                InfoBanner(
+                    title = if (l0Available) {
+                        stringResource(R.string.terminal_ready_title)
+                    } else {
+                        stringResource(R.string.terminal_unavailable_title)
+                    },
+                    body = l0Engine?.detail ?: stringResource(R.string.terminal_empty_body),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.terminal_sandbox_notice),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onStartSession,
+                        enabled = l0Available,
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.terminal_start_shell))
+                    }
+                    OutlinedButton(onClick = { showEnvDialog = true }) {
+                        Text(stringResource(R.string.terminal_env_button))
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+        } else {
+            val isRunning = activeSession.state == ProcessState.RUNNING
+            if (!isRunning) {
+                InfoBanner(
+                    title = formatSessionStateTitle(activeSession),
+                    body = activeSession.errorMessage ?: "cwd=${activeSession.workingDirectory}",
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    actionLabel = stringResource(R.string.terminal_new_session),
+                    onAction = onStartSession,
+                )
+            }
+
+            // ANSI-rendered dark terminal surface
+            val viewportDesc = stringResource(R.string.terminal_viewport_desc)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .semantics { contentDescription = viewportDesc }
+                    .onSizeChanged { size ->
+                        if (size.width > 0 && size.height > 0) {
+                            val charWidthPx = with(density) { 7.6.dp.toPx() }
+                            val lineHeightPx = with(density) { 16.dp.toPx() }
+                            val cols = (size.width / charWidthPx).toInt()
+                                .coerceIn(PtyDimensions.MIN_COLS, PtyDimensions.MAX_COLS)
+                            val rows = (size.height / lineHeightPx).toInt()
+                                .coerceIn(PtyDimensions.MIN_ROWS, PtyDimensions.MAX_ROWS)
+                            onResize(activeSession.sessionId, PtyDimensions(rows = rows, cols = cols))
+                        }
+                    },
+                color = Color(0xFF0E1418),
+                shape = RoundedCornerShape(10.dp),
+            ) {
+                SelectionContainer {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp),
+                    ) {
+                        items(renderedLines) { line ->
+                            Text(
+                                text = line.toAnnotatedString(),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = Color(0xFFE2E8F0),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Extra-keys toolbar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x1B)) },
+                    label = { Text("Esc") },
+                )
+                FilterChip(
+                    selected = ctrlSticky,
+                    onClick = { ctrlSticky = !ctrlSticky },
+                    label = { Text("Ctrl") },
+                )
+                FilterChip(
+                    selected = altSticky,
+                    onClick = { altSticky = !altSticky },
+                    label = { Text("Alt") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte())) },
+                    label = { Text("Tab") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendRaw(activeSession.sessionId, "\u001B[D".toByteArray()) },
+                    label = { Text("←") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendRaw(activeSession.sessionId, "\u001B[B".toByteArray()) },
+                    label = { Text("↓") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendRaw(activeSession.sessionId, "\u001B[A".toByteArray()) },
+                    label = { Text("↑") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendRaw(activeSession.sessionId, "\u001B[C".toByteArray()) },
+                    label = { Text("→") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT) },
+                    label = { Text("^C") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x04)) },
+                    label = { Text("^D") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x0C)) },
+                    label = { Text("^L") },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onCopyText(activeSession.terminalText) },
+                    label = { Text(stringResource(R.string.terminal_copy)) },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        val pasted = clipboardManager.getText()?.text.orEmpty()
+                        if (pasted.isNotEmpty()) {
+                            onSendRaw(activeSession.sessionId, pasted.toByteArray(Charsets.UTF_8))
+                        }
+                    },
+                    label = { Text(stringResource(R.string.terminal_paste)) },
+                )
+                FilterChip(
+                    selected = false,
+                    onClick = { onClearBuffer(activeSession.sessionId) },
+                    label = { Text(stringResource(R.string.terminal_clear)) },
+                )
+            }
+
+            // Command input with hardware key support & history navigation
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = commandInput,
+                    onValueChange = { next ->
+                        if (ctrlSticky && next.length == commandInput.length + 1 && next.isNotEmpty()) {
+                            val ch = next.last()
+                            sendInputWithModifiers(ch.toString())
+                        } else {
+                            commandInput = next
+                        }
+                    },
+                    enabled = isRunning,
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.terminal_input_hint)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { submitCommand() }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("terminal_command_input")
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when {
+                                event.isCtrlPressed && event.key == Key.C -> {
+                                    onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT)
+                                    true
+                                }
+                                event.isCtrlPressed && event.key == Key.D -> {
+                                    onSendRaw(activeSession.sessionId, byteArrayOf(0x04))
+                                    true
+                                }
+                                event.isCtrlPressed && event.key == Key.L -> {
+                                    onSendRaw(activeSession.sessionId, byteArrayOf(0x0C))
+                                    true
+                                }
+                                event.key == Key.Escape -> {
+                                    onSendRaw(activeSession.sessionId, byteArrayOf(0x1B))
+                                    true
+                                }
+                                event.key == Key.Tab -> {
+                                    onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte()))
+                                    true
+                                }
+                                event.key == Key.DirectionUp -> {
+                                    val hist = activeSession.commandHistory
+                                    if (hist.isNotEmpty()) {
+                                        val nextIdx = if (historyCursor < 0) hist.lastIndex else (historyCursor - 1).coerceAtLeast(0)
+                                        historyCursor = nextIdx
+                                        commandInput = hist[nextIdx]
+                                    }
+                                    true
+                                }
+                                event.key == Key.DirectionDown -> {
+                                    val hist = activeSession.commandHistory
+                                    if (historyCursor >= 0) {
+                                        val nextIdx = historyCursor + 1
+                                        if (nextIdx >= hist.size) {
+                                            historyCursor = -1
+                                            commandInput = ""
+                                        } else {
+                                            historyCursor = nextIdx
+                                            commandInput = hist[nextIdx]
+                                        }
+                                    }
+                                    true
+                                }
+                                else -> false
+                            }
+                        },
+                )
+                Button(
+                    onClick = submitCommand,
+                    enabled = isRunning,
+                ) {
+                    Text(stringResource(R.string.terminal_send))
+                }
+            }
+        }
+    }
+
+    if (showEnvDialog) {
+        AlertDialog(
+            onDismissRequest = { showEnvDialog = false },
+            title = { Text(stringResource(R.string.terminal_env_dialog_title)) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.terminal_engines_header),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    state.executionEngines.forEach { engine ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    RoundedCornerShape(8.dp),
+                                )
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(engine.displayName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                            KeyValueRow("Status", engine.availability.name)
+                            KeyValueRow("Tier / Isolation", "${engine.tier.name} / ${engine.isolationLevel.name}")
+                            KeyValueRow("License / Ref", "${engine.license} (${engine.pinnedCommit})")
+                            Text(engine.detail, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+
+                    HorizontalDivider()
+                    Text(
+                        text = "Rootfs Store (files/workspace/runtime/rootfs/)",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    if (state.installedRootfs.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.terminal_rootfs_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        state.installedRootfs.forEach { rootfs ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                                    .padding(8.dp),
+                            ) {
+                                Text("${rootfs.name} (${rootfs.version})", fontWeight = FontWeight.SemiBold)
+                                KeyValueRow("ABI / Status", "${rootfs.abi} / ${rootfs.status.name}")
+                                KeyValueRow("SHA-256", rootfs.archiveSha256.take(16) + "…")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { onVerifyRootfs(rootfs.id) }) {
+                                        Icon(Icons.Filled.Refresh, contentDescription = null)
+                                        Text("Verify")
+                                    }
+                                    TextButton(onClick = { onRemoveRootfs(rootfs.id) }) {
+                                        Icon(Icons.Filled.Delete, contentDescription = null)
+                                        Text(stringResource(R.string.action_delete))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    KeyValueRow("Package Manager", state.packageBackendName, monospaceValue = false)
+                    KeyValueRow("Native Page Size", "${state.ptyPageSizeBytes} bytes")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showEnvDialog = false }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
+
+    if (showStopAllConfirm) {
+        AlertDialog(
+            onDismissRequest = { showStopAllConfirm = false },
+            title = { Text(stringResource(R.string.terminal_stop_all)) },
+            text = { Text(stringResource(R.string.terminal_stop_all_body)) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showStopAllConfirm = false
+                        onStopAll()
+                    },
+                ) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStopAllConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+private fun formatSessionStateTitle(session: ManagedSessionSnapshot): String = when (session.state) {
+    ProcessState.EXITED -> "Exited with code ${session.exitCode ?: 0}"
+    ProcessState.TERMINATED_BY_SIGNAL -> "Terminated by signal ${session.signal ?: "?"}"
+    ProcessState.TIMED_OUT -> "Session timed out"
+    ProcessState.TERMINATED_BY_LIFECYCLE -> "Stopped by lifecycle cleanup"
+    ProcessState.FAILED -> "Session failed"
+    else -> session.state.name
+}
+
+private fun TerminalRenderedLine.toAnnotatedString(): AnnotatedString = buildAnnotatedString {
+    runs.forEach { run ->
+        val fg = resolveAnsiColor(run.style.fgColor, defaultColor = Color(0xFFE2E8F0))
+        val bg = resolveAnsiColor(run.style.bgColor, defaultColor = Color.Transparent)
+        val effFg = if (run.style.reverse) Color(0xFF0E1418) else fg
+        val effBg = if (run.style.reverse) fg else bg
+        pushStyle(
+            SpanStyle(
+                color = effFg,
+                background = effBg,
+                fontWeight = if (run.style.bold) FontWeight.Bold else FontWeight.Normal,
+                textDecoration = if (run.style.underline) TextDecoration.Underline else TextDecoration.None,
+            ),
+        )
+        append(run.text)
+        pop()
+    }
+    if (isCursorRow) {
+        pushStyle(SpanStyle(color = Color(0xFF0E1418), background = Color(0xFF7DD3FC)))
+        append(" ")
+        pop()
+    }
+}
+
+private val ANSI_16_COLORS = listOf(
+    Color(0xFF1E293B), Color(0xFFEF4444), Color(0xFF22C55E), Color(0xFFEAB308),
+    Color(0xFF3B82F6), Color(0xFFA855F7), Color(0xFF06B6D4), Color(0xFFCBD5E1),
+    Color(0xFF64748B), Color(0xFFF87171), Color(0xFF4ADE80), Color(0xFFFDE047),
+    Color(0xFF60A5FA), Color(0xFFC084FC), Color(0xFF22D3EE), Color(0xFFF8FAFC),
+)
+
+private fun resolveAnsiColor(code: Int, defaultColor: Color): Color {
+    if (code == TerminalCellStyle.DEFAULT_COLOR || code < 0) return defaultColor
+    if (code in 0..15) return ANSI_16_COLORS[code]
+    if (code in 16..231) {
+        val idx = code - 16
+        val r = (idx / 36) * 51
+        val g = ((idx / 6) % 6) * 51
+        val b = (idx % 6) * 51
+        return Color(r, g, b)
+    }
+    if (code in 232..255) {
+        val gray = 8 + (code - 232) * 10
+        return Color(gray, gray, gray)
+    }
+    return defaultColor
+}

@@ -15,8 +15,16 @@ import io.droidnux.core.capability.CapabilityIds
 import io.droidnux.core.capability.DomainCapabilitySummary
 import io.droidnux.core.capability.RiskTier
 import io.droidnux.core.diagnostics.DiagnosticBundleInput
+import io.droidnux.core.diagnostics.DiagnosticExecutionSection
 import io.droidnux.core.diagnostics.DiagnosticExportPreview
 import io.droidnux.core.diagnostics.DiagnosticExportResult
+import io.droidnux.core.execution.ExecutionEngineDescriptor
+import io.droidnux.core.execution.ManagedSessionSnapshot
+import io.droidnux.core.execution.ProcessSignal
+import io.droidnux.core.execution.ProcessSpec
+import io.droidnux.core.execution.ProcessState
+import io.droidnux.core.execution.PtyDimensions
+import io.droidnux.core.execution.RootfsManifest
 import io.droidnux.core.lifecycle.TaskConstraintsSpec
 import io.droidnux.core.lifecycle.TaskSnapshot
 import io.droidnux.core.logging.LogEntry
@@ -27,6 +35,7 @@ import io.droidnux.core.model.AppSettings
 import io.droidnux.core.model.BuildInfo
 import io.droidnux.core.model.DeviceProfile
 import io.droidnux.core.model.ThemeMode
+import io.droidnux.core.terminal.TerminalRenderedLine
 import io.droidnux.core.workspace.SafGrantRecord
 import io.droidnux.core.workspace.WorkspaceEntry
 import io.droidnux.core.workspace.WorkspaceSnapshot
@@ -54,6 +63,12 @@ data class MainUiState(
     val filePreview: FilePreviewState? = null,
     val capabilities: List<CapabilityDescriptor> = emptyList(),
     val capabilitySummaries: List<DomainCapabilitySummary> = emptyList(),
+    val executionEngines: List<ExecutionEngineDescriptor> = emptyList(),
+    val terminalSessions: List<ManagedSessionSnapshot> = emptyList(),
+    val activeTerminalSessionId: String? = null,
+    val installedRootfs: List<RootfsManifest> = emptyList(),
+    val packageBackendName: String = "none",
+    val ptyPageSizeBytes: Int = 4096,
     val taskSnapshot: TaskSnapshot = TaskSnapshot(),
     val logEntries: List<LogEntry> = emptyList(),
     val logFilter: LogLevel? = null,
@@ -72,11 +87,29 @@ class DroidNuxViewModel(
         MainUiState(
             buildInfo = container.buildInfoProvider.getBuildInfo(),
             deviceProfile = container.deviceInfoProvider.captureProfile(),
+            executionEngines = container.executionEngines.map { it.descriptor },
+            packageBackendName = container.packageManagerBridge.backendName,
+            ptyPageSizeBytes = container.ptyBridge.pageSizeBytes(),
         ),
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            container.processSupervisor.sessions.collect { sessions ->
+                _uiState.update { state ->
+                    val activeId = when {
+                        state.activeTerminalSessionId != null && sessions.any { it.sessionId == state.activeTerminalSessionId } -> state.activeTerminalSessionId
+                        sessions.isNotEmpty() -> sessions.last().sessionId
+                        else -> null
+                    }
+                    state.copy(
+                        terminalSessions = sessions,
+                        activeTerminalSessionId = activeId,
+                    )
+                }
+            }
+        }
         viewModelScope.launch {
             container.settingsRepository.settings.collect { settings ->
                 container.logStore.updateMaxEntries(settings.maxLogEntries)
@@ -110,7 +143,144 @@ class DroidNuxViewModel(
                 )
             }
             refreshWorkspaceAndLists(_uiState.value.settings)
+            refreshExecutionState()
             refreshDiagnosticsAndAudit()
+        }
+    }
+
+    fun refreshExecutionState() {
+        viewModelScope.launch {
+            val rootfs = when (val list = container.rootfsStore.listInstalled()) {
+                is AppResult.Success -> list.value
+                is AppResult.Failure -> emptyList()
+            }
+            _uiState.update {
+                it.copy(
+                    executionEngines = container.executionEngines.map { engine -> engine.descriptor },
+                    installedRootfs = rootfs,
+                    packageBackendName = container.packageManagerBridge.backendName,
+                    ptyPageSizeBytes = container.ptyBridge.pageSizeBytes(),
+                )
+            }
+        }
+    }
+
+    fun startTerminalSession() {
+        viewModelScope.launch {
+            val title = "Shell ${_uiState.value.terminalSessions.size + 1}"
+            val cwd = container.workspaceRootPath.resolve("projects")
+            when (
+                val res = container.processSupervisor.startSession(
+                    title = title,
+                    executable = "/system/bin/sh",
+                    args = listOf("-i"),
+                    workingDirectory = cwd,
+                    engineId = ProcessSpec.DEFAULT_L0_ENGINE_ID,
+                )
+            ) {
+                is AppResult.Success -> {
+                    _uiState.update { it.copy(activeTerminalSessionId = res.value) }
+                    refreshDiagnosticsAndAudit()
+                }
+                is AppResult.Failure -> {
+                    showBanner(res.error.message, isError = true)
+                    refreshDiagnosticsAndAudit()
+                }
+            }
+        }
+    }
+
+    fun selectTerminalSession(sessionId: String) {
+        viewModelScope.launch { container.processSupervisor.selectSession(sessionId) }
+        _uiState.update { it.copy(activeTerminalSessionId = sessionId) }
+    }
+
+    fun closeTerminalSession(sessionId: String) {
+        viewModelScope.launch {
+            container.processSupervisor.closeSession(sessionId)
+            refreshDiagnosticsAndAudit()
+        }
+    }
+
+    fun stopAllTerminalSessions() {
+        viewModelScope.launch {
+            container.processSupervisor.stopAll(ProcessState.TERMINATED_BY_LIFECYCLE)
+            showBanner("Stopped active sessions", isError = false)
+            refreshDiagnosticsAndAudit()
+        }
+    }
+
+    fun sendTerminalCommand(sessionId: String, command: String) {
+        viewModelScope.launch {
+            when (val res = container.processSupervisor.writeCommandLine(sessionId, command)) {
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+                is AppResult.Success -> Unit
+            }
+        }
+    }
+
+    fun sendTerminalRaw(sessionId: String, bytes: ByteArray) {
+        viewModelScope.launch {
+            container.processSupervisor.writeRawInput(sessionId, bytes)
+        }
+    }
+
+    fun sendTerminalSignal(sessionId: String, signal: ProcessSignal) {
+        viewModelScope.launch {
+            container.processSupervisor.sendSignal(sessionId, signal)
+            refreshDiagnosticsAndAudit()
+        }
+    }
+
+    fun resizeTerminalSession(sessionId: String, dimensions: PtyDimensions) {
+        viewModelScope.launch {
+            container.processSupervisor.resizeSession(sessionId, dimensions)
+        }
+    }
+
+    fun clearTerminalBuffer(sessionId: String) {
+        viewModelScope.launch {
+            container.processSupervisor.clearBuffer(sessionId)
+        }
+    }
+
+    fun getTerminalRenderedLines(sessionId: String): List<TerminalRenderedLine> =
+        container.processSupervisor.getTerminalBuffer(sessionId)?.renderedLines().orEmpty()
+
+    fun verifyRootfs(rootfsId: String) {
+        viewModelScope.launch {
+            when (val res = container.rootfsStore.verify(rootfsId)) {
+                is AppResult.Success -> {
+                    val m = res.value
+                    showBanner(
+                        "Rootfs ${m.id}: ${m.status.name} (${m.fileCount} files)",
+                        isError = m.status.name != "READY",
+                    )
+                    refreshExecutionState()
+                }
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+            }
+        }
+    }
+
+    fun removeRootfs(rootfsId: String) {
+        viewModelScope.launch {
+            when (val res = container.rootfsStore.remove(rootfsId)) {
+                is AppResult.Success -> {
+                    showBanner("Removed rootfs $rootfsId", isError = false)
+                    refreshExecutionState()
+                }
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+            }
+        }
+    }
+
+    fun saveTextExportToSaf(label: String, content: String, uri: Uri) {
+        viewModelScope.launch {
+            when (val res = container.diagnosticExporter.writeTextToSafUri(content, uri)) {
+                is AppResult.Success -> showBanner("Saved $label", isError = false)
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+            }
         }
     }
 
@@ -498,6 +668,12 @@ class DroidNuxViewModel(
         val state = _uiState.value
         val build = state.buildInfo ?: container.buildInfoProvider.getBuildInfo()
         val device = container.deviceInfoProvider.captureProfile()
+        val activeSessions = state.terminalSessions.count { it.state == ProcessState.RUNNING }
+        val lastFinished = state.terminalSessions.lastOrNull { it.finishedAtEpochMillis != null }
+        val lastElapsed = lastFinished?.let {
+            ((it.finishedAtEpochMillis ?: it.startedAtEpochMillis) - it.startedAtEpochMillis).coerceAtLeast(0L)
+        }
+        val l0 = state.executionEngines.firstOrNull { it.id == ProcessSpec.DEFAULT_L0_ENGINE_ID }
         return DiagnosticBundleInput(
             buildInfo = build,
             deviceProfile = device,
@@ -506,6 +682,22 @@ class DroidNuxViewModel(
             taskSnapshot = state.taskSnapshot,
             logs = container.logStore.snapshot(LogLevel.DEBUG),
             redactionRulesApplied = container.logStore.appliedRedactionRules(),
+            execution = DiagnosticExecutionSection(
+                engineId = l0?.id ?: ProcessSpec.DEFAULT_L0_ENGINE_ID,
+                engineTier = l0?.tier?.name ?: "L0_BIONIC",
+                isolationLevel = l0?.isolationLevel?.name ?: "APP_SANDBOX_ONLY",
+                engineAvailable = l0?.availability?.name == "AVAILABLE",
+                pageSizeBytes = state.ptyPageSizeBytes,
+                activeSessions = activeSessions,
+                totalSessionsTracked = state.terminalSessions.size,
+                installedRootfsCount = state.installedRootfs.size,
+                lastExitCode = lastFinished?.exitCode,
+                lastElapsedMs = lastElapsed,
+                engineCommit = l0?.pinnedCommit ?: "builtin-m2",
+                rootfsSha256 = state.installedRootfs.firstOrNull()?.archiveSha256,
+                seccompFailures = 0,
+                spikeStatus = "PENDING_DEVICE_SPIKE (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0)",
+            ),
         )
     }
 

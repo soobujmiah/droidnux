@@ -51,7 +51,7 @@ enum class WorkspaceStorageClass(
     RUNTIME_RESERVED(
         directoryName = "runtime",
         backupIncluded = false,
-        description = "Reserved empty boundary for future M2 independent runtime assets",
+        description = "App-owned execution rootfs and runtime staging boundary (managed by RootfsStore)",
     ),
 }
 

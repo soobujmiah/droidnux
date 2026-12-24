@@ -50,8 +50,8 @@ val ciRunUrl = run {
 val buildOrigin = if (System.getenv("GITHUB_ACTIONS") == "true") "github-actions" else "local"
 val buildTimestamp = System.getenv("DROIDNUX_BUILD_TIMESTAMP")?.takeIf { it.isNotBlank() }
     ?: Instant.now().toString()
-val appVersionCode = (System.getenv("DROIDNUX_VERSION_CODE")?.toIntOrNull()?.takeIf { it > 0 }) ?: 1
-val appVersionName = System.getenv("DROIDNUX_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.1.0-m1"
+val appVersionCode = (System.getenv("DROIDNUX_VERSION_CODE")?.toIntOrNull()?.takeIf { it > 0 }) ?: 2
+val appVersionName = System.getenv("DROIDNUX_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.2.0-m2"
 
 val releaseKeystorePath = System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 val releaseKeystorePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
@@ -65,6 +65,7 @@ val hasReleaseSigning = releaseKeystorePath != null &&
 
 android {
     namespace = "io.droidnux.app"
+    ndkVersion = "29.0.14206865"
     // Compose BOM 2026.11.01 (Compose 1.13.0 / Material 3 1.5.0) requires compileSdk >= 37.1.
     // targetSdk remains 36 (Android 16) to match Google Play target API policy (effective 2026-08-31).
     compileSdk {
@@ -80,6 +81,16 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+            }
+        }
 
         buildConfigField("String", "SOURCE_COMMIT", escapeBuildConfigString(sourceCommit))
         buildConfigField("String", "CI_WORKFLOW", escapeBuildConfigString(ciWorkflow))
@@ -138,7 +149,17 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.31.6"
+        }
+    }
+
     packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
         resources {
             excludes += listOf(
                 "/META-INF/{AL2.0,LGPL2.1}",

@@ -25,12 +25,31 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 object DiagnosticSchema {
-    const val CURRENT_SCHEMA_VERSION = 1
+    const val CURRENT_SCHEMA_VERSION = 2
     const val MANIFEST_FILE = "manifest.json"
     const val CAPABILITIES_FILE = "capabilities.json"
     const val LOGS_FILE = "logs.jsonl"
     const val CHECKSUMS_FILE = "checksums.sha256"
+    const val SUMMARY_FILE = "summary.txt"
 }
+
+@Serializable
+data class DiagnosticExecutionSection(
+    @SerialName("engine_id") val engineId: String,
+    @SerialName("engine_tier") val engineTier: String,
+    @SerialName("isolation_level") val isolationLevel: String,
+    @SerialName("engine_available") val engineAvailable: Boolean,
+    @SerialName("page_size_bytes") val pageSizeBytes: Int,
+    @SerialName("active_sessions") val activeSessions: Int,
+    @SerialName("total_sessions_tracked") val totalSessionsTracked: Int,
+    @SerialName("installed_rootfs_count") val installedRootfsCount: Int,
+    @SerialName("last_exit_code") val lastExitCode: Int? = null,
+    @SerialName("last_elapsed_ms") val lastElapsedMs: Long? = null,
+    @SerialName("engine_commit") val engineCommit: String = "builtin-m2",
+    @SerialName("rootfs_sha256") val rootfsSha256: String? = null,
+    @SerialName("seccomp_failures") val seccompFailures: Int = 0,
+    @SerialName("spike_status") val spikeStatus: String = "zproot/PRoot device spike NOT_RUN",
+)
 
 @Serializable
 data class DiagnosticAppSection(
@@ -88,6 +107,7 @@ data class DiagnosticManifest(
     @SerialName("build") val build: DiagnosticBuildSection,
     @SerialName("device") val device: DeviceProfile,
     @SerialName("diagnostics") val diagnostics: DiagnosticBody,
+    @SerialName("execution") val execution: DiagnosticExecutionSection? = null,
     @SerialName("redactions_applied") val redactionsApplied: List<String>,
 )
 
@@ -99,6 +119,7 @@ data class DiagnosticBundleInput(
     val taskSnapshot: TaskSnapshot,
     val logs: List<LogEntry>,
     val redactionRulesApplied: Set<String>,
+    val execution: DiagnosticExecutionSection? = null,
 )
 
 data class BuiltDiagnosticBundle(
@@ -106,6 +127,9 @@ data class BuiltDiagnosticBundle(
     val manifest: DiagnosticManifest,
     val zipBytes: ByteArray,
     val sha256: String,
+    val plainTextSummary: String = "",
+    val sanitizedLogsText: String = "",
+    val checksumsText: String = "",
 )
 
 data class DiagnosticExportPreview(
@@ -123,6 +147,9 @@ data class DiagnosticExportResult(
     val byteSize: Long,
     val sha256: String,
     val manifest: DiagnosticManifest,
+    val plainTextSummary: String = "",
+    val sanitizedLogsText: String = "",
+    val checksumsText: String = "",
 )
 
 object DiagnosticSchemaValidator {
@@ -241,10 +268,28 @@ class DiagnosticBundleBuilder(
                 status = input.taskSnapshot.status.name,
                 detail = "kind=${input.taskSnapshot.kind.name}; progress=${input.taskSnapshot.progressPercent}%",
             ),
-            "linux_userspace" to DiagnosticSubsystemStatus(
-                status = "NOT_IMPLEMENTED",
-                detail = "Scheduled for M2 per ADR-0002",
-            ),
+            "linux_userspace" to if (input.execution != null) {
+                DiagnosticSubsystemStatus(
+                    status = if (input.execution.installedRootfsCount > 0) "READY" else "L0_ONLY",
+                    detail = "engine=${input.execution.engineId}; tier=${input.execution.engineTier}; " +
+                        "isolation=${input.execution.isolationLevel}; rootfs=${input.execution.installedRootfsCount}; " +
+                        "pageSize=${input.execution.pageSizeBytes}B; spike=${input.execution.spikeStatus}",
+                )
+            } else {
+                DiagnosticSubsystemStatus(
+                    status = "L0_ONLY",
+                    detail = "L1 zproot/PRoot engine pending M2.4 device spike (ADR-0002)",
+                )
+            },
+            "terminal_pty" to if (input.execution != null) {
+                DiagnosticSubsystemStatus(
+                    status = if (input.execution.engineAvailable) "AVAILABLE" else "UNAVAILABLE",
+                    detail = "activeSessions=${input.execution.activeSessions}; tracked=${input.execution.totalSessionsTracked}; " +
+                        "lastExit=${input.execution.lastExitCode ?: "none"}",
+                )
+            } else {
+                DiagnosticSubsystemStatus("UNKNOWN", "Execution telemetry unavailable")
+            },
             "hardware_compute_broker" to DiagnosticSubsystemStatus(
                 status = "NOT_IMPLEMENTED",
                 detail = "Scheduled for M3 per ADR-0004",
@@ -255,7 +300,7 @@ class DiagnosticBundleBuilder(
             ),
             "local_hosting" to DiagnosticSubsystemStatus(
                 status = "DISABLED",
-                detail = "Scheduled for M7 per ADR-0011; zero open listeners in M1",
+                detail = "Scheduled for M7 per ADR-0011; zero open listeners in M2",
             ),
         )
 
@@ -288,9 +333,10 @@ class DiagnosticBundleBuilder(
                 featureStates = featureStates,
                 subsystems = subsystems,
                 errors = errors,
-                logFiles = listOf(DiagnosticSchema.LOGS_FILE),
+                logFiles = listOf(DiagnosticSchema.LOGS_FILE, DiagnosticSchema.SUMMARY_FILE),
                 logEntryCount = input.logs.size,
             ),
+            execution = input.execution,
             redactionsApplied = redactions,
         )
 
@@ -311,8 +357,9 @@ class DiagnosticBundleBuilder(
                 append('\n')
             }
         }
+        val summaryText = formatPlainTextSummary(manifest, sanitizedLogs)
 
-        val combinedForValidation = manifestJson + "\n" + capabilitiesJson + "\n" + logsJsonl
+        val combinedForValidation = manifestJson + "\n" + capabilitiesJson + "\n" + logsJsonl + "\n" + summaryText
         when (val validation = DiagnosticSchemaValidator.validate(manifest, combinedForValidation)) {
             is AppResult.Failure -> return validation
             is AppResult.Success -> Unit
@@ -321,11 +368,13 @@ class DiagnosticBundleBuilder(
         val manifestBytes = manifestJson.toByteArray(Charsets.UTF_8)
         val capabilitiesBytes = capabilitiesJson.toByteArray(Charsets.UTF_8)
         val logsBytes = logsJsonl.toByteArray(Charsets.UTF_8)
+        val summaryBytes = summaryText.toByteArray(Charsets.UTF_8)
 
         val checksums = buildString {
             append("${Sha256.digestHex(manifestBytes)}  ${DiagnosticSchema.MANIFEST_FILE}\n")
             append("${Sha256.digestHex(capabilitiesBytes)}  ${DiagnosticSchema.CAPABILITIES_FILE}\n")
             append("${Sha256.digestHex(logsBytes)}  ${DiagnosticSchema.LOGS_FILE}\n")
+            append("${Sha256.digestHex(summaryBytes)}  ${DiagnosticSchema.SUMMARY_FILE}\n")
         }
         val checksumsBytes = checksums.toByteArray(Charsets.UTF_8)
 
@@ -334,6 +383,7 @@ class DiagnosticBundleBuilder(
             writeZipEntry(zip, DiagnosticSchema.MANIFEST_FILE, manifestBytes)
             writeZipEntry(zip, DiagnosticSchema.CAPABILITIES_FILE, capabilitiesBytes)
             writeZipEntry(zip, DiagnosticSchema.LOGS_FILE, logsBytes)
+            writeZipEntry(zip, DiagnosticSchema.SUMMARY_FILE, summaryBytes)
             writeZipEntry(zip, DiagnosticSchema.CHECKSUMS_FILE, checksumsBytes)
         }
         val zipBytes = zipStreamOut.toByteArray()
@@ -346,8 +396,35 @@ class DiagnosticBundleBuilder(
                 manifest = manifest,
                 zipBytes = zipBytes,
                 sha256 = Sha256.digestHex(zipBytes),
+                plainTextSummary = summaryText,
+                sanitizedLogsText = logsJsonl,
+                checksumsText = checksums,
             ),
         )
+    }
+
+    fun formatPlainTextSummary(
+        manifest: DiagnosticManifest,
+        sanitizedLogs: List<LogEntry>,
+    ): String = buildString {
+        appendLine("DroidNux Diagnostic Summary (Schema v${manifest.schemaVersion})")
+        appendLine("Exported: ${manifest.exportedAtIso}")
+        appendLine("App: ${manifest.app.applicationId} ${manifest.app.versionName} (code ${manifest.app.versionCode}, ${manifest.app.buildVariant})")
+        appendLine("Build: commit=${manifest.build.sourceCommit} workflow=${manifest.build.workflow} run=${manifest.build.runId}")
+        appendLine("Device: ${manifest.device.manufacturer} ${manifest.device.model} | Android ${manifest.device.androidRelease} (API ${manifest.device.androidApi}) | ABI ${manifest.device.primaryAbi}")
+        appendLine("RAM: ${manifest.device.availableRamMb}/${manifest.device.totalRamMb} MB | Free storage: ${manifest.device.workspacePartitionFreeMb} MB | Thermal: ${manifest.device.thermalStatus}")
+        manifest.execution?.let { ex ->
+            appendLine("Execution: engine=${ex.engineId} tier=${ex.engineTier} available=${ex.engineAvailable} isolation=${ex.isolationLevel} pageSize=${ex.pageSizeBytes}B activeSessions=${ex.activeSessions} rootfs=${ex.installedRootfsCount} lastExit=${ex.lastExitCode ?: "none"}")
+        }
+        appendLine("Errors: ${manifest.diagnostics.errors.size} | Logs: ${sanitizedLogs.size} | Redactions: ${manifest.redactionsApplied.joinToString().ifEmpty { "none" }}")
+        appendLine("--- Subsystems ---")
+        manifest.diagnostics.subsystems.forEach { (k, v) ->
+            appendLine("$k: ${v.status} (${v.detail})")
+        }
+        appendLine("--- Recent Logs (redacted, last 25) ---")
+        sanitizedLogs.takeLast(25).forEach { entry ->
+            appendLine("${entry.timestampIso} [${entry.level}/${entry.tag}] ${entry.message}${entry.errorCode?.let { " (code=$it)" } ?: ""}")
+        }
     }
 
     private fun writeZipEntry(zip: ZipOutputStream, name: String, data: ByteArray) {

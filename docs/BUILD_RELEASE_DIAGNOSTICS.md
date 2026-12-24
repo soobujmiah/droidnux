@@ -2,7 +2,7 @@
 
 - Project: DroidNux
 - Delivery model: cloud/GitHub Actions-based builds with owner-run APK acceptance.
-- Status: normative workflow specification; **M1 GitHub Actions CI (`Android M1 CI`) and Schema v1 diagnostic exporter are implemented, CI-verified, and owner-accepted on `2026-12-24` (Xiaomi `25053RT47C` / Android 16 API 36, PR #2 run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249)).**
+- Status: normative workflow specification; **M1 merged & owner-accepted on `2026-12-24` (PR #2 run `51451434249`). M2 upgrades CI to `Android M2 CI` (NDK `29.0.14206865`, CMake `3.31.6`, host `gcc` PTY test, `readelf -lW` 16 KiB ELF alignment gate) and diagnostic export to Schema v2 (`execution` section + `summary.txt` + `.txt` SAF export + copy summary).**
 
 ## 1. Milestone delivery
 

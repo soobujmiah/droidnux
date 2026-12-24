@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.droidnux.app.R
@@ -18,9 +19,10 @@ enum class DroidNuxDestination(
     val topLevel: Boolean,
 ) {
     HOME("home", R.string.nav_home, Icons.Filled.Home, topLevel = true),
+    TERMINAL("terminal", R.string.nav_terminal, Icons.Filled.PlayArrow, topLevel = true),
     WORKSPACE("workspace", R.string.nav_workspace, Icons.AutoMirrored.Filled.List, topLevel = true),
     CAPABILITIES("capabilities", R.string.nav_capabilities, Icons.Filled.Lock, topLevel = true),
     DIAGNOSTICS("diagnostics", R.string.nav_diagnostics, Icons.Filled.Build, topLevel = true),
-    SETTINGS("settings", R.string.nav_settings, Icons.Filled.Settings, topLevel = true),
+    SETTINGS("settings", R.string.nav_settings, Icons.Filled.Settings, topLevel = false),
     ABOUT("about", R.string.nav_about, Icons.Filled.Info, topLevel = false),
 }

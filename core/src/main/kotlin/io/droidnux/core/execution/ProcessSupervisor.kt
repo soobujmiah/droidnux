@@ -1,0 +1,429 @@
+package io.droidnux.core.execution
+
+import io.droidnux.core.model.AppResult
+import io.droidnux.core.model.Clock
+import io.droidnux.core.model.DroidNuxError
+import io.droidnux.core.model.ErrorCode
+import io.droidnux.core.model.ErrorSeverity
+import io.droidnux.core.model.SystemClock
+import io.droidnux.core.terminal.AnsiTerminalBuffer
+import java.nio.file.Path
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ManagedSessionSnapshot(
+    val sessionId: String,
+    val title: String,
+    val engineId: String,
+    val isolationLevel: IsolationLevel,
+    val state: ProcessState,
+    val pid: Int,
+    val rows: Int,
+    val cols: Int,
+    val workingDirectory: String,
+    val startedAtEpochMillis: Long,
+    val finishedAtEpochMillis: Long? = null,
+    val exitCode: Int? = null,
+    val signal: Int? = null,
+    val errorMessage: String? = null,
+    val terminalText: String = "",
+    val commandHistory: List<String> = emptyList(),
+    val bufferRevision: Long = 0L,
+)
+
+/**
+ * Pure-JVM process/session supervisor enforcing:
+ * - Bounded concurrent sessions (default 8)
+ * - Centralized CommandPolicy checks (env allow-list, cwd confinement, blocked launchers)
+ * - Output streaming into per-session AnsiTerminalBuffer (bounded scrollback)
+ * - Timeout enforcement, SIGINT/SIGTERM/SIGKILL signals, stop-all cleanup
+ * - Honest lifecycle termination state (never pretends killed processes survived process death)
+ */
+class ProcessSupervisor(
+    private val workspaceRoot: Path,
+    engines: List<ExecutionEngine>,
+    private val allowedExecutablesProvider: (engineId: String) -> Set<String>? = { null },
+    private val maxConcurrentSessions: Int = DEFAULT_MAX_SESSIONS,
+    private val maxScrollbackLines: Int = DEFAULT_SCROLLBACK_LINES,
+    private val maxHistoryEntries: Int = DEFAULT_MAX_HISTORY,
+    private val clock: Clock = SystemClock,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val onEvent: (level: String, tag: String, message: String, errorCode: String?) -> Unit = { _, _, _, _ -> },
+    private val onAudit: (action: String, outcome: String, detail: String) -> Unit = { _, _, _ -> },
+) {
+    private val engineMap: Map<String, ExecutionEngine> = engines.associateBy { it.descriptor.id }
+    private val stateMutex = Mutex()
+    private val sessionsMap = LinkedHashMap<String, SessionRuntime>()
+    private val activeHandles = ConcurrentHashMap<String, RunningProcessHandle>()
+
+    private val _sessions = MutableStateFlow<List<ManagedSessionSnapshot>>(emptyList())
+    val sessions: StateFlow<List<ManagedSessionSnapshot>> = _sessions.asStateFlow()
+
+    private val _activeSessionId = MutableStateFlow<String?>(null)
+    val activeSessionId: StateFlow<String?> = _activeSessionId.asStateFlow()
+
+    private class SessionRuntime(
+        val sessionId: String,
+        var title: String,
+        val engineId: String,
+        val isolationLevel: IsolationLevel,
+        val workingDirectory: String,
+        val startedAtEpochMillis: Long,
+        var state: ProcessState,
+        var pid: Int,
+        var dimensions: PtyDimensions,
+        var finishedAtEpochMillis: Long? = null,
+        var exitCode: Int? = null,
+        var signal: Int? = null,
+        var errorMessage: String? = null,
+        val buffer: AnsiTerminalBuffer,
+        val history: ArrayDeque<String> = ArrayDeque(),
+        var bufferRevision: Long = 0L,
+        var outputJob: Job? = null,
+        var completionJob: Job? = null,
+        var timeoutJob: Job? = null,
+    )
+
+    fun listEngines(): List<ExecutionEngineDescriptor> =
+        engineMap.values.map { it.descriptor }
+
+    fun getTerminalBuffer(sessionId: String): AnsiTerminalBuffer? =
+        sessionsMap[sessionId]?.buffer
+
+    suspend fun selectSession(sessionId: String) {
+        stateMutex.withLock {
+            if (sessionsMap.containsKey(sessionId)) {
+                _activeSessionId.value = sessionId
+            }
+        }
+    }
+
+    suspend fun startSession(
+        title: String,
+        executable: String,
+        args: List<String> = emptyList(),
+        workingDirectory: Path,
+        environment: Map<String, String> = emptyMap(),
+        dimensions: PtyDimensions = PtyDimensions(),
+        timeoutMillis: Long? = null,
+        engineId: String = ProcessSpec.DEFAULT_L0_ENGINE_ID,
+    ): AppResult<String> {
+        val engine = engineMap[engineId]
+            ?: return AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.EXECUTION_ENGINE_UNAVAILABLE,
+                    message = "Execution engine not registered: $engineId",
+                    severity = ErrorSeverity.ERROR,
+                    subsystem = "process-supervisor",
+                ),
+            )
+
+        val probe = engine.probeAvailability()
+        if (probe.availability != EngineAvailability.AVAILABLE) {
+            onAudit("session.start", "DENIED", "engine=$engineId status=${probe.availability}")
+            return AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.EXECUTION_ENGINE_UNAVAILABLE,
+                    message = "${probe.displayName} is ${probe.availability}: ${probe.detail}",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "process-supervisor",
+                ),
+            )
+        }
+
+        val sessionId = UUID.randomUUID().toString().replace("-", "").take(12)
+        val rawSpec = ProcessSpec(
+            sessionId = sessionId,
+            label = title,
+            executable = executable,
+            args = args,
+            workingDirectory = workingDirectory,
+            environment = environment,
+            dimensions = dimensions,
+            timeoutMillis = timeoutMillis,
+            engineId = engineId,
+        )
+
+        val validated = when (
+            val check = CommandPolicy.validateAndSanitize(
+                spec = rawSpec,
+                workspaceRoot = workspaceRoot,
+                allowedExecutables = allowedExecutablesProvider(engineId),
+            )
+        ) {
+            is AppResult.Success -> check.value
+            is AppResult.Failure -> {
+                onAudit("session.start", "DENIED", "reason=${check.error.message}")
+                onEvent("WARN", "supervisor", "Policy denied session start: ${check.error.message}", check.error.code.name)
+                return check
+            }
+        }
+
+        stateMutex.withLock {
+            val runningCount = sessionsMap.values.count {
+                it.state == ProcessState.STARTING || it.state == ProcessState.RUNNING
+            }
+            if (runningCount >= maxConcurrentSessions) {
+                onAudit("session.start", "DENIED", "limit=$maxConcurrentSessions")
+                return AppResult.Failure(
+                    DroidNuxError(
+                        code = ErrorCode.EXECUTION_LIMIT_REACHED,
+                        message = "Maximum concurrent sessions ($maxConcurrentSessions) reached.",
+                        severity = ErrorSeverity.WARNING,
+                        subsystem = "process-supervisor",
+                    ),
+                )
+            }
+        }
+
+        val spawned = engine.spawn(validated)
+        val handle = when (spawned) {
+            is AppResult.Success -> spawned.value
+            is AppResult.Failure -> {
+                onEvent("ERROR", "supervisor", "Failed to spawn session: ${spawned.error.message}", spawned.error.code.name)
+                onAudit("session.start", "FAILED", "engine=$engineId error=${spawned.error.code}")
+                return spawned
+            }
+        }
+
+        val now = clock.nowEpochMillis()
+        val runtime = SessionRuntime(
+            sessionId = sessionId,
+            title = title.ifBlank { "Shell" }.take(32),
+            engineId = engineId,
+            isolationLevel = engine.descriptor.isolationLevel,
+            workingDirectory = validated.workingDirectory.toString(),
+            startedAtEpochMillis = now,
+            state = ProcessState.RUNNING,
+            pid = handle.pid,
+            dimensions = validated.dimensions,
+            buffer = AnsiTerminalBuffer(
+                rows = validated.dimensions.rows,
+                cols = validated.dimensions.cols,
+                maxScrollbackLines = maxScrollbackLines,
+            ),
+        )
+
+        activeHandles[sessionId] = handle
+        stateMutex.withLock {
+            sessionsMap[sessionId] = runtime
+            _activeSessionId.value = sessionId
+            publishLocked()
+        }
+
+        runtime.outputJob = scope.launch {
+            handle.output.collect { chunk ->
+                stateMutex.withLock {
+                    runtime.buffer.appendBytes(chunk)
+                    runtime.bufferRevision += 1L
+                    publishLocked()
+                }
+            }
+        }
+
+        runtime.completionJob = scope.launch {
+            handle.completion.collect { result ->
+                finishSessionLocked(sessionId, result)
+            }
+        }
+
+        val timeoutMs = validated.timeoutMillis
+        if (timeoutMs != null) {
+            runtime.timeoutJob = scope.launch {
+                delay(timeoutMs)
+                val stillActive = activeHandles[sessionId] ?: return@launch
+                onEvent("WARN", "supervisor", "Session $sessionId hit timeout (${timeoutMs}ms)", ErrorCode.EXECUTION_TIMEOUT.name)
+                stillActive.sendSignal(ProcessSignal.SIGKILL)
+                finishSessionLocked(
+                    sessionId,
+                    ExecutionResult(
+                        sessionId = sessionId,
+                        state = ProcessState.TIMED_OUT,
+                        signal = ProcessSignal.SIGKILL.posixNumber,
+                        startedAtEpochMillis = now,
+                        finishedAtEpochMillis = clock.nowEpochMillis(),
+                        elapsedMillis = (clock.nowEpochMillis() - now).coerceAtLeast(0L),
+                        errorCode = ErrorCode.EXECUTION_TIMEOUT,
+                        errorMessage = "Timed out after ${timeoutMs}ms",
+                    ),
+                )
+            }
+        }
+
+        onEvent("INFO", "supervisor", "Started session=$sessionId engine=$engineId pid=${handle.pid}", null)
+        onAudit("session.start", "ALLOWED", "session=$sessionId engine=$engineId")
+        return AppResult.Success(sessionId)
+    }
+
+    suspend fun writeCommandLine(sessionId: String, line: String): AppResult<Unit> {
+        val trimmed = line.trimEnd('\r', '\n')
+        if (trimmed.isNotEmpty()) {
+            stateMutex.withLock {
+                val rt = sessionsMap[sessionId] ?: return@withLock
+                if (rt.history.lastOrNull() != trimmed) {
+                    rt.history.addLast(trimmed)
+                    while (rt.history.size > maxHistoryEntries) {
+                        rt.history.removeFirst()
+                    }
+                    publishLocked()
+                }
+            }
+        }
+        return writeRawInput(sessionId, (trimmed + "\n").toByteArray(Charsets.UTF_8))
+    }
+
+    suspend fun writeRawInput(sessionId: String, bytes: ByteArray): AppResult<Unit> {
+        val handle = activeHandles[sessionId]
+            ?: return AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.EXECUTION_ENGINE_UNAVAILABLE,
+                    message = "Session $sessionId is not running.",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "process-supervisor",
+                ),
+            )
+        return handle.writeInput(bytes)
+    }
+
+    suspend fun resizeSession(sessionId: String, dimensions: PtyDimensions): AppResult<Unit> {
+        stateMutex.withLock {
+            val rt = sessionsMap[sessionId] ?: return@withLock
+            if (rt.dimensions == dimensions) return AppResult.Success(Unit)
+            rt.dimensions = dimensions
+            rt.buffer.resize(dimensions.rows, dimensions.cols)
+            rt.bufferRevision += 1L
+            publishLocked()
+        }
+        val handle = activeHandles[sessionId] ?: return AppResult.Success(Unit)
+        return handle.resize(dimensions)
+    }
+
+    suspend fun sendSignal(sessionId: String, signal: ProcessSignal): AppResult<Unit> {
+        val handle = activeHandles[sessionId]
+            ?: return AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.EXECUTION_ENGINE_UNAVAILABLE,
+                    message = "Session $sessionId is not running.",
+                    severity = ErrorSeverity.WARNING,
+                    subsystem = "process-supervisor",
+                ),
+            )
+        onAudit("session.signal", "ALLOWED", "session=$sessionId signal=${signal.name}")
+        return handle.sendSignal(signal)
+    }
+
+    suspend fun clearBuffer(sessionId: String) {
+        stateMutex.withLock {
+            val rt = sessionsMap[sessionId] ?: return@withLock
+            rt.buffer.clearAll()
+            rt.bufferRevision += 1L
+            publishLocked()
+        }
+    }
+
+    suspend fun closeSession(sessionId: String) {
+        val handle = activeHandles.remove(sessionId)
+        if (handle != null) {
+            handle.sendSignal(ProcessSignal.SIGTERM)
+            handle.close()
+        }
+        stateMutex.withLock {
+            val rt = sessionsMap.remove(sessionId)
+            rt?.timeoutJob?.cancel()
+            rt?.outputJob?.cancel()
+            rt?.completionJob?.cancel()
+            if (_activeSessionId.value == sessionId) {
+                _activeSessionId.value = sessionsMap.keys.lastOrNull()
+            }
+            publishLocked()
+        }
+        onAudit("session.close", "ALLOWED", "session=$sessionId")
+    }
+
+    suspend fun stopAll(reason: ProcessState = ProcessState.TERMINATED_BY_LIFECYCLE) {
+        val entries = activeHandles.entries.toList()
+        for ((id, handle) in entries) {
+            activeHandles.remove(id)
+            runCatching { handle.sendSignal(ProcessSignal.SIGKILL) }
+            runCatching { handle.close() }
+            finishSessionLocked(
+                id,
+                ExecutionResult(
+                    sessionId = id,
+                    state = reason,
+                    signal = ProcessSignal.SIGKILL.posixNumber,
+                    startedAtEpochMillis = sessionsMap[id]?.startedAtEpochMillis ?: clock.nowEpochMillis(),
+                    finishedAtEpochMillis = clock.nowEpochMillis(),
+                    elapsedMillis = 0L,
+                    errorMessage = "Stopped: ${reason.name}",
+                ),
+            )
+        }
+        onEvent("INFO", "supervisor", "Stopped ${entries.size} active session(s) reason=$reason", null)
+    }
+
+    private suspend fun finishSessionLocked(sessionId: String, result: ExecutionResult) {
+        val handle = activeHandles.remove(sessionId)
+        stateMutex.withLock {
+            val rt = sessionsMap[sessionId] ?: return@withLock
+            if (rt.state != ProcessState.RUNNING && rt.state != ProcessState.STARTING) return@withLock
+            rt.timeoutJob?.cancel()
+            rt.state = result.state
+            rt.finishedAtEpochMillis = result.finishedAtEpochMillis
+            rt.exitCode = result.exitCode
+            rt.signal = result.signal
+            rt.errorMessage = result.errorMessage
+            publishLocked()
+        }
+        handle?.close()
+        onEvent(
+            if (result.state == ProcessState.EXITED && (result.exitCode ?: 0) == 0) "INFO" else "WARN",
+            "supervisor",
+            "Session $sessionId ended state=${result.state} exit=${result.exitCode} sig=${result.signal}",
+            result.errorCode?.name,
+        )
+    }
+
+    private fun publishLocked() {
+        _sessions.value = sessionsMap.values.map { rt ->
+            ManagedSessionSnapshot(
+                sessionId = rt.sessionId,
+                title = rt.title,
+                engineId = rt.engineId,
+                isolationLevel = rt.isolationLevel,
+                state = rt.state,
+                pid = rt.pid,
+                rows = rt.dimensions.rows,
+                cols = rt.dimensions.cols,
+                workingDirectory = rt.workingDirectory,
+                startedAtEpochMillis = rt.startedAtEpochMillis,
+                finishedAtEpochMillis = rt.finishedAtEpochMillis,
+                exitCode = rt.exitCode,
+                signal = rt.signal,
+                errorMessage = rt.errorMessage,
+                terminalText = rt.buffer.toPlainText(),
+                commandHistory = rt.history.toList(),
+                bufferRevision = rt.bufferRevision,
+            )
+        }
+    }
+
+    companion object {
+        const val DEFAULT_MAX_SESSIONS = 8
+        const val DEFAULT_SCROLLBACK_LINES = 1000
+        const val DEFAULT_MAX_HISTORY = 100
+    }
+}

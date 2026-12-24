@@ -4,10 +4,10 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 
 ## Overall state
 
-- Product stage: M1 complete (owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36); ready to begin M2
-- Current milestone: M2 — Independent execution and terminal (`NOT_STARTED`; kickoff plan in `docs/architecture/M2_EXECUTION_PLAN.md`)
-- Completed milestones: M0 — Product and architecture baseline; M1 — Native platform foundation (CI + Android 16 reference device)
-- Verified product features: 11 M1 features `VERIFIED` (scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), 2 `IN_PROGRESS` (`AND-06`, `QUAL-01`), 119 M2–M8 `NOT_STARTED`
+- Product stage: M1 merged on `main` (`d8a17d1`, PR #2, owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36); **M2 implemented (`0.2.0-m2`, `IMPLEMENTED_UNVERIFIED`) awaiting CI & device acceptance**
+- Current milestone: M2 — Independent execution and terminal (`IMPLEMENTED_UNVERIFIED` on branch `arena/9a9c3832-droidnux`)
+- Completed milestones: M0 — Product and architecture baseline; M1 — Native platform foundation (PR #2 merged at `d8a17d1`, post-merge CI run `51522280677`)
+- Verified product features: 11 M1 features `VERIFIED` (scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **7 M2 features `IMPLEMENTED_UNVERIFIED`**, 2 `IN_PROGRESS` (`AND-06`, `QUAL-01`), 112 M3–M8 `NOT_STARTED`
 - Reference device: Xiaomi `25053RT47C` (Redmi Turbo 4 Pro) / Android 16 (API 36), `arm64-v8a`
 - Delivery model: GitHub Actions/CI build, owner-run APK testing, diagnostic export and report-driven iteration
 - Local builds and local agent-run device tests: not required in the current phase
@@ -19,7 +19,7 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 |---|---|---|---|
 | M0 — Product and architecture baseline | COMPLETE | Product/architecture baseline, 13 accepted ADRs, research register, threat model, cloud delivery/diagnostic contract and owner-approved SYNC_NOT_REQUIRED decision | Documentation exit criteria and applicable owner decisions recorded; runtime/device evidence deferred to implementing milestones |
 | M1 — Native platform foundation | COMPLETE (owner-accepted 2026-12-24; Android 16 scope) | `:core` + `:app` source, CI runs [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015), [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249), [`51518643036`](https://github.com/soobujmiah/droidnux/actions/runs/51518643036); Xiaomi `25053RT47C` (API 36) `manifest.json` + `capabilities.json` (SHA-256 64/64 match), `logs.jsonl` + `checksums.sha256` screenshots (8 clean entries, `18 ms`/`12 ms` integrity checks) | Owner accepted on `2026-12-24` (`"সব ঠিক আছে..."`). API 29–35 hardware stays tracked under `QUAL-01` (`IN_PROGRESS`). |
-| M2 — Independent execution and terminal | NOT_STARTED | — | CI APK + owner acceptance report |
+| M2 — Independent execution and terminal | IMPLEMENTED_UNVERIFIED | `:core` execution/rootfs/ANSI + `libdroidnux_pty.so` (C11, 16 KiB aligned, host `gcc` PTY test PASS) + Compose Terminal UI + Schema v2 diagnostics + `docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md` | Green `Android M2 CI` + owner `droidnux-m2-debug.apk` report |
 | M3 — Hardware runtime platform | NOT_STARTED | — | CI APK + owner acceptance report; backend evidence required |
 | M4 — Local AI and model platform | NOT_STARTED | — | CI APK + owner acceptance report; model/backend evidence required |
 | M5 — Automation and persistent services | NOT_STARTED | — | CI APK + owner acceptance report |
@@ -37,7 +37,7 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 - DEFERRED: explicitly postponed with decision and revisit condition.
 - OUT_OF_SCOPE: owner-approved exclusion.
 
-The canonical feature-level inventory is FEATURE_CATALOG.md: 11 M1 features `VERIFIED` (scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), 2 cross-milestone features `IN_PROGRESS` (`AND-06`, `QUAL-01`), and 119 M2–M8 features `NOT_STARTED`.
+The canonical feature-level inventory is FEATURE_CATALOG.md: 11 M1 features `VERIFIED` (scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **7 M2 features `IMPLEMENTED_UNVERIFIED`**, 2 cross-milestone features `IN_PROGRESS` (`AND-06`, `QUAL-01`), and 112 M3–M8 features `NOT_STARTED`.
 
 ## M1 execution snapshot — 2026-12-24 (CLOSED — owner-accepted)
 

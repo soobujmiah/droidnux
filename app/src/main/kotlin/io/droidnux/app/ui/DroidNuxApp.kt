@@ -1,10 +1,17 @@
 package io.droidnux.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -15,6 +22,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,8 +46,10 @@ import io.droidnux.app.ui.screens.CapabilitiesScreen
 import io.droidnux.app.ui.screens.DiagnosticsScreen
 import io.droidnux.app.ui.screens.HomeScreen
 import io.droidnux.app.ui.screens.SettingsScreen
+import io.droidnux.app.ui.screens.TerminalScreen
 import io.droidnux.app.ui.screens.WorkspaceScreen
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DroidNuxApp(
     state: MainUiState,
@@ -52,6 +62,10 @@ fun DroidNuxApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val shareChooserTitle = stringResource(R.string.diagnostics_share_chooser)
+    val copyToClipboard: (String, String) -> Unit = { label, text ->
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText(label, text))
+    }
 
     LaunchedEffect(state.statusMessage) {
         val message = state.statusMessage ?: return@LaunchedEffect
@@ -79,6 +93,44 @@ fun DroidNuxApp(
         val useNavigationRail = maxWidth >= 600.dp
 
         Scaffold(
+            topBar = {
+                if (currentRoute != DroidNuxDestination.ABOUT.route) {
+                    val dest = DroidNuxDestination.entries.firstOrNull { it.route == currentRoute }
+                    val isSettings = currentRoute == DroidNuxDestination.SETTINGS.route
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = if (dest != null) stringResource(dest.labelRes) else stringResource(R.string.app_name),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        navigationIcon = {
+                            if (isSettings) {
+                                IconButton(onClick = { navController.popBackStack() }) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.action_back),
+                                    )
+                                }
+                            }
+                        },
+                        actions = {
+                            if (!isSettings) {
+                                IconButton(
+                                    onClick = { navigateTo(DroidNuxDestination.SETTINGS) },
+                                    modifier = Modifier.testTag("nav_settings"),
+                                ) {
+                                    Icon(
+                                        DroidNuxDestination.SETTINGS.icon,
+                                        contentDescription = stringResource(R.string.nav_settings),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+            },
             snackbarHost = {
                 SnackbarHost(hostState = snackbarHostState) { data ->
                     Snackbar(
@@ -159,10 +211,30 @@ fun DroidNuxApp(
                             onDismissOnboarding = viewModel::dismissOnboarding,
                             onRunIntegrityCheck = viewModel::runIntegrityCheck,
                             onCancelIntegrityCheck = viewModel::cancelIntegrityCheck,
+                            onNavigateTerminal = { navigateTo(DroidNuxDestination.TERMINAL) },
                             onNavigateWorkspace = { navigateTo(DroidNuxDestination.WORKSPACE) },
                             onNavigateCapabilities = { navigateTo(DroidNuxDestination.CAPABILITIES) },
                             onNavigateDiagnostics = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
                             onNavigateAbout = { navigateTo(DroidNuxDestination.ABOUT) },
+                        )
+                    }
+                    composable(DroidNuxDestination.TERMINAL.route) {
+                        TerminalScreen(
+                            state = state,
+                            renderedLinesProvider = viewModel::getTerminalRenderedLines,
+                            onStartSession = viewModel::startTerminalSession,
+                            onSelectSession = viewModel::selectTerminalSession,
+                            onCloseSession = viewModel::closeTerminalSession,
+                            onStopAll = viewModel::stopAllTerminalSessions,
+                            onSendCommand = viewModel::sendTerminalCommand,
+                            onSendRaw = viewModel::sendTerminalRaw,
+                            onSendSignal = viewModel::sendTerminalSignal,
+                            onResize = viewModel::resizeTerminalSession,
+                            onClearBuffer = viewModel::clearTerminalBuffer,
+                            onRefreshEnvironments = viewModel::refreshExecutionState,
+                            onVerifyRootfs = viewModel::verifyRootfs,
+                            onRemoveRootfs = viewModel::removeRootfs,
+                            onCopyText = { text -> copyToClipboard("DroidNux Terminal", text) },
                         )
                     }
                     composable(DroidNuxDestination.WORKSPACE.route) {
@@ -208,6 +280,8 @@ fun DroidNuxApp(
                                 }
                             },
                             onSaveExportUri = viewModel::saveExportToSaf,
+                            onSaveTextExport = viewModel::saveTextExportToSaf,
+                            onCopySummary = { summary -> copyToClipboard("DroidNux Diagnostics Summary", summary) },
                             onLaunchShare = {
                                 viewModel.buildShareIntent(shareChooserTitle)?.let { intent ->
                                     context.startActivity(intent)
