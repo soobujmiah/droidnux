@@ -1,6 +1,6 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities (132 total IDs). **36 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **7 M2 (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02`; `TERM-01a..e` 5/5 PASS & `exit` auto-close verified on `0.4.1-m4` `7444b28` / CI `51640774732`)**, **7 M3 (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02` [w/ synthetic fallback drill], `HW-02`, `HW-03`, `NPU-03`; Adreno 825 / Vulkan `1.3.284` / API 36)**, and **11 M4 foundation/security (`AI-01`–`03`, `AI-05` [lexical hash baseline, non-neural], `AGT-01`–`03`, `AGT-05`–`07`, `SEC-07`; `0.4.1-m4` Schema v4 `15/15 PASS`)**; **3 entries are `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `AI-04` [`llama.cpp v1.2.0` CPU JNI in `0.4.2-m4`]); **4 entries are `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08` — honest unbundled adapters); **89 entries remain `NOT_STARTED`** (`NPU-02`, `AGT-04`, `LNX-03`–`09`, M5–M8).
+Canonical inventory of intended product capabilities (132 total IDs). **37 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`), **7 M2 (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02`)**, **7 M3 (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `HW-02`, `HW-03`, `NPU-03`)**, and **12 M4 (`AI-01`–`03`, `AI-04` [CPU `llama.cpp v1.2.0`, `30.24–63.38 tok/s` verified on `0.4.2-m4` `852398a` / `51648584630`, archived under `docs/testing/evidence/0.4.2-m4-2026-12-24/`], `AI-05` [lexical hash baseline; neural embeddings added in `0.4.3-m4`], `AGT-01`–`03`, `AGT-05`–`07`, `SEC-07`)**; **2 entries are `IN_PROGRESS`** (`AND-06`, `QUAL-01`); **4 entries are `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08` — honest unbundled adapters); **89 entries remain `NOT_STARTED`** (`NPU-02`, `AGT-04`, `LNX-03`–`09`, M5–M8).
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
@@ -34,7 +34,7 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 | AI-01 | AI | Model catalogue | Source, licence, format, size and compatibility recorded | VERIFIED |
 | AI-02 | AI | Model import/download | Resumable transfer, checksum and storage controls | VERIFIED |
 | AI-03 | AI | Inference session manager | Cancellation, memory budgets and lifecycle work | VERIFIED |
-| AI-04 | AI | Text generation | Supported model output verified | IN_PROGRESS |
+| AI-04 | AI | Text generation | Supported model output verified | VERIFIED |
 | AI-05 | AI | Embeddings/reranking | Vector and retrieval interfaces tested | VERIFIED |
 | AI-06 | AI | Vision/OCR | Input handling, quality and privacy tested | IMPLEMENTED_UNVERIFIED |
 | AI-07 | AI | Speech/audio | Offline behavior and device constraints documented | IMPLEMENTED_UNVERIFIED |

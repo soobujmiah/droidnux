@@ -21,6 +21,7 @@ data class LlamaGenerationResult(
     val text: String,
     val generatedTokens: Int,
     val elapsedMs: Long,
+    val cancelled: Boolean = false,
     val error: String = "",
 ) {
     val tokensPerSecond: Double
@@ -114,17 +115,19 @@ open class NativeLlamaBridge {
             handle,
             systemPrompt,
             userPrompt,
-            maxTokens.coerceIn(8, 512),
+            maxTokens.coerceIn(8, 1024),
             temperature.coerceIn(0f, 1.5f),
             callback,
         )
         val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
+        val wasCancelled = runCatching { nativeWasLastCancelled() }.getOrDefault(false)
         return if (rc >= 0) {
             LlamaGenerationResult(
                 ok = true,
                 text = buffer.toString(),
                 generatedTokens = rc,
                 elapsedMs = elapsedMs,
+                cancelled = wasCancelled,
             )
         } else {
             val err = runCatching { nativeGetLastError() }.getOrDefault("Generation failed (rc=$rc).")
@@ -133,9 +136,17 @@ open class NativeLlamaBridge {
                 text = buffer.toString(),
                 generatedTokens = 0,
                 elapsedMs = elapsedMs,
+                cancelled = wasCancelled,
                 error = err.ifBlank { "Generation failed (rc=$rc)." },
             )
         }
+    }
+
+    open fun embedText(text: String): FloatArray? {
+        if (!isAvailable || text.isBlank()) return null
+        val handle = synchronized(lock) { nativeHandle }
+        if (handle == 0L) return null
+        return runCatching { nativeEmbedText(handle, text) }.getOrNull()
     }
 
     open fun requestCancel() {
@@ -165,6 +176,8 @@ open class NativeLlamaBridge {
     private external fun nativeLoadModel(modelPath: String, nCtx: Int, nThreads: Int): Long
     private external fun nativeGetModelSummary(handle: Long): String
     private external fun nativeRequestCancel()
+    private external fun nativeWasLastCancelled(): Boolean
+    private external fun nativeEmbedText(handle: Long, text: String): FloatArray?
     private external fun nativeGenerate(
         handle: Long,
         systemPrompt: String,

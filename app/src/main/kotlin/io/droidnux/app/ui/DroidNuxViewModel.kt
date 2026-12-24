@@ -131,6 +131,8 @@ data class MainUiState(
     val inferenceAdapters: List<InferenceAdapterDescriptor> = emptyList(),
     val inferenceSessions: List<InferenceSessionSnapshot> = emptyList(),
     val lastRankedDocs: List<ScoredDocument> = emptyList(),
+    val lastRankedModeLabel: String = "",
+    val isRunningNeuralRerank: Boolean = false,
     val agentOfflineOnly: Boolean = true,
     val agentsPaused: Boolean = false,
     val agentDecisions: List<AgentDecisionRecord> = emptyList(),
@@ -1422,12 +1424,16 @@ class DroidNuxViewModel(
             )
             if (res.ok) {
                 val tps = String.format(java.util.Locale.US, "%.2f", res.tokensPerSecond)
-                val stats = "${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • CPU • ${thermalBefore.name}→${thermalAfter.name}"
+                val statusPrefix = if (res.cancelled) "Cancelled" else "Generated"
+                val stats = buildString {
+                    if (res.cancelled) append("Cancelled • ")
+                    append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • CPU • ${thermalBefore.name}→${thermalAfter.name}")
+                }
                 // Log metadata only — never persist raw user prompt text in diagnostic logs.
                 container.logStore.append(
                     LogLevel.INFO,
                     "ai-llm",
-                    "Generated tokens=${res.generatedTokens} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=CPU thermal=${thermalBefore.name}->${thermalAfter.name}",
+                    "$statusPrefix tokens=${res.generatedTokens} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=CPU thermal=${thermalBefore.name}->${thermalAfter.name}",
                 )
                 _uiState.update {
                     it.copy(
@@ -1545,6 +1551,7 @@ class DroidNuxViewModel(
                     _uiState.update {
                         it.copy(
                             lastRankedDocs = ranked,
+                            lastRankedModeLabel = "Lexical 128-dim hash • ${session.elapsedMs} ms",
                             inferenceSessions = container.inferenceSessionManager.listSessions(),
                         )
                     }
@@ -1554,6 +1561,61 @@ class DroidNuxViewModel(
                     container.logStore.append(LogLevel.WARN, "ai-inference", res.error.message, res.error.code.name)
                     showBanner(res.error.message, isError = true)
                 }
+            }
+        }
+    }
+
+    fun runNeuralEmbeddingRerank(query: String) {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isEmpty()) {
+            showBanner("Enter a query first.", isError = true)
+            return
+        }
+        if (_uiState.value.isRunningNeuralRerank || _uiState.value.isGeneratingText || _uiState.value.isLoadingLlama) return
+        if (_uiState.value.loadedLlamaModelId == null || !container.llamaBridge.isModelLoaded()) {
+            showBanner("Load an imported GGUF model first for neural embeddings.", isError = true)
+            return
+        }
+        _uiState.update { it.copy(isRunningNeuralRerank = true, lastRankedModeLabel = "Computing neural embeddings…") }
+        viewModelScope.launch {
+            val startMs = System.nanoTime() / 1_000_000L
+            val docs = InferenceSessionManager.DEFAULT_WORKSPACE_DOCS
+            val outcome = withContext(Dispatchers.Default) {
+                val qVec = container.llamaBridge.embedText(cleanQuery) ?: return@withContext null
+                val dVecs = docs.map { (_, title, body) ->
+                    container.llamaBridge.embedText("$title: $body") ?: return@withContext null
+                }
+                Pair(
+                    qVec.size,
+                    io.droidnux.core.ai.NeuralCosineReranker.rerank(qVec, docs, dVecs, topK = 4),
+                )
+            }
+            val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
+            if (outcome != null && outcome.second.isNotEmpty()) {
+                val (dim, ranked) = outcome
+                // Metadata only — never log raw user query text.
+                container.logStore.append(
+                    LogLevel.INFO,
+                    "ai-inference",
+                    "Neural embedding rerank dim=$dim docs=${docs.size} elapsed=${elapsedMs}ms topScore=${String.format(java.util.Locale.US, "%.3f", ranked.first().cosineScore)} backend=CPU",
+                )
+                _uiState.update {
+                    it.copy(
+                        isRunningNeuralRerank = false,
+                        lastRankedDocs = ranked,
+                        lastRankedModeLabel = "Neural $dim-dim (llama.cpp CPU) • ${elapsedMs} ms",
+                    )
+                }
+                showBanner("Neural rerank ($dim-dim) completed in $elapsedMs ms", isError = false)
+            } else {
+                container.logStore.append(LogLevel.WARN, "ai-inference", "Neural embedding extraction failed or returned null")
+                _uiState.update {
+                    it.copy(
+                        isRunningNeuralRerank = false,
+                        lastRankedModeLabel = "Neural embeddings unavailable for current model",
+                    )
+                }
+                showBanner("Neural embedding extraction failed.", isError = true)
             }
         }
     }

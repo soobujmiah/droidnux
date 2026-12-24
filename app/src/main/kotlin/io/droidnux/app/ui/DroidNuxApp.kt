@@ -322,6 +322,7 @@ fun DroidNuxApp(
                             },
                             onCancelLlamaGeneration = viewModel::cancelLlamaGeneration,
                             onRunEmbeddingRerank = viewModel::runEmbeddingRerank,
+                            onRunNeuralRerank = viewModel::runNeuralEmbeddingRerank,
                             onCancelInferenceSession = viewModel::cancelInferenceSession,
                             onToggleOfflineOnly = viewModel::setAgentOfflineOnly,
                             onToggleAgentsPaused = viewModel::setAgentsPaused,

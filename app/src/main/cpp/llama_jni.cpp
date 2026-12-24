@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -27,9 +28,11 @@ struct LlamaHandle {
 };
 
 std::mutex g_mutex;
+std::mutex g_exec_mutex;
 std::string g_last_error;
 std::atomic<bool> g_backend_initialized{false};
 std::atomic<bool> g_abort_requested{false};
+std::atomic<bool> g_last_cancelled{false};
 
 void set_last_error(const std::string & msg) {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -249,7 +252,9 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
         llama_log_set(droidnux_llama_log_callback, nullptr);
         llama_backend_init();
     }
+    std::lock_guard<std::mutex> exec_lock(g_exec_mutex);
     g_abort_requested.store(false, std::memory_order_relaxed);
+    g_last_cancelled.store(false, std::memory_order_relaxed);
 
     const std::string model_path = jstring_to_utf8(env, model_path_j);
     if (model_path.empty()) {
@@ -321,6 +326,11 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeRequestCancel(JNIEnv *,
     g_abort_requested.store(true, std::memory_order_relaxed);
 }
 
+JNIEXPORT jboolean JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeWasLastCancelled(JNIEnv *, jobject) {
+    return g_last_cancelled.load(std::memory_order_relaxed) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jint JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerate(
     JNIEnv * env,
@@ -332,6 +342,7 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerate(
     jfloat temperature_j,
     jobject callback
 ) {
+    std::lock_guard<std::mutex> exec_lock(g_exec_mutex);
     auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
     if (!handle || !handle->ctx || !handle->model || !handle->vocab) {
         set_last_error("No GGUF model loaded.");
@@ -339,6 +350,7 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerate(
     }
 
     g_abort_requested.store(false, std::memory_order_relaxed);
+    g_last_cancelled.store(false, std::memory_order_relaxed);
     llama_set_abort_callback(handle->ctx, abort_callback, nullptr);
     llama_memory_clear(llama_get_memory(handle->ctx), true);
 
@@ -397,12 +409,14 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerate(
     const size_t chunk_size = 256;
     for (size_t offset = 0; offset < tokens.size(); offset += chunk_size) {
         if (g_abort_requested.load(std::memory_order_relaxed)) {
+            g_last_cancelled.store(true, std::memory_order_relaxed);
             return 0;
         }
         const int32_t count = static_cast<int32_t>(std::min(chunk_size, tokens.size() - offset));
         llama_batch batch = llama_batch_get_one(tokens.data() + offset, count);
         int32_t rc = llama_decode(handle->ctx, batch);
         if (rc == 2 || g_abort_requested.load(std::memory_order_relaxed)) {
+            g_last_cancelled.store(true, std::memory_order_relaxed);
             return 0;
         }
         if (rc != 0) {
@@ -430,6 +444,7 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerate(
 
     for (int32_t step = 0; step < budget; ++step) {
         if (g_abort_requested.load(std::memory_order_relaxed)) {
+            g_last_cancelled.store(true, std::memory_order_relaxed);
             break;
         }
         const llama_token next_tok = llama_sampler_sample(smpl, handle->ctx, -1);
@@ -456,6 +471,7 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerate(
         llama_batch batch = llama_batch_get_one(&single, 1);
         int32_t rc = llama_decode(handle->ctx, batch);
         if (rc == 2 || g_abort_requested.load(std::memory_order_relaxed)) {
+            g_last_cancelled.store(true, std::memory_order_relaxed);
             break;
         }
         if (rc != 0) {
@@ -475,11 +491,114 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerate(
     return generated_count;
 }
 
+// Compute L2-normalized real transformer embedding vector from the loaded GGUF model.
+// Uses an ephemeral embeddings context sharing the model weights (zero chat KV-cache side effects).
+JNIEXPORT jfloatArray JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeEmbedText(
+    JNIEnv * env,
+    jobject,
+    jlong handle_ptr,
+    jstring text_j
+) {
+    std::lock_guard<std::mutex> exec_lock(g_exec_mutex);
+    auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
+    if (!handle || !handle->model || !handle->vocab) {
+        set_last_error("No GGUF model loaded for neural embeddings.");
+        return nullptr;
+    }
+    const std::string text = jstring_to_utf8(env, text_j);
+    if (text.empty()) {
+        set_last_error("Embedding input text is empty.");
+        return nullptr;
+    }
+
+    int32_t n_tok = -llama_tokenize(
+        handle->vocab,
+        text.c_str(),
+        static_cast<int32_t>(text.size()),
+        nullptr,
+        0,
+        true,
+        true
+    );
+    if (n_tok <= 0) {
+        set_last_error("Failed to tokenize text for neural embedding.");
+        return nullptr;
+    }
+    const int32_t max_emb_tok = 500;
+    std::vector<llama_token> tokens(static_cast<size_t>(n_tok));
+    int32_t actual = llama_tokenize(
+        handle->vocab,
+        text.c_str(),
+        static_cast<int32_t>(text.size()),
+        tokens.data(),
+        static_cast<int32_t>(tokens.size()),
+        true,
+        true
+    );
+    if (actual <= 0) {
+        set_last_error("Embedding token buffer mismatch.");
+        return nullptr;
+    }
+    tokens.resize(static_cast<size_t>(std::min(actual, max_emb_tok)));
+
+    auto eparams = llama_context_default_params();
+    eparams.n_ctx = 512;
+    eparams.n_batch = 512;
+    eparams.n_ubatch = 512;
+    eparams.n_threads = handle->n_threads;
+    eparams.n_threads_batch = handle->n_threads;
+    eparams.embeddings = true;
+    eparams.pooling_type = LLAMA_POOLING_TYPE_LAST;
+    eparams.attention_type = LLAMA_ATTENTION_TYPE_CAUSAL;
+
+    llama_context * emb_ctx = llama_init_from_model(handle->model, eparams);
+    if (!emb_ctx) {
+        set_last_error("Failed creating ephemeral embedding context.");
+        return nullptr;
+    }
+
+    llama_batch batch = llama_batch_get_one(tokens.data(), static_cast<int32_t>(tokens.size()));
+    int32_t rc = llama_decode(emb_ctx, batch);
+    if (rc != 0) {
+        llama_free(emb_ctx);
+        set_last_error("Embedding decode failed (rc=" + std::to_string(rc) + ").");
+        return nullptr;
+    }
+
+    const int32_t n_embd = llama_model_n_embd(handle->model);
+    const float * raw_embd = llama_get_embeddings_seq(emb_ctx, 0);
+    if (!raw_embd) {
+        raw_embd = llama_get_embeddings_ith(emb_ctx, -1);
+    }
+    if (!raw_embd || n_embd <= 0) {
+        llama_free(emb_ctx);
+        set_last_error("Model did not return embedding vector.");
+        return nullptr;
+    }
+
+    std::vector<float> vec(raw_embd, raw_embd + n_embd);
+    llama_free(emb_ctx);
+
+    double norm_sq = 0.0;
+    for (float v : vec) norm_sq += static_cast<double>(v) * static_cast<double>(v);
+    const double norm = std::sqrt(norm_sq);
+    if (norm > 1e-12) {
+        for (float & v : vec) v = static_cast<float>(v / norm);
+    }
+
+    jfloatArray out = env->NewFloatArray(n_embd);
+    if (!out) return nullptr;
+    env->SetFloatArrayRegion(out, 0, n_embd, vec.data());
+    return out;
+}
+
 JNIEXPORT void JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeUnloadModel(JNIEnv *, jobject, jlong handle_ptr) {
+    g_abort_requested.store(true, std::memory_order_relaxed);
+    std::lock_guard<std::mutex> exec_lock(g_exec_mutex);
     auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
     if (!handle) return;
-    g_abort_requested.store(true, std::memory_order_relaxed);
     if (handle->ctx) {
         llama_free(handle->ctx);
         handle->ctx = nullptr;

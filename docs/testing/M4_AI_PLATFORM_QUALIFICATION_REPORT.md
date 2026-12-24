@@ -38,7 +38,8 @@
 | Lexical embeddings (`LOCAL_HASH_128`) | **Working (`VERIFIED`, non-neural)** | Optional neural embeddings via `llama.cpp` |
 | Agent policy broker (`ADR-0005`) | **Working (`VERIFIED`)** | `AGT-04` multi-agent supervisor (`NOT_STARTED`) |
 | GPU compute (`gpu-vulkan-spirv`) | **Partial** (`vec_transform_i32` test kernel + synthetic fallback) | `ggml-vulkan` LLM offload NOT enabled yet |
-| **`AI-04` Text generation (local LLM)** | **`IN_PROGRESS` (`0.4.2-m4`)** | Pinned `ggml-org/llama.cpp` `v1.2.0` (`7b923e60`) CPU JNI (`libdroidnux_llama.so`) implemented; requires CI + owner `qwen2.5-0.5b-instruct-q4_0.gguf` test |
+| **`AI-04` Text generation (local LLM)** | **`VERIFIED` (CPU scope, `0.4.2-m4`)** | Pinned `ggml-org/llama.cpp` `v1.2.0` (`7b923e60`, MIT) verified on Xiaomi `25053RT47C` (`852398a` / `51648584630`, [evidence](evidence/0.4.2-m4-2026-12-24/)): `qwen2.5-0.5b-instruct-q4_0.gguf` loads in **`419–451 ms`**, **15 real generations at `30.24–63.38 tok/s`**, thermal `NONE → NONE`, zero crashes. **GPU `ggml-vulkan` offload remains deferred** (`ggml_vk_add_shaderc()` requires bundling `shaderc` + `glslang` + `SPIRV-Tools`, ~25–35 MB/ABI + heavy CI compile). |
+| `AI-05` Embeddings / reranking | `VERIFIED` (lexical baseline) + neural upgrade (`0.4.3-m4`) | 128-dim lexical hash verified; `0.4.3-m4` adds real `llama.cpp` hidden-state cosine reranking (`LLAMA_POOLING_TYPE_LAST`) using the loaded GGUF model. |
 | `AI-06` Vision / OCR | **Unbundled (`UNAVAILABLE`)** | No VLM (`mmproj`) or OCR engine bundled |
 | `AI-07` Speech / Audio | **Unbundled (`UNAVAILABLE`)** | No `whisper.cpp` / offline STT/TTS bundled |
 | `AI-08` Image / Multimodal | **Unbundled (`UNAVAILABLE`)** | No diffusion pipeline bundled |

@@ -1,0 +1,64 @@
+DroidNux Diagnostic Summary (Schema v4)
+Exported: 2026-12-24T20:11:21.501Z
+App: io.droidnux.app.debug 0.4.2-m4-debug (code 7, debug)
+Build: commit=852398aff631fe3210d180af5ed4f0fb4b9d54ff workflow=DroidNux CI run=51648584630
+Device: Xiaomi 25053RT47C | Android 16 (API 36) | ABI arm64-v8a
+RAM: 3261/11233 MB | Free storage: 57512 MB | Thermal: NONE
+Execution: engine=l0-bionic-sh tier=L0_BIONIC available=true isolation=APP_SANDBOX_ONLY osPageSize=4096B (ELF LOAD alignment checked separately in CI) activeSessions=0 rootfs=0 lastExit=none
+HardwareRuntime: cpu=arm64-v8a/8c (ARM64 NEON + DotProd + I8MM, native=true) | gles=OpenGL ES 3.2 V@0800.48 (GIT@2fbb164246, I3836eb2923, 1751368534) (Date:07/01/25) | vkLoader=true vkApi=1.3.284 vkGfx=true vkCompute=true | npu=UNAVAILABLE (hint=true, nnapiExcluded=true)
+AiPlatform: models=1 (428730208B) | emb=CORRECT_EXECUTION text=READY_CPU_LOADED vision=UNBUNDLED speech=UNBUNDLED multi=UNBUNDLED | offlineOnly=true paused=false decisions=5
+LastGgufHeader: v3 tensors=291 kv=26
+Errors: 4 | Logs: 105 | Redactions: none
+Checklist: pass=0 fail=0 skipped=0 pending=16 total=16
+--- Subsystems ---
+workspace: READY (schema=v1; files=5; usedBytes=300677; quotaBytes=536870912; safGrants=0)
+lifecycle_tasks: SUCCEEDED (kind=WORKSPACE_INTEGRITY_CHECK; progress=100%)
+linux_userspace: L0_ONLY (engine=l0-bionic-sh; tier=L0_BIONIC; isolation=APP_SANDBOX_ONLY; rootfs=0; pageSize=4096B (runtime OS page size); spike=PENDING_DEVICE_SPIKE (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0))
+terminal_pty: AVAILABLE (activeSessions=0; tracked=0; lastExit=none)
+hardware_compute_broker: AVAILABLE (cpu=ARM64 NEON + DotProd + I8MM; vkGfx=true; vkCompute=true; npu=UNAVAILABLE; nnapiExcluded=true)
+local_ai: M4_OFFLINE_FOUNDATION (models=1 (428730208B); emb=CORRECT_EXECUTION; text=READY_CPU_LOADED; vision=UNBUNDLED; speech=UNBUNDLED; offlineOnly=true; paused=false; decisions=5)
+local_hosting: DISABLED (Scheduled for M7 per ADR-0011; zero open listeners)
+--- Recent Logs (redacted, last 25) ---
+2026-12-24T20:01:58.547Z [INFO/ai-llm] Generated tokens=88 elapsed=1520ms tokPerSec=57.89 backend=CPU thermal=NONE->NONE
+2026-12-24T20:02:24.644Z [INFO/ai-llm] Generated tokens=72 elapsed=1185ms tokPerSec=60.76 backend=CPU thermal=NONE->NONE
+2026-12-24T20:06:03.724Z [INFO/ai-llm] Generated tokens=67 elapsed=1090ms tokPerSec=61.47 backend=CPU thermal=NONE->NONE
+2026-12-24T20:06:07.784Z [INFO/ai-llm] Unloaded model=qwen2.5-0.5b-instruct-q4_0
+2026-12-24T20:06:09.815Z [INFO/ai-llm] Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=451ms params=630M; size=403MiB; ctx=2048/32768; threads=4; backend=CPU
+2026-12-24T20:06:10.739Z [INFO/ai-llm] Unloaded model=qwen2.5-0.5b-instruct-q4_0
+2026-12-24T20:06:23.284Z [INFO/bootstrap] DroidNux started v0.4.2-m4-debug (7) variant=debug commit=852398aff631
+2026-12-24T20:06:23.918Z [INFO/runtime] Hardware snapshot: cpu=ARM64 NEON + DotProd + I8MM vkGfx=true vkCompute=true npuHint=true
+2026-12-24T20:06:29.630Z [INFO/ai-llm] Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=429ms params=630M; size=403MiB; ctx=2048/32768; threads=4; backend=CPU
+2026-12-24T20:06:32.460Z [INFO/ai-llm] Generated tokens=54 elapsed=1211ms tokPerSec=44.59 backend=CPU thermal=NONE->NONE
+2026-12-24T20:06:51.036Z [INFO/agent-broker] tool=workspace.files.read risk=R0 outcome=BLOCKED_PROMPT_INJECTION (code=AGENT_PROMPT_INJECTION_BLOCKED)
+2026-12-24T20:06:51.541Z [INFO/agent-broker] tool=external.network.fetch risk=R4 outcome=BLOCKED_OFFLINE_POLICY (code=AGENT_POLICY_DENIED)
+2026-12-24T20:06:51.922Z [INFO/agent-broker] tool=workspace.purge_all risk=R4 outcome=REQUIRES_CONFIRMATION (code=AGENT_CONFIRMATION_REQUIRED)
+2026-12-24T20:06:52.283Z [INFO/agent-broker] tool=terminal.command.propose risk=R2 outcome=REQUIRES_CONFIRMATION (code=AGENT_CONFIRMATION_REQUIRED)
+2026-12-24T20:06:53.198Z [INFO/agent-broker] tool=workspace.files.list risk=R0 outcome=ALLOWED
+2026-12-24T20:07:16.333Z [INFO/workspace] Saved projects/note.txt (10 B)
+2026-12-24T20:07:41.460Z [INFO/ai-llm] Generated tokens=15 elapsed=496ms tokPerSec=30.24 backend=CPU thermal=NONE->NONE
+2026-12-24T20:08:02.225Z [INFO/ai-llm] Generated tokens=86 elapsed=1357ms tokPerSec=63.38 backend=CPU thermal=NONE->NONE
+2026-12-24T20:08:16.781Z [INFO/ai-llm] Generated tokens=27 elapsed=603ms tokPerSec=44.78 backend=CPU thermal=NONE->NONE
+2026-12-24T20:08:29.185Z [INFO/ai-llm] Generated tokens=52 elapsed=970ms tokPerSec=53.61 backend=CPU thermal=NONE->NONE
+2026-12-24T20:08:58.784Z [INFO/saf] Imported long_pic_1798129821129060_444582850195506.jpg (299596 B)
+2026-12-24T20:09:03.026Z [INFO/saf] Revoked SAF grant long_pic_1798129821129060_444582850195506.jpg
+2026-12-24T20:09:11.503Z [INFO/lifecycle] Enqueued integrity check id=4030e2ff-fcf6-4bcc-824f-e50ad70e0d63
+2026-12-24T20:09:11.565Z [INFO/worker] Started workspace integrity check (attempt=1)
+2026-12-24T20:09:11.576Z [INFO/worker] Verified 6 dirs, 5 files (healthy)
+
+--- Qualification Checklist Details ---
+[PENDING] TERM-01a (TERM-01) — Terminal Line (IME) live preview & Backspace
+[PENDING] TERM-01b (TERM-01) — Bangla / Indic IME composition
+[PENDING] TERM-01c (TERM-01) — Enter submits once & Paste works
+[PENDING] TERM-01d (TERM-01) — Live PTY mode: Ctrl+C, Tab & Arrow keys
+[PENDING] TERM-01e (TERM-01) — Soft keyboard layout & external keyboard
+[PENDING] GPU-01 (GPU-01) — Vulkan SPIR-V GPU compute verification | Observed: Observed gpu-vulkan-spirv ok=true in logs
+[PENDING] HW-02 (HW-02) — AUTO routing & broker selection trace
+[PENDING] HW-03 (HW-03) — Benchmark repeatability (run twice)
+[PENDING] GPU-02 (GPU-02) — GPU lifecycle & fallback observation | Observed: Multiple GPU runs logged; no GPU->CPU fallback observed
+[PENDING] NPU-03 (NPU-03) — NPU safe unbundled refusal | Observed: Observed npu=UNAVAILABLE, nnapiExcluded=true
+[PENDING] SYS-01 (TERM-02) — Stop All confirmation & tab close logging | Observed: Observed stopAll=no, closeLog=yes
+[PENDING] GPU-02-DRILL (GPU-02) — Synthetic GPU -> CPU fallback drill | Observed: Observed synthetic GPU -> CPU fallback drill ok=true
+[PENDING] AI-01 (AI-01) — M4 Model Registry & offline SAF import | Observed: Observed offline model import in logs
+[PENDING] AI-04 (AI-04) — M4 local LLM inference (llama.cpp CPU) | Observed: Observed real llama.cpp generation in logs
+[PENDING] AI-05 (AI-05) — M4 offline embeddings & rerank workbench | Observed: Observed offline embedding/rerank session in logs
+[PENDING] AGT-05 (AGT-05) — M4 Agent policy broker & prompt-injection guard | Observed: Observed agent prompt-injection block (5 decisions logged)

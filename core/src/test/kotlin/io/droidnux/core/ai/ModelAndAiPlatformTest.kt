@@ -293,4 +293,27 @@ class ModelAndAiPlatformTest {
         val genHints = io.droidnux.core.diagnostics.QualificationChecklistCatalog.evaluateHints(genLogs, null)
         assertTrue(genHints["AI-04"]?.contains("real llama.cpp generation") == true)
     }
+
+    @Test
+    fun `neural cosine reranker normalizes vectors and ranks matching document first`() {
+        val norm = NeuralCosineReranker.l2Normalize(floatArrayOf(3f, 4f))
+        assertEquals(0.6f, norm[0], 0.001f)
+        assertEquals(0.8f, norm[1], 0.001f)
+
+        assertEquals(0.0, NeuralCosineReranker.cosineSimilarity(floatArrayOf(1f, 0f), floatArrayOf(1f)), 0.0001)
+        assertEquals(0.0, NeuralCosineReranker.cosineSimilarity(floatArrayOf(0f, 0f), floatArrayOf(1f, 2f)), 0.0001)
+
+        val docs = listOf(
+            Triple("a", "Doc A", "unrelated"),
+            Triple("b", "Doc B", "exact match"),
+        )
+        val ranked = NeuralCosineReranker.rerank(
+            queryVector = floatArrayOf(0f, 1f),
+            documents = docs,
+            docVectors = listOf(floatArrayOf(1f, 0f), floatArrayOf(0.1f, 0.99f)),
+            topK = 2,
+        )
+        assertEquals("b", ranked.first().id)
+        assertTrue(ranked.first().cosineScore > ranked.last().cosineScore)
+    }
 }

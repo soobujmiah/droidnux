@@ -238,9 +238,10 @@
     <string name="ai_import_button">লোকাল মডেল ইমপোর্ট</string>
     <string name="ai_verify_button">SHA-256 যাচাই</string>
     <string name="ai_workbench_title">এমবেডিং ও রির‍্যাঙ্ক ওয়ার্কবেঞ্চ</string>
-    <string name="ai_workbench_note">লোকাল স্নিপেটের ওপর ডিটারমিনিস্টিক ১২৮-ডি FNV-1a ফিচার-হ্যাশ কোসাইন সিমিলারিটি (বেসলাইন লেক্সিকাল ম্যাথ — নিউরাল ট্রান্সফরমার এমবেডিং নয়)।</string>
+    <string name="ai_workbench_note">বেসলাইন ১২৮-ডি FNV-1a লেক্সিকাল হ্যাশ কোসাইন সিমিলারিটির সাথে আপনার লোড করা GGUF মডেল থেকে llama.cpp (CPU) দিয়ে বের করা আসল নিউরাল এমবেডিং তুলনা করুন।</string>
     <string name="ai_query_label">অফলাইন সার্চ কুয়েরি</string>
-    <string name="ai_run_rerank_button">রির‍্যাঙ্ক চালান</string>
+    <string name="ai_run_rerank_button">হ্যাশ রির‍্যাঙ্ক</string>
+    <string name="ai_run_neural_rerank_button">নিউরাল রির‍্যাঙ্ক</string>
     <string name="ai_sessions_label">সাম্প্রতিক ইনফারেন্স সেশন (%1$d)</string>
     <string name="ai_adapters_title">মোডালিটি ইঞ্জিন অ্যাডাপ্টার</string>
     <string name="ai_agent_title">এজেন্ট পলিসি ব্রোকার (ADR-0005)</string>

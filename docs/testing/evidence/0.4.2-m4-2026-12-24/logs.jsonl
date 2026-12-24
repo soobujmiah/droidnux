@@ -1,0 +1,105 @@
+{"timestamp":"2026-12-24T19:47:22.748Z","level":"INFO","tag":"bootstrap","message":"DroidNux started v0.4.2-m4-debug (7) variant=debug commit=852398aff631","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:47:23.370Z","level":"INFO","tag":"runtime","message":"Hardware snapshot: cpu=ARM64 NEON + DotProd + I8MM vkGfx=true vkCompute=true npuHint=true","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:47:48.004Z","level":"INFO","tag":"lifecycle","message":"Enqueued integrity check id=238c6094-a60e-443f-b166-d37c8d1aff7f","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:47:48.135Z","level":"INFO","tag":"worker","message":"Started workspace integrity check (attempt=1)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:47:48.146Z","level":"INFO","tag":"worker","message":"Verified 6 dirs, 1 file (healthy)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:49:13.786Z","level":"INFO","tag":"supervisor","message":"Started session=c10a3e5b77fb engine=l0-bionic-sh pid=9501","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:51:50.342Z","level":"INFO","tag":"supervisor","message":"Started session=05f973157a09 engine=l0-bionic-sh pid=11489","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:51:56.129Z","level":"INFO","tag":"supervisor","message":"Session 05f973157a09 ended state=EXITED exit=0 sig=null","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:51:56.146Z","level":"INFO","tag":"supervisor","message":"Closed session=05f973157a09 priorState=EXITED","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:02.495Z","level":"INFO","tag":"supervisor","message":"Started session=cb0035246ec5 engine=l0-bionic-sh pid=11720","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:02.814Z","level":"INFO","tag":"supervisor","message":"Started session=baf2fd8778a1 engine=l0-bionic-sh pid=11722","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:03.090Z","level":"INFO","tag":"supervisor","message":"Started session=342bc912a2f5 engine=l0-bionic-sh pid=11723","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:03.394Z","level":"INFO","tag":"supervisor","message":"Started session=b487bdbb2296 engine=l0-bionic-sh pid=11727","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:03.636Z","level":"INFO","tag":"supervisor","message":"Started session=bba28a308527 engine=l0-bionic-sh pid=11730","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:03.878Z","level":"INFO","tag":"supervisor","message":"Started session=c984cf79a123 engine=l0-bionic-sh pid=11735","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:09.132Z","level":"INFO","tag":"supervisor","message":"Closed session=c10a3e5b77fb priorState=RUNNING","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:09.826Z","level":"INFO","tag":"supervisor","message":"Closed session=cb0035246ec5 priorState=RUNNING","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:10.686Z","level":"INFO","tag":"supervisor","message":"Closed session=baf2fd8778a1 priorState=RUNNING","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:11.596Z","level":"INFO","tag":"supervisor","message":"Closed session=342bc912a2f5 priorState=RUNNING","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:13.318Z","level":"INFO","tag":"supervisor","message":"Started session=53bbc31c1942 engine=l0-bionic-sh pid=11783","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:16.652Z","level":"INFO","tag":"supervisor","message":"Closed session=53bbc31c1942 priorState=RUNNING","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:17.394Z","level":"INFO","tag":"supervisor","message":"Closed session=c984cf79a123 priorState=RUNNING","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:18.217Z","level":"INFO","tag":"supervisor","message":"Closed session=bba28a308527 priorState=RUNNING","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:52:18.982Z","level":"INFO","tag":"supervisor","message":"Closed session=b487bdbb2296 priorState=RUNNING","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:53:08.682Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:07.589Z","level":"INFO","tag":"runtime","message":"Synthetic GPU fallback drill ok=true fallback=gpu-vulkan-spirv -> cpu-baseline (COMPUTE_DISPATCH_FAILED): synthetic_test_fault: verifying GPU->CPU recovery path","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:08.852Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:09.074Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:09.237Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:09.430Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:09.670Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:09.853Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:10.068Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:10.234Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:10.473Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:10.646Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:11.745Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:11.978Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:12.167Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:12.386Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:12.532Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:12.770Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:12.976Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:13.178Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:13.360Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:13.590Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:14.275Z","level":"INFO","tag":"runtime","message":"Synthetic GPU fallback drill ok=true fallback=gpu-vulkan-spirv -> cpu-baseline (COMPUTE_DISPATCH_FAILED): synthetic_test_fault: verifying GPU->CPU recovery path","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:15.629Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:15.835Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:16.066Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:16.286Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:16.505Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:16.748Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:16.989Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:17.216Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:17.440Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:17.671Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:17.894Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:18.110Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:18.331Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:19.031Z","level":"INFO","tag":"runtime","message":"Benchmarks completed: stability=true cancel=true workloads=3","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:21.270Z","level":"INFO","tag":"runtime","message":"Benchmarks completed: stability=true cancel=true workloads=3","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:54:22.251Z","level":"INFO","tag":"runtime","message":"Verified compute backend=cpu-baseline tier=SUSTAINED_STABILITY ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:57:11.207Z","level":"INFO","tag":"ai-models","message":"Imported model=qwen2.5-0.5b-instruct-q4_0.gguf format=GGUF bytes=428730208 sha=7671c0c304e6 gguf=true","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:57:15.549Z","level":"INFO","tag":"ai-models","message":"Verified SHA-256 for qwen2.5-0.5b-instruct-q4_0.gguf","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:57:25.117Z","level":"INFO","tag":"ai-llm","message":"Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=419ms params=630M; size=403MiB; ctx=2048/32768; threads=4; backend=CPU","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:57:28.542Z","level":"INFO","tag":"ai-models","message":"Verified SHA-256 for qwen2.5-0.5b-instruct-q4_0.gguf","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:57:31.928Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=72 elapsed=1209ms tokPerSec=59.55 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:58:12.771Z","level":"INFO","tag":"runtime","message":"Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:58:25.394Z","level":"INFO","tag":"lifecycle","message":"Enqueued integrity check id=a6d3838c-bc11-43d1-be21-939f064f57e1","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:58:25.425Z","level":"INFO","tag":"worker","message":"Started workspace integrity check (attempt=1)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:58:25.437Z","level":"INFO","tag":"worker","message":"Verified 6 dirs, 2 files (healthy)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:58:39.987Z","level":"INFO","tag":"ai-models","message":"Verified SHA-256 for qwen2.5-0.5b-instruct-q4_0.gguf","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:58:56.053Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=32 elapsed=652ms tokPerSec=49.08 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:59:03.237Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=64 elapsed=1059ms tokPerSec=60.43 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:59:07.487Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=54 elapsed=912ms tokPerSec=59.21 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:59:11.620Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=89 elapsed=1424ms tokPerSec=62.50 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:59:14.013Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=61 elapsed=1050ms tokPerSec=58.10 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:59:15.801Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=54 elapsed=965ms tokPerSec=55.96 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T19:59:22.116Z","level":"INFO","tag":"ai-inference","message":"Embedding session=inf-39e118ba elapsed=17ms docs=4; topK=4; topScore=0.461; dim=128","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:01:58.547Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=88 elapsed=1520ms tokPerSec=57.89 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:02:24.644Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=72 elapsed=1185ms tokPerSec=60.76 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:03.724Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=67 elapsed=1090ms tokPerSec=61.47 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:07.784Z","level":"INFO","tag":"ai-llm","message":"Unloaded model=qwen2.5-0.5b-instruct-q4_0","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:09.815Z","level":"INFO","tag":"ai-llm","message":"Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=451ms params=630M; size=403MiB; ctx=2048/32768; threads=4; backend=CPU","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:10.739Z","level":"INFO","tag":"ai-llm","message":"Unloaded model=qwen2.5-0.5b-instruct-q4_0","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:23.284Z","level":"INFO","tag":"bootstrap","message":"DroidNux started v0.4.2-m4-debug (7) variant=debug commit=852398aff631","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:23.918Z","level":"INFO","tag":"runtime","message":"Hardware snapshot: cpu=ARM64 NEON + DotProd + I8MM vkGfx=true vkCompute=true npuHint=true","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:29.630Z","level":"INFO","tag":"ai-llm","message":"Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=429ms params=630M; size=403MiB; ctx=2048/32768; threads=4; backend=CPU","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:32.460Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=54 elapsed=1211ms tokPerSec=44.59 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:06:51.036Z","level":"INFO","tag":"agent-broker","message":"tool=workspace.files.read risk=R0 outcome=BLOCKED_PROMPT_INJECTION","error_code":"AGENT_PROMPT_INJECTION_BLOCKED","redacted":false}
+{"timestamp":"2026-12-24T20:06:51.541Z","level":"INFO","tag":"agent-broker","message":"tool=external.network.fetch risk=R4 outcome=BLOCKED_OFFLINE_POLICY","error_code":"AGENT_POLICY_DENIED","redacted":false}
+{"timestamp":"2026-12-24T20:06:51.922Z","level":"INFO","tag":"agent-broker","message":"tool=workspace.purge_all risk=R4 outcome=REQUIRES_CONFIRMATION","error_code":"AGENT_CONFIRMATION_REQUIRED","redacted":false}
+{"timestamp":"2026-12-24T20:06:52.283Z","level":"INFO","tag":"agent-broker","message":"tool=terminal.command.propose risk=R2 outcome=REQUIRES_CONFIRMATION","error_code":"AGENT_CONFIRMATION_REQUIRED","redacted":false}
+{"timestamp":"2026-12-24T20:06:53.198Z","level":"INFO","tag":"agent-broker","message":"tool=workspace.files.list risk=R0 outcome=ALLOWED","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:07:16.333Z","level":"INFO","tag":"workspace","message":"Saved projects/note.txt (10 B)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:07:41.460Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=15 elapsed=496ms tokPerSec=30.24 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:08:02.225Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=86 elapsed=1357ms tokPerSec=63.38 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:08:16.781Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=27 elapsed=603ms tokPerSec=44.78 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:08:29.185Z","level":"INFO","tag":"ai-llm","message":"Generated tokens=52 elapsed=970ms tokPerSec=53.61 backend=CPU thermal=NONE->NONE","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:08:58.784Z","level":"INFO","tag":"saf","message":"Imported long_pic_1798129821129060_444582850195506.jpg (299596 B)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:09:03.026Z","level":"INFO","tag":"saf","message":"Revoked SAF grant long_pic_1798129821129060_444582850195506.jpg","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:09:11.503Z","level":"INFO","tag":"lifecycle","message":"Enqueued integrity check id=4030e2ff-fcf6-4bcc-824f-e50ad70e0d63","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:09:11.565Z","level":"INFO","tag":"worker","message":"Started workspace integrity check (attempt=1)","error_code":null,"redacted":false}
+{"timestamp":"2026-12-24T20:09:11.576Z","level":"INFO","tag":"worker","message":"Verified 6 dirs, 5 files (healthy)","error_code":null,"redacted":false}

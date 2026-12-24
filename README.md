@@ -1,93 +1,63 @@
 # DroidNux
 
-**DroidNux** is an independent, native Android personal-computing and automation platform. It is designed to provide an extensible on-device workstation with its own terminal, runtime services, hardware acceleration backends, local AI capabilities, workspace, scheduler and optional external adapters.
+<p align="left">
+  <a href="https://github.com/soobujmiah/droidnux/actions/workflows/android-ci.yml"><img src="https://github.com/soobujmiah/droidnux/actions/workflows/android-ci.yml/badge.svg" alt="DroidNux CI"></a>
+  <img src="https://img.shields.io/badge/Android-API%2029%E2%80%9336-3DDC84?logo=android&logoColor=white" alt="Android API 29-36">
+  <img src="https://img.shields.io/badge/Kotlin-2.5.0%20%7C%20Compose-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin and Compose">
+  <img src="https://img.shields.io/badge/Network-Zero%20INTERNET%20Permission-0A7EA4" alt="Zero INTERNET permission">
+  <img src="https://img.shields.io/badge/ELF%20Align-16%20KiB%20(0x4000)-555555" alt="16 KiB ELF aligned">
+  <img src="https://img.shields.io/badge/llama.cpp-v1.2.0%20(MIT)-orange" alt="llama.cpp v1.2.0">
+</p>
 
-DroidNux is an Android application and user-space platform. It is not a replacement Android operating system, does not require root, and must not depend on Termux or PRoot for its core operation.
+<p align="left">
+  <a href="https://github.com/soobujmiah/droidnux/actions/workflows/android-ci.yml"><strong>Download CI APKs</strong></a> ·
+  <a href="docs/ROADMAP.md"><strong>Roadmap</strong></a> ·
+  <a href="docs/FEATURE_CATALOG.md"><strong>Feature Catalog (132)</strong></a> ·
+  <a href="docs/testing/evidence/README.md"><strong>Device Evidence</strong></a> ·
+  <a href="SECURITY.md"><strong>Security Policy</strong></a> ·
+  <a href="https://github.com/soobujmiah/droidnux/issues"><strong>Issues</strong></a>
+</p>
 
-## Product direction
+**DroidNux** is an independent, offline-first, native Android personal-computing, local AI, and workstation platform. It runs inside the standard Android app sandbox without root, Termux, PRoot, broad storage permissions, `AccessibilityService` agent tools, or the `INTERNET` permission.
 
-DroidNux aims to make an Android device behave like a capable personal workstation:
+> **Product boundary:** DroidNux is an Android application and user-space platform — not a replacement Android OS. Capabilities that depend on unavailable vendor SDKs, kernel features, or unbundled runtimes are explicitly reported `UNAVAILABLE` / `NOT_STARTED`, never faked.
 
-- Native Android application and responsive user experience.
-- Independent local runtime and process-management foundation.
-- Integrated terminal and developer workspace.
-- Hardware-aware CPU, GPU and NPU execution backends.
-- Local AI/model runtime and multimodal capabilities.
-- User-controlled automation and scheduled jobs.
-- Background services with transparent lifecycle and resource controls.
-- Local hosting and networking subject to Android and network constraints.
-- Repository, package and software management.
-- Optional, explicitly configured interoperability with external systems.
+---
 
-## Product invariants
+## Verified on Hardware Right Now (`0.4.2-m4` merged on `main`; `0.4.3-m4` in progress)
 
-1. Native-first: core operation must not require Termux, PRoot, root or another terminal application.
-2. Independent: DroidNux has its own lifecycle, runtime, storage boundaries, release process and failure handling.
-3. Hardware-aware: CPU, GPU and NPU are separate capability backends selected only after runtime capability checks and validation.
-4. Evidence-based: planned, implemented, tested and device-qualified capabilities are distinct states.
-5. User-controlled persistence: startup, background operation, scheduling, networking and resource-intensive services require clear controls.
-6. Android-compliant: background execution, boot restoration, foreground services, permissions and OEM restrictions follow platform rules.
-7. Offline-capable: core workspace and local execution should work without network access where technically possible.
-8. Secure by default: least privilege, sandboxing, explicit network exposure, secret isolation and auditable actions.
-9. Optional interoperability: external integrations are adapters, never core dependencies.
-10. Documented delivery: every milestone has acceptance criteria, test evidence and known limitations.
+Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro)** · Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`) · Android 16 (API 36), `arm64-v8a` · **37 / 132 catalog features `VERIFIED`** (`2 IN_PROGRESS`, `4 IMPLEMENTED_UNVERIFIED`, `89 NOT_STARTED`).
 
-## Current status
+| Area | What Actually Works Today | Evidence |
+|---|---|---|
+| **M1 — Native Foundation** | Kotlin/Compose Material 3 shell, app-private workspace + SAF, WorkManager integrity checks, EN/BN localization, capability broker, least-privilege manifest (zero `INTERNET`), Schema v4 diagnostic ZIP | [M1 checklist](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md) |
+| **M2 — Terminal & PTY (L0)** | Standalone C11 `libdroidnux_pty.so` (`/system/bin/sh`), multi-tab terminal, live IME + Bangla composition, `Ctrl+C`/Tab/Arrows, `exit` auto-close (`17 ms`), `RootfsStore` / `ExecutionEngine` contracts | [M2 checklist](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md) |
+| **M3 — Hardware Runtime** | C11 NEON/DotProd/I8MM CPU kernels (`libdroidnux_runtime.so`), Vulkan `1.3.284` SPIR-V `vec_transform_i32` compute (`14×` bit-exact), `AUTO` broker routing, `med`/`p95`/thermal benchmarks, synthetic GPU→CPU fallback drill, safe NPU refusal (`nnapiExcluded=true`) | [M3 report](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md) |
+| **M4 — Local AI (CPU LLM + Broker)** | **Pinned `ggml-org/llama.cpp v1.2.0` (`7b923e60`, MIT) offline CPU inference** (`libdroidnux_llama.so`): `qwen2.5-0.5b-instruct-q4_0.gguf` (630M, 403 MiB) loads in **`419–451 ms`**, generates **`30.24 – 63.38 tok/s`**, thermal `NONE → NONE`, UTF-8/Bangla/emoji-safe JNI streaming; SAF model registry + GGUF v3 header parser + SHA-256; 128-dim lexical hash + optional **`llama.cpp` neural embeddings (`0.4.3-m4`)**; ADR-0005 Agent Policy Broker & prompt-injection guard | [M4 report](docs/testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md) · [Raw evidence](docs/testing/evidence/0.4.2-m4-2026-12-24/) |
 
-- **M0 — Product and architecture baseline:** COMPLETE (13 accepted ADRs, research register, threat model, owner decisions).
-- **M1 — Native platform foundation:** **COMPLETE (owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36, `arm64-v8a`).**
-  - Kotlin/Compose shell, `:core` pure JVM library, app-owned workspace + SAF, WorkManager integrity task, separated `ANDROID_NATIVE` vs `WORKSTATION` capability broker, Schema v1 diagnostic export, EN/BN resources, and GitHub Actions CI APK pipeline.
-  - Evidence: PR #2 CI run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) + owner-returned `manifest.json` & `capabilities.json` (SHA-256 verified 64/64 against `checksums.sha256` screenshot) + `logs.jsonl` screenshot (8 clean entries, 0 errors, `18 ms`/`12 ms` integrity checks) + owner sign-off.
-  - Scope limitation: API 29–35 hardware coverage remains open (`QUAL-01` `IN_PROGRESS`), release signing secrets are not yet configured, and all M2–M8 capabilities remain `NOT_STARTED`.
-- **M2 — Independent execution and terminal:** **COMPLETE (owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36, `arm64-v8a`; noted `TERM-01` live-typing UX follow-up).**
-  - Standalone `L0` Android-native Bionic PTY (`app/src/main/cpp/libdroidnux_pty.so`, C11, NDK `29.0.14206865`, CMake `3.31.6`, `-Wl,-z,max-page-size=16384`, `TIOCGPGRP` foreground signal routing), `ProcessSupervisor`, `CommandPolicy`, `LocalRootfsStore`, `AnsiTerminalBuffer`, 5-tab Compose Terminal UI, Diagnostic Schema v2 (`execution` + `summary.txt` + `.txt` SAF export + copy summary), `"1 file"` pluralization fix, zero new permissions or Gradle deps.
-  - Evidence: `Android M2 CI` run [`51527469971`](https://github.com/soobujmiah/droidnux/actions/runs/51527469971) (`7deef2c`, `25` `:core` + `9` `:app` tests, host `gcc` PTY test PASS, `0x4000` ELF alignment PASS) + Xiaomi `25053RT47C` Schema v2 export.
-  - M2 docs: [M2 implementation](docs/architecture/M2_IMPLEMENTATION.md), [M2 `zproot` vs `PRoot` spike report](docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md), [M2 testing strategy](docs/testing/M2_TESTING_STRATEGY.md), [M2 owner checklist](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md).
-- **M2.x — Stabilization & Polish (`0.2.1-m2x`, `versionCode = 3`):** **MERGED (`PR #4`, `046a50d`, CI run [`51538923515`](https://github.com/soobujmiah/droidnux/actions/runs/51538923515)). `TERM-01`, `QUAL-01`, and `AND-06` remain `IN_PROGRESS`.**
-  - Fixes `TERM-01` live typing via `TerminalInputController` + `Modifier.imePadding()`, adds Robolectric API 29/31/33/35 matrix (`DroidNuxApiCompatTest`), and documents signing readiness (`docs/testing/M2X_COMPATIBILITY_AND_SIGNING_REPORT.md`).
-- **M3 — Hardware Runtime Platform (`0.3.0-m3`, `versionCode = 4`):** **MERGED (`PR #5`, `15fdfd2`, post-merge CI [`51550642406`](https://github.com/soobujmiah/droidnux/actions/runs/51550642406) `SUCCESS`) — PARTIALLY DEVICE-QUALIFIED on Xiaomi `25053RT47C` (`2026-12-24T09:20:56.435Z`).**
-  - **Device-verified (`VERIFIED` on `25053RT47C` / Android 16 API 36):** `HW-01`, `CPU-01` (`libdroidnux_runtime.so`, `ARM64 NEON + DotProd + I8MM`, `vec_dot_f32_4096=155.88–181.62 MFLOP/s`, `gemm_f32_32x32=387.88–473.76 MFLOP/s`), `GPU-01` (Adreno 825, Vulkan `1.3.284`, `vec_transform_i32.spv` bit-exact, `0.49–0.68 MOps/s` per-dispatch micro-benchmark), `HW-02` (live `AUTO` selected qualified `gpu-vulkan-spirv`, `capabilities.json` `E2` match), `HW-03` (`med`/`p95`/`thermal`/`fallback`, `stability=true`, `cancel=true`; sustained thermal = `QUAL-02`), and `NPU-03` (`UNAVAILABLE`, `hint=true`, `nnapiExcluded=true`, zero errors).
-  - **Remaining `IMPLEMENTED_UNVERIFIED`:** `GPU-02` (no on-device GPU-failure→CPU fallback triggered yet), `NPU-01` (hint only; no vendor SDK). `NPU-02` remains `NOT_STARTED`; `TERM-01` passed 5/5 functional checks on `3c7b6a5` and awaits quick re-check of the IME-resize debounce fix (`IN_PROGRESS`).
-  - **Docs:** [M3_IMPLEMENTATION.md](docs/architecture/M3_IMPLEMENTATION.md), [M3_TESTING_STRATEGY.md](docs/testing/M3_TESTING_STRATEGY.md), [M3_HARDWARE_QUALIFICATION_REPORT.md](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md), [M3_FINAL_HANDOFF_REPORT.md](docs/research/M3_FINAL_HANDOFF_REPORT.md).
+## Honest Open Gaps (Not Yet Built / Qualified)
 
-- Product requirements: [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md)
-- Feature catalogue: [docs/FEATURE_CATALOG.md](docs/FEATURE_CATALOG.md)
-- Milestone plan: [docs/ROADMAP.md](docs/ROADMAP.md)
-- Progress tracker: [docs/PROGRESS.md](docs/PROGRESS.md)
-- Build, release and diagnostics: [docs/BUILD_RELEASE_DIAGNOSTICS.md](docs/BUILD_RELEASE_DIAGNOSTICS.md)
-- M1 API compatibility matrix & toolchain pins: [docs/architecture/M1_API_COMPATIBILITY_MATRIX.md](docs/architecture/M1_API_COMPATIBILITY_MATRIX.md)
-- M1 implementation architecture: [docs/architecture/M1_IMPLEMENTATION.md](docs/architecture/M1_IMPLEMENTATION.md)
-- M1 testing strategy: [docs/testing/M1_TESTING_STRATEGY.md](docs/testing/M1_TESTING_STRATEGY.md)
-- M1 owner physical-device checklist: [docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md)
-- M2 execution & terminal kickoff plan: [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md)
-- Architecture overview: [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)
-- Android capability and lifecycle: [docs/architecture/ANDROID_CAPABILITY_STACK.md](docs/architecture/ANDROID_CAPABILITY_STACK.md)
-- Linux userspace: [docs/architecture/LINUX_ENVIRONMENT.md](docs/architecture/LINUX_ENVIRONMENT.md)
-- Local AI agents: [docs/architecture/LOCAL_AI_AGENTS.md](docs/architecture/LOCAL_AI_AGENTS.md)
-- Multi-domain agents and Tool Packs: [docs/architecture/AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md](docs/architecture/AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md)
-- M0 research register: [docs/research/M0_RESEARCH_REGISTER.md](docs/research/M0_RESEARCH_REGISTER.md)
-- M0 feasibility and risk report: [docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md](docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md)
-- M0 owner decision sheet: [docs/research/M0_OWNER_DECISION_SHEET.md](docs/research/M0_OWNER_DECISION_SHEET.md)
-- M0 remaining gates and execution plan: [docs/research/M0_REMAINING_GATES.md](docs/research/M0_REMAINING_GATES.md)
-- Security threat model: [docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md)
-- Physical-device validation: [docs/testing/REAL_DEVICE_VALIDATION.md](docs/testing/REAL_DEVICE_VALIDATION.md)
-- M0 device spike runbook: [docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md](docs/testing/M0_DEVICE_SPIKE_RUNBOOK.md)
-- Security policy: [SECURITY.md](SECURITY.md)
-- Current state: [CURRENT_STATE.md](CURRENT_STATE.md)
-- SKB governance boundary: [SKB_KNOWLEDGE_SYNC.md](SKB_KNOWLEDGE_SYNC.md)
+| Capability | Status | Where Scheduled |
+|---|---|---|
+| **GPU LLM offload (`ggml-vulkan`)** | Not enabled (`shaderc` runtime shader compiler adds ~25–35 MB/ABI + heavy CI compile) | M4 follow-up |
+| **Vision/OCR (`AI-06`), Speech/Audio (`AI-07`), Image/Multimodal (`AI-08`)** | Typed adapters only (`UNAVAILABLE`, unbundled) | M4 / post-CPU |
+| **NPU discovery/execution (`NPU-01`, `NPU-02`)** | Safe refusal verified; requires QNN / LiteRT vendor SDK decision | M3/M4 open |
+| **L1 Linux Distros (`LNX-03`, Alpine/Debian/Ubuntu)** | `ADR-0002` `zproot` (MIT) vs `PRoot` (GPL-2.0) device spike pending | **M6** |
+| **L3 Linux GUI / Display Bridge (`LNX-07`)** | Own `GraphicsBridge` (zero Termux:X11) — `NOT_STARTED` | **M6.5** (after L1) |
+| **Automation (`AUTO-*`), Dev Ecosystem (`DEV-*`/`PKG-*`), Hosting (`HOST-*`), Hardening (`QUAL-*`)** | `NOT_STARTED` (API 29–35 hardware pending under `QUAL-01`) | **M5 – M8** |
 
-## Development approach
+---
 
-Development is milestone-gated and delivered through GitHub Actions/CI. Each milestone produces an APK with source/build provenance and an in-app, user-initiated diagnostic export. The owner tests the exact APK and returns a report; findings drive the next iteration. Local builds are not required in the current phase. A milestone is complete only after its acceptance criteria and owner report pass review. Feature-level progress is maintained in the feature catalogue and progress tracker; implementation claims require linked evidence.
+## Documentation Index
 
-## Platform and implementation direction
+- **Planning & Tracking:** [Roadmap](docs/ROADMAP.md) · [Feature Catalog](docs/FEATURE_CATALOG.md) · [Progress Tracker](docs/PROGRESS.md) · [Current State](CURRENT_STATE.md) · [Product Blueprint](docs/PRODUCT_BLUEPRINT.md)
+- **Evidence & Testing:** [Evidence Archive](docs/testing/evidence/README.md) · [M4 Report](docs/testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md) · [M3 Report](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md) · [Real-Device Validation](docs/testing/REAL_DEVICE_VALIDATION.md) · [CI & Diagnostics Spec](docs/BUILD_RELEASE_DIAGNOSTICS.md)
+- **Architecture & ADRs:** [Overview](docs/architecture/OVERVIEW.md) · [Android Capability Stack](docs/architecture/ANDROID_CAPABILITY_STACK.md) · [Linux Environment](docs/architecture/LINUX_ENVIRONMENT.md) · [Local AI Agents](docs/architecture/LOCAL_AI_AGENTS.md) · [Multi-Domain Tool Packs](docs/architecture/AGENT_TOOL_DOMAINS_AND_EXTENSIONS.md) · [ADRs](docs/architecture/decisions/README.md)
+- **Research & Security:** [`zproot` vs `PRoot` Spike](docs/research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md) · [Threat Model](docs/security/THREAT_MODEL.md) · [Security Policy](SECURITY.md) · [SKB Governance](SKB_KNOWLEDGE_SYNC.md)
 
-Kotlin and Jetpack Compose are the working direction for Android-native UI and platform integration. Rust is a candidate for portable core services where it provides measurable benefit. JNI or UniFFI may bridge Kotlin and Rust after an ADR confirms the boundary. Specialized native libraries may use C/C++ where required. Final choices remain subject to recorded research and accepted ADRs.
+## Security & Least-Privilege Invariants
 
-## Repository governance
-
-DroidNux follows the owner's SKB repository standards. Human-authored product and architecture documentation is kept separate from machine-generated repository state and CI evidence. See SKB_KNOWLEDGE_SYNC.md.
-
-## Scope boundary
-
-DroidNux does not promise unrestricted background execution, guaranteed process survival, unrestricted boot-time startup, universal NPU access or public network hosting on every Android device. These capabilities depend on Android version, target SDK, permissions, OEM firmware, hardware drivers, thermal/power policy and network environment. The product must expose capability and limitation status honestly.
+- Merged debug APK permissions: `POST_NOTIFICATIONS`, `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` (WorkManager), `FOREGROUND_SERVICE` (WorkManager), `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+- **Forbidden directly in `AndroidManifest.xml` (CI-enforced):** `INTERNET`, broad storage (`READ/WRITE/MANAGE_EXTERNAL_STORAGE`), `SCHEDULE_EXACT_ALARM`, `SYSTEM_ALERT_WINDOW`, `BIND_ACCESSIBILITY_SERVICE`.
+- All native `.so` libraries (`pty`, `runtime`, `llama` + transitive) are verified **`0x4000` (16 KiB)** ELF `LOAD` aligned on both `arm64-v8a` and `x86_64` in CI.
+- Delivery is milestone-gated via GitHub Actions (`DroidNux CI`): every feature promotion to `VERIFIED` requires CI proof plus an owner-returned physical-device diagnostic export archived under [`docs/testing/evidence/`](docs/testing/evidence/README.md).

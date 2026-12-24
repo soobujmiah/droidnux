@@ -238,9 +238,10 @@
     <string name="ai_import_button">Import Local Model</string>
     <string name="ai_verify_button">Verify SHA-256</string>
     <string name="ai_workbench_title">Embeddings &amp; Rerank Workbench</string>
-    <string name="ai_workbench_note">Deterministic 128-dim signed FNV-1a feature-hash cosine similarity over local snippets (baseline lexical math — not neural transformer embeddings).</string>
+    <string name="ai_workbench_note">Compare baseline 128-dim FNV-1a lexical hash cosine similarity against real transformer hidden-state embeddings extracted from your loaded GGUF model via llama.cpp (CPU).</string>
     <string name="ai_query_label">Offline search query</string>
-    <string name="ai_run_rerank_button">Run Rerank</string>
+    <string name="ai_run_rerank_button">Hash Rerank</string>
+    <string name="ai_run_neural_rerank_button">Neural Rerank</string>
     <string name="ai_sessions_label">Recent Inference Sessions (%1$d)</string>
     <string name="ai_adapters_title">Modality Engine Adapters</string>
     <string name="ai_agent_title">Agent Policy Broker (ADR-0005)</string>
