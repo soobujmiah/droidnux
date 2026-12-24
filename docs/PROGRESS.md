@@ -4,21 +4,21 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 
 ## Overall state
 
-- Product stage: M1 native platform foundation implemented; CI green; partial Android 16 diagnostic export received, awaiting remaining checklist items and explicit owner acceptance
-- Current milestone: M1 — Native platform foundation (CI_PASS / APK_READY / PARTIAL_DEVICE_EVIDENCE — awaiting owner acceptance)
-- Completed milestones: M0 — Product and architecture baseline
-- Verified product features: None fully accepted yet (11 M1 features `IMPLEMENTED_UNVERIFIED`, 2 `IN_PROGRESS`, 119 M2–M8 `NOT_STARTED`; partial Android 16 smoke evidence recorded below)
+- Product stage: M1 complete (owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36); ready to begin M2
+- Current milestone: M2 — Independent execution and terminal (`NOT_STARTED`; kickoff plan in `docs/architecture/M2_EXECUTION_PLAN.md`)
+- Completed milestones: M0 — Product and architecture baseline; M1 — Native platform foundation (CI + Android 16 reference device)
+- Verified product features: 11 M1 features `VERIFIED` (scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), 2 `IN_PROGRESS` (`AND-06`, `QUAL-01`), 119 M2–M8 `NOT_STARTED`
 - Reference device: Xiaomi `25053RT47C` (Redmi Turbo 4 Pro) / Android 16 (API 36), `arm64-v8a`
 - Delivery model: GitHub Actions/CI build, owner-run APK testing, diagnostic export and report-driven iteration
 - Local builds and local agent-run device tests: not required in the current phase
-- Next gate: owner finishes remaining M1 checklist items on run `51451434249` (plus `logs.jsonl`/`checksums.sha256` review and APK SHA-256 confirmation) and gives `ACCEPT M1` or `CHANGES REQUESTED`.
+- Next gate: M2 kickoff — implement `ExecutionEngine`, `ProcessSupervisor`, `PtyBroker` (JNI/NDK PTY), `RootfsStore`, Compose terminal UI, and `zproot` vs `PRoot` device-spike harness per `ADR-0002`.
 
 ## Milestone tracker
 
 | Milestone | Status | Evidence | Exit review |
 |---|---|---|---|
 | M0 — Product and architecture baseline | COMPLETE | Product/architecture baseline, 13 accepted ADRs, research register, threat model, cloud delivery/diagnostic contract and owner-approved SYNC_NOT_REQUIRED decision | Documentation exit criteria and applicable owner decisions recorded; runtime/device evidence deferred to implementing milestones |
-| M1 — Native platform foundation | PARTIAL_DEVICE_EVIDENCE — AWAITING_OWNER_ACCEPTANCE | `:core` + `:app` source, [CI run 51450040015](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (`a1c0b7e`) & PR #2 [run 51451434249](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) (`5a7bcd2` = merge of `ce95aca` onto `ad56a9c`), plus owner `manifest.json` & `capabilities.json` from Xiaomi `25053RT47C` (API 36) exported `2026-12-24T05:30:10.499Z` | Pending remaining checklist items (`APP-03`/`04`/`05`/`06`, `CORE-01` SAF/guards, `logs.jsonl`/`checksums.sha256`, SHA-256 confirmation) & explicit `ACCEPT M1` |
+| M1 — Native platform foundation | COMPLETE (owner-accepted 2026-12-24; Android 16 scope) | `:core` + `:app` source, CI runs [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015), [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249), [`51518643036`](https://github.com/soobujmiah/droidnux/actions/runs/51518643036); Xiaomi `25053RT47C` (API 36) `manifest.json` + `capabilities.json` (SHA-256 64/64 match), `logs.jsonl` + `checksums.sha256` screenshots (8 clean entries, `18 ms`/`12 ms` integrity checks) | Owner accepted on `2026-12-24` (`"সব ঠিক আছে..."`). API 29–35 hardware stays tracked under `QUAL-01` (`IN_PROGRESS`). |
 | M2 — Independent execution and terminal | NOT_STARTED | — | CI APK + owner acceptance report |
 | M3 — Hardware runtime platform | NOT_STARTED | — | CI APK + owner acceptance report; backend evidence required |
 | M4 — Local AI and model platform | NOT_STARTED | — | CI APK + owner acceptance report; model/backend evidence required |
@@ -37,9 +37,9 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 - DEFERRED: explicitly postponed with decision and revisit condition.
 - OUT_OF_SCOPE: owner-approved exclusion.
 
-The canonical feature-level inventory is FEATURE_CATALOG.md: 11 M1 features `IMPLEMENTED_UNVERIFIED`, 2 M1 features `IN_PROGRESS`, and 119 M2–M8 features `NOT_STARTED`.
+The canonical feature-level inventory is FEATURE_CATALOG.md: 11 M1 features `VERIFIED` (scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), 2 cross-milestone features `IN_PROGRESS` (`AND-06`, `QUAL-01`), and 119 M2–M8 features `NOT_STARTED`.
 
-## M1 execution snapshot — 2026-12-23 (awaiting owner physical-device acceptance)
+## M1 execution snapshot — 2026-12-24 (CLOSED — owner-accepted)
 
 | Gate | State | Evidence / remaining work |
 |---|---|---|
@@ -53,7 +53,7 @@ The canonical feature-level inventory is FEATURE_CATALOG.md: 11 M1 features `IMP
 | Android Lint & repository hygiene | CI_PASS | `:app:lintDebug` `0` errors / `17` warnings; `scripts/verify_repo_hygiene.sh` passed |
 | APK artifacts & SHA-256 provenance | APK_READY | `droidnux-m1-debug.apk` (`41,832,011` B, SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`); `app-release-unsigned.apk` (`3,900,934` B, SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e`, unsigned — R8 check only) |
 | Release signing secrets | NOT_CONFIGURED | Production signing keys absent from CI by design; owner testing uses `droidnux-m1-debug.apk` |
-| Physical-device validation (`QUAL-01`) | PARTIAL (`Xiaomi 25053RT47C` / API 36) | Owner supplied `manifest.json` & `capabilities.json` (`2026-12-24T05:30:10.499Z`) from PR #2 run `51451434249` (`5a7bcd2` = merge of `ce95aca` into `ad56a9c`): workspace `READY` (quota `2048 MiB`), `WORKSPACE_INTEGRITY_CHECK` `SUCCEEDED (100%)`, `errors: []`, 10 native + 5 workstation probes honest, privacy clean. Pending: `logs.jsonl`/`checksums.sha256`, remaining checklist items (`safGrants=0`, offline/UI/TalkBack/Bangla/theme/path-guard/notification-denial), API 29–35 hardware, and explicit `ACCEPT M1` |
+| Physical-device validation (`QUAL-01`) | OWNER_ACCEPTED (`Xiaomi 25053RT47C` / API 36); API 29–35 open | PR #2 run `51451434249`: `manifest.json` (`e02050c7...`) & `capabilities.json` (`aecb7bbb...`) SHA-256 verified 64/64 against `checksums.sha256` screenshot; `logs.jsonl` screenshot (8 clean entries, `18 ms`/`12 ms` integrity checks, notification grant `true`, zero errors); owner accepted `2026-12-24`. Follow-up UX items: uploader-friendly `.txt` export option, `"1 files"` pluralization, API 29–35 hardware matrix. |
 
 Note: Run `51447710887` (`d98180f`), `51448267088` (`151da22`), `51448678837` (`509cfce`), and `51449307836` (`a7151a0`) caught and resolved a temp-folder collision in `LocalWorkspaceManagerTest`, a traversal-dot-run bug in `SafDocumentAdapter.sanitizeFileName`, allowlist-only backup XML Lint errors, non-existent Lint IDs, and Compose `Modifier` parameter ordering before run `51450040015` (`a1c0b7e`) passed cleanly.
 
@@ -113,8 +113,8 @@ M0 is COMPLETE as a documentation/research/architecture baseline. No runtime cap
 
 ## Documentation baseline snapshot
 
-- Stable feature catalogue entries: 132 (`11 IMPLEMENTED_UNVERIFIED`, `2 IN_PROGRESS`, `119 NOT_STARTED`).
-- Long-term milestone gates: 9 (M0–M8; M0 COMPLETE, M1 IMPLEMENTED — CI_PASS / APK_READY / AWAITING_DEVICE_ACCEPTANCE).
+- Stable feature catalogue entries: 132 (`11 VERIFIED` for M1 Android 16 scope, `2 IN_PROGRESS`, `119 NOT_STARTED`).
+- Long-term milestone gates: 9 (M0–M8; M0 COMPLETE, M1 COMPLETE — owner-accepted 2026-12-24, M2 next).
 - Architecture decisions: 13 active ADRs (ADR-0001–ADR-0005 and ADR-0007–ADR-0014); all owner-accepted on 2026-12-24.
 - M0 research report: docs/research/M0_FEASIBILITY_AND_RISK_REPORT.md (baseline complete; runtime tests deferred).
 - M0 owner decision sheet: docs/research/M0_OWNER_DECISION_SHEET.md.

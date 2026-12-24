@@ -35,9 +35,11 @@ DroidNux aims to make an Android device behave like a capable personal workstati
 ## Current status
 
 - **M0 — Product and architecture baseline:** COMPLETE (13 accepted ADRs, research register, threat model, owner decisions).
-- **M1 — Native platform foundation:** **IMPLEMENTED — AWAITING OWNER PHYSICAL-DEVICE ACCEPTANCE** (Kotlin/Compose app shell, `:core` domain library, app-owned workspace + SAF, WorkManager lifecycle task, separated Android Native vs. Workstation capability broker, privacy-preserving schema v1 diagnostic export, EN/BN localization, and GitHub Actions CI APK pipeline).
-  - Verified M1 CI build: workflow `Android M1 CI`, run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) on commit `a1c0b7e` (`:core:test` 18/18, `:app:testDebugUnitTest` 8/8, `:app:lintDebug` 0 errors / 17 warnings, `:app:compileDebugAndroidTestKotlin` passed, debug APK `droidnux-m1-debug.apk` SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`, R8 unsigned release APK `app-release-unsigned.apk` SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e`).
-  - No physical-device acceptance is claimed yet. All M2–M8 capabilities (Linux userspace, terminal, CPU/GPU/NPU compute, local AI, cron automation, developer ecosystem, hosting) remain `NOT_STARTED`.
+- **M1 — Native platform foundation:** **COMPLETE (owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36, `arm64-v8a`).**
+  - Kotlin/Compose shell, `:core` pure JVM library, app-owned workspace + SAF, WorkManager integrity task, separated `ANDROID_NATIVE` vs `WORKSTATION` capability broker, Schema v1 diagnostic export, EN/BN resources, and GitHub Actions CI APK pipeline.
+  - Evidence: PR #2 CI run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) + owner-returned `manifest.json` & `capabilities.json` (SHA-256 verified 64/64 against `checksums.sha256` screenshot) + `logs.jsonl` screenshot (8 clean entries, 0 errors, `18 ms`/`12 ms` integrity checks) + owner sign-off.
+  - Scope limitation: API 29–35 hardware coverage remains open (`QUAL-01` `IN_PROGRESS`), release signing secrets are not yet configured, and all M2–M8 capabilities remain `NOT_STARTED`.
+- **M2 — Independent execution and terminal:** **NEXT GATE (`NOT_STARTED`).** Kickoff plan: [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md).
 
 - Product requirements: [docs/PRODUCT_BLUEPRINT.md](docs/PRODUCT_BLUEPRINT.md)
 - Feature catalogue: [docs/FEATURE_CATALOG.md](docs/FEATURE_CATALOG.md)
@@ -48,6 +50,7 @@ DroidNux aims to make an Android device behave like a capable personal workstati
 - M1 implementation architecture: [docs/architecture/M1_IMPLEMENTATION.md](docs/architecture/M1_IMPLEMENTATION.md)
 - M1 testing strategy: [docs/testing/M1_TESTING_STRATEGY.md](docs/testing/M1_TESTING_STRATEGY.md)
 - M1 owner physical-device checklist: [docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md)
+- M2 execution & terminal kickoff plan: [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md)
 - Architecture overview: [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)
 - Android capability and lifecycle: [docs/architecture/ANDROID_CAPABILITY_STACK.md](docs/architecture/ANDROID_CAPABILITY_STACK.md)
 - Linux userspace: [docs/architecture/LINUX_ENVIRONMENT.md](docs/architecture/LINUX_ENVIRONMENT.md)

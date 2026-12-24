@@ -3,17 +3,16 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m1-partial-device-evidence-awaiting-acceptance
+status: m1-complete-ready-for-m2
 strategic_priority: null
-maturity: M0 baseline complete; M1 native foundation implemented with green CI build/tests/lint; partial Android 16 diagnostic export received, awaiting remaining checklist confirmation and explicit owner acceptance
+maturity: M0 baseline complete; M1 native platform foundation accepted on Xiaomi 25053RT47C (Android 16 / API 36, arm64-v8a); M2 planning ready
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: M0 docs + 13 accepted ADRs + M1 :core/:app source + CI run 51451434249 (PR #2) + owner-supplied manifest.json & capabilities.json from Xiaomi 25053RT47C (Android 16 / API 36, arm64-v8a) exported 2026-12-24T05:30:10.499Z; remaining checklist items & explicit owner ACCEPT M1 decision still pending
+evidence_level: M0 docs + 13 accepted ADRs + M1 :core/:app source + green CI (runs 51450040015, 51451434249, 51518643036) + owner-verified Xiaomi 25053RT47C (Android 16 / API 36) diagnostic export (manifest.json + capabilities.json SHA-256 exact match, logs.jsonl + checksums.sha256 screenshots) + owner acceptance 2026-12-24
 active_blockers:
-  - Remaining M1 physical-device checklist confirmations (UI/accessibility/Bangla/theme restart/SAF import & revoke/invalid-path rejection/offline startup/notification denial path) and explicit ACCEPT M1 decision
-  - Exported logs.jsonl and checksums.sha256 were not included with the owner upload (only manifest.json and capabilities.json)
   - Production release signing secrets not yet configured in GitHub Actions (release APK built unsigned for R8 verification only)
-next_gate: Owner finishes remaining checklist items (confirming SHA-256 and logs/checksums review) and gives ACCEPT M1 or CHANGES REQUESTED before merging PR #2 and starting M2
+  - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS)
+next_gate: M2 Independent Execution and Terminal — implement ExecutionEngine/ProcessSupervisor/PtyBroker/RootfsStore, native JNI PTY, Compose terminal UI, and L0 Bionic + zproot vs PRoot device-spike harness per ADR-0002 and docs/architecture/M2_EXECUTION_PLAN.md
 ```
 
 DroidNux is an independent Android-native personal computing and automation platform. M0 product definition, architecture research, threat model, active ADR baselines and applicable owner decisions are complete. **M1 — Native Platform Foundation** is implemented in `:core` and `:app` with a passing GitHub Actions CI pipeline, and awaits owner physical-device acceptance.
@@ -22,21 +21,24 @@ DroidNux is an independent Android-native personal computing and automation plat
 
 M0 — Product and architecture baseline: **COMPLETE**.
 
-M1 — Native platform foundation: **IMPLEMENTED_UNVERIFIED / CI_PASS / APK_READY — AWAITING OWNER PHYSICAL-DEVICE ACCEPTANCE**.
-- Working branch: `arena/1205c954-droidnux` (branched from `main` at `ad56a9cdf92be33abc8baec089e4b85e18690be3`).
-- Verified M1 CI run: `Android M1 CI` run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) on commit `a1c0b7e` (`5m25s`).
+M1 — Native platform foundation: **COMPLETE (owner-accepted 2026-12-24; scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK).**
+- Working branch: `arena/1205c954-droidnux` (PR #2 -> `main`, branched from `ad56a9cdf92be33abc8baec089e4b85e18690be3`).
+- Verified M1 CI runs: `Android M1 CI` run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (`a1c0b7e`), PR #2 run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) (`5a7bcd2` = merge of `ce95aca` onto `ad56a9c`), and docs run [`51518643036`](https://github.com/soobujmiah/droidnux/actions/runs/51518643036) (`9529238`).
   - `:core:test`: `18` tests, `0` failures, `0` errors, `0` skipped.
   - `:app:testDebugUnitTest` (Robolectric API 35 + WorkManager + DataStore + Compose UI): `8` tests, `0` failures, `0` errors, `0` skipped.
   - `:app:lintDebug`: `0` errors, `17` warnings.
   - `:app:compileDebugAndroidTestKotlin`: passed (not executed on device/emulator in CI).
-  - Debug APK: `droidnux-m1-debug.apk` (`io.droidnux.app.debug`, `0.1.0-m1-debug`, code `1`, `41,832,011` bytes, SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`).
-  - Release APK (R8 shrunk, unsigned): `app-release-unsigned.apk` (`3,900,934` bytes, SHA-256 `89c46612d8726121e6039874cb441a022aa1b6783bbff722782f85bb61d3bd3e`, status `unsigned-release-not-installable`).
-- Physical-device acceptance: **PARTIAL EVIDENCE RECEIVED — AWAITING REMAINING CHECKLIST ITEMS & EXPLICIT OWNER ACCEPTANCE.**
-  - Owner supplied `manifest.json` and `capabilities.json` exported `2026-12-24T05:30:10.499Z` from **Xiaomi `25053RT47C`** (Redmi Turbo 4 Pro), **Android 16 (API 36)**, `arm64-v8a` (`11,233 MB` RAM, `61,544 MB` workspace partition free).
-  - Matched PR #2 CI run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) (synthetic PR merge commit `5a7bcd228c823bd02b02dc6bed01867cf218ca77` = `ce95aca` merged onto `ad56a9c`, built `2026-12-23T22:18:13Z`).
-  - Proven on hardware from those two JSON files: app install/launch, schema `v1` workspace `READY` (`files=2`, `usedBytes=581`, quota changed from `512 MiB` default to `2048 MiB` / `2,147,483,648` B), WorkManager `WORKSPACE_INTEGRITY_CHECK` `SUCCEEDED (100%)`, `errors: []`, 10 `ANDROID_NATIVE` probes (`6 AVAILABLE` incl. `post_notifications` granted, `3 NOT_CONFIGURED`, `1 UNAVAILABLE` policy-excluded Accessibility), 5 `WORKSTATION` probes `NOT_IMPLEMENTED`, `local_hosting: DISABLED`, and clean privacy fields (no serial/`ANDROID_ID`/IMEI/location/secrets).
-  - Still pending before closing M1: `logs.jsonl` / `checksums.sha256` review, APK SHA-256 verification confirmation, written PASS/FAIL for offline launch, `APP-03` layout/TalkBack/font scaling, `APP-04` Bangla copy/switch, `APP-06` theme restart, `CORE-01` notes/`../` rejection/`runtime/` guard/SAF import & revoke (`safGrants=0` in snapshot)/cache clear, `POST_NOTIFICATIONS` denial path, and explicit `ACCEPT M1` decision.
-- Note: Docs-only commits pushed after `ce95aca` re-run CI automatically; the owner's tested artifact remains run `51451434249`.
+  - PR #2 tested artifact (`51451434249`): `droidnux-m1-debug.apk` (`io.droidnux.app.debug`, `0.1.0-m1-debug`, code `1`, `41,832,011` B, SHA-256 `1ce2205be913efb3df4eadce4ca40db343e396689c4279480745504a44dda98c`); unsigned R8 release APK `app-release-unsigned.apk` (`3,900,934` B, SHA-256 `08f3906ddf3a8eaaae210686b14a7404c5a8e0072d8caca3cdef00f8f836811b`).
+- Physical-device acceptance (**ACCEPTED 2026-12-24**):
+  - Device: **Xiaomi `25053RT47C`** (Redmi Turbo 4 Pro), **Android 16 (API 36)**, `arm64-v8a` only (`11,233 MB` RAM, `61,544 MB` workspace partition free).
+  - Cryptographically verified exports (`2026-12-24T05:30:10.499Z`):
+    - `manifest.json` SHA-256 `e02050c7f1006435191219afb4daea57602015b839e62f92248b3fe3ddb6cf28` — exact 64/64 match against `checksums.sha256` screenshot.
+    - `capabilities.json` SHA-256 `aecb7bbbf0cb8614de5e309149ce166c9ee74c0d0de35f5e451e6d7880185443` — exact 64/64 match against `checksums.sha256` screenshot.
+    - `logs.jsonl` screenshot: 8 clean entries (`bootstrap`, two `WORKSPACE_INTEGRITY_CHECK` runs completing in `~18 ms` and `~12 ms`, `Notification permission result granted=true`), zero errors/secrets. Hash shown in WPS screenshot: `3ab349b927230c1fe038125561ec824c598951986d38475887f3499e5135e245` (not independently recomputed because uploader blocks `.jsonl`/`.sha256`).
+  - Owner confirmed acceptance on `2026-12-24` and directed moving forward to M2. Sub-items without separate attached logs (offline restart, TalkBack/large fonts, Bangla copy review, theme restart, SAF import/revoke, `../` rejection, `POST_NOTIFICATIONS` denial path) are accepted on owner verbal confirmation; API 29–35 hardware remains untested (`QUAL-01` `IN_PROGRESS`).
+  - Follow-up UX items carried into M2+: uploader-friendly `.txt` diagnostic option/copy-summary for hosts blocking `.jsonl`/`.sha256`, singular/plural formatting (`"1 files"` -> `"1 file"`), 17 benign Lint warnings, and optional JaCoCo/Kover coverage tooling.
+
+M2 — Independent execution and terminal: **NOT_STARTED** (kickoff plan in [docs/architecture/M2_EXECUTION_PLAN.md](docs/architecture/M2_EXECUTION_PLAN.md)).
 
 ## Delivery and acceptance policy
 
@@ -68,8 +70,8 @@ Diagnostic export must be privacy-preserving: no secrets, tokens, credentials, p
 
 - Owner accepted 13 active architecture decision baselines on 2026-12-24; this does not claim implementation or device qualification.
 - Owner approved SKB membership outcome `SYNC_NOT_REQUIRED` on 2026-12-24. No SKB bootstrap, generated `.repo/` state, participation approval or registry registration will be performed at this stage. Reassess now that M1 establishes an authoritative GitHub Actions build/test signal.
-- Product feature catalogue: 132 planned feature IDs — 11 `IMPLEMENTED_UNVERIFIED` (`APP-01`–`APP-06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`), 2 `IN_PROGRESS` (`AND-06`, `QUAL-01`), and 119 `NOT_STARTED` (all M2–M8 untouched).
-- Roadmap: 9 milestone gates (M0–M8); M0 complete, M1 implemented & CI-passing (awaiting owner physical-device acceptance).
+- Product feature catalogue: 132 planned feature IDs — 11 `VERIFIED` for M1 scope (`APP-01`–`APP-06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; scoped to CI + Xiaomi `25053RT47C` / Android 16 debug APK), 2 `IN_PROGRESS` (`AND-06`, `QUAL-01`), and 119 `NOT_STARTED` (all M2–M8 untouched).
+- Roadmap: 9 milestone gates (M0–M8); M0 complete, M1 complete (owner-accepted 2026-12-24), M2 next.
 - M1 API compatibility decision (see [docs/architecture/M1_API_COMPATIBILITY_MATRIX.md](docs/architecture/M1_API_COMPATIBILITY_MATRIX.md)): `minSdk = 29` (Android 10, selected with rationale from the API-feature matrix rather than assumed), `targetSdk = 36` (Android 16, Google Play 2026-08-31+ requirement), `compileSdk = 37.2` (required by Compose BOM `2026.11.01`).
 - AccessibilityService is excluded from autonomous AI-agent tools under the documented Google Play policy boundary.
 - Shizuku provider selection remains deferred; no provider is required for core operation.

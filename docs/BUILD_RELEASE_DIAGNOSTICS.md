@@ -2,7 +2,7 @@
 
 - Project: DroidNux
 - Delivery model: cloud/GitHub Actions-based builds with owner-run APK acceptance.
-- Status: normative workflow specification; **M1 GitHub Actions CI (`Android M1 CI`) and in-app Schema v1 diagnostic exporter are implemented and verified by CI run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015) (commit `a1c0b7e`); owner physical-device acceptance is pending.**
+- Status: normative workflow specification; **M1 GitHub Actions CI (`Android M1 CI`) and Schema v1 diagnostic exporter are implemented, CI-verified, and owner-accepted on `2026-12-24` (Xiaomi `25053RT47C` / Android 16 API 36, PR #2 run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249)).**
 
 ## 1. Milestone delivery
 
@@ -142,7 +142,12 @@ These states must not be conflated. Hardware/backend claims require evidence fro
 
 - **Workflow:** `.github/workflows/android-ci.yml` (`Android M1 CI`, pinned action SHAs, `contents: read`).
 - **Verified code build:** Run [`51450040015`](https://github.com/soobujmiah/droidnux/actions/runs/51450040015), job `158988911534`, commit `a1c0b7e` (`arena/1205c954-droidnux`).
-- **Status under Section 7:** `CI_PASS` and `APK_READY` — **not** `OWNER_TESTED`, `ACCEPTED`, or `MILESTONE_COMPLETE`.
+- **Status under Section 7:** `MILESTONE_COMPLETE` (scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK; accepted by owner `2026-12-24`).
+  - Owner diagnostic export (`2026-12-24T05:30:10.499Z`, PR #2 run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249)):
+    - `manifest.json` SHA-256 `e02050c7f1006435191219afb4daea57602015b839e62f92248b3fe3ddb6cf28` (exact 64/64 match vs. `checksums.sha256` screenshot).
+    - `capabilities.json` SHA-256 `aecb7bbbf0cb8614de5e309149ce166c9ee74c0d0de35f5e451e6d7880185443` (exact 64/64 match vs. `checksums.sha256` screenshot).
+    - `logs.jsonl` screenshot: 8 clean entries (`bootstrap`, `WORKSPACE_INTEGRITY_CHECK` `~18 ms` & `~12 ms`, `Notification permission result granted=true`), zero errors/secrets.
+  - Follow-up export UX item for M2+: offer optional `.txt` copies or a copyable summary alongside `.jsonl`/`.sha256` for uploaders that reject those extensions.
 - **Application ID & Version:** `io.droidnux.app` (debug suffix `.debug`), `versionName = 0.1.0-m1` (`0.1.0-m1-debug`), `versionCode = 1`, `minSdk = 29`, `targetSdk = 36`, `compileSdk = 37.2`.
 - **Artifacts produced:**
   - `droidnux-m1-debug.apk` (artifact `droidnux-m1-debug-apk`, debug-signed, installable for owner testing): `41,832,011` bytes, SHA-256 `0e7e8d55980ab5ff3a71dae8077cc12b6e16b046830d3835cfadb9365ed42e27`.
