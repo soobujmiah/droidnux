@@ -31,7 +31,10 @@
     <string name="terminal_env_dialog_title">এক্সিকিউশন এনভায়রনমেন্ট ও Rootfs</string>
     <string name="terminal_engines_header">নিবন্ধিত এক্সিকিউশন ইঞ্জিন</string>
     <string name="terminal_rootfs_empty">কোনো Linux rootfs এখনো ইনস্টল করা নেই। L1 ইঞ্জিন নির্বাচন M2.4 ডিভাইস স্পাইকের পর হবে (ADR-0002)।</string>
-    <string name="terminal_input_hint">কমান্ড লিখুন (Enter চাপুন)</string>
+    <string name="terminal_input_hint">কমান্ড লিখুন (কার্সরে লাইভ দেখাবে)</string>
+    <string name="terminal_input_hint_live">লাইভ PTY (প্রতিটি অক্ষর সরাসরি যাবে)</string>
+    <string name="terminal_mode_line">লাইন (IME)</string>
+    <string name="terminal_mode_live">লাইভ PTY</string>
     <string name="terminal_send">পাঠান</string>
     <string name="terminal_copy">কপি</string>
     <string name="terminal_paste">পেস্ট</string>

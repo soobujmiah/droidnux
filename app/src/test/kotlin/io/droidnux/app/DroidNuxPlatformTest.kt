@@ -71,6 +71,7 @@ class DroidNuxPlatformTest {
         val wsCaps = app.container.capabilityBroker.inspectByDomain(CapabilityDomain.WORKSTATION)
 
         assertTrue(androidCaps.any { it.id == CapabilityIds.ANDROID_APP_WORKSPACE })
+        assertTrue(androidCaps.none { it.detail.contains("in M1") || it.limitations.contains("in M1") })
         val acc = androidCaps.first { it.id == CapabilityIds.ANDROID_ACCESSIBILITY_EXCLUDED }
         assertEquals(CapabilityStatus.UNAVAILABLE, acc.status)
         val shizuku = androidCaps.first { it.id == CapabilityIds.ANDROID_SHIZUKU_OPTIONAL }

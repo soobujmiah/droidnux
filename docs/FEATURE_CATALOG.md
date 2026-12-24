@@ -1,6 +1,6 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities (132 total IDs). The 11 M1 entries marked `VERIFIED` below are scoped strictly to CI (runs `51450040015` / `51451434249` / `51518643036`) and owner-accepted debug APK testing on Xiaomi `25053RT47C` (Android 16 / API 36, `arm64-v8a`) on `2026-12-24`; **7 M2 entries (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02`) are `IMPLEMENTED_UNVERIFIED` pending M2 CI and owner physical-device testing**; 2 cross-milestone entries (`AND-06`, `QUAL-01`) remain `IN_PROGRESS`; all 112 M3–M8 entries remain `NOT_STARTED`.
+Canonical inventory of intended product capabilities (132 total IDs). **17 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance) and **6 M2 (`CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; CI run `51527469971` + owner-accepted Xiaomi `25053RT47C` Android 16 debug APK `7deef2c` on `2026-12-24`)**; **3 entries remain `IN_PROGRESS`** (`AND-06`, `QUAL-01`, and `TERM-01` — fix implemented in M2.x `0.2.1-m2x`, pending owner physical-device verification on Xiaomi `25053RT47C`); all 112 M3–M8 entries remain `NOT_STARTED`.
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
@@ -83,7 +83,7 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 
 ## Additional platform and workstation capabilities
 
-The following IDs extend the canonical inventory. Except for M1 items marked `VERIFIED` or `IN_PROGRESS` below (`AND-01`, `AND-06`, `AND-07`), all remain `NOT_STARTED`.
+The following IDs extend the canonical inventory. Verified/active entries (`AND-01`, `AND-06`, `AND-07`, `LNX-01`, `LNX-02`) reflect CI + Xiaomi `25053RT47C` evidence; all M3–M8 entries remain `NOT_STARTED`.
 
 | ID | Domain | Feature | Acceptance summary | Status |
 |---|---|---|---|---|

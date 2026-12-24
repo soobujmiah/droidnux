@@ -21,6 +21,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -85,6 +87,8 @@ import io.droidnux.core.execution.ProcessSignal
 import io.droidnux.core.execution.ProcessState
 import io.droidnux.core.execution.PtyDimensions
 import io.droidnux.core.terminal.TerminalCellStyle
+import io.droidnux.core.terminal.TerminalInputController
+import io.droidnux.core.terminal.TerminalInputMode
 import io.droidnux.core.terminal.TerminalRenderedLine
 
 @Composable
@@ -108,7 +112,10 @@ fun TerminalScreen(
 ) {
     val activeSession = state.terminalSessions.firstOrNull { it.sessionId == state.activeTerminalSessionId }
         ?: state.terminalSessions.lastOrNull()
-    var commandInput by remember(activeSession?.sessionId) { mutableStateOf("") }
+    var commandInput by remember(activeSession?.sessionId) { mutableStateOf(TextFieldValue("")) }
+    var inputMode by remember { mutableStateOf(TerminalInputMode.LINE_IME_SAFE) }
+    var committedLiveText by remember(activeSession?.sessionId, inputMode) { mutableStateOf("") }
+    val submitGuard = remember(activeSession?.sessionId) { TerminalInputController.SubmitDedupeGuard() }
     var historyCursor by remember(activeSession?.sessionId) { mutableIntStateOf(-1) }
     var ctrlSticky by remember { mutableStateOf(false) }
     var altSticky by remember { mutableStateOf(false) }
@@ -121,6 +128,13 @@ fun TerminalScreen(
     val l0Engine = state.executionEngines.firstOrNull()
     val l0Available = l0Engine?.availability == EngineAvailability.AVAILABLE
 
+    val viewportDraftOverlay = TerminalInputController.viewportDraftOverlay(
+        mode = inputMode,
+        fullText = commandInput.text,
+        compositionStart = commandInput.composition?.start,
+        compositionEnd = commandInput.composition?.end,
+    )
+
     val renderedLines = if (activeSession != null) {
         remember(activeSession.sessionId, activeSession.bufferRevision) {
             renderedLinesProvider(activeSession.sessionId)
@@ -129,7 +143,7 @@ fun TerminalScreen(
         emptyList()
     }
 
-    LaunchedEffect(activeSession?.sessionId, activeSession?.bufferRevision) {
+    LaunchedEffect(activeSession?.sessionId, activeSession?.bufferRevision, viewportDraftOverlay) {
         if (renderedLines.isNotEmpty()) {
             listState.scrollToItem(renderedLines.lastIndex)
         }
@@ -142,7 +156,7 @@ fun TerminalScreen(
                     val ch = raw[0].uppercaseChar()
                     if (ch in '@'..'_') byteArrayOf((ch.code - 64).toByte()) else raw.toByteArray(Charsets.UTF_8)
                 }
-                altSticky -> byteArrayOf(0x1B) + raw.toByteArray(Charsets.UTF_8)
+                altSticky -> byteArrayOf(TerminalInputController.ASCII_ESC) + raw.toByteArray(Charsets.UTF_8)
                 else -> raw.toByteArray(Charsets.UTF_8)
             }
             ctrlSticky = false
@@ -153,13 +167,20 @@ fun TerminalScreen(
 
     val submitCommand: () -> Unit = {
         if (activeSession != null && activeSession.state == ProcessState.RUNNING) {
-            val text = commandInput
-            commandInput = ""
-            historyCursor = -1
-            if (ctrlSticky && text.length == 1) {
-                sendInputWithModifiers(text)
-            } else {
-                onSendCommand(activeSession.sessionId, text)
+            val now = android.os.SystemClock.elapsedRealtime()
+            val text = commandInput.text
+            if (submitGuard.shouldAllow(text, now)) {
+                commandInput = TextFieldValue("")
+                committedLiveText = ""
+                historyCursor = -1
+                if (inputMode == TerminalInputMode.LIVE_PTY) {
+                    // Characters were already streamed live to PTY; send single CR only (zero duplicate command).
+                    onSendRaw(activeSession.sessionId, byteArrayOf(TerminalInputController.ASCII_CR))
+                } else if (ctrlSticky && text.length == 1) {
+                    sendInputWithModifiers(text)
+                } else {
+                    onSendCommand(activeSession.sessionId, text)
+                }
             }
         }
     }
@@ -325,7 +346,9 @@ fun TerminalScreen(
                     ) {
                         items(renderedLines) { line ->
                             Text(
-                                text = line.toAnnotatedString(),
+                                text = line.toAnnotatedString(
+                                    draftOverlay = if (line.isCursorRow) viewportDraftOverlay else "",
+                                ),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
@@ -343,6 +366,26 @@ fun TerminalScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                FilterChip(
+                    selected = inputMode == TerminalInputMode.LINE_IME_SAFE,
+                    onClick = {
+                        inputMode = TerminalInputMode.LINE_IME_SAFE
+                        commandInput = TextFieldValue("")
+                        committedLiveText = ""
+                    },
+                    modifier = Modifier.testTag("terminal_mode_line"),
+                    label = { Text(stringResource(R.string.terminal_mode_line)) },
+                )
+                FilterChip(
+                    selected = inputMode == TerminalInputMode.LIVE_PTY,
+                    onClick = {
+                        inputMode = TerminalInputMode.LIVE_PTY
+                        commandInput = TextFieldValue("")
+                        committedLiveText = ""
+                    },
+                    modifier = Modifier.testTag("terminal_mode_live"),
+                    label = { Text(stringResource(R.string.terminal_mode_live)) },
+                )
                 FilterChip(
                     selected = false,
                     onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x1B)) },
@@ -385,17 +428,29 @@ fun TerminalScreen(
                 )
                 FilterChip(
                     selected = false,
-                    onClick = { onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT) },
+                    onClick = {
+                        commandInput = TextFieldValue("")
+                        committedLiveText = ""
+                        onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT)
+                    },
                     label = { Text("^C") },
                 )
                 FilterChip(
                     selected = false,
-                    onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x04)) },
+                    onClick = {
+                        commandInput = TextFieldValue("")
+                        committedLiveText = ""
+                        onSendRaw(activeSession.sessionId, byteArrayOf(0x04))
+                    },
                     label = { Text("^D") },
                 )
                 FilterChip(
                     selected = false,
-                    onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x0C)) },
+                    onClick = {
+                        commandInput = TextFieldValue("")
+                        committedLiveText = ""
+                        onSendRaw(activeSession.sessionId, byteArrayOf(0x0C))
+                    },
                     label = { Text("^L") },
                 )
                 FilterChip(
@@ -408,7 +463,15 @@ fun TerminalScreen(
                     onClick = {
                         val pasted = clipboardManager.getText()?.text.orEmpty()
                         if (pasted.isNotEmpty()) {
-                            onSendRaw(activeSession.sessionId, pasted.toByteArray(Charsets.UTF_8))
+                            if (inputMode == TerminalInputMode.LIVE_PTY) {
+                                onSendRaw(activeSession.sessionId, pasted.toByteArray(Charsets.UTF_8))
+                            } else {
+                                val nextText = commandInput.text + pasted.replace("\r\n", " ").replace('\n', ' ')
+                                commandInput = TextFieldValue(
+                                    text = nextText,
+                                    selection = TextRange(nextText.length),
+                                )
+                            }
                         }
                     },
                     label = { Text(stringResource(R.string.terminal_paste)) },
@@ -429,8 +492,24 @@ fun TerminalScreen(
                 OutlinedTextField(
                     value = commandInput,
                     onValueChange = { next ->
-                        if (ctrlSticky && next.length == commandInput.length + 1 && next.isNotEmpty()) {
-                            val ch = next.last()
+                        if (inputMode == TerminalInputMode.LIVE_PTY) {
+                            val transition = TerminalInputController.computeLivePtyDelta(
+                                previousCommitted = committedLiveText,
+                                fullText = next.text,
+                                compositionStart = next.composition?.start,
+                                compositionEnd = next.composition?.end,
+                                ctrlActive = ctrlSticky,
+                                altActive = altSticky,
+                            )
+                            committedLiveText = transition.nextCommittedText
+                            if (transition.consumedCtrl) ctrlSticky = false
+                            if (transition.consumedAlt) altSticky = false
+                            if (transition.bytesToSend.isNotEmpty()) {
+                                onSendRaw(activeSession.sessionId, transition.bytesToSend)
+                            }
+                            commandInput = next
+                        } else if ((ctrlSticky || altSticky) && next.text.length == commandInput.text.length + 1 && next.text.isNotEmpty()) {
+                            val ch = next.text.last()
                             sendInputWithModifiers(ch.toString())
                         } else {
                             commandInput = next
@@ -438,7 +517,17 @@ fun TerminalScreen(
                     },
                     enabled = isRunning,
                     singleLine = true,
-                    placeholder = { Text(stringResource(R.string.terminal_input_hint)) },
+                    placeholder = {
+                        Text(
+                            stringResource(
+                                if (inputMode == TerminalInputMode.LIVE_PTY) {
+                                    R.string.terminal_input_hint_live
+                                } else {
+                                    R.string.terminal_input_hint
+                                },
+                            ),
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { submitCommand() }),
                     modifier = Modifier
@@ -448,15 +537,29 @@ fun TerminalScreen(
                             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                             when {
                                 event.isCtrlPressed && event.key == Key.C -> {
+                                    commandInput = TextFieldValue("")
+                                    committedLiveText = ""
                                     onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT)
                                     true
                                 }
                                 event.isCtrlPressed && event.key == Key.D -> {
+                                    commandInput = TextFieldValue("")
+                                    committedLiveText = ""
                                     onSendRaw(activeSession.sessionId, byteArrayOf(0x04))
                                     true
                                 }
                                 event.isCtrlPressed && event.key == Key.L -> {
+                                    commandInput = TextFieldValue("")
+                                    committedLiveText = ""
                                     onSendRaw(activeSession.sessionId, byteArrayOf(0x0C))
+                                    true
+                                }
+                                event.key == Key.Enter || event.key == Key.NumPadEnter -> {
+                                    submitCommand()
+                                    true
+                                }
+                                event.key == Key.Backspace && inputMode == TerminalInputMode.LIVE_PTY && commandInput.text.isEmpty() -> {
+                                    onSendRaw(activeSession.sessionId, byteArrayOf(TerminalInputController.ASCII_DEL))
                                     true
                                 }
                                 event.key == Key.Escape -> {
@@ -468,24 +571,34 @@ fun TerminalScreen(
                                     true
                                 }
                                 event.key == Key.DirectionUp -> {
-                                    val hist = activeSession.commandHistory
-                                    if (hist.isNotEmpty()) {
-                                        val nextIdx = if (historyCursor < 0) hist.lastIndex else (historyCursor - 1).coerceAtLeast(0)
-                                        historyCursor = nextIdx
-                                        commandInput = hist[nextIdx]
+                                    if (inputMode == TerminalInputMode.LIVE_PTY) {
+                                        onSendRaw(activeSession.sessionId, "\u001B[A".toByteArray())
+                                    } else {
+                                        val hist = activeSession.commandHistory
+                                        if (hist.isNotEmpty()) {
+                                            val nextIdx = if (historyCursor < 0) hist.lastIndex else (historyCursor - 1).coerceAtLeast(0)
+                                            historyCursor = nextIdx
+                                            val picked = hist[nextIdx]
+                                            commandInput = TextFieldValue(picked, TextRange(picked.length))
+                                        }
                                     }
                                     true
                                 }
                                 event.key == Key.DirectionDown -> {
-                                    val hist = activeSession.commandHistory
-                                    if (historyCursor >= 0) {
-                                        val nextIdx = historyCursor + 1
-                                        if (nextIdx >= hist.size) {
-                                            historyCursor = -1
-                                            commandInput = ""
-                                        } else {
-                                            historyCursor = nextIdx
-                                            commandInput = hist[nextIdx]
+                                    if (inputMode == TerminalInputMode.LIVE_PTY) {
+                                        onSendRaw(activeSession.sessionId, "\u001B[B".toByteArray())
+                                    } else {
+                                        val hist = activeSession.commandHistory
+                                        if (historyCursor >= 0) {
+                                            val nextIdx = historyCursor + 1
+                                            if (nextIdx >= hist.size) {
+                                                historyCursor = -1
+                                                commandInput = TextFieldValue("")
+                                            } else {
+                                                historyCursor = nextIdx
+                                                val picked = hist[nextIdx]
+                                                commandInput = TextFieldValue(picked, TextRange(picked.length))
+                                            }
                                         }
                                     }
                                     true
@@ -618,7 +731,8 @@ private fun formatSessionStateTitle(session: ManagedSessionSnapshot): String = w
     else -> session.state.name
 }
 
-private fun TerminalRenderedLine.toAnnotatedString(): AnnotatedString = buildAnnotatedString {
+private fun TerminalRenderedLine.toAnnotatedString(draftOverlay: String = ""): AnnotatedString = buildAnnotatedString {
+    var renderedLen = 0
     runs.forEach { run ->
         val fg = resolveAnsiColor(run.style.fgColor, defaultColor = Color(0xFFE2E8F0))
         val bg = resolveAnsiColor(run.style.bgColor, defaultColor = Color.Transparent)
@@ -633,9 +747,26 @@ private fun TerminalRenderedLine.toAnnotatedString(): AnnotatedString = buildAnn
             ),
         )
         append(run.text)
+        renderedLen += run.text.length
         pop()
     }
     if (isCursorRow) {
+        if (draftOverlay.isNotEmpty()) {
+            val spacer = TerminalInputController.cursorSpacer(renderedLen, cursorCol)
+            if (spacer.isNotEmpty()) {
+                append(spacer)
+            }
+            // Live inline draft shown right at the shell cursor (TERM-01).
+            // Cleared atomically when Enter submits to PTY so zero double echo occurs.
+            pushStyle(
+                SpanStyle(
+                    color = Color(0xFF7DD3FC),
+                    textDecoration = TextDecoration.Underline,
+                ),
+            )
+            append(draftOverlay)
+            pop()
+        }
         pushStyle(SpanStyle(color = Color(0xFF0E1418), background = Color(0xFF7DD3FC)))
         append(" ")
         pop()

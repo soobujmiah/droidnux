@@ -3,18 +3,18 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m2-complete-ready-for-m3
+status: m2x-stabilization-pr-open-awaiting-owner-test
 strategic_priority: null
-maturity: M0, M1, and M2 complete (M2 owner-accepted 2026-12-24 on Xiaomi 25053RT47C Android 16 / API 36, with noted TERM-01 live-typing UX follow-up); M3 next gate
+maturity: M0, M1, and M2 complete on main (e19cf6a); M2.x stabilization (0.2.1-m2x / versionCode 3) implemented on arena/37f95a8b-droidnux addressing TERM-01 live typing, stale M1 probes, API 29–35 CI matrix, and signing/spike audits; M3 execution proposal ready (no M3 code yet)
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: M0 docs + 13 accepted ADRs + M1 merged PR #2 (d8a17d1) + M2 green CI run 51527469971 (7deef2c, 25 :core + 9 :app tests, host gcc PTY PASS, 0x4000 ELF alignment PASS) + Xiaomi 25053RT47C Schema v2 export (summary.txt, manifest-2.json, capabilities-2.json) + owner acceptance 2026-12-24
+evidence_level: M2 main e19cf6a (run 51534566070 PASS) + M2.x :core/:app code + TerminalInputControllerTest + DroidNuxTerminalInputTest + DroidNuxApiCompatTest (API 29/31/33/35) pending M2.x CI & Xiaomi 25053RT47C testing
 active_blockers:
-  - Production release signing secrets not yet configured in GitHub Actions (release APK built unsigned for R8 verification only)
-  - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS)
-  - TERM-01 carry-over UX defect: text typed before pressing Enter was not displayed live inside the terminal viewport (input field sits below viewport and only echoes to PTY on Enter); fix via live keystroke echo and/or imePadding in next increment
-  - L1 Linux userspace engine (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) awaits isolated M2.4 device spike (ADR-0002)
-next_gate: Fix TERM-01 live-typing visibility (small follow-up) and kick off M3 Hardware Runtime Platform (CPU/GPU/NPU capability discovery, broker, benchmarks, fallback per ADR-0004)
+  - Production release signing secrets not configured in GitHub Actions (HTTP 403 to integration token; CI logs unsigned-release-not-installable)
+  - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; Robolectric JVM checks are not hardware proof)
+  - TERM-01 live-typing fix (0.2.1-m2x) awaits owner verification on Xiaomi 25053RT47C before promoting TERM-01 to VERIFIED
+  - L1 Linux userspace engine (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) awaits isolated device spike (ADR-0002)
+next_gate: Green Android M2.x CI + PR #4 review/merge + owner verification of TERM-01 live typing on droidnux-m2x-debug.apk; then begin M3 Hardware Runtime Platform on a dedicated M3 branch (docs/architecture/M3_EXECUTION_PLAN.md)
 ```
 
 DroidNux is an independent Android-native personal computing and automation platform. M0 product definition, architecture research, threat model, active ADR baselines and applicable owner decisions are complete. **M1 — Native Platform Foundation** is implemented in `:core` and `:app` with a passing GitHub Actions CI pipeline, and awaits owner physical-device acceptance.

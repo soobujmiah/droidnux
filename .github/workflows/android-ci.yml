@@ -1,4 +1,4 @@
-name: Android M2 CI
+name: Android M2.x CI
 
 on:
   push:
@@ -279,16 +279,16 @@ jobs:
             "$apksigner" verify --print-certs "$release_apk" > "$out_dir/release-signature.txt"
           fi
 
-          cp "$debug_apk" "$out_dir/droidnux-m2-debug.apk"
+          cp "$debug_apk" "$out_dir/droidnux-m2x-debug.apk"
           cp "$release_apk" "$out_dir/$(basename "$release_apk")"
 
           (
             cd "$out_dir"
-            sha256sum droidnux-m2-debug.apk "$(basename "$release_apk")" > SHA256SUMS.txt
+            sha256sum droidnux-m2x-debug.apk "$(basename "$release_apk")" > SHA256SUMS.txt
           )
 
-          debug_sha="$(sha256sum "$out_dir/droidnux-m2-debug.apk" | awk '{print $1}')"
-          debug_size="$(stat -c%s "$out_dir/droidnux-m2-debug.apk")"
+          debug_sha="$(sha256sum "$out_dir/droidnux-m2x-debug.apk" | awk '{print $1}')"
+          debug_size="$(stat -c%s "$out_dir/droidnux-m2x-debug.apk")"
           release_file="$(basename "$release_apk")"
           release_sha="$(sha256sum "$out_dir/$release_file" | awk '{print $1}')"
           release_size="$(stat -c%s "$out_dir/$release_file")"
@@ -327,7 +327,7 @@ jobs:
               },
               "native_elf_alignment": elf_align,
               "debug_apk": {
-                  "filename": "droidnux-m2-debug.apk",
+                  "filename": "droidnux-m2x-debug.apk",
                   "size_bytes": ${debug_size},
                   "sha256": "${debug_sha}",
                   "signing_status": "debug-keystore-not-production",
@@ -345,12 +345,12 @@ jobs:
           PYEOF
 
           {
-            echo "## DroidNux M2 CI Build Summary"
+            echo "## DroidNux M2.x CI Build Summary"
             echo ""
             echo "- **Source commit:** \`${GITHUB_SHA}\`"
             echo "- **Run:** [${GITHUB_RUN_ID}](${run_url})"
             echo "- **Build timestamp:** \`${DROIDNUX_BUILD_TIMESTAMP}\`"
-            echo "- **Debug APK:** \`droidnux-m2-debug.apk\` (${debug_size} bytes)"
+            echo "- **Debug APK:** \`droidnux-m2x-debug.apk\` (${debug_size} bytes)"
             echo "- **Debug SHA-256:** \`${debug_sha}\`"
             echo "- **Release APK:** \`${release_file}\` (${release_size} bytes, \`${release_status}\`)"
             echo "- **Release SHA-256:** \`${release_sha}\`"
@@ -361,12 +361,12 @@ jobs:
             cat "$out_dir/merged-permissions.txt"
             echo '```'
             echo ""
-            echo "> **Honesty notice:** CI pass proves buildability and automated checks only. Physical-device acceptance remains pending owner testing of \`droidnux-m2-debug.apk\`."
+            echo "> **Honesty notice:** CI pass proves buildability and automated checks only. Physical-device acceptance remains pending owner testing of \`droidnux-m2x-debug.apk\`."
           } >> "$GITHUB_STEP_SUMMARY"
 
           echo "debug_sha=$debug_sha" >> "$GITHUB_OUTPUT"
           echo "release_status=$release_status" >> "$GITHUB_OUTPUT"
-          echo "::notice title=APK Metadata::debug=droidnux-m2-debug.apk size=${debug_size} sha256=${debug_sha} | release=${release_file} size=${release_size} sha256=${release_sha} status=${release_status}"
+          echo "::notice title=APK Metadata::debug=droidnux-m2x-debug.apk size=${debug_size} sha256=${debug_sha} | release=${release_file} size=${release_size} sha256=${release_sha} status=${release_status}"
           echo "::notice title=Badging::$(head -n 1 "$out_dir/debug-badging.txt")"
           perms_oneline="$(tr '\n' '; ' < "$out_dir/merged-permissions.txt")"
           echo "::notice title=Merged Permissions::${perms_oneline}"
@@ -377,11 +377,11 @@ jobs:
       - name: Upload Debug APK & provenance metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m2-debug-apk
+          name: droidnux-m2x-debug-apk
           retention-days: 30
           if-no-files-found: error
           path: |
-            artifacts/droidnux-m2-debug.apk
+            artifacts/droidnux-m2x-debug.apk
             artifacts/build-manifest.json
             artifacts/SHA256SUMS.txt
             artifacts/merged-permissions.txt
@@ -392,7 +392,7 @@ jobs:
       - name: Upload Release APK artifact (clearly marked signing status)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m2-release-apk
+          name: droidnux-m2x-release-apk
           retention-days: 30
           if-no-files-found: error
           path: |
@@ -404,7 +404,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: droidnux-m2-reports
+          name: droidnux-m2x-reports
           retention-days: 14
           if-no-files-found: warn
           path: |

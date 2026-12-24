@@ -45,3 +45,13 @@ DroidNux preserves the two-module architecture (`:core` pure JVM Kotlin + `:app`
 - No root, Termux, PRoot, zproot, Shizuku, or `INTERNET` dependency is bundled or required.
 - No indefinite background survival of shells is promised across OEM process kill or reboot.
 - M3–M8 features (CPU/GPU/NPU compute, local AI models/agents, cron scheduler, boot restoration, Git/package centre, hosting, Ternux adapter) remain strictly `NOT_STARTED`.
+
+## 3. M2.x Stabilization Delta (`0.2.1-m2x`, `versionCode = 3`)
+
+- Added pure-Kotlin `core/terminal/TerminalInputController.kt` + `TerminalInputControllerTest.kt`:
+  - `LINE_IME_SAFE` (default): live draft overlay drawn right after the shell cursor inside the dark ANSI viewport (with `cursorSpacer`), cleared atomically on Enter (zero double echo, full Bangla/IME composing & Backspace safety).
+  - `LIVE_PTY` (toolbar toggle): streams committed UTF-8 deltas directly to the PTY (`0x7F` DEL per deleted Unicode code point, sticky Ctrl/Alt consumption, composing-text deferral for Bangla/Indic IMEs, single `0x0D` CR on Enter).
+  - `SubmitDedupeGuard` (120 ms duplicate/empty follow-up guard) and mode-aware `Paste` chip handling.
+- Added `Modifier.imePadding()` on `Scaffold` + `Modifier.consumeWindowInsets(innerPadding)` on inner `Row` in `DroidNuxApp.kt` for Android 15/16 edge-to-edge soft-keyboard visibility.
+- Fixed 4 stale `"in M1"` strings in `AndroidCapabilityProbes.kt` (verified by `DroidNuxPlatformTest` + `DroidNuxApiCompatTest`).
+- Added `DroidNuxApiCompatTest` (Robolectric API 29, 31, 33, 35) and `DroidNuxTerminalInputTest` (Compose UI verification of both `LINE_IME_SAFE` live overlay and `LIVE_PTY` direct streaming).
