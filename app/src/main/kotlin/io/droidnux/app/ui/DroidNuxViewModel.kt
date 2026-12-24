@@ -134,6 +134,16 @@ data class MainUiState(
     val agentOfflineOnly: Boolean = true,
     val agentsPaused: Boolean = false,
     val agentDecisions: List<AgentDecisionRecord> = emptyList(),
+    val llamaRuntimeAvailable: Boolean = false,
+    val llamaGpuOffload: Boolean = false,
+    val llamaRuntimeInfo: String = "unbundled",
+    val loadedLlamaModelId: String? = null,
+    val loadedLlamaModelName: String? = null,
+    val loadedLlamaSummary: String = "",
+    val isLoadingLlama: Boolean = false,
+    val isGeneratingText: Boolean = false,
+    val llamaOutputText: String = "",
+    val llamaStatsSummary: String = "",
     val statusMessage: String? = null,
     val isErrorMessage: Boolean = false,
 )
@@ -155,6 +165,7 @@ class DroidNuxViewModel(
     private var checklistEntries: List<QualificationCheckEntry> = container.loadQualificationChecklist()
     private val autoClosingSessionIds = mutableSetOf<String>()
     private var lastObservedExitCode: Int? = null
+    private var llamaGenerationJob: kotlinx.coroutines.Job? = null
 
     private fun resolveEffectiveQuotaBytes(settings: AppSettings = _uiState.value.settings): Long =
         AppSettings.resolveQuotaBytes(
@@ -1244,12 +1255,23 @@ class DroidNuxViewModel(
         viewModelScope.launch {
             val models = withContext(Dispatchers.IO) { container.modelRegistryStore.listModels() }
             val hasGguf = models.any { it.ggufHeader != null }
+            val llamaAvail = container.llamaBridge.isAvailable
+            val llamaGpu = container.llamaBridge.supportsGpuOffload
+            val llamaInfo = container.llamaBridge.systemInfo()
             val quotaBytes = withContext(Dispatchers.IO) { resolveEffectiveQuotaBytes() }
             _uiState.update {
                 it.copy(
                     registeredModels = models,
                     effectiveQuotaBytes = quotaBytes,
-                    inferenceAdapters = container.inferenceSessionManager.adapterDescriptors(hasGguf),
+                    llamaRuntimeAvailable = llamaAvail,
+                    llamaGpuOffload = llamaGpu,
+                    llamaRuntimeInfo = llamaInfo,
+                    inferenceAdapters = container.inferenceSessionManager.adapterDescriptors(
+                        hasGgufInspected = hasGguf,
+                        textRuntimeAvailable = llamaAvail,
+                        textRuntimeLabel = if (llamaAvail) "llama.cpp v1.2.0 (CPU)" else "unbundled (llama.cpp not included)",
+                        textGpuOffload = llamaGpu,
+                    ),
                     inferenceSessions = container.inferenceSessionManager.listSessions(),
                     agentOfflineOnly = container.agentPolicyBroker.offlineOnly,
                     agentsPaused = container.agentPolicyBroker.paused,
@@ -1257,6 +1279,180 @@ class DroidNuxViewModel(
                 )
             }
         }
+    }
+
+    fun loadModelIntoLlama(modelId: String) {
+        if (_uiState.value.isLoadingLlama || _uiState.value.isGeneratingText) return
+        viewModelScope.launch {
+            val model = withContext(Dispatchers.IO) {
+                container.modelRegistryStore.listModels().firstOrNull { it.id == modelId }
+            }
+            val blobPath = withContext(Dispatchers.IO) { container.modelRegistryStore.getBlobPath(modelId) }
+            if (model == null || blobPath == null) {
+                showBanner("Model blob not found in private storage.", isError = true)
+                return@launch
+            }
+            if (!container.llamaBridge.isAvailable) {
+                showBanner("llama.cpp native engine is not available in this build.", isError = true)
+                return@launch
+            }
+            val thermal = ThermalPolicyLevel.fromPlatformLabel(
+                _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
+            )
+            if (thermal == ThermalPolicyLevel.CRITICAL || thermal == ThermalPolicyLevel.EMERGENCY) {
+                showBanner("Model load deferred due to device thermal state (${thermal.name}).", isError = true)
+                return@launch
+            }
+            _uiState.update { it.copy(isLoadingLlama = true, llamaStatsSummary = "Loading ${model.displayName}…") }
+            val startMs = System.nanoTime() / 1_000_000L
+            val res = withContext(Dispatchers.IO) {
+                container.llamaBridge.loadModel(modelPath = blobPath, contextSize = 2048)
+            }
+            val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
+            if (res.ok) {
+                container.logStore.append(
+                    LogLevel.INFO,
+                    "ai-llm",
+                    "Loaded model=${model.fileName} elapsed=${elapsedMs}ms ${res.summary}",
+                )
+                container.auditLogStore.record(
+                    actor = "llama-cpp",
+                    domain = CapabilityDomain.WORKSTATION,
+                    capabilityId = CapabilityIds.WORKSTATION_LOCAL_AI,
+                    action = "LOAD_GGUF_MODEL",
+                    riskTier = RiskTier.R1,
+                    outcome = AuditOutcome.SUCCEEDED,
+                    detail = "model=${model.fileName}; elapsedMs=$elapsedMs; ${res.summary}",
+                )
+                _uiState.update {
+                    it.copy(
+                        isLoadingLlama = false,
+                        loadedLlamaModelId = model.id,
+                        loadedLlamaModelName = model.displayName,
+                        loadedLlamaSummary = res.summary,
+                        llamaStatsSummary = "Loaded in ${elapsedMs} ms",
+                        llamaOutputText = "",
+                    )
+                }
+                refreshAiPlatformState()
+                refreshDiagnosticsAndAudit()
+                showBanner("Loaded ${model.displayName} into llama.cpp (${elapsedMs} ms)", isError = false)
+            } else {
+                container.logStore.append(LogLevel.ERROR, "ai-llm", "Load failed model=${model.fileName}: ${res.error}")
+                _uiState.update { it.copy(isLoadingLlama = false, llamaStatsSummary = res.error) }
+                showBanner(res.error, isError = true)
+            }
+        }
+    }
+
+    fun unloadLlamaModel() {
+        val jobToWait = llamaGenerationJob
+        if (_uiState.value.isGeneratingText) {
+            cancelLlamaGeneration()
+        }
+        val prevName = _uiState.value.loadedLlamaModelName
+        viewModelScope.launch {
+            jobToWait?.join()
+            withContext(Dispatchers.IO) { container.llamaBridge.unloadModel() }
+            if (prevName != null) {
+                container.logStore.append(LogLevel.INFO, "ai-llm", "Unloaded model=$prevName")
+            }
+            _uiState.update {
+                it.copy(
+                    loadedLlamaModelId = null,
+                    loadedLlamaModelName = null,
+                    loadedLlamaSummary = "",
+                    llamaStatsSummary = "",
+                )
+            }
+            refreshAiPlatformState()
+            showBanner("Model unloaded from RAM", isError = false)
+        }
+    }
+
+    fun generateTextWithLlama(prompt: String, maxTokens: Int = 128, temperature: Float = 0.6f) {
+        val cleanPrompt = prompt.trim()
+        if (cleanPrompt.isEmpty()) {
+            showBanner("Enter a prompt first.", isError = true)
+            return
+        }
+        if (_uiState.value.isGeneratingText || _uiState.value.isLoadingLlama) return
+        if (_uiState.value.loadedLlamaModelId == null || !container.llamaBridge.isModelLoaded()) {
+            showBanner("Load an imported GGUF model first.", isError = true)
+            return
+        }
+        val thermalBefore = ThermalPolicyLevel.fromPlatformLabel(
+            _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
+        )
+        if (thermalBefore == ThermalPolicyLevel.CRITICAL || thermalBefore == ThermalPolicyLevel.EMERGENCY) {
+            showBanner("Generation deferred due to thermal state (${thermalBefore.name}).", isError = true)
+            return
+        }
+        _uiState.update {
+            it.copy(
+                isGeneratingText = true,
+                llamaOutputText = "",
+                llamaStatsSummary = "Generating on CPU (max $maxTokens tokens)…",
+            )
+        }
+        llamaGenerationJob = viewModelScope.launch {
+            val acc = StringBuilder()
+            var lastPushMs = 0L
+            val res = withContext(Dispatchers.Default) {
+                container.llamaBridge.generate(
+                    userPrompt = cleanPrompt,
+                    maxTokens = maxTokens,
+                    temperature = temperature,
+                    onToken = { piece ->
+                        synchronized(acc) {
+                            acc.append(piece)
+                            val nowMs = System.nanoTime() / 1_000_000L
+                            if (nowMs - lastPushMs >= 45L || piece.contains('\n')) {
+                                lastPushMs = nowMs
+                                val snap = acc.toString()
+                                _uiState.update { state -> state.copy(llamaOutputText = snap) }
+                            }
+                        }
+                    },
+                )
+            }
+            val finalText = synchronized(acc) { acc.toString() }.ifEmpty { res.text }
+            val thermalAfter = ThermalPolicyLevel.fromPlatformLabel(
+                _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
+            )
+            if (res.ok) {
+                val tps = String.format(java.util.Locale.US, "%.2f", res.tokensPerSecond)
+                val stats = "${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • CPU • ${thermalBefore.name}→${thermalAfter.name}"
+                // Log metadata only — never persist raw user prompt text in diagnostic logs.
+                container.logStore.append(
+                    LogLevel.INFO,
+                    "ai-llm",
+                    "Generated tokens=${res.generatedTokens} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=CPU thermal=${thermalBefore.name}->${thermalAfter.name}",
+                )
+                _uiState.update {
+                    it.copy(
+                        isGeneratingText = false,
+                        llamaOutputText = finalText,
+                        llamaStatsSummary = stats,
+                    )
+                }
+            } else {
+                container.logStore.append(LogLevel.WARN, "ai-llm", "Generation stopped: ${res.error}")
+                _uiState.update {
+                    it.copy(
+                        isGeneratingText = false,
+                        llamaOutputText = finalText,
+                        llamaStatsSummary = res.error,
+                    )
+                }
+                showBanner(res.error, isError = true)
+            }
+        }
+    }
+
+    fun cancelLlamaGeneration() {
+        container.llamaBridge.requestCancel()
+        container.logStore.append(LogLevel.INFO, "ai-llm", "Generation cancel requested by user")
     }
 
     fun importModelUri(uri: Uri, modality: ModelModality) {
@@ -1409,15 +1605,27 @@ class DroidNuxViewModel(
     private fun buildAiPlatformSection(): DiagnosticAiPlatformSection {
         val models = container.modelRegistryStore.listModels()
         val hasGguf = models.any { it.ggufHeader != null }
-        val adapters = container.inferenceSessionManager.adapterDescriptors(hasGguf).associateBy { it.modality }
+        val llamaAvail = container.llamaBridge.isAvailable
+        val llamaGpu = container.llamaBridge.supportsGpuOffload
+        val adapters = container.inferenceSessionManager.adapterDescriptors(
+            hasGgufInspected = hasGguf,
+            textRuntimeAvailable = llamaAvail,
+            textRuntimeLabel = if (llamaAvail) "llama.cpp v1.2.0 (CPU)" else "unbundled (llama.cpp not included)",
+            textGpuOffload = llamaGpu,
+        ).associateBy { it.modality }
         val lastGguf = models.lastOrNull { it.ggufHeader != null }?.ggufHeader?.let {
             "v${it.version} tensors=${it.tensorCount} kv=${it.metadataKvCount}"
+        }
+        val textStatus = when {
+            llamaAvail && container.llamaBridge.isModelLoaded() -> "READY_CPU_LOADED"
+            llamaAvail -> "AVAILABLE_CPU"
+            else -> "UNBUNDLED"
         }
         return DiagnosticAiPlatformSection(
             modelsCount = models.size,
             modelsTotalBytes = models.sumOf { it.sizeBytes },
             embeddingsBackendStatus = adapters[ModelModality.EMBEDDING]?.evidenceTier?.name ?: "NONE",
-            textGenBackendStatus = if (adapters[ModelModality.TEXT]?.available == true) "READY" else "UNBUNDLED",
+            textGenBackendStatus = textStatus,
             visionOcrStatus = if (adapters[ModelModality.VISION_OCR]?.available == true) "READY" else "UNBUNDLED",
             speechAudioStatus = if (adapters[ModelModality.SPEECH_AUDIO]?.available == true) "READY" else "UNBUNDLED",
             multimodalStatus = if (adapters[ModelModality.MULTIMODAL]?.available == true) "READY" else "UNBUNDLED",
@@ -1438,6 +1646,12 @@ class DroidNuxViewModel(
                     "iters=${w.iterations},warmup=${w.warmupIterations}," +
                     "fallback=${if (w.fallbackUsed) w.fallbackReason ?: "yes" else "none"})"
             }
+    }
+
+    override fun onCleared() {
+        container.llamaBridge.requestCancel()
+        container.llamaBridge.unloadModel()
+        super.onCleared()
     }
 
     companion object {

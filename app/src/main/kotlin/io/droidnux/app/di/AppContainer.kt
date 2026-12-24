@@ -13,6 +13,7 @@ import io.droidnux.app.platform.AndroidNotificationHelper
 import io.droidnux.app.platform.BuildInfoProvider
 import io.droidnux.app.platform.DeviceInfoProvider
 import io.droidnux.app.platform.WorkManagerTaskScheduler
+import io.droidnux.app.platform.ai.NativeLlamaBridge
 import io.droidnux.app.platform.execution.BionicExecutionEngine
 import io.droidnux.app.platform.execution.SpikeEngineDescriptors
 import io.droidnux.app.platform.execution.UnbundledSpikeEngine
@@ -97,6 +98,8 @@ interface AppContainer {
     val safModelImportAdapter: SafModelImportAdapter
     val inferenceSessionManager: InferenceSessionManager
     val agentPolicyBroker: AgentPolicyBroker
+    val llamaBridge: NativeLlamaBridge
+        get() = NativeLlamaBridge()
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
     fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {}
 }
@@ -292,6 +295,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
         clock = SystemClock,
     )
 
+    override val llamaBridge: NativeLlamaBridge = NativeLlamaBridge()
+
     private val m3ComputeBrokerProbe = StaticCapabilityProbe {
         val cpuDesc = cpuComputeBackend.descriptor()
         val gpuDesc = vulkanComputeBackend.descriptor()
@@ -321,7 +326,12 @@ class DefaultAppContainer(context: Context) : AppContainer {
     private val m4LocalAiProbe = StaticCapabilityProbe {
         val models = modelRegistryStore.listModels()
         val ggufCount = models.count { it.ggufHeader != null }
-        val evidence = if (ggufCount > 0) "E2" else "E1"
+        val llamaReady = llamaBridge.isAvailable
+        val evidence = when {
+            llamaReady && ggufCount > 0 -> "E2"
+            ggufCount > 0 || llamaReady -> "E1"
+            else -> "E0"
+        }
         CapabilityDescriptor(
             id = CapabilityIds.WORKSTATION_LOCAL_AI,
             domain = CapabilityDomain.WORKSTATION,
@@ -332,8 +342,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
             requiredApiLevel = 29,
             isOptional = false,
             isUserGrantable = false,
-            detail = "M4 offline platform active: models=${models.size}, gguf=$ggufCount, embeddings=LOCAL_HASH_128, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
-            limitations = "Neural LLM/VLM/ASR/image-gen runtimes and weights are unbundled (explicitly UNAVAILABLE until qualified engines are added).",
+            detail = "M4 offline platform: models=${models.size}, gguf=$ggufCount, llamaCpp=${if (llamaReady) "READY_CPU" else "UNAVAILABLE"}, gpuOffload=${llamaBridge.supportsGpuOffload}, embeddings=LOCAL_HASH_128, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
+            limitations = "CPU llama.cpp v1.2.0 only (ggml-vulkan GPU offload, NPU vendor SDK, OCR/VLM, ASR, and image-gen are not yet bundled).",
             evidenceLevel = evidence,
             lastCheckedEpochMillis = SystemClock.nowEpochMillis(),
         )

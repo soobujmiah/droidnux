@@ -173,20 +173,42 @@ class LocalHashEmbeddingEngine(
  * Never pretends an unbundled model runtime or hardware NPU SDK is active.
  */
 object UnbundledAiAdapters {
-    fun all(hasGgufInspected: Boolean): List<InferenceAdapterDescriptor> = listOf(
+    fun all(
+        hasGgufInspected: Boolean,
+        textRuntimeAvailable: Boolean = false,
+        textRuntimeLabel: String = "unbundled (llama.cpp not included)",
+        textGpuOffload: Boolean = false,
+    ): List<InferenceAdapterDescriptor> = listOf(
         InferenceAdapterDescriptor(
-            id = "text-gguf-unbundled",
+            id = if (textRuntimeAvailable) "text-llama-cpp-cpu" else "text-gguf-unbundled",
             modality = ModelModality.TEXT,
             backendKind = BackendKind.CPU,
-            available = false,
-            evidenceTier = EvidenceTier.NONE,
-            providerLabel = "unbundled (llama.cpp / LiteRT-LM not included)",
-            detail = if (hasGgufInspected) {
-                "GGUF v2/v3 header inspection active; neural token generation engine not yet bundled."
+            available = textRuntimeAvailable,
+            evidenceTier = if (textRuntimeAvailable) EvidenceTier.BUILD_VALIDATED else EvidenceTier.NONE,
+            providerLabel = if (textRuntimeAvailable) {
+                textRuntimeLabel
             } else {
-                "Import a .gguf file to inspect metadata headers; neural token generation engine not yet bundled."
+                "unbundled (llama.cpp / LiteRT-LM not included)"
             },
-            limitations = "No fake LLM responses generated. Requires future native runtime pack + model weights.",
+            detail = when {
+                textRuntimeAvailable && hasGgufInspected ->
+                    "Offline llama.cpp v1.2.0 CPU engine ready. Load an imported GGUF model to run real token generation."
+                textRuntimeAvailable ->
+                    "Offline llama.cpp v1.2.0 CPU engine ready. Import a .gguf model via SAF to start local chat."
+                hasGgufInspected ->
+                    "GGUF v2/v3 header inspection active; neural token generation engine not yet bundled."
+                else ->
+                    "Import a .gguf file to inspect metadata headers; neural token generation engine not yet bundled."
+            },
+            limitations = if (textRuntimeAvailable) {
+                if (textGpuOffload) {
+                    "Requires user-supplied GGUF weights. Physical-device qualification required before claiming VERIFIED."
+                } else {
+                    "CPU backend active (ggml-vulkan GPU offload & NPU vendor SDK not yet enabled)."
+                }
+            } else {
+                "No fake LLM responses generated. Requires future native runtime pack + model weights."
+            },
         ),
         InferenceAdapterDescriptor(
             id = "vision-ocr-unbundled",
@@ -238,8 +260,18 @@ class InferenceSessionManager(
     @Synchronized
     fun activeCount(): Int = sessions.count { it.state == InferenceSessionState.RUNNING }
 
-    fun adapterDescriptors(hasGgufInspected: Boolean): List<InferenceAdapterDescriptor> =
-        listOf(embeddingEngine.descriptor()) + UnbundledAiAdapters.all(hasGgufInspected)
+    fun adapterDescriptors(
+        hasGgufInspected: Boolean,
+        textRuntimeAvailable: Boolean = false,
+        textRuntimeLabel: String = "unbundled (llama.cpp not included)",
+        textGpuOffload: Boolean = false,
+    ): List<InferenceAdapterDescriptor> =
+        listOf(embeddingEngine.descriptor()) + UnbundledAiAdapters.all(
+            hasGgufInspected = hasGgufInspected,
+            textRuntimeAvailable = textRuntimeAvailable,
+            textRuntimeLabel = textRuntimeLabel,
+            textGpuOffload = textGpuOffload,
+        )
 
     fun runEmbeddingRerank(
         query: String,

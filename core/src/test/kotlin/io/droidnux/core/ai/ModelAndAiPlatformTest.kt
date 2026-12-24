@@ -11,6 +11,7 @@ import io.droidnux.core.hardware.ComputeOutput
 import io.droidnux.core.hardware.ComputeReferenceKernels
 import io.droidnux.core.hardware.ComputeWorkload
 import io.droidnux.core.hardware.CpuComputeBackend
+import io.droidnux.core.hardware.EvidenceTier
 import io.droidnux.core.hardware.RuntimeBroker
 import io.droidnux.core.hardware.ThermalPolicyLevel
 import io.droidnux.core.model.AppResult
@@ -216,5 +217,80 @@ class ModelAndAiPlatformTest {
         assertEquals(4096L * 1024L * 1024L, explicitBytes)
         val unknownFreeFallback = AppSettings.resolveQuotaBytes(0L, 0L)
         assertEquals(AppSettings.DEFAULT_WORKSPACE_QUOTA_MB * 1024L * 1024L, unknownFreeFallback)
+    }
+
+    @Test
+    fun `model registry returns verified blob path and hides removed blobs`() {
+        val tempDir = Files.createTempDirectory("droidnux-blob-test")
+        try {
+            val store = ModelRegistryStore(modelsRoot = tempDir)
+            val payload = ByteArray(24)
+            payload[0] = 'G'.code.toByte()
+            payload[1] = 'G'.code.toByte()
+            payload[2] = 'U'.code.toByte()
+            payload[3] = 'F'.code.toByte()
+            payload[4] = 3
+            val res = store.importModel(
+                inputStream = ByteArrayInputStream(payload),
+                fileName = "tiny-test.gguf",
+                displayName = "Tiny Test",
+                modality = ModelModality.TEXT,
+                maxQuotaBytes = 1024L * 1024L,
+            )
+            assertTrue(res is AppResult.Success)
+            val model = (res as AppResult.Success).value
+            val blobPath = store.getBlobPath(model.id)
+            assertNotNull(blobPath)
+            assertTrue(Files.isRegularFile(blobPath!!))
+
+            store.removeModel(model.id)
+            assertEquals(null, store.getBlobPath(model.id))
+        } finally {
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `text adapter reports llama cpp CPU availability while OCR speech and multimodal stay unavailable`() {
+        val manager = InferenceSessionManager()
+        val withLlama = manager.adapterDescriptors(
+            hasGgufInspected = true,
+            textRuntimeAvailable = true,
+            textRuntimeLabel = "llama.cpp v1.2.0 (CPU)",
+            textGpuOffload = false,
+        ).associateBy { it.modality }
+
+        val text = withLlama.getValue(ModelModality.TEXT)
+        assertEquals("text-llama-cpp-cpu", text.id)
+        assertTrue(text.available)
+        assertEquals(EvidenceTier.BUILD_VALIDATED, text.evidenceTier)
+        assertTrue(text.limitations.contains("ggml-vulkan"))
+
+        assertFalse(withLlama.getValue(ModelModality.VISION_OCR).available)
+        assertFalse(withLlama.getValue(ModelModality.SPEECH_AUDIO).available)
+        assertFalse(withLlama.getValue(ModelModality.MULTIMODAL).available)
+    }
+
+    @Test
+    fun `qualification checklist emits read-only AI-04 hint for llama cpp logs`() {
+        val loadLogs = listOf(
+            io.droidnux.core.logging.LogEntry(
+                timestampIso = "2026-12-24T19:00:00Z",
+                level = io.droidnux.core.logging.LogLevel.INFO,
+                tag = "ai-llm",
+                message = "Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=820ms params=494M",
+            ),
+        )
+        val loadHints = io.droidnux.core.diagnostics.QualificationChecklistCatalog.evaluateHints(loadLogs, null)
+        assertTrue(loadHints["AI-04"]?.contains("generation pending") == true)
+
+        val genLogs = loadLogs + io.droidnux.core.logging.LogEntry(
+            timestampIso = "2026-12-24T19:00:05Z",
+            level = io.droidnux.core.logging.LogLevel.INFO,
+            tag = "ai-llm",
+            message = "Generated tokens=48 elapsed=2400ms tokPerSec=20.00 backend=CPU thermal=NONE->NONE",
+        )
+        val genHints = io.droidnux.core.diagnostics.QualificationChecklistCatalog.evaluateHints(genLogs, null)
+        assertTrue(genHints["AI-04"]?.contains("real llama.cpp generation") == true)
     }
 }
