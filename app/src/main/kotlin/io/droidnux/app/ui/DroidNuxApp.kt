@@ -47,6 +47,7 @@ import io.droidnux.app.ui.screens.AboutScreen
 import io.droidnux.app.ui.screens.CapabilitiesScreen
 import io.droidnux.app.ui.screens.DiagnosticsScreen
 import io.droidnux.app.ui.screens.HomeScreen
+import io.droidnux.app.ui.screens.RuntimeScreen
 import io.droidnux.app.ui.screens.SettingsScreen
 import io.droidnux.app.ui.screens.TerminalScreen
 import io.droidnux.app.ui.screens.WorkspaceScreen
@@ -101,7 +102,8 @@ fun DroidNuxApp(
             topBar = {
                 if (currentRoute != DroidNuxDestination.ABOUT.route) {
                     val dest = DroidNuxDestination.entries.firstOrNull { it.route == currentRoute }
-                    val isSettings = currentRoute == DroidNuxDestination.SETTINGS.route
+                    val isSubPage = currentRoute == DroidNuxDestination.SETTINGS.route ||
+                        currentRoute == DroidNuxDestination.RUNTIME.route
                     TopAppBar(
                         title = {
                             Text(
@@ -111,7 +113,7 @@ fun DroidNuxApp(
                             )
                         },
                         navigationIcon = {
-                            if (isSettings) {
+                            if (isSubPage) {
                                 IconButton(onClick = { navController.popBackStack() }) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.ArrowBack,
@@ -121,7 +123,7 @@ fun DroidNuxApp(
                             }
                         },
                         actions = {
-                            if (!isSettings) {
+                            if (currentRoute != DroidNuxDestination.SETTINGS.route) {
                                 IconButton(
                                     onClick = { navigateTo(DroidNuxDestination.SETTINGS) },
                                     modifier = Modifier.testTag("nav_settings"),
@@ -221,6 +223,7 @@ fun DroidNuxApp(
                             onNavigateWorkspace = { navigateTo(DroidNuxDestination.WORKSPACE) },
                             onNavigateCapabilities = { navigateTo(DroidNuxDestination.CAPABILITIES) },
                             onNavigateDiagnostics = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
+                            onNavigateRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
                             onNavigateAbout = { navigateTo(DroidNuxDestination.ABOUT) },
                         )
                     }
@@ -263,6 +266,16 @@ fun DroidNuxApp(
                             onRefresh = viewModel::refreshAll,
                             onPermissionResult = viewModel::recordNotificationPermissionResult,
                             onClearAuditLog = viewModel::clearAuditLog,
+                            onOpenRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
+                        )
+                    }
+                    composable(DroidNuxDestination.RUNTIME.route) {
+                        RuntimeScreen(
+                            state = state,
+                            onRefresh = viewModel::refreshHardwareSnapshot,
+                            onSelectPreference = viewModel::setBackendPreference,
+                            onVerifyCompute = viewModel::runComputeVerification,
+                            onRunBenchmarks = viewModel::runRuntimeBenchmarks,
                         )
                     }
                     composable(DroidNuxDestination.DIAGNOSTICS.route) {

@@ -25,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
@@ -48,6 +49,7 @@ fun HomeScreen(
     onNavigateWorkspace: () -> Unit,
     onNavigateCapabilities: () -> Unit,
     onNavigateDiagnostics: () -> Unit,
+    onNavigateRuntime: () -> Unit = {},
     onNavigateAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -264,6 +266,16 @@ fun HomeScreen(
                     val activeCount = state.terminalSessions.count { it.state.name == "RUNNING" }
                     val suffix = if (activeCount > 0) " ($activeCount active)" else ""
                     Text(stringResource(R.string.home_quick_terminal) + suffix)
+                }
+                OutlinedButton(
+                    onClick = onNavigateRuntime,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_open_runtime"),
+                ) {
+                    Icon(Icons.Filled.Build, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.home_quick_runtime))
                 }
                 OutlinedButton(
                     onClick = onNavigateDiagnostics,
