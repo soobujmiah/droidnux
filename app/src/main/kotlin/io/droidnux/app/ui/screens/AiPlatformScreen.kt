@@ -1357,7 +1357,9 @@ private fun AiSearchTab(
                 ) {
                     FilledTonalButton(
                         onClick = onRunHash,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("ai_run_rerank_button"),
                     ) {
                         Text(stringResource(R.string.ai_run_rerank_button))
                     }
