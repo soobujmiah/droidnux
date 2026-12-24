@@ -44,3 +44,21 @@ Record and share:
 1. Pass/fail notes for sections 1–4 above (especially `sleep 30` + `^C`, `stty size` on rotation, `exit 42`, and `Native Page Size`).
 2. `droidnux-summary.txt` + `droidnux-logs.txt` (or full `.zip` if convenient).
 3. Any crash/ANR message or unexpected visual clipping screenshot.
+
+## 6. Recorded Owner Acceptance (`2026-12-24`)
+
+- **Verdict:** **M2 ACCEPTED & CLOSED** by owner (`"বাকি সব মোটামুটি কাজ করতেছে মনে হয় তো সেই হিসেবে তুমি এম টু ক্লোজ করতে পারো"`).
+- **Build tested:** `io.droidnux.app.debug` `0.2.0-m2-debug` (code `2`, commit `7deef2c75b89f78b6a73a47b26c1dacb217f7f0f`, `Android M2 CI` run [`51527469971`](https://github.com/soobujmiah/droidnux/actions/runs/51527469971)).
+- **Device:** Xiaomi `25053RT47C`, Android 16 (API 36), `arm64-v8a`, `3,725 / 11,233 MB` RAM free, `61,494 MB` free storage, `thermal_status: NONE`.
+- **Uploaded evidence (local SHA-256 computed `2026-12-24`):**
+  - `summary.txt`: `e01324ed62f68758560b0098f1adbf864b29341074afa2edfc219f8f93e64497`
+  - `manifest-2.json`: `00f7a81f33495a9ed6fda2b8150bea73c81d5f570e5f521d4c3fc57182028121`
+  - `capabilities-2.json`: `f75e86069b82f58a7dcd773a93ae6ee3004943d5b310569cf5e315d1e732b370`
+- **Directly observed in diagnostic export (`2026-12-24T06:54:56.367Z`):**
+  - `workstation.terminal_pty` = `AVAILABLE` (`E1`), `libdroidnux_pty.so` (`page_size_bytes: 4096`), 3 real PTY sessions spawned (`pid=22664`, `23060`, `23161`), 1 closed (`active_sessions: 2`), `errors: []`, `seccomp_failures: 0`.
+  - `"Verified 6 dirs, 1 file (healthy)"` (`~11 ms`) and `"Verified 6 dirs, 2 files (healthy)"` (`~8 ms`).
+  - Honest domain separation: `workstation.linux_userspace` = `NOT_CONFIGURED`, M3–M8 = `NOT_IMPLEMENTED`.
+- **Logged follow-up defects (open; carried forward honestly):**
+  - **`TERM-01` (`IN_PROGRESS`):** Owner reported typed text did not appear live inside the terminal viewport until Enter submitted it as a command (separate `OutlinedTextField` buffers until Enter). Fix via live keystroke echo / PTY streaming and/or `imePadding()` in the next increment.
+  - Four stale `"in M1"` capability wording strings remain in `AndroidCapabilityProbes.kt`.
+  - Items without separate attached logs (`sleep 30` + `^C`, `stty size` rotation, `exit 42`, `Stop All`, Bangla/TalkBack/theme checks) accepted on owner verbal summary; `last_exit_code` was `null` at export time.
