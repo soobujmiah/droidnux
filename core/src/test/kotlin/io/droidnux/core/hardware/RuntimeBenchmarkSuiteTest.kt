@@ -32,6 +32,7 @@ class RuntimeBenchmarkSuiteTest {
             agpVersion = "9.5.3",
             kotlinVersion = "2.5.0",
             composeBom = "2026.11.01",
+            isDebuggable = true,
         )
 
         val report = suite.runStandardSuite(

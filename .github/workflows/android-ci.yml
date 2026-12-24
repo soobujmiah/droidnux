@@ -137,8 +137,9 @@ jobs:
                   print(f"::error title=Test Failure::{line}")
           else:
               log_lines = [l.strip() for l in Path("/tmp/unit-tests.log").read_text(errors="replace").splitlines() if l.strip()]
-              interesting = [l for l in log_lines if any(k in l for k in ("e: ", "FAILURE:", "What went wrong:", "Execution failed", "Could not ", "ERROR", "> "))]
-              for line in (interesting[-15:] if interesting else log_lines[-15:]):
+              e_lines = [l for l in log_lines if l.startswith("e: ")]
+              other = [l for l in log_lines if any(k in l for k in ("FAILURE:", "What went wrong:", "Execution failed", "Could not ", "ERROR"))]
+              for line in (e_lines[:15] + other[-8:])[:20]:
                   print(f"::error title=Gradle Error::{line[:400]}")
           PYEOF
             exit 1

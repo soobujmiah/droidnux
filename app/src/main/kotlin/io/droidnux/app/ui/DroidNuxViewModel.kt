@@ -745,7 +745,8 @@ class DroidNuxViewModel(
             when (res) {
                 is AppResult.Success -> {
                     val out = res.value
-                    val verified = out.output is ComputeOutput.IntVector && out.output.data.contentEquals(expected)
+                    val vecOut = out.output as? ComputeOutput.IntVector
+                    val verified = vecOut != null && vecOut.data.contentEquals(expected)
                     val trace = ComputeTraceUi(
                         backendId = out.backendId,
                         backendKind = out.backendKind,
