@@ -38,13 +38,15 @@ object DefaultSettingsValidator {
             )
         }
     fun validateQuotaMb(quotaMb: Long): AppResult<Long> =
-        if (quotaMb in AppSettings.MIN_WORKSPACE_QUOTA_MB..AppSettings.MAX_WORKSPACE_QUOTA_MB) {
+        if (quotaMb == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB ||
+            quotaMb in AppSettings.MIN_WORKSPACE_QUOTA_MB..AppSettings.MAX_WORKSPACE_QUOTA_MB
+        ) {
             AppResult.Success(quotaMb)
         } else {
             AppResult.Failure(
                 DroidNuxError(
                     code = ErrorCode.SETTINGS_INVALID,
-                    message = "Workspace quota must be between ${AppSettings.MIN_WORKSPACE_QUOTA_MB} MB and ${AppSettings.MAX_WORKSPACE_QUOTA_MB} MB",
+                    message = "Workspace quota must be 0 (Auto) or between ${AppSettings.MIN_WORKSPACE_QUOTA_MB} MB and ${AppSettings.MAX_WORKSPACE_QUOTA_MB} MB",
                     severity = ErrorSeverity.WARNING,
                     subsystem = "settings",
                 ),

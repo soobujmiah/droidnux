@@ -160,6 +160,7 @@ object CommandPolicy {
         "SHELL",
         "PWD",
         "PS1",
+        "ENV",
         "COLORTERM",
         "DROIDNUX_WORKSPACE",
         "DROIDNUX_ENGINE",

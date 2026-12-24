@@ -115,14 +115,14 @@ class DiagnosticBundleBuilderTest {
         )
 
         val preview = builder.buildPreview(input)
-        assertEquals(3, preview.schemaVersion)
+        assertEquals(4, preview.schemaVersion)
         assertEquals(1, preview.errorCount)
         assertTrue(preview.redactionsApplied.contains("email_address"))
 
         val bundle = builder.buildBundle(input).getOrNull()
         assertNotNull(bundle)
         assertEquals(Sha256.digestHex(bundle!!.zipBytes), bundle.sha256)
-        assertTrue(bundle.plainTextSummary.contains("Schema v3"))
+        assertTrue(bundle.plainTextSummary.contains("Schema v4"))
         assertTrue(bundle.plainTextSummary.contains("l0-bionic-sh"))
         assertFalse(bundle.plainTextSummary.contains("super-secret-token"))
 
@@ -151,7 +151,7 @@ class DiagnosticBundleBuilderTest {
         assertFalse(logsRaw.contains("me@example.com"))
 
         val parsed = Json.decodeFromString(DiagnosticManifest.serializer(), manifestRaw)
-        assertEquals(3, parsed.schemaVersion)
+        assertEquals(4, parsed.schemaVersion)
         assertEquals("abcdef123456", parsed.build.sourceCommit)
         assertEquals("42", parsed.build.runId)
         assertEquals(36, parsed.device.androidApi)
@@ -197,5 +197,20 @@ class DiagnosticBundleBuilderTest {
             ErrorCode.DIAGNOSTIC_SCHEMA_INVALID,
             DiagnosticSchemaValidator.validate(validManifest, "-----BEGIN PRIVATE KEY-----").errorOrNull()?.code,
         )
+    }
+
+    @Test
+    fun qualificationChecklist_emitsReadOnlyM4HintsFromLogs() {
+        val logs = listOf(
+            LogEntry("2026-12-24T17:31:50Z", LogLevel.INFO, "runtime", "Synthetic GPU fallback drill ok=true fallback=synthetic_test_fault"),
+            LogEntry("2026-12-24T17:34:09Z", LogLevel.INFO, "ai-inference", "Embedding session=inf-1 elapsed=13ms"),
+            LogEntry("2026-12-24T17:35:00Z", LogLevel.INFO, "ai-models", "Imported model=demo.gguf format=GGUF"),
+            LogEntry("2026-12-24T17:35:10Z", LogLevel.INFO, "agent-broker", "tool=workspace.files.read risk=R0 outcome=BLOCKED_PROMPT_INJECTION"),
+        )
+        val hints = QualificationChecklistCatalog.evaluateHints(logs, null)
+        assertNotNull(hints["GPU-02-DRILL"])
+        assertNotNull(hints["AI-01"])
+        assertNotNull(hints["AI-05"])
+        assertNotNull(hints["AGT-05"])
     }
 }

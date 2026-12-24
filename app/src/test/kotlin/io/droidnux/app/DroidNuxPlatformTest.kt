@@ -84,10 +84,13 @@ class DroidNuxPlatformTest {
         assertEquals(CapabilityStatus.NOT_CONFIGURED, linuxCap.status)
         val brokerCap = wsCaps.first { it.id == CapabilityIds.WORKSTATION_COMPUTE_BROKER }
         assertEquals(CapabilityStatus.AVAILABLE, brokerCap.status)
+        val aiCap = wsCaps.first { it.id == CapabilityIds.WORKSTATION_LOCAL_AI }
+        assertEquals(CapabilityStatus.AVAILABLE, aiCap.status)
         val remainingFuture = wsCaps.filter {
             it.id != CapabilityIds.WORKSTATION_TERMINAL_PTY &&
                 it.id != CapabilityIds.WORKSTATION_LINUX_USERSPACE &&
-                it.id != CapabilityIds.WORKSTATION_COMPUTE_BROKER
+                it.id != CapabilityIds.WORKSTATION_COMPUTE_BROKER &&
+                it.id != CapabilityIds.WORKSTATION_LOCAL_AI
         }
         assertTrue(remainingFuture.isNotEmpty())
         assertTrue(remainingFuture.all { it.status == CapabilityStatus.NOT_IMPLEMENTED })
@@ -128,6 +131,11 @@ class DroidNuxPlatformTest {
         assertEquals(ThemeMode.DARK, current.themeMode)
         assertEquals(AppLanguage.BANGLA, current.language)
         assertEquals(1024L, current.workspaceQuotaMb)
+
+        assertTrue(repo.updateWorkspaceQuotaMb(0L) is AppResult.Success)
+        assertEquals(0L, repo.settings.first().workspaceQuotaMb)
+        assertTrue(repo.updateWorkspaceQuotaMb(16_384L) is AppResult.Success)
+        assertEquals(16_384L, repo.settings.first().workspaceQuotaMb)
     }
 
     @Test

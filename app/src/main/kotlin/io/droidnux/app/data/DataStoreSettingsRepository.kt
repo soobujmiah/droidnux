@@ -63,8 +63,12 @@ class DataStoreSettingsRepository(
             val lang = prefs[Keys.LANGUAGE]?.let { raw ->
                 AppLanguage.entries.firstOrNull { it.name == raw }
             } ?: AppLanguage.SYSTEM
-            val quota = (prefs[Keys.WORKSPACE_QUOTA_MB] ?: AppSettings.DEFAULT_WORKSPACE_QUOTA_MB)
-                .coerceIn(AppSettings.MIN_WORKSPACE_QUOTA_MB, AppSettings.MAX_WORKSPACE_QUOTA_MB)
+            val rawQuota = prefs[Keys.WORKSPACE_QUOTA_MB] ?: AppSettings.DEFAULT_WORKSPACE_QUOTA_MB
+            val quota = if (rawQuota == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB) {
+                AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB
+            } else {
+                rawQuota.coerceIn(AppSettings.MIN_WORKSPACE_QUOTA_MB, AppSettings.MAX_WORKSPACE_QUOTA_MB)
+            }
             val maxLogs = (prefs[Keys.MAX_LOG_ENTRIES] ?: AppSettings.DEFAULT_MAX_LOG_ENTRIES)
                 .coerceIn(AppSettings.MIN_LOG_ENTRIES, AppSettings.MAX_LOG_ENTRIES)
             val rawFps = prefs[Keys.TARGET_FPS] ?: AppSettings.DEFAULT_TARGET_FPS

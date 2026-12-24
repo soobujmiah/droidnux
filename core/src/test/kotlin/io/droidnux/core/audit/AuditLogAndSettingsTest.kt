@@ -36,9 +36,11 @@ class AuditLogAndSettingsTest {
 
     @Test
     fun settingsValidator_enforcesQuotaAndLogBounds() {
+        assertTrue(DefaultSettingsValidator.validateQuotaMb(0L) is AppResult.Success)
         assertTrue(DefaultSettingsValidator.validateQuotaMb(512L) is AppResult.Success)
+        assertTrue(DefaultSettingsValidator.validateQuotaMb(99_999L) is AppResult.Success)
         assertEquals(ErrorCode.SETTINGS_INVALID, DefaultSettingsValidator.validateQuotaMb(16L).errorOrNull()?.code)
-        assertEquals(ErrorCode.SETTINGS_INVALID, DefaultSettingsValidator.validateQuotaMb(99999L).errorOrNull()?.code)
+        assertEquals(ErrorCode.SETTINGS_INVALID, DefaultSettingsValidator.validateQuotaMb(2_000_000L).errorOrNull()?.code)
 
         assertTrue(DefaultSettingsValidator.validateMaxLogEntries(500) is AppResult.Success)
         assertEquals(ErrorCode.SETTINGS_INVALID, DefaultSettingsValidator.validateMaxLogEntries(10).errorOrNull()?.code)

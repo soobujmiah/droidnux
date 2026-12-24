@@ -12,20 +12,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.MainUiState
@@ -221,6 +226,23 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_quota_label),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                val autoLabel = stringResource(R.string.settings_quota_auto)
+                val invalidQuotaMsg = stringResource(R.string.settings_quota_invalid)
+                var customQuotaText by remember(settings.workspaceQuotaMb) {
+                    mutableStateOf(
+                        if (settings.workspaceQuotaMb == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB) "" else settings.workspaceQuotaMb.toString(),
+                    )
+                }
+                var customQuotaError by remember { mutableStateOf<String?>(null) }
+                Text(
+                    text = if (settings.workspaceQuotaMb == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB) {
+                        stringResource(R.string.settings_quota_active_auto)
+                    } else {
+                        stringResource(R.string.settings_quota_active_mb, settings.workspaceQuotaMb)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -230,9 +252,58 @@ fun SettingsScreen(
                     AppSettings.ALLOWED_QUOTA_OPTIONS_MB.forEach { optionMb ->
                         FilterChip(
                             selected = settings.workspaceQuotaMb == optionMb,
-                            onClick = { onSelectQuotaMb(optionMb) },
-                            label = { Text("$optionMb MiB") },
+                            onClick = {
+                                customQuotaError = null
+                                onSelectQuotaMb(optionMb)
+                            },
+                            label = {
+                                Text(
+                                    if (optionMb == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB) {
+                                        autoLabel
+                                    } else if (optionMb >= 1024L && optionMb % 1024L == 0L) {
+                                        "${optionMb / 1024L} GiB"
+                                    } else {
+                                        "$optionMb MiB"
+                                    },
+                                )
+                            },
                         )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = customQuotaText,
+                        onValueChange = { raw ->
+                            customQuotaText = raw.filter { it.isDigit() }.take(7)
+                            customQuotaError = null
+                        },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.settings_quota_custom_label)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = customQuotaError != null,
+                        supportingText = customQuotaError?.let { err -> { Text(err) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = {
+                            val parsed = customQuotaText.toLongOrNull()
+                            val valid = parsed != null && (
+                                parsed == AppSettings.UNLIMITED_WORKSPACE_QUOTA_MB ||
+                                    parsed in AppSettings.MIN_WORKSPACE_QUOTA_MB..AppSettings.MAX_WORKSPACE_QUOTA_MB
+                                )
+                            if (valid && parsed != null) {
+                                customQuotaError = null
+                                onSelectQuotaMb(parsed)
+                            } else {
+                                customQuotaError = invalidQuotaMsg
+                            }
+                        },
+                    ) {
+                        Text(stringResource(R.string.settings_quota_apply))
                     }
                 }
 

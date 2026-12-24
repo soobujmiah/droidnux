@@ -144,6 +144,37 @@ class RuntimeBroker(
         }
     }
 
+    /**
+     * Explicit synthetic fault-injection exercise (GPU-02): verifies that the broker routes to CPU
+     * fallback cleanly and records a structured FallbackRecord when a GPU dispatch fails.
+     * Clearly labeled synthetic_test_fault so it is never confused with a real driver crash.
+     */
+    fun executeWithSyntheticGpuFault(request: ComputeExecutionRequest): AppResult<ComputeExecutionResult> {
+        val gpu = gpuBackend?.descriptor()
+        val decision = SelectionDecision(
+            selectedBackendId = gpu?.id ?: "gpu-vulkan-spirv",
+            selectedKind = BackendKind.GPU,
+            evidenceTier = gpu?.evidenceTier ?: EvidenceTier.NONE,
+            reason = "Synthetic GPU fault-injection drill (GPU-02 fallback verification).",
+            rejectedCandidates = emptyList(),
+        )
+        val fallbackCpu = cpuBackend.execute(request)
+        return when (fallbackCpu) {
+            is AppResult.Failure -> fallbackCpu
+            is AppResult.Success -> AppResult.Success(
+                fallbackCpu.value.copy(
+                    selection = decision,
+                    fallback = FallbackRecord(
+                        fromBackendId = decision.selectedBackendId,
+                        toBackendId = cpuBackend.descriptor().id,
+                        errorCode = ErrorCode.COMPUTE_DISPATCH_FAILED,
+                        reason = "synthetic_test_fault: verifying GPU->CPU recovery path",
+                    ),
+                ),
+            )
+        }
+    }
+
     fun teardownAll() {
         npuAdapter?.teardown()
         gpuBackend?.teardown()

@@ -117,6 +117,30 @@ object QualificationChecklistCatalog {
             title = "Stop All confirmation & tab close logging",
             instructions = "Start 2 shell tabs -> tap Stop All -> confirm dialog -> close 1 tab. Verify logs record trigger=user_stop_all and Closed session=...",
         ),
+        QualificationCheckDefinition(
+            id = "GPU-02-DRILL",
+            featureId = "GPU-02",
+            title = "Synthetic GPU -> CPU fallback drill",
+            instructions = "Open Runtime -> tap Test Fallback (Synthetic). Confirm trace records fallbackReason=synthetic_test_fault and Output check=BIT_EXACT_MATCH.",
+        ),
+        QualificationCheckDefinition(
+            id = "AI-01",
+            featureId = "AI-01",
+            title = "M4 Model Registry & offline SAF import",
+            instructions = "Open AI Platform -> import any local file (.gguf/.onnx/.bin) via SAF -> tap Verify. Confirm SHA-256 provenance and GGUF header (if applicable).",
+        ),
+        QualificationCheckDefinition(
+            id = "AI-05",
+            featureId = "AI-05",
+            title = "M4 offline embeddings & rerank workbench",
+            instructions = "Open AI Platform -> enter a query (e.g. 'vulkan gpu fallback' or Bangla text) -> tap Run Rerank. Confirm ranked cosine scores & session history.",
+        ),
+        QualificationCheckDefinition(
+            id = "AGT-05",
+            featureId = "AGT-05",
+            title = "M4 Agent policy broker & prompt-injection guard",
+            instructions = "Open AI Platform -> tap the R0, R2, R4, Offline Network, and Injection dry-run checks. Confirm R0=ALLOWED, R2/R4=REQUIRES_CONFIRMATION, Injection=BLOCKED.",
+        ),
     )
 
     fun evaluateHints(
@@ -149,6 +173,21 @@ object QualificationChecklistCatalog {
         val hasClose = logs.any { it.tag == "supervisor" && it.message.contains("Closed session=") }
         if (hasStopAll || hasClose) {
             hints["SYS-01"] = "Observed stopAll=${if (hasStopAll) "yes" else "no"}, closeLog=${if (hasClose) "yes" else "no"}"
+        }
+        if (logs.any { it.tag == "runtime" && it.message.contains("Synthetic GPU fallback drill ok=true") }) {
+            hints["GPU-02-DRILL"] = "Observed synthetic GPU -> CPU fallback drill ok=true"
+        }
+        if (logs.any { it.tag == "ai-models" && it.message.contains("Imported model=") }) {
+            hints["AI-01"] = "Observed offline model import in logs"
+        }
+        if (logs.any { it.tag == "ai-inference" && it.message.contains("Embedding session=") }) {
+            hints["AI-05"] = "Observed offline embedding/rerank session in logs"
+        }
+        val agentLogs = logs.filter { it.tag == "agent-broker" && it.message.contains("outcome=") }
+        if (agentLogs.any { it.message.contains("BLOCKED_PROMPT_INJECTION") }) {
+            hints["AGT-05"] = "Observed agent prompt-injection block (${agentLogs.size} decisions logged)"
+        } else if (agentLogs.isNotEmpty()) {
+            hints["AGT-05"] = "Observed ${agentLogs.size} agent policy decision(s); injection drill pending"
         }
         return hints
     }

@@ -43,13 +43,14 @@ class TerminalExtraKeysTest {
                 executable = "/system/bin/sh",
                 args = listOf("-i"),
                 workingDirectory = root,
-                environment = mapOf("PS1" to "$ ", "TOKEN_SECRET" to "nope"),
+                environment = mapOf("PS1" to "$ ", "ENV" to "/data/user/0/io.droidnux.app/.droidnux_mkshrc", "TOKEN_SECRET" to "nope"),
                 engineId = ProcessSpec.DEFAULT_L0_ENGINE_ID,
             )
             val res = CommandPolicy.validateAndSanitize(spec, root)
             assertTrue(res is AppResult.Success)
             val sanitized = (res as AppResult.Success).value
             assertEquals("$ ", sanitized.environment["PS1"])
+            assertEquals("/data/user/0/io.droidnux.app/.droidnux_mkshrc", sanitized.environment["ENV"])
             assertTrue("TOKEN_SECRET" !in sanitized.environment)
         } finally {
             root.toFile().deleteRecursively()
