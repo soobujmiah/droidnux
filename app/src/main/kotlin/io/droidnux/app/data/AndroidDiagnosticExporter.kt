@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import io.droidnux.core.diagnostics.BuiltAgentReport
 import io.droidnux.core.diagnostics.DiagnosticBundleBuilder
 import io.droidnux.core.diagnostics.DiagnosticBundleInput
 import io.droidnux.core.diagnostics.DiagnosticExportPreview
@@ -33,6 +34,11 @@ class AndroidDiagnosticExporter(
         .resolve("exports")
 
     fun preview(input: DiagnosticBundleInput): DiagnosticExportPreview = builder.buildPreview(input)
+
+    fun buildFullAgentReport(
+        input: DiagnosticBundleInput,
+        maxBytes: Int? = null,
+    ): AppResult<BuiltAgentReport> = builder.buildFullAgentReport(input, maxBytes = maxBytes)
 
     suspend fun exportToAppPrivateZip(input: DiagnosticBundleInput): AppResult<DiagnosticExportResult> =
         withContext(Dispatchers.IO) {

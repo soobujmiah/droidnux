@@ -66,3 +66,13 @@ export_timestamp: 2026-12-24T09:20:56.435Z
 - `AND-06`: **`IN_PROGRESS`** (public SDK adapters; full version-matrix verification pending).
 - `ADR-0002` (`zproot` vs `PRoot`): **`PENDING_DEVICE_SPIKE`**.
 - Release signing: **`unsigned-release-not-installable`**.
+
+## 7. Follow-Up Owner Device Confirmation (`4bef1487e02e`, PR #6 run `51558212318`, `2026-12-24T12:04:16.416Z`)
+- Confirmed directly on Xiaomi `25053RT47C` (`manifest-5.json`, `capabilities-5.json`, `summary-4.txt`, `errors=[]`, `redactions_applied=[]`):
+  - `Stopped 1 active session(s) reason=TERMINATED_BY_LIFECYCLE trigger=user_stop_all` logged cleanly (`11:54:00.164Z`).
+  - `osPageSize=4096B (ELF LOAD alignment checked separately in CI)` rendered cleanly.
+  - `workstation.compute_broker` in `capabilities-5.json` reports live `CPU=CORRECT_EXECUTION; GPU=NONE (unavailable); NPU=UNAVAILABLE` (`evidence_level=E1`), matching `manifest-5.json`.
+  - Zero stale `"M1–M2 baseline"`, `"arrives in M3"`, `"M2.4"`, or `"in M2"` strings in `capabilities-5.json`.
+- Two UX/observability gaps surfaced and fixed in the follow-up commit on `arena/4168f481-droidnux`:
+  1. `VulkanGpuComputeBackend.syncDiscovery()` now reflects read-only `DISCOVERED` state with `"Compute queue discovered; not yet initialized (run Prefer GPU -> Verify Compute)."` instead of falsely printing `"Vulkan compute unavailable."` when `vkCompute=true` before first verification.
+  2. Added **On-Device Verification Checklist** (11 checks persisted in `files/diagnostics/qualification_checklist.json`, read-only auto hints never auto-passing manual `TERM-01*` checks) and one-tap **Copy Full Report (For Dev / Agent)** (plus **Save Full (.txt)**) directly on `DiagnosticsScreen`, embedding checklist + `manifest.json` + `capabilities.json` + full redacted `logs.jsonl` + audit events + SHA-256 section checksums without requiring ZIP export.

@@ -73,6 +73,8 @@ class DroidNuxComposeNavigationTest {
 
         composeRule.onNodeWithTag("nav_diagnostics").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("diagnostics_copy_full_report").assertIsDisplayed()
+        composeRule.onNodeWithTag("diagnostics_checklist_header").assertIsDisplayed()
         composeRule.onNodeWithText("Preview & Export").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Strictly excluded").assertIsDisplayed()

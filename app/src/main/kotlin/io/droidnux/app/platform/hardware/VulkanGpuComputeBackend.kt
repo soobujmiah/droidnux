@@ -51,6 +51,20 @@ class VulkanGpuComputeBackend(
 
     fun lastDiscovery(): VulkanDiscoveryInfo = lastProbe
 
+    /**
+     * Reflects read-only hardware discovery without initializing the pipeline or
+     * altering evidenceTier, so diagnostic reports never falsely say "unavailable"
+     * when a Vulkan compute queue was discovered but not yet verified.
+     */
+    fun syncDiscovery(info: VulkanDiscoveryInfo) {
+        if (evidenceTier.rank < EvidenceTier.INITIALIZED.rank) {
+            lastProbe = info
+            if (info.canAttemptComputeDispatch() && evidenceTier == EvidenceTier.NONE) {
+                evidenceTier = EvidenceTier.DISCOVERED
+            }
+        }
+    }
+
     override fun descriptor(): BackendDescriptor {
         val probe = lastProbe
         val available = probe.canAttemptComputeDispatch() && cachedSpirv != null
@@ -71,6 +85,8 @@ class VulkanGpuComputeBackend(
                     "Verified bit-exact SPIR-V dispatch on ${probe.deviceName} (driver=${probe.driverVersion})."
                 available ->
                     "Compute queue discovered; pending dispatch verification."
+                probe.canAttemptComputeDispatch() && cachedSpirv == null ->
+                    "Compute queue discovered; not yet initialized (run Prefer GPU -> Verify Compute)."
                 probe.graphicsQueueSupported && !probe.computeQueueSupported ->
                     "Graphics queue only — NOT classified as GPU compute capable."
                 else ->

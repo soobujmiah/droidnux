@@ -20,6 +20,10 @@ import io.droidnux.core.diagnostics.DiagnosticExecutionSection
 import io.droidnux.core.diagnostics.DiagnosticExportPreview
 import io.droidnux.core.diagnostics.DiagnosticExportResult
 import io.droidnux.core.diagnostics.DiagnosticHardwareRuntimeSection
+import io.droidnux.core.diagnostics.QualificationCheckEntry
+import io.droidnux.core.diagnostics.QualificationCheckItem
+import io.droidnux.core.diagnostics.QualificationCheckStatus
+import io.droidnux.core.diagnostics.QualificationChecklistCatalog
 import io.droidnux.core.hardware.BackendKind
 import io.droidnux.core.hardware.BackendPreference
 import io.droidnux.core.hardware.ComputeExecutionRequest
@@ -49,7 +53,9 @@ import io.droidnux.core.model.AppResult
 import io.droidnux.core.model.AppSettings
 import io.droidnux.core.model.BuildInfo
 import io.droidnux.core.model.DeviceProfile
+import io.droidnux.core.model.SystemClock
 import io.droidnux.core.model.ThemeMode
+import io.droidnux.core.model.nowIsoUtc
 import io.droidnux.core.terminal.TerminalRenderedLine
 import io.droidnux.core.workspace.SafGrantRecord
 import io.droidnux.core.workspace.WorkspaceEntry
@@ -108,6 +114,7 @@ data class MainUiState(
     val auditEvents: List<AuditEvent> = emptyList(),
     val exportPreview: DiagnosticExportPreview? = null,
     val lastExport: DiagnosticExportResult? = null,
+    val checklistItems: List<QualificationCheckItem> = emptyList(),
     val statusMessage: String? = null,
     val isErrorMessage: Boolean = false,
 )
@@ -126,6 +133,7 @@ class DroidNuxViewModel(
         ),
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+    private var checklistEntries: List<QualificationCheckEntry> = container.loadQualificationChecklist()
 
     init {
         viewModelScope.launch {
@@ -349,16 +357,44 @@ class DroidNuxViewModel(
     }
 
     private fun refreshDiagnosticsAndAudit() {
-        val filter = _uiState.value.logFilter
+        val state = _uiState.value
+        val filter = state.logFilter
+        val allLogs = container.logStore.snapshot(LogLevel.DEBUG)
         val logs = if (filter == null) {
-            container.logStore.snapshot(LogLevel.DEBUG).reversed()
+            allLogs.reversed()
         } else {
             container.logStore.snapshot(filter).reversed()
         }
+        val hrHintSection = state.hardwareSnapshot?.let { snap ->
+            DiagnosticHardwareRuntimeSection(
+                cpuAbi = snap.cpu.primaryAbi,
+                cpuCores = snap.cpu.onlineCores,
+                cpuSimd = snap.cpu.simdLabel,
+                cpuNativeKernelLoaded = snap.cpu.nativeKernelLoaded,
+                glesVersion = snap.graphicsApi.glesVersion,
+                glesRenderer = snap.graphicsApi.glesRenderer,
+                vulkanLoaderPresent = snap.vulkan.loaderPresent,
+                vulkanApiVersion = snap.vulkan.apiVersion,
+                vulkanDeviceName = snap.vulkan.deviceName,
+                vulkanGraphicsQueue = snap.vulkan.graphicsQueueSupported,
+                vulkanComputeQueue = snap.vulkan.computeQueueSupported,
+                npuHintDetected = snap.npu.hardwareHintDetected,
+                npuStatus = "UNAVAILABLE",
+                nnapiDefaultExcluded = true,
+                lastSelectionReason = state.lastComputeTrace?.selectionReason,
+                lastFallbackReason = state.lastComputeTrace?.fallbackReason,
+                lastGpuError = container.vulkanComputeBackend.lastError,
+                thermalLevel = snap.thermalLevel.name,
+                benchmarkSummary = formatBenchmarkSummary(state.lastBenchmarkReport),
+            )
+        }
+        val hints = QualificationChecklistCatalog.evaluateHints(allLogs, hrHintSection)
+        val mergedChecklist = QualificationChecklistCatalog.merge(checklistEntries, hints)
         _uiState.update {
             it.copy(
                 logEntries = logs,
                 auditEvents = container.auditLogStore.recent(100),
+                checklistItems = mergedChecklist,
             )
         }
     }
@@ -645,6 +681,82 @@ class DroidNuxViewModel(
     fun buildShareIntent(chooserTitle: String) =
         _uiState.value.lastExport?.let { container.diagnosticExporter.buildShareIntent(it, chooserTitle) }
 
+    fun updateChecklistItem(
+        id: String,
+        status: QualificationCheckStatus,
+        note: String? = null,
+    ) {
+        val current = checklistEntries.associateBy { it.id }.toMutableMap()
+        val prev = current[id]
+        val next = QualificationChecklistCatalog.sanitizeEntry(
+            QualificationCheckEntry(
+                id = id,
+                status = status,
+                note = note ?: prev?.note.orEmpty(),
+                updatedAtIso = SystemClock.nowIsoUtc(),
+            ),
+        )
+        current[id] = next
+        checklistEntries = current.values.toList()
+        container.saveQualificationChecklist(checklistEntries)
+        container.logStore.append(
+            LogLevel.INFO,
+            "checklist",
+            "Updated $id status=${status.name}${if (next.note.isNotBlank()) " (note saved)" else ""}",
+        )
+        refreshDiagnosticsAndAudit()
+    }
+
+    fun resetChecklist() {
+        checklistEntries = emptyList()
+        container.saveQualificationChecklist(emptyList())
+        refreshDiagnosticsAndAudit()
+        showBanner("Checklist reset", isError = false)
+    }
+
+    private fun refreshChecklist() {
+        refreshDiagnosticsAndAudit()
+    }
+
+    fun copyFullDiagnosticReport(onCopy: (String) -> Unit) {
+        viewModelScope.launch {
+            val input = buildDiagnosticInput()
+            when (val res = withContext(Dispatchers.Default) {
+                container.diagnosticExporter.buildFullAgentReport(input, maxBytes = CLIPBOARD_SAFE_MAX_BYTES)
+            }) {
+                is AppResult.Success -> {
+                    val report = res.value
+                    onCopy(report.text)
+                    val kb = (report.byteSize + 1023) / 1024
+                    val msg = if (report.omittedLogCount > 0) {
+                        "Copied full report (${kb} KB, ${report.includedLogCount}/${report.totalLogCount} logs; save .txt for all)"
+                    } else {
+                        "Copied full report (${kb} KB, ${report.includedLogCount} logs, checklist + JSON)"
+                    }
+                    showBanner(msg, isError = false)
+                }
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+            }
+        }
+    }
+
+    fun saveFullDiagnosticReportToUri(uri: Uri) {
+        viewModelScope.launch {
+            val input = buildDiagnosticInput()
+            when (val res = withContext(Dispatchers.Default) {
+                container.diagnosticExporter.buildFullAgentReport(input, maxBytes = null)
+            }) {
+                is AppResult.Success -> {
+                    when (val write = container.diagnosticExporter.writeTextToSafUri(res.value.text, uri)) {
+                        is AppResult.Success -> showBanner("Saved full report (${res.value.totalLogCount} logs)", isError = false)
+                        is AppResult.Failure -> showBanner(write.error.message, isError = true)
+                    }
+                }
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+            }
+        }
+    }
+
     fun dismissOnboarding() {
         viewModelScope.launch { container.settingsRepository.markOnboardingCompleted() }
     }
@@ -702,13 +814,16 @@ class DroidNuxViewModel(
     fun refreshHardwareSnapshot() {
         viewModelScope.launch {
             val snap = withContext(Dispatchers.Default) {
-                container.hardwareDiscovery.captureSnapshot(
+                val captured = container.hardwareDiscovery.captureSnapshot(
                     cpuEvidenceTier = container.cpuComputeBackend.descriptor().evidenceTier,
                     gpuComputeEvidenceTier = container.vulkanComputeBackend.descriptor().evidenceTier,
                     gpuComputeError = container.vulkanComputeBackend.lastError,
                 )
+                container.vulkanComputeBackend.syncDiscovery(captured.vulkan)
+                captured
             }
             _uiState.update { it.copy(hardwareSnapshot = snap) }
+            refreshChecklist()
             container.logStore.append(
                 LogLevel.INFO,
                 "runtime",
@@ -882,13 +997,17 @@ class DroidNuxViewModel(
         val l0 = state.executionEngines.firstOrNull { it.id == ProcessSpec.DEFAULT_L0_ENGINE_ID }
         // Re-inspect capabilities at export time so capabilities.json matches live manifest.json backend evidence.
         val freshCaps = container.capabilityBroker.inspectAll()
+        val allLogs = container.logStore.snapshot(LogLevel.DEBUG)
+        val hardwareSection = buildHardwareRuntimeSection()
+        val hints = QualificationChecklistCatalog.evaluateHints(allLogs, hardwareSection)
+        val checklistItems = QualificationChecklistCatalog.merge(checklistEntries, hints)
         return DiagnosticBundleInput(
             buildInfo = build,
             deviceProfile = device,
             capabilities = freshCaps,
             workspaceSnapshot = state.workspaceSnapshot,
             taskSnapshot = state.taskSnapshot,
-            logs = container.logStore.snapshot(LogLevel.DEBUG),
+            logs = allLogs,
             redactionRulesApplied = container.logStore.appliedRedactionRules(),
             execution = DiagnosticExecutionSection(
                 engineId = l0?.id ?: ProcessSpec.DEFAULT_L0_ENGINE_ID,
@@ -906,56 +1025,68 @@ class DroidNuxViewModel(
                 seccompFailures = 0,
                 spikeStatus = "PENDING_DEVICE_SPIKE (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0)",
             ),
-            hardwareRuntime = run {
-                val snap = state.hardwareSnapshot ?: container.hardwareDiscovery.captureSnapshot(
-                    cpuEvidenceTier = container.cpuComputeBackend.descriptor().evidenceTier,
-                    gpuComputeEvidenceTier = container.vulkanComputeBackend.descriptor().evidenceTier,
-                    gpuComputeError = container.vulkanComputeBackend.lastError,
-                )
-                val trace = state.lastComputeTrace
-                val bench = state.lastBenchmarkReport
-                DiagnosticHardwareRuntimeSection(
-                    cpuAbi = snap.cpu.primaryAbi,
-                    cpuCores = snap.cpu.onlineCores,
-                    cpuSimd = snap.cpu.simdLabel,
-                    cpuNativeKernelLoaded = snap.cpu.nativeKernelLoaded,
-                    glesVersion = snap.graphicsApi.glesVersion,
-                    glesRenderer = snap.graphicsApi.glesRenderer,
-                    vulkanLoaderPresent = snap.vulkan.loaderPresent,
-                    vulkanApiVersion = snap.vulkan.apiVersion,
-                    vulkanDeviceName = snap.vulkan.deviceName,
-                    vulkanGraphicsQueue = snap.vulkan.graphicsQueueSupported,
-                    vulkanComputeQueue = snap.vulkan.computeQueueSupported,
-                    npuHintDetected = snap.npu.hardwareHintDetected,
-                    npuStatus = "UNAVAILABLE",
-                    nnapiDefaultExcluded = true,
-                    lastSelectionReason = trace?.selectionReason,
-                    lastFallbackReason = trace?.fallbackReason,
-                    lastGpuError = container.vulkanComputeBackend.lastError,
-                    thermalLevel = snap.thermalLevel.name,
-                    backends = container.runtimeBroker.allDescriptors().map { b ->
-                        DiagnosticBackendSummary(
-                            id = b.id,
-                            kind = b.kind.name,
-                            available = b.available,
-                            evidenceTier = b.evidenceTier.name,
-                            provider = b.providerLabel,
-                            detail = b.detail,
-                        )
-                    },
-                    benchmarkSummary = bench?.let { r ->
-                        "stability=${r.stabilityPassed}; cancel=${r.cancellationLatencyOk}; thermal=${r.thermalBefore.name}->${r.thermalAfter.name}; " +
-                            r.workloads.joinToString(" | ") { w ->
-                                "${w.workloadId}:${w.backendId}=${w.throughputLabel} " +
-                                    "(med=${String.format(java.util.Locale.US, "%.2f", w.medianMs)}ms," +
-                                    "p95=${String.format(java.util.Locale.US, "%.2f", w.p95Ms)}ms," +
-                                    "iters=${w.iterations},warmup=${w.warmupIterations}," +
-                                    "fallback=${if (w.fallbackUsed) w.fallbackReason ?: "yes" else "none"})"
-                            }
-                    },
+            hardwareRuntime = hardwareSection,
+            checklistItems = checklistItems,
+            auditEvents = container.auditLogStore.recent(50),
+        )
+    }
+
+    private fun buildHardwareRuntimeSection(): DiagnosticHardwareRuntimeSection {
+        val state = _uiState.value
+        val snap = state.hardwareSnapshot ?: container.hardwareDiscovery.captureSnapshot(
+            cpuEvidenceTier = container.cpuComputeBackend.descriptor().evidenceTier,
+            gpuComputeEvidenceTier = container.vulkanComputeBackend.descriptor().evidenceTier,
+            gpuComputeError = container.vulkanComputeBackend.lastError,
+        ).also { container.vulkanComputeBackend.syncDiscovery(it.vulkan) }
+        val trace = state.lastComputeTrace
+        val bench = state.lastBenchmarkReport
+        return DiagnosticHardwareRuntimeSection(
+            cpuAbi = snap.cpu.primaryAbi,
+            cpuCores = snap.cpu.onlineCores,
+            cpuSimd = snap.cpu.simdLabel,
+            cpuNativeKernelLoaded = snap.cpu.nativeKernelLoaded,
+            glesVersion = snap.graphicsApi.glesVersion,
+            glesRenderer = snap.graphicsApi.glesRenderer,
+            vulkanLoaderPresent = snap.vulkan.loaderPresent,
+            vulkanApiVersion = snap.vulkan.apiVersion,
+            vulkanDeviceName = snap.vulkan.deviceName,
+            vulkanGraphicsQueue = snap.vulkan.graphicsQueueSupported,
+            vulkanComputeQueue = snap.vulkan.computeQueueSupported,
+            npuHintDetected = snap.npu.hardwareHintDetected,
+            npuStatus = "UNAVAILABLE",
+            nnapiDefaultExcluded = true,
+            lastSelectionReason = trace?.selectionReason,
+            lastFallbackReason = trace?.fallbackReason,
+            lastGpuError = container.vulkanComputeBackend.lastError,
+            thermalLevel = snap.thermalLevel.name,
+            backends = container.runtimeBroker.allDescriptors().map { b ->
+                DiagnosticBackendSummary(
+                    id = b.id,
+                    kind = b.kind.name,
+                    available = b.available,
+                    evidenceTier = b.evidenceTier.name,
+                    provider = b.providerLabel,
+                    detail = b.detail,
                 )
             },
+            benchmarkSummary = formatBenchmarkSummary(bench),
         )
+    }
+
+    private fun formatBenchmarkSummary(bench: RuntimeBenchmarkReport?): String? = bench?.let { r ->
+        "stability=${r.stabilityPassed}; cancel=${r.cancellationLatencyOk}; thermal=${r.thermalBefore.name}->${r.thermalAfter.name}; " +
+            r.workloads.joinToString(" | ") { w ->
+                "${w.workloadId}:${w.backendId}=${w.throughputLabel} " +
+                    "(med=${String.format(java.util.Locale.US, "%.2f", w.medianMs)}ms," +
+                    "p95=${String.format(java.util.Locale.US, "%.2f", w.p95Ms)}ms," +
+                    "iters=${w.iterations},warmup=${w.warmupIterations}," +
+                    "fallback=${if (w.fallbackUsed) w.fallbackReason ?: "yes" else "none"})"
+            }
+    }
+
+    companion object {
+        // Stay comfortably below Android's ~1 MiB Binder transaction limit when copying to ClipboardManager.
+        private const val CLIPBOARD_SAFE_MAX_BYTES = 380_000
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {

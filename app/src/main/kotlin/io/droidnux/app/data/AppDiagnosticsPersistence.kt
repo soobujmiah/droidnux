@@ -1,6 +1,8 @@
 package io.droidnux.app.data
 
 import io.droidnux.core.audit.AuditEvent
+import io.droidnux.core.diagnostics.QualificationCheckEntry
+import io.droidnux.core.diagnostics.QualificationChecklistCatalog
 import io.droidnux.core.logging.LogEntry
 import io.droidnux.core.workspace.AtomicFileOps
 import java.nio.file.Files
@@ -19,6 +21,7 @@ class AppDiagnosticsPersistence(
 ) {
     private val logsPath: Path = baseDir.resolve("app_logs.jsonl")
     private val auditPath: Path = baseDir.resolve("audit_events.json")
+    private val checklistPath: Path = baseDir.resolve("qualification_checklist.json")
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "droidnux-diag-io").apply { isDaemon = true }
     }
@@ -80,6 +83,29 @@ class AppDiagnosticsPersistence(
                 AtomicFileOps.writeBytesAtomic(auditPath, payload.toByteArray(Charsets.UTF_8))
             } catch (_: Exception) {
                 // Never crash the app while persisting audit history.
+            }
+        }
+    }
+
+    fun loadChecklist(): List<QualificationCheckEntry> {
+        if (!Files.exists(checklistPath, LinkOption.NOFOLLOW_LINKS)) return emptyList()
+        return try {
+            val content = String(Files.readAllBytes(checklistPath), Charsets.UTF_8)
+            json.decodeFromString(ListSerializer(QualificationCheckEntry.serializer()), content)
+                .map { QualificationChecklistCatalog.sanitizeEntry(it) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveChecklistAsync(entries: List<QualificationCheckEntry>) {
+        val sanitized = entries.map { QualificationChecklistCatalog.sanitizeEntry(it) }
+        executor.execute {
+            try {
+                val payload = json.encodeToString(ListSerializer(QualificationCheckEntry.serializer()), sanitized)
+                AtomicFileOps.writeBytesAtomic(checklistPath, payload.toByteArray(Charsets.UTF_8))
+            } catch (_: Exception) {
+                // Never crash the app while persisting qualification checklist.
             }
         }
     }

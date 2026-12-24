@@ -16,6 +16,7 @@ active_blockers:
   - AND-06 remains IN_PROGRESS (public SDK adapters; full version-matrix verification pending)
   - L1 Linux userspace engine (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0) awaits isolated device spike (ADR-0002 PENDING_DEVICE_SPIKE)
   - M3 partial gaps: GPU-02 (on-device GPU-failure->CPU fallback trace not yet exercised), NPU-01 (hardware hint only; no vendor SDK bundled), HW-02 (AUTO-mode + live fallback trace), HW-03 (exported latency/p95/thermal delta added in follow-up PR; sustained thermal stays QUAL-02); NPU-02 NOT_STARTED
+  - PR #6 owner device confirmation (`4bef1487e02e` / `51558212318`, `2026-12-24T12:04:16Z`): `trigger=user_stop_all`, `osPageSize=4096B`, and live `capabilities-5.json` `E1` match verified; PR #6 updated with in-app On-Device Verification Checklist, one-tap Copy Full Report (no ZIP needed), Save Full (.txt), and honest `VulkanGpuComputeBackend.syncDiscovery()`.
 next_gate: Owner review of stabilization PR (arena/4168f481-droidnux) + optional Xiaomi 25053RT47C re-test (TERM-01 live-typing checklist + updated Schema v3 export verifying fresh capabilities.json & latency/p95/thermal fields) before approving M4 scope
 ```
 

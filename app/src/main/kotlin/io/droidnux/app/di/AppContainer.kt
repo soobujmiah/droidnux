@@ -33,6 +33,7 @@ import io.droidnux.core.capability.DefaultCapabilityBroker
 import io.droidnux.core.capability.RiskTier
 import io.droidnux.core.capability.StaticCapabilityProbe
 import io.droidnux.core.capability.buildFutureWorkstationProbes
+import io.droidnux.core.diagnostics.QualificationCheckEntry
 import io.droidnux.core.hardware.CpuComputeBackend
 import io.droidnux.core.hardware.EvidenceTier
 import io.droidnux.core.hardware.RuntimeBroker
@@ -86,6 +87,8 @@ interface AppContainer {
     val vulkanComputeBackend: VulkanGpuComputeBackend
     val npuRuntimeAdapter: UnbundledNpuRuntimeAdapter
     val runtimeBroker: RuntimeBroker
+    fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
+    fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {}
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -96,6 +99,13 @@ class DefaultAppContainer(context: Context) : AppContainer {
     private val diagnosticsPersistence = AppDiagnosticsPersistence(
         appContext.filesDir.toPath().resolve("diagnostics"),
     )
+
+    override fun loadQualificationChecklist(): List<QualificationCheckEntry> =
+        diagnosticsPersistence.loadChecklist()
+
+    override fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {
+        diagnosticsPersistence.saveChecklistAsync(entries)
+    }
 
     override val buildInfoProvider: BuildInfoProvider = AndroidBuildInfoProvider()
 

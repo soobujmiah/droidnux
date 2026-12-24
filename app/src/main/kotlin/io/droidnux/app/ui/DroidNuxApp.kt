@@ -276,6 +276,7 @@ fun DroidNuxApp(
                             onSelectPreference = viewModel::setBackendPreference,
                             onVerifyCompute = viewModel::runComputeVerification,
                             onRunBenchmarks = viewModel::runRuntimeBenchmarks,
+                            onOpenChecklist = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
                         )
                     }
                     composable(DroidNuxDestination.DIAGNOSTICS.route) {
@@ -306,6 +307,14 @@ fun DroidNuxApp(
                                     context.startActivity(intent)
                                 }
                             },
+                            onCopyFullReport = {
+                                viewModel.copyFullDiagnosticReport { text ->
+                                    copyToClipboard("DroidNux Full Diagnostic Report", text)
+                                }
+                            },
+                            onSaveFullReportUri = viewModel::saveFullDiagnosticReportToUri,
+                            onUpdateChecklistItem = viewModel::updateChecklistItem,
+                            onResetChecklist = viewModel::resetChecklist,
                         )
                     }
                     composable(DroidNuxDestination.SETTINGS.route) {

@@ -40,6 +40,8 @@ release_signing: unsigned-release-not-installable
 - Post-merge `main` `15fdfd2` CI `51550642406`: host C11 (`pty_core`, `runtime_cpu`, `spirv_validator`) PASS, Khronos `spirv-val` PASS, `:core` `42/42`, `:app` `22/22`, lint `0E/18W`, `8/8` `.so` = `0x4000`, Debug APK `17754805070` (`a644453819613345d3c744519c1171a62928deb45efaefdeb89d0969dab14555`), unsigned release `17753518700` (`bb87a08a9ad1275a5c588b05b0c40b6d2a528cea6ba6afb19c37c3cafd7fbe52`).
 - Zero `INTERNET`, zero broad storage, zero `AccessibilityService`, zero `shaderc`, zero QNN/LiteRT/NNAPI-default, zero root/Termux/PRoot dependency, zero ADR changes (`ADR-0002` stays `PENDING_DEVICE_SPIKE`).
 
+- **Note:** PR #6's first APK (`4bef1487e02e` / run `51558212318`) was verified by the owner on Xiaomi `25053RT47C` (`2026-12-24T12:04:16.416Z`: `trigger=user_stop_all`, `osPageSize=4096B`, live `capabilities-5.json` `E1` match). Per owner request, PR #6 now also adds an **in-app On-Device Verification Checklist** (11 checks with persisted PASS/FAIL/SKIP/note + read-only hints), one-tap **Copy Full Report (For Dev / Agent)** (full redacted logs + `manifest.json` + `capabilities.json` + checklist + audit + SHA-256 checksums, no ZIP required), **Save Full (.txt)**, and `VulkanGpuComputeBackend.syncDiscovery()` so `vkCompute=true` isn't falsely labeled `"unavailable"` before verification.
+
 ## 5. Remaining Owner Actions Before M4
 1. Review stabilization PR (`arena/4168f481-droidnux`) — not auto-merged.
 2. Execute `TERM-01` live-typing verification checklist on Xiaomi `25053RT47C` (Line/IME mode, live char visibility before Enter, Bangla/Indic composition, Backspace, Enter dedupe, Paste, Live PTY mode, Ctrl+C, Tab, Arrow keys, soft keyboard overlap, external keyboard if available).
