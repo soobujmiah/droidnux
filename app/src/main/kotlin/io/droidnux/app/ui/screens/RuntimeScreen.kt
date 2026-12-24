@@ -47,6 +47,7 @@ fun RuntimeScreen(
     onVerifyCompute: () -> Unit,
     onRunBenchmarks: () -> Unit,
     onOpenChecklist: () -> Unit = {},
+    onRunSyntheticFallbackDrill: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val snapshot = state.hardwareSnapshot
@@ -142,6 +143,13 @@ fun RuntimeScreen(
                 )
                 TextButton(onClick = onOpenChecklist) {
                     Text(stringResource(R.string.runtime_open_checklist))
+                }
+                OutlinedButton(
+                    onClick = onRunSyntheticFallbackDrill,
+                    enabled = !state.isRunningRuntimeTask,
+                    modifier = Modifier.testTag("runtime_synthetic_fallback_button"),
+                ) {
+                    Text(stringResource(R.string.runtime_test_fallback_synthetic))
                 }
             }
         }

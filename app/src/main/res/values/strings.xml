@@ -210,4 +210,26 @@
     <string name="terminal_keys_select_label">Tap keys to add or remove</string>
     <string name="terminal_keys_reset">Reset</string>
     <string name="terminal_keys_save">Save</string>
+
+    <!-- M4 Local AI & Model Platform -->
+    <string name="nav_ai">AI Platform</string>
+    <string name="home_quick_ai">Local AI Platform (M4)</string>
+    <string name="runtime_test_fallback_synthetic">Test Fallback (Synthetic)</string>
+    <string name="ai_title">Local AI &amp; Model Platform</string>
+    <string name="ai_honesty_title">Offline-First • Honest Backend Status</string>
+    <string name="ai_honesty_body">Zero INTERNET permission. Neural LLM weights, OCR, speech, and NPU SDKs are unbundled (UNAVAILABLE — never faked). Local 128-dim feature-hash embeddings, GGUF v2/v3 header inspection, SHA-256 provenance, and ADR-0005 agent policy enforcement run live offline.</string>
+    <string name="ai_registry_title">Model Registry &amp; Provenance</string>
+    <string name="ai_import_hint">Select a local file via Android SAF (.gguf, .onnx, .tflite, .safetensors, .bin). Digests are computed streaming offline under your workspace quota.</string>
+    <string name="ai_import_button">Import Local Model</string>
+    <string name="ai_verify_button">Verify SHA-256</string>
+    <string name="ai_workbench_title">Embeddings &amp; Rerank Workbench</string>
+    <string name="ai_workbench_note">Deterministic 128-dim signed FNV-1a feature-hash cosine similarity over local snippets (baseline lexical math — not neural transformer embeddings).</string>
+    <string name="ai_query_label">Offline search query</string>
+    <string name="ai_run_rerank_button">Run Rerank</string>
+    <string name="ai_sessions_label">Recent Inference Sessions (%1$d)</string>
+    <string name="ai_adapters_title">Modality Engine Adapters</string>
+    <string name="ai_agent_title">Agent Policy Broker (ADR-0005)</string>
+    <string name="ai_agent_offline_lock">Offline-Only Lock (block network tools)</string>
+    <string name="ai_agent_pause_all">Pause All Agents (kill switch)</string>
+    <string name="ai_agent_drills_hint">Test policy enforcement dry-runs (R0 allowed, R2/R4 confirmation required, offline network lock, and prompt-injection blocking). AccessibilityService is strictly excluded.</string>
 </resources>

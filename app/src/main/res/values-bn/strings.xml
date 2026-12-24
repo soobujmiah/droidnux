@@ -210,4 +210,26 @@
     <string name="terminal_keys_select_label">যোগ বা বাদ দিতে কী-তে ট্যাপ করুন</string>
     <string name="terminal_keys_reset">রিসেট</string>
     <string name="terminal_keys_save">সংরক্ষণ</string>
+
+    <!-- M4 Local AI & Model Platform -->
+    <string name="nav_ai">AI প্ল্যাটফর্ম</string>
+    <string name="home_quick_ai">লোকাল AI প্ল্যাটফর্ম (M4)</string>
+    <string name="runtime_test_fallback_synthetic">ফলব্যাক টেস্ট (সিন্থেটিক)</string>
+    <string name="ai_title">লোকাল AI ও মডেল প্ল্যাটফর্ম</string>
+    <string name="ai_honesty_title">অফলাইন-ফার্স্ট • সৎ ব্যাকএন্ড স্ট্যাটাস</string>
+    <string name="ai_honesty_body">কোনো INTERNET অনুমতি নেই। নিউরাল LLM ওয়েট, OCR, স্পিচ ও NPU SDK আনবান্ডেল্ড (UNAVAILABLE — কখনোই ভুয়া আউটপুট নয়)। লোকাল ১২৮-ডি ফিচার-হ্যাশ এমবেডিং, GGUF v2/v3 হেডার যাচাই, SHA-256 প্রোভেন্যান্স এবং ADR-0005 এজেন্ট পলিসি ব্রোকার অফলাইনে লাইভ চলে।</string>
+    <string name="ai_registry_title">মডেল রেজিস্ট্রি ও প্রোভেন্যান্স</string>
+    <string name="ai_import_hint">Android SAF দিয়ে লোকাল ফাইল নির্বাচন করুন (.gguf, .onnx, .tflite, .safetensors, .bin)। আপনার কোটার ভেতরে স্ট্রিমিং SHA-256 যাচাই হবে।</string>
+    <string name="ai_import_button">লোকাল মডেল ইমপোর্ট</string>
+    <string name="ai_verify_button">SHA-256 যাচাই</string>
+    <string name="ai_workbench_title">এমবেডিং ও রির‍্যাঙ্ক ওয়ার্কবেঞ্চ</string>
+    <string name="ai_workbench_note">লোকাল স্নিপেটের ওপর ডিটারমিনিস্টিক ১২৮-ডি FNV-1a ফিচার-হ্যাশ কোসাইন সিমিলারিটি (বেসলাইন লেক্সিকাল ম্যাথ — নিউরাল ট্রান্সফরমার এমবেডিং নয়)।</string>
+    <string name="ai_query_label">অফলাইন সার্চ কুয়েরি</string>
+    <string name="ai_run_rerank_button">রির‍্যাঙ্ক চালান</string>
+    <string name="ai_sessions_label">সাম্প্রতিক ইনফারেন্স সেশন (%1$d)</string>
+    <string name="ai_adapters_title">মোডালিটি ইঞ্জিন অ্যাডাপ্টার</string>
+    <string name="ai_agent_title">এজেন্ট পলিসি ব্রোকার (ADR-0005)</string>
+    <string name="ai_agent_offline_lock">অফলাইন-অনলি লক (নেটওয়ার্ক টুল ব্লক)</string>
+    <string name="ai_agent_pause_all">সব এজেন্ট পজ করুন (কিল সুইচ)</string>
+    <string name="ai_agent_drills_hint">পলিসি ড্রাই-রান যাচাই করুন (R0 অনুমোদিত, R2/R4 নিশ্চিতকরণ প্রয়োজন, অফলাইন নেটওয়ার্ক লক, এবং প্রম্পট-ইনজেকশন ব্লক)। AccessibilityService সম্পূর্ণ বাদ দেওয়া হয়েছে।</string>
 </resources>
