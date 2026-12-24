@@ -6,6 +6,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +54,7 @@ fun CapabilitiesScreen(
     onRefresh: () -> Unit,
     onPermissionResult: (Boolean) -> Unit,
     onClearAuditLog: () -> Unit,
+    onOpenRuntime: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -100,7 +103,12 @@ fun CapabilitiesScreen(
                 body = stringResource(R.string.capabilities_separation_note),
             )
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 FilterChip(
                     selected = selectedDomain == CapabilityDomain.ANDROID_NATIVE,
                     onClick = { selectedDomain = CapabilityDomain.ANDROID_NATIVE },
@@ -111,6 +119,12 @@ fun CapabilitiesScreen(
                     onClick = { selectedDomain = CapabilityDomain.WORKSTATION },
                     label = { Text(stringResource(R.string.domain_workstation)) },
                 )
+                OutlinedButton(
+                    onClick = onOpenRuntime,
+                    modifier = Modifier.testTag("open_runtime_button"),
+                ) {
+                    Text(stringResource(R.string.nav_runtime))
+                }
             }
         }
 

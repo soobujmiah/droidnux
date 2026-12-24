@@ -24,5 +24,6 @@ enum class DroidNuxDestination(
     CAPABILITIES("capabilities", R.string.nav_capabilities, Icons.Filled.Lock, topLevel = true),
     DIAGNOSTICS("diagnostics", R.string.nav_diagnostics, Icons.Filled.Build, topLevel = true),
     SETTINGS("settings", R.string.nav_settings, Icons.Filled.Settings, topLevel = false),
+    RUNTIME("runtime", R.string.nav_runtime, Icons.Filled.Build, topLevel = false),
     ABOUT("about", R.string.nav_about, Icons.Filled.Info, topLevel = false),
 }

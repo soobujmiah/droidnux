@@ -161,4 +161,21 @@
     <string name="about_invariants_body">• Independent native app — no Termux, PRoot, root, or Ternux required.\n• Offline-first in M1 — zero INTERNET permission and zero open sockets.\n• AccessibilityService is excluded from autonomous AI-agent tools.\n• No permanent background-execution promise.\n• Hardware presence never implies verified GPU/NPU acceleration.\n• CI build success does not equal owner physical-device acceptance.</string>
     <string name="about_section_licenses">M1 Core Dependencies (Open Source)</string>
     <string name="about_licenses_body">Kotlin, kotlinx.coroutines, kotlinx.serialization (Apache-2.0) • AndroidX Core, AppCompat, Activity, Lifecycle, Navigation, DataStore, WorkManager, Jetpack Compose &amp; Material 3 (Apache-2.0) • JUnit 4 (EPL-1.0, test only) • Robolectric &amp; Turbine (MIT / Apache-2.0, test only).</string>
+
+    <!-- M3 Hardware Runtime Platform -->
+    <string name="nav_runtime">Runtime</string>
+    <string name="home_quick_runtime">Hardware Runtime (M3)</string>
+    <string name="runtime_title">Hardware Runtime Platform</string>
+    <string name="runtime_honesty_title">Detection ≠ Execution ≠ Qualification</string>
+    <string name="runtime_honesty_body">Graphics API support never implies GPU compute. NPU/DSP presence never implies app access (NpuRuntimeAdapter is unbundled / UNAVAILABLE; NNAPI excluded as default). CPU baseline fallback is always mandatory.</string>
+    <string name="runtime_controls_title">Broker Controls &amp; Verification</string>
+    <string name="runtime_mode_auto">Auto</string>
+    <string name="runtime_mode_cpu_only">CPU Only</string>
+    <string name="runtime_mode_prefer_gpu">Prefer GPU</string>
+    <string name="runtime_verify_compute">Verify Compute</string>
+    <string name="runtime_run_benchmarks">Run Benchmarks</string>
+    <string name="runtime_trace_title">Last Execution Trace</string>
+    <string name="runtime_device_summary">Platform Snapshot</string>
+    <string name="runtime_registry_title">Hardware Capability Registry</string>
+    <string name="runtime_benchmark_title">Benchmark &amp; Reliability Report</string>
 </resources>

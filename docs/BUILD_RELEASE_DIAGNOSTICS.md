@@ -2,7 +2,7 @@
 
 - Project: DroidNux
 - Delivery model: cloud/GitHub Actions-based builds with owner-run APK acceptance.
-- Status: normative workflow specification; **M1 (`PR #2`) & M2 (`PR #3`, `e19cf6a`, run `51534566070`) merged and owner-accepted on Xiaomi `25053RT47C`. M2.x (`0.2.1-m2x`, `versionCode = 3`) updates CI artifact label to `Android M2.x CI` (`droidnux-m2x-debug.apk`) while preserving all security/signing/16 KiB ELF gates; see [M2X_COMPATIBILITY_AND_SIGNING_REPORT.md](testing/M2X_COMPATIBILITY_AND_SIGNING_REPORT.md).**
+- Status: normative workflow specification; **M1 (`PR #2`), M2 (`PR #3`), & M2.x (`PR #4`, `046a50d`, run `51538923515`) merged on `main`. M3 (`0.3.0-m3`, `versionCode = 4`) updates CI to `Android M3 CI` (`droidnux-m3-debug.apk`), adds host C11 CPU kernel + SPIR-V validator + optional Khronos `spirv-val` checks, verifies 16 KiB ELF alignment on BOTH `libdroidnux_pty.so` and `libdroidnux_runtime.so`, and upgrades diagnostics to backward-compatible Schema v3 (`hardware_runtime`).**
 
 ## 1. Milestone delivery
 

@@ -40,7 +40,14 @@ DroidNux aims to make an Android device behave like a capable personal workstati
   - Evidence: PR #2 CI run [`51451434249`](https://github.com/soobujmiah/droidnux/actions/runs/51451434249) + owner-returned `manifest.json` & `capabilities.json` (SHA-256 verified 64/64 against `checksums.sha256` screenshot) + `logs.jsonl` screenshot (8 clean entries, 0 errors, `18 ms`/`12 ms` integrity checks) + owner sign-off.
   - Scope limitation: API 29–35 hardware coverage remains open (`QUAL-01` `IN_PROGRESS`), release signing secrets are not yet configured, and all M2–M8 capabilities remain `NOT_STARTED`.
 - **M2 — Independent execution and terminal:** **COMPLETE (owner-accepted 2026-12-24 on Xiaomi `25053RT47C` / Android 16 API 36, `arm64-v8a`; noted `TERM-01` live-typing UX follow-up).**
-- **M2.x — Stabilization & Polish (`0.2.1-m2x`, `versionCode = 3`):** **`IN_PROGRESS` (PR pending on `arena/37f95a8b-droidnux`, awaiting CI & Xiaomi `25053RT47C` `TERM-01` re-test).**
+- **M2.x — Stabilization & Polish (`0.2.1-m2x`, `versionCode = 3`):** **MERGED (`PR #4`, `046a50d`, CI run `51538923515`). `TERM-01` remains `IN_PROGRESS` pending owner live-typing acceptance.**
+- **M3 — Hardware Runtime Platform (`0.3.0-m3`, `versionCode = 4`):** **`IMPLEMENTED_UNVERIFIED` (PR open on `arena/bb73afc7-droidnux`, awaiting CI & Xiaomi `25053RT47C` qualification).**
+  - Modular CPU/GPU/NPU capability registry with 5-tier evidence ladder (`ADR-0013`) and graphics vs compute separation.
+  - Mandatory deterministic CPU baseline (`libdroidnux_runtime.so` C11 kernels + Kotlin JVM fallback).
+  - `dlopen("libvulkan.so")` Vulkan 1.0 discovery & minimal **848 B precompiled SPIR-V 1.0** compute pipeline (zero `shaderc`, 5s fence timeout, bit-exact readback verification, full cleanup).
+  - Unbundled `NpuRuntimeAdapter` reporting **`UNAVAILABLE`** (presence ≠ app access; NNAPI excluded as default; `NPU-02` deferred to M4).
+  - Capability- & qualification-driven `RuntimeBroker`, **Diagnostic Schema v3**, deterministic `RuntimeBenchmarkSuite`, and Compose `RuntimeScreen` (EN/BN).
+  - Docs: [M3_IMPLEMENTATION.md](docs/architecture/M3_IMPLEMENTATION.md), [M3_TESTING_STRATEGY.md](docs/testing/M3_TESTING_STRATEGY.md), [M3_HARDWARE_QUALIFICATION_REPORT.md](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md).
   - Fixes `TERM-01` live typing via `TerminalInputController` (pure Kotlin IME-safe line draft overlay right at viewport cursor + `Live PTY` raw UTF-8 streaming mode with Bangla composition deferral, `0x7F` DEL, `SubmitDedupeGuard`, safe `Paste` routing) + `Modifier.imePadding()` / `consumeWindowInsets`.
   - Cleans all 4 stale `"in M1"` strings in `AndroidCapabilityProbes.kt` (tested) and stale prose in `FEATURE_CATALOG.md`.
   - Adds multi-API Robolectric checks (`API 29/31/33/35` — `DroidNuxApiCompatTest`) and `docs/testing/M2X_COMPATIBILITY_AND_SIGNING_REPORT.md` (API audit, `zproot`/`PRoot` live re-check, signing readiness).

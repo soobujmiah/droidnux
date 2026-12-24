@@ -4,8 +4,8 @@ Human-maintained product progress ledger. It does not replace deterministic Git/
 
 ## Overall state
 
-- Product stage: M0–M2 merged on `main` (`e19cf6a`, run `51534566070`); **M2.x stabilization (`0.2.1-m2x`, `versionCode = 3`) in progress on `arena/37f95a8b-droidnux`**; M3 execution plan drafted (no M3 code yet)
-- Current milestone: M2.x — Stabilization & Polish (`IN_PROGRESS`; M3 starts only after M2.x gate/PR merge)
+- Product stage: M0–M2.x merged on `main` (`046a50d`, run `51538923515`); **M3 Hardware Runtime Platform (`0.3.0-m3`, `versionCode = 4`) implemented (`IMPLEMENTED_UNVERIFIED`) on `arena/bb73afc7-droidnux`**; zero M4–M8 features started
+- Current milestone: M3 — Hardware Runtime Platform (`IMPLEMENTED_UNVERIFIED`; awaiting `Android M3 CI` & owner Xiaomi `25053RT47C` qualification; `TERM-01`/`QUAL-01` remain `IN_PROGRESS`, `NPU-02` remains `NOT_STARTED`)
 - Completed milestones: M0 — Product and architecture baseline; M1 — Native platform foundation (PR #2 merged at `d8a17d1`); M2 — Independent execution and terminal (CI run `51527469971` + Xiaomi `25053RT47C` evidence, accepted `2026-12-24`)
 - Verified product features: **17 `VERIFIED`** (11 M1 + 6 M2: `CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK), **3 `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`), 112 M3–M8 `NOT_STARTED`
 - Reference device: Xiaomi `25053RT47C` (Redmi Turbo 4 Pro) / Android 16 (API 36), `arm64-v8a`

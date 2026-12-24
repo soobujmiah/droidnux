@@ -161,4 +161,21 @@
     <string name="about_invariants_body">• স্বতন্ত্র নেটিভ অ্যাপ — Termux, PRoot, রুট বা Ternux প্রয়োজন নেই।\n• M1 অফলাইন-ফার্স্ট — কোনো INTERNET অনুমতি বা ওপেন সকেট নেই।\n• AccessibilityService স্বয়ংক্রিয় AI এজেন্ট টুল থেকে বাদ দেওয়া হয়েছে।\n• স্থায়ী ব্যাকগ্রাউন্ড চলার কোনো মিথ্যা প্রতিশ্রুতি নেই।\n• হার্ডওয়্যার থাকা মানেই যাচাইকৃত GPU/NPU অ্যাক্সেলারেশন নয়।\n• CI বিল্ড সফল হওয়া মানে ফিজিক্যাল ডিভাইস গ্রহণযোগ্যতা নয়।</string>
     <string name="about_section_licenses">M1 মূল ডিপেন্ডেন্সি (ওপেন সোর্স)</string>
     <string name="about_licenses_body">Kotlin, kotlinx.coroutines, kotlinx.serialization (Apache-2.0) • AndroidX Core, AppCompat, Activity, Lifecycle, Navigation, DataStore, WorkManager, Jetpack Compose ও Material 3 (Apache-2.0) • JUnit 4 (EPL-1.0, টেস্ট) • Robolectric ও Turbine (MIT / Apache-2.0, টেস্ট)।</string>
+
+    <!-- M3 Hardware Runtime Platform -->
+    <string name="nav_runtime">রানটাইম</string>
+    <string name="home_quick_runtime">হার্ডওয়্যার রানটাইম (M3)</string>
+    <string name="runtime_title">হার্ডওয়্যার রানটাইম প্ল্যাটফর্ম</string>
+    <string name="runtime_honesty_title">সনাক্তকরণ ≠ এক্সিকিউশন ≠ কোয়ালিফিকেশন</string>
+    <string name="runtime_honesty_body">গ্রাফিক্স API থাকা মানে GPU কম্পিউট নয়। NPU/DSP থাকা মানে অ্যাপ অ্যাক্সেস নয় (NpuRuntimeAdapter আনবান্ডেল্ড / UNAVAILABLE; NNAPI ডিফল্ট নয়)। CPU ফলব্যাক সর্বদা বাধ্যতামূলক।</string>
+    <string name="runtime_controls_title">ব্রোকার নিয়ন্ত্রণ ও যাচাই</string>
+    <string name="runtime_mode_auto">অটো</string>
+    <string name="runtime_mode_cpu_only">শুধু CPU</string>
+    <string name="runtime_mode_prefer_gpu">GPU অগ্রাধিকার</string>
+    <string name="runtime_verify_compute">কম্পিউট যাচাই</string>
+    <string name="runtime_run_benchmarks">বেঞ্চমার্ক চালান</string>
+    <string name="runtime_trace_title">সর্বশেষ এক্সিকিউশন ট্রেস</string>
+    <string name="runtime_device_summary">প্ল্যাটফর্ম স্ন্যাপশট</string>
+    <string name="runtime_registry_title">হার্ডওয়্যার সক্ষমতা রেজিস্ট্রি</string>
+    <string name="runtime_benchmark_title">বেঞ্চমার্ক ও নির্ভরযোগ্যতা রিপোর্ট</string>
 </resources>

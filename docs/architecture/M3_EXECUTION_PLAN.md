@@ -1,7 +1,7 @@
 # M3 Execution Plan — Hardware Runtime Platform (Proposal)
 
 ```yaml
-status: PROPOSAL_AWAITING_M2X_GATE_AND_OWNER_GO
+status: IMPLEMENTED_UNVERIFIED_OWNER_APPROVED_DECISIONS
 date: 2026-12-24
 adrs: [ADR-0004, ADR-0013]
 target_device: Xiaomi 25053RT47C (Redmi Turbo 4 Pro, Snapdragon 8s Gen 4 / SM8735, Adreno 825, Android 16 / API 36, arm64-v8a)
