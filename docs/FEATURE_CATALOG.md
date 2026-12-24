@@ -1,6 +1,6 @@
 # DroidNux Feature Catalogue
 
-Canonical inventory of intended product capabilities (132 total IDs). **23 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **6 M2 (`CORE-02`, `TERM-02`–`04`, `LNX-01`–`02`; CI run `51527469971` + owner-accepted Xiaomi `25053RT47C` Android 16 debug APK `7deef2c` on `2026-12-24`)**, and **6 M3 (`HW-01`, `CPU-01`, `GPU-01`, `HW-02`, `HW-03`, `NPU-03`; post-merge CI `51550642406` + owner Full Report `3c7b6a5` / `51589121990` on `2026-12-24T14:07:09.738Z`, Xiaomi `25053RT47C` / Adreno 825 / Vulkan `1.3.284` / Android 16 API 36)**; **3 entries remain `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `TERM-01`); **16 entries are `IMPLEMENTED_UNVERIFIED`** (2 M3: `GPU-02` with synthetic fallback drill, `NPU-01`; plus 14 M4 foundation: `AI-01`–`08`, `AGT-01`–`03`, `AGT-05`–`07` — neural LLM/OCR/speech/NPU runtimes unbundled and honestly labeled `UNAVAILABLE`); **90 entries remain `NOT_STARTED`** (`NPU-02` + `AGT-04` + M5–M8).
+Canonical inventory of intended product capabilities (132 total IDs). **36 entries are `VERIFIED`** — 11 M1 (`APP-01`–`06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`; CI + Xiaomi `25053RT47C` M1 acceptance), **7 M2 (`CORE-02`, `TERM-01`–`04`, `LNX-01`–`02`; `TERM-01a..e` 5/5 PASS & `exit` auto-close verified on `0.4.1-m4` `7444b28` / CI `51640774732`)**, **7 M3 (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02` [w/ synthetic fallback drill], `HW-02`, `HW-03`, `NPU-03`; Adreno 825 / Vulkan `1.3.284` / API 36)**, and **11 M4 foundation/security (`AI-01`–`03`, `AI-05` [lexical hash baseline, non-neural], `AGT-01`–`03`, `AGT-05`–`07`, `SEC-07`; `0.4.1-m4` Schema v4 `15/15 PASS`)**; **3 entries are `IN_PROGRESS`** (`AND-06`, `QUAL-01`, `AI-04` [`llama.cpp v1.2.0` CPU JNI in `0.4.2-m4`]); **4 entries are `IMPLEMENTED_UNVERIFIED`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08` — honest unbundled adapters); **89 entries remain `NOT_STARTED`** (`NPU-02`, `AGT-04`, `LNX-03`–`09`, M5–M8).
 
 Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, BLOCKED, DEFERRED, OUT_OF_SCOPE. VERIFIED requires linked evidence and a stated support scope.
 
@@ -17,7 +17,7 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 | CORE-03 | Core | Service registry | Dependencies, health and lifecycle declared | NOT_STARTED |
 | CORE-04 | Core | IPC and event system | Versioned and authenticated interfaces | NOT_STARTED |
 | CORE-05 | Core | Resource manager | CPU, memory, storage, thermal and battery budgets | NOT_STARTED |
-| TERM-01 | Terminal | Native terminal UI | Interactive input, scrollback and accessibility | IN_PROGRESS |
+| TERM-01 | Terminal | Native terminal UI | Interactive input, scrollback and accessibility | VERIFIED |
 | TERM-02 | Terminal | PTY/process I/O | Interactive process and resize behavior correct | VERIFIED |
 | TERM-03 | Terminal | Sessions and tabs | Multiple sessions and explicit restore semantics | VERIFIED |
 | TERM-04 | Terminal | Independent command environment | No Termux/PRoot dependency | VERIFIED |
@@ -25,17 +25,17 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 | HW-01 | Hardware | Capability discovery | API, provider, driver and evidence level reported | VERIFIED |
 | CPU-01 | CPU | CPU execution backend | Correctness, threading and sustained tests pass | VERIFIED |
 | GPU-01 | GPU | GPU compute backend | Supported API produces correct output on qualified devices | VERIFIED |
-| GPU-02 | GPU | GPU memory/synchronization | Resource lifecycle and fallback tested | IMPLEMENTED_UNVERIFIED |
+| GPU-02 | GPU | GPU memory/synchronization | Resource lifecycle and fallback tested | VERIFIED |
 | NPU-01 | NPU | NPU provider discovery | Provider and access verified per device | IMPLEMENTED_UNVERIFIED |
 | NPU-02 | NPU | NPU execution backend | Correctness, placement, cancellation and soak tests pass | NOT_STARTED |
 | NPU-03 | NPU | NPU fallback/recovery | Unsupported paths fail safely and observably | VERIFIED |
 | HW-02 | Hardware | Unified runtime broker | Routing uses capability and qualification metadata | VERIFIED |
 | HW-03 | Hardware | Benchmark suite | Correctness, latency, throughput and thermals measured | VERIFIED |
-| AI-01 | AI | Model catalogue | Source, licence, format, size and compatibility recorded | IMPLEMENTED_UNVERIFIED |
-| AI-02 | AI | Model import/download | Resumable transfer, checksum and storage controls | IMPLEMENTED_UNVERIFIED |
-| AI-03 | AI | Inference session manager | Cancellation, memory budgets and lifecycle work | IMPLEMENTED_UNVERIFIED |
-| AI-04 | AI | Text generation | Supported model output verified | IMPLEMENTED_UNVERIFIED |
-| AI-05 | AI | Embeddings/reranking | Vector and retrieval interfaces tested | IMPLEMENTED_UNVERIFIED |
+| AI-01 | AI | Model catalogue | Source, licence, format, size and compatibility recorded | VERIFIED |
+| AI-02 | AI | Model import/download | Resumable transfer, checksum and storage controls | VERIFIED |
+| AI-03 | AI | Inference session manager | Cancellation, memory budgets and lifecycle work | VERIFIED |
+| AI-04 | AI | Text generation | Supported model output verified | IN_PROGRESS |
+| AI-05 | AI | Embeddings/reranking | Vector and retrieval interfaces tested | VERIFIED |
 | AI-06 | AI | Vision/OCR | Input handling, quality and privacy tested | IMPLEMENTED_UNVERIFIED |
 | AI-07 | AI | Speech/audio | Offline behavior and device constraints documented | IMPLEMENTED_UNVERIFIED |
 | AI-08 | AI | Image/multimodal generation | Each supported pipeline separately qualified | IMPLEMENTED_UNVERIFIED |
@@ -83,7 +83,7 @@ Status vocabulary: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED, B
 
 ## Additional platform and workstation capabilities
 
-The following IDs extend the canonical inventory. Verified/active entries (`AND-01`, `AND-06`, `AND-07`, `LNX-01`, `LNX-02`) reflect CI + Xiaomi `25053RT47C` evidence; all M3–M8 entries remain `NOT_STARTED`.
+The following IDs extend the canonical inventory. Verified/active entries (`AND-01`, `AND-06`, `AND-07`, `LNX-01`, `LNX-02`, `AGT-01`–`03`, `AGT-05`–`07`, `SEC-07`) reflect CI + Xiaomi `25053RT47C` evidence; remaining `LNX-03`–`09`, `DEV-01`–`06`, `COMP-01`–`05`, `AUTO-07`–`08`, `SVC-06`–`07`, `WS-04`–`05`, `PKG-04`, `HOST-05`–`07`, `INT-05`–`06`, `SEC-05`/`06`/`08`/`09`, `QUAL-04`–`07`, `AGT-04`/`08`–`12`, `AND-08`–`11` entries remain `NOT_STARTED`.
 
 | ID | Domain | Feature | Acceptance summary | Status |
 |---|---|---|---|---|
@@ -105,13 +105,13 @@ The following IDs extend the canonical inventory. Verified/active entries (`AND-
 | LNX-06 | Linux | Linux service adapter | Guest services map to Android-compatible supervised jobs | NOT_STARTED |
 | LNX-07 | Linux | GUI/display bridge | Named GUI workloads render on qualified device/driver combinations | NOT_STARTED |
 | LNX-08 | Linux | Linux compatibility database | Per-package compatibility tier and failure reason recorded | NOT_STARTED |
-| AGT-01 | Agents | Local agent orchestrator | Bounded, cancellable task graph with durable state | IMPLEMENTED_UNVERIFIED |
-| AGT-02 | Agents | Tool permission broker | Typed allow-list and per-tool capability enforcement | IMPLEMENTED_UNVERIFIED |
-| AGT-03 | Agents | Risk-tiered confirmation | Sensitive/destructive/external actions require policy-defined approval | IMPLEMENTED_UNVERIFIED |
+| AGT-01 | Agents | Local agent orchestrator | Bounded, cancellable task graph with durable state | VERIFIED |
+| AGT-02 | Agents | Tool permission broker | Typed allow-list and per-tool capability enforcement | VERIFIED |
+| AGT-03 | Agents | Risk-tiered confirmation | Sensitive/destructive/external actions require policy-defined approval | VERIFIED |
 | AGT-04 | Agents | Multi-agent supervisor | Separate scopes, quotas and no privilege transfer between agents | NOT_STARTED |
-| AGT-05 | Agents | Prompt-injection defense | Untrusted files/content cannot expand tool authority | IMPLEMENTED_UNVERIFIED |
-| AGT-06 | Agents | Agent audit and replay | Redacted action history and deterministic policy replay | IMPLEMENTED_UNVERIFIED |
-| AGT-07 | Agents | Offline execution mode | No undeclared network calls while offline mode is active | IMPLEMENTED_UNVERIFIED |
+| AGT-05 | Agents | Prompt-injection defense | Untrusted files/content cannot expand tool authority | VERIFIED |
+| AGT-06 | Agents | Agent audit and replay | Redacted action history and deterministic policy replay | VERIFIED |
+| AGT-07 | Agents | Offline execution mode | No undeclared network calls while offline mode is active | VERIFIED |
 | COMP-01 | Compute | CPU native compute | SIMD/threading and sustained workload correctness measured | NOT_STARTED |
 | COMP-02 | Compute | GPU compute provider | Actual compute execution and correctness proven, not inferred from graphics | NOT_STARTED |
 | COMP-03 | Compute | NPU provider adapters | Provider identity, actual placement and correctness proven per device | NOT_STARTED |
@@ -131,7 +131,7 @@ The following IDs extend the canonical inventory. Verified/active entries (`AND-
 | INT-06 | Integration | Android share/intent adapters | Explicit inbound/outbound data and URI permission handling | NOT_STARTED |
 | SEC-05 | Security | Privileged action policy engine | Capability, identity, risk and confirmation enforced centrally | NOT_STARTED |
 | SEC-06 | Security | Linux workload isolation profile | Isolation strength and residual risk reported honestly | NOT_STARTED |
-| SEC-07 | Security | Rootfs/model/package provenance | Digests, source, licence and signature status verified | NOT_STARTED |
+| SEC-07 | Security | Rootfs/model/package provenance | Digests, source, licence and signature status verified | VERIFIED |
 | SEC-08 | Security | Local service authentication | Management APIs reject unauthenticated callers | NOT_STARTED |
 | SEC-09 | Security | Accessibility privacy guard | Sensitive UI exclusion, data minimization and visible stop controls | NOT_STARTED |
 | QUAL-04 | Quality | Background lifecycle matrix | Reboot, force-stop, Doze, restricted battery and OEM tests pass | NOT_STARTED |

@@ -3,7 +3,7 @@
 ```yaml
 status: RESEARCH_COMPLETE_DEVICE_SPIKE_PENDING
 date: 2026-12-24
-adr_reference: docs/architecture/decisions/ADR-0002.md
+adr_reference: docs/architecture/decisions/ADR-0002-linux-userspace-engine.md
 target_device: Xiaomi 25053RT47C (Redmi Turbo 4 Pro, Snapdragon 8s Gen 4, ARM64, Android 16 / API 36)
 evidence_level: E0 (live upstream GitHub metadata & README audit; zero physical-device benchmark claims)
 ```

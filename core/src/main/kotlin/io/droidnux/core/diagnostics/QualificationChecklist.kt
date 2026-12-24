@@ -130,6 +130,12 @@ object QualificationChecklistCatalog {
             instructions = "Open AI Platform -> import any local file (.gguf/.onnx/.bin) via SAF -> tap Verify. Confirm SHA-256 provenance and GGUF header (if applicable).",
         ),
         QualificationCheckDefinition(
+            id = "AI-04",
+            featureId = "AI-04",
+            title = "M4 local LLM inference (llama.cpp CPU)",
+            instructions = "Open AI Platform -> tap Load on your imported .gguf model -> enter a prompt -> tap Generate. Confirm real streaming text, tok/s stats, Stop cancellation, and zero crashes.",
+        ),
+        QualificationCheckDefinition(
             id = "AI-05",
             featureId = "AI-05",
             title = "M4 offline embeddings & rerank workbench",
@@ -179,6 +185,11 @@ object QualificationChecklistCatalog {
         }
         if (logs.any { it.tag == "ai-models" && it.message.contains("Imported model=") }) {
             hints["AI-01"] = "Observed offline model import in logs"
+        }
+        if (logs.any { it.tag == "ai-llm" && it.message.contains("Generated tokens=") }) {
+            hints["AI-04"] = "Observed real llama.cpp generation in logs"
+        } else if (logs.any { it.tag == "ai-llm" && it.message.contains("Loaded model=") }) {
+            hints["AI-04"] = "Observed GGUF model loaded into llama.cpp; generation pending"
         }
         if (logs.any { it.tag == "ai-inference" && it.message.contains("Embedding session=") }) {
             hints["AI-05"] = "Observed offline embedding/rerank session in logs"

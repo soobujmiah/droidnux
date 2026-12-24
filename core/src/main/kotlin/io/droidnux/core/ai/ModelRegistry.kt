@@ -270,7 +270,7 @@ class ModelRegistryStore(
             }
             val notes = when {
                 ggufHeader != null ->
-                    "GGUF v${ggufHeader.version} header inspected (${ggufHeader.tensorCount} tensors, ${ggufHeader.metadataKvCount} KV). Neural LLM runtime not bundled."
+                    "GGUF v${ggufHeader.version} header inspected (${ggufHeader.tensorCount} tensors, ${ggufHeader.metadataKvCount} KV). Loadable in offline llama.cpp CPU runtime when bundled."
                 format == ModelFormat.GGUF ->
                     "File imported with .gguf extension, but GGUF v2/v3 header check failed."
                 else ->
@@ -332,6 +332,13 @@ class ModelRegistryStore(
         } else {
             failure(ErrorCode.MODEL_DIGEST_MISMATCH, "Integrity check failed for ${existing.displayName}.")
         }
+    }
+
+    @Synchronized
+    fun getBlobPath(modelId: String): Path? {
+        val entry = loadLocked().firstOrNull { it.id == modelId } ?: return null
+        val blob = blobsDir.resolve(entry.sha256)
+        return if (Files.isRegularFile(blob)) blob else null
     }
 
     @Synchronized

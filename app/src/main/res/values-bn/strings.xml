@@ -223,7 +223,16 @@
     <string name="runtime_test_fallback_synthetic">ফলব্যাক টেস্ট (সিন্থেটিক)</string>
     <string name="ai_title">লোকাল AI ও মডেল প্ল্যাটফর্ম</string>
     <string name="ai_honesty_title">অফলাইন-ফার্স্ট • সৎ ব্যাকএন্ড স্ট্যাটাস</string>
-    <string name="ai_honesty_body">কোনো INTERNET অনুমতি নেই। নিউরাল LLM ওয়েট, OCR, স্পিচ ও NPU SDK আনবান্ডেল্ড (UNAVAILABLE — কখনোই ভুয়া আউটপুট নয়)। লোকাল ১২৮-ডি ফিচার-হ্যাশ এমবেডিং, GGUF v2/v3 হেডার যাচাই, SHA-256 প্রোভেন্যান্স এবং ADR-0005 এজেন্ট পলিসি ব্রোকার অফলাইনে লাইভ চলে।</string>
+    <string name="ai_honesty_body">কোনো INTERNET অনুমতি নেই। পিন করা llama.cpp v1.2.0 (CPU) দিয়ে ইমপোর্ট করা GGUF মডেল সম্পূর্ণ অফলাইনে চলে। GPU Vulkan LLM অফলোড, OCR/VLM, স্পিচ/ASR, ইমেজ-জেন ও NPU SDK এখনো যুক্ত করা হয়নি (সৎভাবে UNAVAILABLE)।</string>
+    <string name="ai_llm_title">লোকাল LLM ইনফারেন্স (llama.cpp CPU)</string>
+    <string name="ai_llm_load_button">লোড</string>
+    <string name="ai_llm_loaded_badge">লোডেড</string>
+    <string name="ai_llm_unload_button">আনলোড</string>
+    <string name="ai_llm_prompt_label">লোকাল প্রম্পট (লগে সেভ হয় না)</string>
+    <string name="ai_llm_max_tokens_label">সর্বোচ্চ টোকেন</string>
+    <string name="ai_llm_generate_button">জেনারেট</string>
+    <string name="ai_llm_stop_button">থামান</string>
+    <string name="ai_llm_honesty_note">পিন করা llama.cpp v1.2.0 (MIT) দিয়ে সম্পূর্ণ অফলাইনে CPU-তে চলে। GPU ggml-vulkan অফলোড ও NPU ব্যাকএন্ড এখনো সক্রিয় করা হয়নি।</string>
     <string name="ai_registry_title">মডেল রেজিস্ট্রি ও প্রোভেন্যান্স</string>
     <string name="ai_import_hint">Android SAF দিয়ে লোকাল ফাইল নির্বাচন করুন (.gguf, .onnx, .tflite, .safetensors, .bin)। আপনার কোটার ভেতরে স্ট্রিমিং SHA-256 যাচাই হবে।</string>
     <string name="ai_import_button">লোকাল মডেল ইমপোর্ট</string>

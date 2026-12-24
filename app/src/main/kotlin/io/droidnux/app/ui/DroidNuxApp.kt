@@ -315,6 +315,12 @@ fun DroidNuxApp(
                             onImportModelUri = viewModel::importModelUri,
                             onVerifyModel = viewModel::verifyModel,
                             onRemoveModel = viewModel::removeModel,
+                            onLoadLlamaModel = viewModel::loadModelIntoLlama,
+                            onUnloadLlamaModel = viewModel::unloadLlamaModel,
+                            onGenerateLlamaText = { prompt, maxTokens ->
+                                viewModel.generateTextWithLlama(prompt, maxTokens)
+                            },
+                            onCancelLlamaGeneration = viewModel::cancelLlamaGeneration,
                             onRunEmbeddingRerank = viewModel::runEmbeddingRerank,
                             onCancelInferenceSession = viewModel::cancelInferenceSession,
                             onToggleOfflineOnly = viewModel::setAgentOfflineOnly,

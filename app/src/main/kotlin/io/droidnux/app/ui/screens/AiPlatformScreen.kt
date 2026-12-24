@@ -43,6 +43,7 @@ import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.agent.AgentDecisionOutcome
 import io.droidnux.core.agent.AgentToolRequest
+import io.droidnux.core.ai.ModelFormat
 import io.droidnux.core.ai.ModelModality
 import io.droidnux.core.capability.CapabilityDomain
 import java.util.Locale
@@ -53,6 +54,10 @@ fun AiPlatformScreen(
     onImportModelUri: (Uri, ModelModality) -> Unit,
     onVerifyModel: (String) -> Unit,
     onRemoveModel: (String) -> Unit,
+    onLoadLlamaModel: (String) -> Unit,
+    onUnloadLlamaModel: () -> Unit,
+    onGenerateLlamaText: (String, Int) -> Unit,
+    onCancelLlamaGeneration: () -> Unit,
     onRunEmbeddingRerank: (String) -> Unit,
     onCancelInferenceSession: (String) -> Unit,
     onToggleOfflineOnly: (Boolean) -> Unit,
@@ -63,6 +68,8 @@ fun AiPlatformScreen(
     modifier: Modifier = Modifier,
 ) {
     var selectedModality by remember { mutableStateOf(ModelModality.TEXT) }
+    var llmPromptInput by remember { mutableStateOf("Explain offline AI on Android in 2 sentences.") }
+    var maxTokens by remember { mutableStateOf(128) }
     var queryInput by remember { mutableStateOf("vulkan gpu fallback") }
     val modelPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -161,6 +168,21 @@ fun AiPlatformScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (model.format == ModelFormat.GGUF) {
+                            val isLoaded = state.loadedLlamaModelId == model.id
+                            Button(
+                                onClick = { onLoadLlamaModel(model.id) },
+                                enabled = state.llamaRuntimeAvailable && !state.isLoadingLlama && !state.isGeneratingText && !isLoaded,
+                            ) {
+                                Text(
+                                    if (isLoaded) {
+                                        stringResource(R.string.ai_llm_loaded_badge)
+                                    } else {
+                                        stringResource(R.string.ai_llm_load_button)
+                                    },
+                                )
+                            }
+                        }
                         OutlinedButton(onClick = { onVerifyModel(model.id) }) {
                             Text(stringResource(R.string.ai_verify_button))
                         }
@@ -172,7 +194,107 @@ fun AiPlatformScreen(
             }
         }
 
-        // Section 2: Offline Embeddings & Rerank Workbench (AI-03, AI-05)
+        // Section 2: Local LLM Inference via pinned llama.cpp v1.2.0 (AI-04 CPU)
+        item {
+            SectionHeader(stringResource(R.string.ai_llm_title))
+            DroidNuxCard {
+                KeyValueRow(
+                    "Engine",
+                    if (state.llamaRuntimeAvailable) "llama.cpp v1.2.0 (CPU)" else "UNAVAILABLE",
+                )
+                KeyValueRow(
+                    "GPU Offload",
+                    if (state.llamaGpuOffload) "ENABLED (Vulkan)" else "NOT ENABLED (CPU only)",
+                )
+                KeyValueRow(
+                    "Loaded Model",
+                    state.loadedLlamaModelName ?: "None",
+                )
+                if (state.loadedLlamaSummary.isNotBlank()) {
+                    Text(
+                        text = state.loadedLlamaSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.ai_llm_honesty_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = llmPromptInput,
+                    onValueChange = { llmPromptInput = it },
+                    minLines = 2,
+                    maxLines = 4,
+                    label = { Text(stringResource(R.string.ai_llm_prompt_label)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_llm_prompt_input"),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.ai_llm_max_tokens_label),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    listOf(64, 128, 256).forEach { cap ->
+                        FilterChip(
+                            selected = maxTokens == cap,
+                            onClick = { maxTokens = cap },
+                            label = { Text("$cap") },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { onGenerateLlamaText(llmPromptInput, maxTokens) },
+                        enabled = state.loadedLlamaModelId != null &&
+                            llmPromptInput.isNotBlank() &&
+                            !state.isLoadingLlama &&
+                            !state.isGeneratingText,
+                        modifier = Modifier.testTag("ai_llm_generate_button"),
+                    ) {
+                        Text(stringResource(R.string.ai_llm_generate_button))
+                    }
+                    if (state.isGeneratingText) {
+                        OutlinedButton(
+                            onClick = onCancelLlamaGeneration,
+                            modifier = Modifier.testTag("ai_llm_stop_button"),
+                        ) {
+                            Text(stringResource(R.string.ai_llm_stop_button))
+                        }
+                    } else if (state.loadedLlamaModelId != null) {
+                        TextButton(
+                            onClick = onUnloadLlamaModel,
+                            enabled = !state.isLoadingLlama,
+                        ) {
+                            Text(stringResource(R.string.ai_llm_unload_button))
+                        }
+                    }
+                }
+                if (state.llamaStatsSummary.isNotBlank()) {
+                    Text(
+                        text = state.llamaStatsSummary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (state.llamaOutputText.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text(
+                        text = state.llamaOutputText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.testTag("ai_llm_output_text"),
+                    )
+                }
+            }
+        }
+
+        // Section 3: Offline Embeddings & Rerank Workbench (AI-03, AI-05)
         item {
             SectionHeader(stringResource(R.string.ai_workbench_title))
             DroidNuxCard {

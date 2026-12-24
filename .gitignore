@@ -36,3 +36,6 @@ out/
 
 # SKB generated state (membership is SYNC_NOT_REQUIRED)
 .repo/
+
+# Pinned external build-time dependencies fetched in CI (never committed)
+/third_party/
