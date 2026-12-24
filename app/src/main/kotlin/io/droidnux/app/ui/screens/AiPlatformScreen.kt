@@ -1380,8 +1380,8 @@ private fun AiSearchTab(
                     )
                 }
                 state.lastRankedDocs.forEach { doc ->
-                    val scoreFmt = String.format(Locale.US, "%.3f", doc.score)
-                    KeyValueRow(doc.id, "$scoreFmt • ${doc.text.take(64)}")
+                    val scoreFmt = String.format(Locale.US, "%.3f", doc.cosineScore)
+                    KeyValueRow(doc.title, "$scoreFmt • ${doc.snippet.take(64)}")
                 }
             }
         }

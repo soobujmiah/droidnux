@@ -426,7 +426,7 @@ fun DroidNuxApp(
 
                     // Compact non-blocking floating top notification pill (never covers input composers).
                     val bannerText = state.statusMessage
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = bannerText != null,
                         enter = slideInVertically { -it } + fadeIn(),
                         exit = slideOutVertically { -it } + fadeOut(),
