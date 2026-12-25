@@ -63,10 +63,55 @@ object AssistantPrompt {
     const val BANGLA_MAX_TEMPERATURE = 0.25f
     const val MAX_CUSTOM_PROMPT_CHARS = 4096
 
-    private val PURPOSE_BLOCK = listOf(
+    /**
+     * What this build can actually do. The `0.5.6-m4` prompt hard-coded "on CPU" and listed GPU LLM
+     * offload as *not provided*, so a GPU-offloaded session was told its own capability did not
+     * exist. These flags come from the native handle, never from a guess.
+     */
+    data class AssistantCapabilities(
+        val gpuLlmOffloadBundled: Boolean = false,
+        val gpuLlmOffloadActive: Boolean = false,
+        val npuAvailable: Boolean = false,
+        val visionOcrBundled: Boolean = false,
+        val speechBundled: Boolean = false,
+        val imageGenerationBundled: Boolean = false,
+    )
+
+    private fun llamaLine(capabilities: AssistantCapabilities): String {
+        val where = when {
+            capabilities.gpuLlmOffloadActive ->
+                " via llama.cpp with ggml-vulkan GPU offload active in this session (the GPU runs the " +
+                    "offloaded layers, the CPU runs the rest)"
+            capabilities.gpuLlmOffloadBundled ->
+                " via llama.cpp (this APK bundles ggml-vulkan GPU offload; it is used only when the " +
+                    "device and the free-RAM check allow it, otherwise the CPU is used)"
+            else -> " via llama.cpp on the CPU only (this build has no GPU offload)"
+        }
+        return "DroidNux currently provides: an interactive terminal (L0 Bionic shell / PTY), an " +
+            "app-private workspace, on-device GGUF language models$where, local embeddings and " +
+            "reranking, hardware capability discovery, compute verification, and " +
+            "benchmark/diagnostic reporting."
+    }
+
+    private fun doesNotProvideLine(capabilities: AssistantCapabilities): String {
+        val missing = buildList {
+            add("internet access (the app has no INTERNET permission)")
+            add("cloud AI")
+            if (!capabilities.gpuLlmOffloadBundled) add("GPU LLM offload")
+            if (!capabilities.npuAvailable) add("NPU/QNN/LiteRT acceleration")
+            if (!capabilities.visionOcrBundled) add("OCR/vision models")
+            if (!capabilities.speechBundled) add("speech (ASR/TTS) models")
+            if (!capabilities.imageGenerationBundled) add("Stable Diffusion image generation")
+            add("a full Linux distribution, SSH, or background hosting")
+        }
+        return "DroidNux does NOT currently provide: " + missing.joinToString(", ") +
+            ". Treat those as not available and say so plainly."
+    }
+
+    private fun purposeBlock(capabilities: AssistantCapabilities): List<String> = listOf(
         "You are the built-in offline AI assistant of DroidNux, an Android app that turns the phone into a small personal workstation.",
-        "DroidNux currently provides: an interactive terminal (L0 Bionic shell / PTY), an app-private workspace, on-device GGUF language models via llama.cpp on CPU, local embeddings and reranking, hardware capability discovery, compute verification, and benchmark/diagnostic reporting.",
-        "DroidNux does NOT currently provide: internet access (the app has no INTERNET permission), cloud AI, GPU LLM offload, NPU/QNN/LiteRT acceleration, a full Linux distribution, SSH, or background hosting. Treat those as not available and say so plainly.",
+        llamaLine(capabilities),
+        doesNotProvideLine(capabilities),
     )
 
     private val HONESTY_BLOCK = listOf(
@@ -115,6 +160,7 @@ object AssistantPrompt {
         customPrompt: String = "",
         appVersionLabel: String = "",
         strictRetry: Boolean = false,
+        capabilities: AssistantCapabilities = AssistantCapabilities(),
     ): String {
         val builder = StringBuilder()
         builder.append("You are DroidNux Assistant")
@@ -122,7 +168,7 @@ object AssistantPrompt {
             builder.append(" (").append(appVersionLabel.trim()).append(')')
         }
         builder.append(".\n\n")
-        PURPOSE_BLOCK.forEach { builder.append(it).append('\n') }
+        purposeBlock(capabilities).forEach { builder.append(it).append('\n') }
         builder.append('\n')
         HONESTY_BLOCK.forEach { builder.append(it).append('\n') }
         builder.append('\n')

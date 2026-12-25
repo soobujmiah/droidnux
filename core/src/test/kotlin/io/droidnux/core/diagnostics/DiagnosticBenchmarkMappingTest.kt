@@ -103,18 +103,43 @@ class DiagnosticBenchmarkMappingTest {
     }
 
     @Test
-    fun failedCaseMarksTheRunUnstableAndKeepsTheReasonInTheRow() {
+    fun aQualityFailureIsNotReportedAsDeviceInstability() {
+        // E6 regression: a FAILED Bangla *answer quality* row flipped `stability=false` for a run whose
+        // sustained probe held 0.87x of burst and whose reliability probes all passed.
         val section = DiagnosticBenchmarkMapping.fromReport(
-            report = report(listOf(case("gpu_int_vector_65536_ops", BenchmarkStatus.FAILED, reason = "validation failed"))),
-            preset = "Quick",
+            report = report(
+                listOf(
+                    case("ai_answer_language_bangla", BenchmarkStatus.FAILED, reason = "LANGUAGE_MISMATCH"),
+                    case("thermal_sustained_burst_ratio", BenchmarkStatus.PASSED),
+                    case("reliability_cancellation_probe", BenchmarkStatus.PASSED),
+                ),
+            ),
+            preset = "Standard",
             ranAtIso = "2026-12-25T10:00:00Z",
         )
 
         assertEquals(1, section.failedCount)
-        assertFalse(section.stabilityOk)
-        val row = DiagnosticBenchmarkMapping.formatRow(section.cases.single())
-        assertTrue(row.startsWith("[FAILED] gpu_int_vector_65536_ops"))
+        assertTrue(section.stabilityOk)
+        val row = DiagnosticBenchmarkMapping.formatRow(section.cases.first { it.caseId == "ai_answer_language_bangla" })
+        assertTrue(row.startsWith("[FAILED] ai_answer_language_bangla"))
         assertTrue(row.contains("reason=validation failed"))
+    }
+
+    @Test
+    fun aFailedStabilityProbeStillMarksTheRunUnstable() {
+        val section = DiagnosticBenchmarkMapping.fromReport(
+            report = report(
+                listOf(
+                    case("thermal_sustained_burst_ratio", BenchmarkStatus.FAILED, reason = "throttled"),
+                    case("reliability_reference_determinism", BenchmarkStatus.VERIFIED),
+                ),
+            ),
+            preset = "Standard",
+            ranAtIso = "2026-12-25T10:00:00Z",
+        )
+
+        assertFalse(section.stabilityOk)
+        assertEquals(1, section.failedCount)
     }
 
     @Test

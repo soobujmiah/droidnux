@@ -17,6 +17,20 @@ object DiagnosticBenchmarkMapping {
     /** Hard bound so an endurance run (600 s, heavy workloads) cannot blow up the export. */
     const val MAX_EXPORTED_CASES = 80
 
+    /**
+     * Cases whose verdict really describes *run stability*. The `0.5.6-m4` export E6 reported
+     * `stability=false` for a run whose sustained 60 s probe held 0.87× of burst throughput and whose
+     * reliability probes all passed — the flag had been derived from "any case failed", so a Bangla
+     * *answer quality* failure was being reported as device instability. Individual failures are
+     * already counted in `failed_count`; this flag now only speaks about stability.
+     */
+    val STABILITY_PROBE_CASE_IDS = setOf(
+        "thermal_sustained_burst_ratio",
+        "reliability_reference_determinism",
+        "reliability_cancellation_probe",
+        "reliability_memory_limit_probe",
+    )
+
     fun fromReport(report: ExtendedBenchmarkReport, preset: String, ranAtIso: String): DiagnosticBenchmarkSection {
         val exported = report.cases.take(MAX_EXPORTED_CASES).map { it.toDiagnosticCase() }
         return DiagnosticBenchmarkSection(
@@ -34,7 +48,9 @@ object DiagnosticBenchmarkMapping {
             cancelled = report.cancellationObserved || report.cancellationRequested,
             thermalBefore = report.environment.thermalBefore,
             thermalAfter = report.environment.thermalAfter,
-            stabilityOk = report.cases.none { it.status == BenchmarkStatus.FAILED },
+            stabilityOk = report.cases
+                .filter { it.caseId in STABILITY_PROBE_CASE_IDS }
+                .none { it.status == BenchmarkStatus.FAILED },
             scoringPolicy = report.scoringPolicy,
             limitations = report.limitations,
             cases = exported,

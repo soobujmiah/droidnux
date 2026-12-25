@@ -117,8 +117,15 @@ object BenchmarkFormat {
         return String.format(java.util.Locale.US, "%.2f %s%s", scaled.first, scaled.second, unit)
     }
 
-    fun latency(value: Double): String =
-        if (value <= 0.0) "not measured" else String.format(java.util.Locale.US, "%.3f ms", value)
+    /**
+     * Sub-millisecond results are printed in microseconds. Printing `0.000 ms` for a real 0.34 ms
+     * measurement (the E6 export did exactly that for two rows) hides the number it claims to show.
+     */
+    fun latency(value: Double): String = when {
+        value <= 0.0 -> "not measured"
+        value < 0.001 -> String.format(java.util.Locale.US, "%.1f µs", value * 1_000.0)
+        else -> String.format(java.util.Locale.US, "%.3f ms", value)
+    }
 
     fun ratio(value: Double): String =
         if (value <= 0.0 || value.isNaN()) "n/a" else String.format(java.util.Locale.US, "%.2f×", value)

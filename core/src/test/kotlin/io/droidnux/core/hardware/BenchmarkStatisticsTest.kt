@@ -75,6 +75,8 @@ class BenchmarkStatisticsTest {
         assertEquals("12.50 tok/s", BenchmarkFormat.perSecondValue(12.5, BenchmarkMetric.TOKENS_PER_SECOND))
         assertEquals("not measured", BenchmarkFormat.latency(0.0))
         assertEquals("0.250 ms", BenchmarkFormat.latency(0.25))
+        // A real 0.34 ms median used to print as "0.000 ms" because the per-access value was formatted.
+        assertEquals("0.4 µs", BenchmarkFormat.latency(0.0004))
         assertEquals("n/a", BenchmarkFormat.ratio(0.0))
     }
 

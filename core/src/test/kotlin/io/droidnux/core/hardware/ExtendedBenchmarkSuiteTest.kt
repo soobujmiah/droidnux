@@ -515,4 +515,90 @@ class ExtendedBenchmarkSuiteTest {
         assertEquals(BenchmarkStatus.NOT_TESTED, case.status)
         assertTrue(case.reason!!.contains("No GGUF model"))
     }
+
+    @Test
+    fun noiseOnTheGpuWithACoherentCpuReferenceIsReportedAsASuspectedBackend() {
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            llmBackendLabelProvider = { "GPU(vulkan,gpuLayers=99)" },
+            llmCoherenceProbe = {
+                LlmCoherenceSample(
+                    backendLabel = "GPU(vulkan,gpuLayers=99)",
+                    excerpt = "Kardashianbarabarachurchpreciengopreci沽 '\\'قيقओebra脖琐أجر Interviewsผม oldukları",
+                    generatedTokens = 48,
+                    elapsedMs = 3_000L,
+                    cpuReferenceLabel = "CPU(reference)",
+                    cpuReferenceExcerpt = "DroidNux runs a terminal, local AI models and benchmarks on your phone.",
+                    switchedToCpu = true,
+                )
+            },
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.AI_INFERENCE)),
+            environment = { environment() },
+        )
+
+        val row = report.caseById("ai_llm_backend_coherence")
+        assertNotNull(row)
+        assertEquals(BenchmarkStatus.FAILED, row!!.status)
+        assertTrue(row.reason!!.contains("GPU numerics suspected"))
+        assertEquals("true", row.metadata["switched_to_cpu"])
+        assertEquals("true", row.metadata["cpu_reference_ok"])
+        assertEquals("llama.cpp-vulkan", row.backendId)
+    }
+
+    @Test
+    fun aWeakCheckpointIsBlamedOnTheModelNotTheBackend() {
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            llmBackendLabelProvider = { "GPU(vulkan,gpuLayers=99)" },
+            llmCoherenceProbe = {
+                LlmCoherenceSample(
+                    backendLabel = "GPU(vulkan,gpuLayers=99)",
+                    excerpt = "qw监事会منهج<<<<<<hsi",
+                    generatedTokens = 24,
+                    elapsedMs = 1_500L,
+                    cpuReferenceLabel = "CPU(reference)",
+                    cpuReferenceExcerpt = "qw监事会منهج<<<<<<hsi",
+                    switchedToCpu = false,
+                )
+            },
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.AI_INFERENCE)),
+            environment = { environment() },
+        )
+
+        val row = report.caseById("ai_llm_backend_coherence")!!
+        assertEquals(BenchmarkStatus.FAILED, row.status)
+        assertTrue(row.reason!!.contains("checkpoint is at fault"))
+        assertEquals("non-word on both backends", row.formattedValue)
+    }
+
+    @Test
+    fun wordLikeOutputPassesTheCoherenceCase() {
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            llmCoherenceProbe = {
+                LlmCoherenceSample(
+                    backendLabel = "CPU",
+                    excerpt = "DroidNux is an offline workstation with a terminal and local models.",
+                    generatedTokens = 24,
+                    elapsedMs = 900L,
+                )
+            },
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.AI_INFERENCE)),
+            environment = { environment() },
+        )
+
+        val row = report.caseById("ai_llm_backend_coherence")!!
+        assertEquals(BenchmarkStatus.VERIFIED, row.status)
+        assertNull(row.reason)
+        assertEquals("llama.cpp-cpu", row.backendId)
+    }
 }
