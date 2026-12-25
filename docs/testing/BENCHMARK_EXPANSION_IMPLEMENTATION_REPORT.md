@@ -5,6 +5,25 @@ Branch `arena/1ffeff70-droidnux` (PR #13), based on `main` `833b09f` (`0.5.1-m4`
 defect. It states what is implemented, what is actually measured, what is deliberately unsupported, and
 what remains.
 
+## 0. Corrections in `0.5.3-m4` (read this first)
+
+Reading the owner's second diagnostic export invalidated the GPU rows in this report. The kernel
+arithmetic (`x * 3 + 7`) was correct; the defect was the launch geometry:
+
+1. `runtime_vulkan.c` compared `maxComputeWorkGroupCount[0]` (65535) with the element count and
+   dispatched one workgroup per element (`LocalSize = 1`), so every workload above 65535 elements was
+   rejected as "limits insufficient" and fell back to the CPU, and smaller sizes were dispatch-bound.
+   Fixed by `vk_dispatch.{c,h}`: `LocalSize = 64` in the kernel, grid = `ceil(elements / 64)`, and a
+   rejection now reports elements, LocalSize and both device limits.
+2. `scripts/generate_spirv_kernel.py` is now the single source of the asset: CI validates the module
+   with the Khronos `spirv-val` (Vulkan 1.0) and fails if the checked-in `.spv` drifts from the
+   generator.
+
+Behaviour change for the suite: a GPU rejection or CPU fallback is reported as `UNSUPPORTED` with the
+backend's reason (never `FAILED`), a new `gpu_supported_vector_cap` row records the largest configured
+size that actually dispatched, and `ai_answer_language_bangla` produces Bangla answer evidence on
+every run. See [`evidence/0.5.3-m4-2026-12-23`](evidence/0.5.3-m4-2026-12-23/README.md).
+
 ## 1. Changed components
 
 | File | Change |

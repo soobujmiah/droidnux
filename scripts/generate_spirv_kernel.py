@@ -4,7 +4,7 @@ Deterministic offline generator for DroidNux's minimal SPIR-V 1.0 compute kernel
 
 Equivalent GLSL (zero runtime shader compiler / zero shaderc bundled in APK):
   #version 450
-  layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+  layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
   layout(std430, set = 0, binding = 0) buffer InBuf  { uint data[]; } inBuf;
   layout(std430, set = 0, binding = 1) buffer OutBuf { uint data[]; } outBuf;
   layout(push_constant) uniform Push { uint count; } pc;
@@ -17,6 +17,14 @@ Equivalent GLSL (zero runtime shader compiler / zero shaderc bundled in APK):
 
 Uses BufferBlock + StorageClass Uniform for unconditional Vulkan 1.0-1.4 compatibility
 without requiring VK_KHR_storage_buffer_storage_class.
+
+History (0.5.3-m4): the generator used to declare LocalSize 1, so the dispatcher launched one
+workgroup per element and the GPU rejected workloads above maxComputeWorkGroupCount (65535). The
+element must be computed once per 64 invocations (LOCAL_SIZE_X) and the dispatcher divides the
+element count by exactly that value (see vk_dispatch.c).
+
+Opcode note: OpIMul is 132; 133 is OpFMul (float only). spirv-val in CI rejects an integer result
+type on OpFMul, which is how a wrong "fix" of this constant is caught before a build ships.
 """
 import struct
 from pathlib import Path
@@ -49,7 +57,9 @@ OP_ACCESS_CHAIN = 65
 OP_DECORATE = 71
 OP_MEMBER_DECORATE = 72
 OP_I_ADD = 128
+OP_I_SUB = 130
 OP_I_MUL = 132
+OP_F_MUL = 133
 OP_U_LESS_THAN = 176
 OP_SELECTION_MERGE = 247
 OP_LABEL = 248
@@ -74,6 +84,11 @@ DEC_BINDING = 33
 DEC_DESCRIPTOR_SET = 34
 DEC_OFFSET = 35
 BUILTIN_GLOBAL_INVOCATION_ID = 28
+
+# One workgroup covers 64 elements. LocalSize 1 (the original value) made the GPU launch one
+# workgroup per element, which both exhausted maxComputeWorkGroupCount above 65535 elements and
+# made every dispatch latency-bound.
+LOCAL_SIZE_X = 64
 
 
 def inst(opcode: int, *operands: int) -> list[int]:
@@ -137,7 +152,9 @@ def build_module() -> bytes:
 
     # 3. Entry point & execution mode
     body += inst(OP_ENTRY_POINT, EXEC_GL_COMPUTE, main_id, *pack_string("main"), gid_var)
-    body += inst(OP_EXECUTION_MODE, main_id, MODE_LOCAL_SIZE, 1, 1, 1)
+    # LocalSize must stay in sync with dn_vk_spirv_local_size_x() / dn_vk_compute_dispatch_grid():
+    # the dispatcher divides the element count by this value to get the workgroup grid.
+    body += inst(OP_EXECUTION_MODE, main_id, MODE_LOCAL_SIZE, LOCAL_SIZE_X, 1, 1)
 
     # 4. Annotations (Decorations)
     body += inst(OP_DECORATE, gid_var, DEC_BUILTIN, BUILTIN_GLOBAL_INVOCATION_ID)

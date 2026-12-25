@@ -1250,6 +1250,66 @@ class DroidNuxViewModel(
                     )
                 }
             }
+            val banglaProbe = object : io.droidnux.core.hardware.LlmLanguageProbe {
+                override fun sample(): io.droidnux.core.hardware.LlmLanguageSample? {
+                    if (!container.llamaBridge.isModelLoaded()) return null
+                    val language = io.droidnux.core.ai.AnswerLanguage.BANGLA
+                    val question = "DroidNux একটি ফোনে কী কী কাজ করতে পারে? ছোট করে বলো।"
+                    val customPrompt = _uiState.value.settings.aiSystemPrompt
+                    val temperature = io.droidnux.core.ai.AssistantPrompt.effectiveTemperature(language, 0.3f)
+
+                    fun generate(systemPrompt: String, temp: Float): Pair<String, io.droidnux.app.platform.ai.LlamaGenerationResult> {
+                        val buffer = StringBuilder()
+                        val result = container.llamaBridge.generateChat(
+                            systemPrompt = systemPrompt,
+                            turns = listOf(
+                                io.droidnux.app.platform.ai.LlamaChatTurn(role = "user", content = question),
+                            ),
+                            maxTokens = 96,
+                            temperature = temp,
+                            onToken = { piece -> buffer.append(piece) },
+                        )
+                        return buffer.toString() to result
+                    }
+
+                    val startedNs = System.nanoTime()
+                    val first = generate(
+                        io.droidnux.core.ai.AssistantPrompt.compose(language = language, customPrompt = customPrompt),
+                        temperature,
+                    )
+                    if (!first.second.ok || first.second.cancelled) return null
+                    var quality = io.droidnux.core.ai.AnswerQualityGuard.evaluate(language, first.first)
+                    var answer = first.first
+                    var result = first.second
+                    var retried = false
+                    if (!quality.ok) {
+                        retried = true
+                        val strict = generate(
+                            io.droidnux.core.ai.AssistantPrompt.compose(
+                                language = language,
+                                customPrompt = customPrompt,
+                                strictRetry = true,
+                            ),
+                            0.0f,
+                        )
+                        if (strict.second.ok && !strict.second.cancelled) {
+                            answer = strict.first
+                            result = strict.second
+                            quality = io.droidnux.core.ai.AnswerQualityGuard.evaluate(language, answer)
+                        }
+                    }
+                    return io.droidnux.core.hardware.LlmLanguageSample(
+                        expectedLanguage = language.name,
+                        generatedTokens = result.generatedTokens,
+                        elapsedMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L),
+                        tokensPerSecond = result.tokensPerSecond,
+                        qualityOk = quality.ok,
+                        issues = quality.issues.map { it.name },
+                        retried = retried,
+                        excerpt = answer.replace(Regex("\\s+"), " ").trim(),
+                    )
+                }
+            }
             val report = withContext(Dispatchers.Default) {
                 val suite = io.droidnux.core.hardware.ExtendedBenchmarkSuite(
                     broker = container.runtimeBroker,
@@ -1265,6 +1325,7 @@ class DroidNuxViewModel(
                         if (java.nio.file.Files.isDirectory(dir)) dir else null
                     },
                     llmProbe = llmProbe,
+                    llmLanguageProbe = banglaProbe,
                     graphicsProbe = { _uiState.value.hardwareSnapshot?.graphicsApi?.glesRenderer },
                 )
                 suite.run(
@@ -1283,6 +1344,19 @@ class DroidNuxViewModel(
                     lastExtendedBenchmark = report,
                 )
             }
+            report.cases
+                .filter {
+                    it.status == io.droidnux.core.hardware.BenchmarkStatus.FAILED ||
+                        it.status == io.droidnux.core.hardware.BenchmarkStatus.UNSUPPORTED
+                }
+                .forEach { case ->
+                    container.logStore.append(
+                        LogLevel.WARN,
+                        "runtime",
+                        "Benchmark case ${case.caseId} ${case.status.name}: " +
+                            (case.reason ?: case.limitation.ifBlank { "no reason recorded" }),
+                    )
+                }
             container.logStore.append(
                 LogLevel.INFO,
                 "runtime",

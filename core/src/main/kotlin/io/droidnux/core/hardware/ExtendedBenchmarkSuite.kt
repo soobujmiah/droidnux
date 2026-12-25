@@ -24,6 +24,26 @@ fun interface LlmTimingProbe {
     fun sample(): LlmTimingSample?
 }
 
+/**
+ * Answer-language sample from the loaded local model: the on-device evidence for the reported
+ * "Bangla question, English or garbled answer" defect (QUAL-01). The app supplies it only when a
+ * model is loaded, and it must run the real assistant path (prompt + script guard + retry).
+ */
+data class LlmLanguageSample(
+    val expectedLanguage: String,
+    val generatedTokens: Int,
+    val elapsedMs: Long,
+    val tokensPerSecond: Double,
+    val qualityOk: Boolean,
+    val issues: List<String>,
+    val retried: Boolean,
+    val excerpt: String,
+)
+
+fun interface LlmLanguageProbe {
+    fun sample(): LlmLanguageSample?
+}
+
 /** Progress callback payload for the benchmark UI. */
 data class BenchmarkProgress(
     val completed: Int,
@@ -85,6 +105,7 @@ class ExtendedBenchmarkSuite(
     private val thermalProvider: () -> ThermalPolicyLevel = { ThermalPolicyLevel.UNKNOWN },
     private val workspaceDirProvider: () -> Path? = { null },
     private val llmProbe: LlmTimingProbe? = null,
+    private val llmLanguageProbe: LlmLanguageProbe? = null,
     private val graphicsProbe: () -> String? = { null },
 ) {
 
@@ -634,11 +655,50 @@ class ExtendedBenchmarkSuite(
             )
         }
 
+        fun request(workload: ComputeWorkload) = ComputeExecutionRequest(
+            workload = workload,
+            preference = BackendPreference.PREFER_GPU,
+            thermalLevel = thermalProvider(),
+            maxMemoryBytes = config.maxBufferBytes,
+        )
+
+        /**
+         * A GPU rejection is a capability gap of the bundled kernel, not a failed measurement.
+         * The broker hides it by falling back to the CPU, so the fallback record itself is the
+         * signal that must be reported honestly instead of a red FAIL.
+         */
+        fun rejection(result: AppResult<ComputeExecutionResult>): String? = when (result) {
+            is AppResult.Failure -> "GPU dispatch rejected: ${result.error.message}"
+            is AppResult.Success -> when {
+                result.value.fallback != null ->
+                    "GPU dispatch fell back to ${result.value.fallback?.toBackendId}: ${result.value.fallback?.reason}"
+                result.value.backendId != descriptor.id ->
+                    "GPU dispatch did not run on ${descriptor.id} (ran on ${result.value.backendId})."
+                else -> null
+            }
+        }
+
         val out = mutableListOf<BenchmarkCaseResult>()
+        var largestSupported = 0
+
         for (size in config.gpuVectorSizes) {
             if (cancelled.get()) break
             val input = ComputeReferenceKernels.deterministicIntInput(size)
             val expected = IntArray(size) { ComputeReferenceKernels.vecTransformElement(input[it]) }
+            val preflight = broker.execute(request(ComputeWorkload.VecTransformI32(input)))
+            val blockedReason = rejection(preflight)
+            if (blockedReason != null) {
+                out += blockedCase(
+                    caseId = "gpu_int_vector_${size}_ops",
+                    category = BenchmarkCategory.GPU_COMPUTE,
+                    title = "GPU integer vector transform ($size)",
+                    status = BenchmarkStatus.UNSUPPORTED,
+                    reason = blockedReason,
+                    limitation = GPU_KERNEL_LIMITATION,
+                )
+                continue
+            }
+            largestSupported = size
             measureCase(
                 caseId = "gpu_int_vector_${size}_ops",
                 category = BenchmarkCategory.GPU_COMPUTE,
@@ -653,14 +713,7 @@ class ExtendedBenchmarkSuite(
                 limitation = "Includes host→device transfer and readback; GPU timestamp queries are not implemented.",
                 cancelled = cancelled,
             ) {
-                when (val result = broker.execute(
-                    ComputeExecutionRequest(
-                        workload = ComputeWorkload.VecTransformI32(input),
-                        preference = BackendPreference.PREFER_GPU,
-                        thermalLevel = thermalProvider(),
-                        maxMemoryBytes = config.maxBufferBytes,
-                    ),
-                )) {
+                when (val result = broker.execute(request(ComputeWorkload.VecTransformI32(input)))) {
                     is AppResult.Success -> {
                         val data = (result.value.output as? ComputeOutput.IntVector)?.data
                         val stayedOnGpu = result.value.fallback == null &&
@@ -672,64 +725,95 @@ class ExtendedBenchmarkSuite(
             }?.let { out += it }
         }
 
-        val small = ComputeReferenceKernels.deterministicIntInput(1_024)
-        measureCase(
-            caseId = "gpu_dispatch_overhead_ms",
+        out += BenchmarkCaseResult(
+            caseId = "gpu_supported_vector_cap",
             category = BenchmarkCategory.GPU_COMPUTE,
-            title = "GPU dispatch overhead",
-            workload = "32 dispatches of vec_transform_i32 n=1024",
-            metric = BenchmarkMetric.LATENCY_MS,
+            title = "Largest configured GPU size that dispatched",
+            status = if (largestSupported > 0) BenchmarkStatus.PASSED else BenchmarkStatus.NOT_TESTED,
             backendId = descriptor.id,
             provider = descriptor.providerLabel,
-            operationsPerIteration = 32.0,
-            iterations = config.iterations.coerceAtMost(3),
-            warmup = 1,
-            limitation = "Per-dispatch latency including host round-trip; a persistent command buffer is not yet used.",
-            valueFromLatency = true,
-            cancelled = cancelled,
-        ) {
-            var ok = true
-            for (i in 0 until 32) {
-                val result = broker.execute(
-                    ComputeExecutionRequest(
-                        workload = ComputeWorkload.VecTransformI32(small),
-                        preference = BackendPreference.PREFER_GPU,
-                        thermalLevel = thermalProvider(),
-                        maxMemoryBytes = config.maxBufferBytes,
-                    ),
-                )
-                if (result !is AppResult.Success || result.value.fallback != null) ok = false
-            }
-            ok
-        }?.let { out += it }
+            workload = "probe over ${config.gpuVectorSizes.joinToString("/")} elements",
+            metric = BenchmarkMetric.NONE,
+            value = largestSupported.toDouble(),
+            formattedValue = if (largestSupported > 0) "$largestSupported ints" else "no size dispatched",
+            correct = largestSupported > 0,
+            verifiedExecution = largestSupported > 0,
+            reason = if (largestSupported == 0) {
+                "Every configured GPU size was rejected by the backend; see the per-size reasons."
+            } else {
+                null
+            },
+            limitation = GPU_KERNEL_LIMITATION,
+        )
+
+        val small = ComputeReferenceKernels.deterministicIntInput(1_024)
+        val overheadReason = rejection(broker.execute(request(ComputeWorkload.VecTransformI32(small))))
+        if (overheadReason != null) {
+            out += blockedCase(
+                caseId = "gpu_dispatch_overhead_ms",
+                category = BenchmarkCategory.GPU_COMPUTE,
+                title = "GPU dispatch overhead",
+                status = BenchmarkStatus.UNSUPPORTED,
+                reason = overheadReason,
+                limitation = GPU_KERNEL_LIMITATION,
+            )
+        } else {
+            measureCase(
+                caseId = "gpu_dispatch_overhead_ms",
+                category = BenchmarkCategory.GPU_COMPUTE,
+                title = "GPU dispatch overhead",
+                workload = "32 dispatches of vec_transform_i32 n=1024",
+                metric = BenchmarkMetric.LATENCY_MS,
+                backendId = descriptor.id,
+                provider = descriptor.providerLabel,
+                operationsPerIteration = 32.0,
+                iterations = config.iterations.coerceAtMost(3),
+                warmup = 1,
+                limitation = "Per-dispatch latency including host round-trip; a persistent command buffer is not yet used.",
+                valueFromLatency = true,
+                cancelled = cancelled,
+            ) {
+                var ok = true
+                for (i in 0 until 32) {
+                    val result = broker.execute(request(ComputeWorkload.VecTransformI32(small)))
+                    if (result !is AppResult.Success || result.value.fallback != null) ok = false
+                }
+                ok
+            }?.let { out += it }
+        }
 
         val transferSize = 1_048_576 / 4
         val transferInput = ComputeReferenceKernels.deterministicIntInput(transferSize)
-        measureCase(
-            caseId = "gpu_host_roundtrip_1mib_ms",
-            category = BenchmarkCategory.GPU_COMPUTE,
-            title = "GPU host round-trip (1 MiB)",
-            workload = "vec_transform_i32 n=$transferSize (1 MiB in, 1 MiB out)",
-            metric = BenchmarkMetric.LATENCY_MS,
-            backendId = descriptor.id,
-            provider = descriptor.providerLabel,
-            operationsPerIteration = 1.0,
-            iterations = config.iterations.coerceAtMost(3),
-            warmup = 1,
-            limitation = "Transfer and compute are not separable without GPU timestamps.",
-            valueFromLatency = true,
-            cancelled = cancelled,
-        ) {
-            val result = broker.execute(
-                ComputeExecutionRequest(
-                    workload = ComputeWorkload.VecTransformI32(transferInput),
-                    preference = BackendPreference.PREFER_GPU,
-                    thermalLevel = thermalProvider(),
-                    maxMemoryBytes = config.maxBufferBytes,
-                ),
+        val transferReason = rejection(broker.execute(request(ComputeWorkload.VecTransformI32(transferInput))))
+        if (transferReason != null) {
+            out += blockedCase(
+                caseId = "gpu_host_roundtrip_1mib_ms",
+                category = BenchmarkCategory.GPU_COMPUTE,
+                title = "GPU host round-trip (1 MiB)",
+                status = BenchmarkStatus.UNSUPPORTED,
+                reason = transferReason,
+                limitation = GPU_KERNEL_LIMITATION,
             )
-            result is AppResult.Success && result.value.fallback == null
-        }?.let { out += it }
+        } else {
+            measureCase(
+                caseId = "gpu_host_roundtrip_1mib_ms",
+                category = BenchmarkCategory.GPU_COMPUTE,
+                title = "GPU host round-trip (1 MiB)",
+                workload = "vec_transform_i32 n=$transferSize (1 MiB in, 1 MiB out)",
+                metric = BenchmarkMetric.LATENCY_MS,
+                backendId = descriptor.id,
+                provider = descriptor.providerLabel,
+                operationsPerIteration = 1.0,
+                iterations = config.iterations.coerceAtMost(3),
+                warmup = 1,
+                limitation = "Transfer and compute are not separable without GPU timestamps.",
+                valueFromLatency = true,
+                cancelled = cancelled,
+            ) {
+                val result = broker.execute(request(ComputeWorkload.VecTransformI32(transferInput)))
+                result is AppResult.Success && result.value.fallback == null
+            }?.let { out += it }
+        }
 
         out += blockedCase(
             caseId = "gpu_gemm_fp32_unsupported",
@@ -737,7 +821,7 @@ class ExtendedBenchmarkSuite(
             title = "GPU FP32 GEMM",
             status = BenchmarkStatus.UNSUPPORTED,
             reason = "No shaderc/glslc toolchain is bundled, so only the precompiled integer SPIR-V kernel exists.",
-            limitation = "FP16/FP32/INT8 kernels are planned with the shaderc build (GPU-03/GPU-04).",
+            limitation = "FP16/FP32/INT8 and vectorised (LocalSize>1) kernels are planned with the shaderc build (GPU-03).",
         )
         return out
     }
@@ -909,6 +993,54 @@ class ExtendedBenchmarkSuite(
                 correct = true,
                 verifiedExecution = true,
                 limitation = "Includes prompt prefill; the value depends on prompt length.",
+            )
+        }
+
+        val bangla = llmLanguageProbe?.sample()
+        if (bangla == null) {
+            out += blockedCase(
+                caseId = "ai_answer_language_bangla",
+                category = BenchmarkCategory.AI_INFERENCE,
+                title = "Bangla answer quality (local model)",
+                status = BenchmarkStatus.NOT_TESTED,
+                reason = "No GGUF model is loaded, so no Bangla generation was attempted. Load a model and " +
+                    "run the suite again to produce language-quality evidence.",
+                limitation = "Runs the real assistant path: AssistantPrompt(বাংলা) plus AnswerQualityGuard.",
+            )
+        } else {
+            out += BenchmarkCaseResult(
+                caseId = "ai_answer_language_bangla",
+                category = BenchmarkCategory.AI_INFERENCE,
+                title = "Bangla answer quality (local model)",
+                status = if (bangla.qualityOk) BenchmarkStatus.VERIFIED else BenchmarkStatus.FAILED,
+                backendId = "llama.cpp-cpu",
+                provider = "llama.cpp v1.2.0 (CPU)",
+                workload = "Bangla question answered through AssistantPrompt + AnswerQualityGuard" +
+                    if (bangla.retried) " (with strict retry)" else "",
+                metric = BenchmarkMetric.TOKENS_PER_SECOND,
+                value = bangla.tokensPerSecond,
+                formattedValue = BenchmarkFormat.perSecondValue(
+                    bangla.tokensPerSecond,
+                    BenchmarkMetric.TOKENS_PER_SECOND,
+                ) + if (bangla.qualityOk) " • বাংলা OK" else " • quality failed",
+                correct = bangla.qualityOk,
+                verifiedExecution = bangla.qualityOk,
+                reason = if (bangla.qualityOk) {
+                    null
+                } else {
+                    "Answer failed the script/quality guard: " + bangla.issues.joinToString(", ").ifEmpty { "unknown" }
+                },
+                limitation = "Single real generation; a small checkpoint can still be shallow even when the " +
+                    "script guard passes.",
+                metadata = buildMap {
+                    put("expected_language", bangla.expectedLanguage)
+                    put("quality_ok", bangla.qualityOk.toString())
+                    put("issues", bangla.issues.joinToString(","))
+                    put("retried", bangla.retried.toString())
+                    put("generated_tokens", bangla.generatedTokens.toString())
+                    put("elapsed_ms", bangla.elapsedMs.toString())
+                    put("excerpt", bangla.excerpt.take(160))
+                },
             )
         }
 
@@ -1375,9 +1507,9 @@ class ExtendedBenchmarkSuite(
         }
         if (BenchmarkCategory.MEMORY in config.categories) count += 5
         if (BenchmarkCategory.STORAGE in config.categories && config.includeStorage) count += 4
-        if (BenchmarkCategory.GPU_COMPUTE in config.categories) count += 5 + config.gpuVectorSizes.size
+        if (BenchmarkCategory.GPU_COMPUTE in config.categories) count += 4 + config.gpuVectorSizes.size
         if (BenchmarkCategory.GPU_GRAPHICS in config.categories) count += 1
-        if (BenchmarkCategory.AI_INFERENCE in config.categories) count += 9
+        if (BenchmarkCategory.AI_INFERENCE in config.categories) count += 10
         if (BenchmarkCategory.THERMAL in config.categories) count += 1
         if (BenchmarkCategory.RELIABILITY in config.categories) count += 3
         return count.coerceAtLeast(1)
@@ -1399,6 +1531,11 @@ class ExtendedBenchmarkSuite(
 
     companion object {
         const val CANCEL_MARKER = "__cancelled__"
+
+        const val GPU_KERNEL_LIMITATION =
+            "One precompiled kernel (vec_transform_i32, LocalSize=64) runs one workgroup per 64 elements; the " +
+                "workload is capped at 1M elements by the host-side safety limit. GPU timestamp queries and " +
+                "FP16/FP32/INT8 kernels need the shaderc build (GPU-03)."
 
         val BASE_LIMITATIONS: List<String> = listOf(
             "All values are synthetic kernel or JVM measurements on this device only; they are not universal hardware ratings.",

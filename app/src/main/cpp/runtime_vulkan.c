@@ -1,5 +1,6 @@
 #include "runtime_vulkan.h"
 #include "spirv_validator.h"
+#include "vk_dispatch.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -388,8 +389,36 @@ int dn_vulkan_exec_vec_transform_i32(
         rc = -4;
         goto cleanup;
     }
-    if (props.limits.maxPushConstantsSize < 4u || props.limits.maxComputeWorkGroupCount[0] < count) {
-        set_vk_err(err_buf, err_cap, "Device Vulkan compute limits insufficient for workload");
+    if (props.limits.maxPushConstantsSize < 4u) {
+        set_vk_err(err_buf, err_cap, "Device Vulkan push-constant limit insufficient for workload");
+        rc = -4;
+        goto cleanup;
+    }
+
+    /* The element count is not the workgroup count: divide by the kernel's LocalSize first. */
+    const uint32_t local_x = dn_vk_spirv_local_size_x(spirv_bytes, spirv_size);
+    uint32_t group_count = 0;
+    int grid_rc = dn_vk_compute_dispatch_grid(
+        count,
+        local_x,
+        props.limits.maxComputeWorkGroupSize[0],
+        props.limits.maxComputeWorkGroupCount[0],
+        &group_count
+    );
+    if (grid_rc != 0) {
+        char msg[192];
+        snprintf(
+            msg,
+            sizeof(msg),
+            "Device Vulkan compute limits insufficient: %u elements at LocalSize %u need %u workgroups "
+            "(device max %u workgroups, max LocalSize %u)",
+            (unsigned)count,
+            (unsigned)local_x,
+            (unsigned)((count + (local_x ? local_x : 1u) - 1u) / (local_x ? local_x : 1u)),
+            (unsigned)props.limits.maxComputeWorkGroupCount[0],
+            (unsigned)props.limits.maxComputeWorkGroupSize[0]
+        );
+        set_vk_err(err_buf, err_cap, msg);
         rc = -4;
         goto cleanup;
     }
@@ -684,7 +713,7 @@ int dn_vulkan_exec_vec_transform_i32(
     fn_cmd_bind_pipe(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
     fn_cmd_bind_ds(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pl, 0, 1, &dset, 0, NULL);
     fn_cmd_push(cmd, pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(uint32_t), &count);
-    fn_cmd_dispatch(cmd, count, 1, 1);
+    fn_cmd_dispatch(cmd, group_count, 1, 1);
 
     VkMemoryBarrier mb;
     memset(&mb, 0, sizeof(mb));

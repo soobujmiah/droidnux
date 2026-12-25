@@ -31,6 +31,7 @@ target_link_libraries(droidnux_pty ${log-lib})
 add_library(droidnux_runtime SHARED
     runtime_cpu.c
     spirv_validator.c
+    vk_dispatch.c
     runtime_vulkan.c
     runtime_jni.c
 )

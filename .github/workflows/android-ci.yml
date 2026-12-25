@@ -65,6 +65,18 @@ jobs:
 
           gcc -std=c11 -Wall -Wextra -Werror -O2 app/src/main/cpp/spirv_validator.c app/src/main/cpp/test_spirv_validator.c -o /tmp/test_spirv_validator
           /tmp/test_spirv_validator app/src/main/assets/kernels/vec_transform_i32.spv | tee /tmp/spirv-host-test.txt
+
+          # The checked-in SPIR-V must match its generator: a drifted kernel (wrong opcode or
+          # LocalSize) silently breaks GPU readback validation on device.
+          python3 scripts/generate_spirv_kernel.py
+          git diff --exit-code -- app/src/main/assets/kernels/vec_transform_i32.spv
+          echo "::notice title=SPIR-V Asset Matches Generator::$(sha256sum app/src/main/assets/kernels/vec_transform_i32.spv | cut -c1-16)"
+
+          # Vulkan dispatch grid + kernel shape: element count vs workgroup count,
+          # LocalSize from OpExecutionMode, and OpIMul (not OpISub) in the kernel.
+          gcc -std=c11 -Wall -Wextra -Werror -O2 app/src/main/cpp/vk_dispatch.c app/src/main/cpp/test_vk_dispatch.c -o /tmp/test_vk_dispatch
+          /tmp/test_vk_dispatch app/src/main/assets/kernels/vec_transform_i32.spv | tee /tmp/vk-dispatch-host-test.txt
+          rm -f /tmp/test_vk_dispatch
           echo "::notice title=Host SPIR-V Validator Tests::$(tail -n 1 /tmp/spirv-host-test.txt)"
           rm -f /tmp/test_spirv_validator
 

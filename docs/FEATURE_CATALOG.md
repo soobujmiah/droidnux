@@ -2,13 +2,13 @@
 
 > **Single Source of Truth:** This document contains **one unified master table** with all **195 unique feature IDs** — zero duplicate or split tables. Every status change MUST be linked to CI + device evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) and mirrored in [`PROGRESS.md`](PROGRESS.md). See [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) for the full Agent Update Matrix.
 
-## Status Summary (`0.5.2-m4`, PR #13; `0.5.1-m4` `833b09f` archived)
+## Status Summary (`0.5.3-m4`, this PR; `0.5.2-m4` PR #14 `4d4e962` merged, `0.5.1-m4` `833b09f` archived)
 
 | Status | Count | Breakdown |
 |---|---:|---|
 | **`VERIFIED`** | **38** | **11 M1** (`APP-01..06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`) · **7 M2** (`CORE-02`, `TERM-01..04`, `LNX-01..02`) · **7 M3** (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `HW-02`, `HW-03`, `NPU-03`) · **13 M4** (`AI-01..03`, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05`, `AI-09`, `AGT-01..03`, `AGT-05..07`, `SEC-07`) — CI + Xiaomi `25053RT47C` / Android 16 API 36 |
 | **`IN_PROGRESS`** | **2** | `AND-06`, `QUAL-01` (API 36 verified; API 29–35 matrix open) |
-| **`IMPLEMENTED_UNVERIFIED`** | **17** | `NPU-01`, `AI-06`, `AI-07`, `AI-08`, `GPU-04` (latch + opt-in scope only), **`BENCH-01..12`** (code + 46 unit tests, device acceptance pending) |
+| **`IMPLEMENTED_UNVERIFIED`** | **17** | `NPU-01`, `AI-06`, `AI-07`, `AI-08`, `GPU-04` (latch + opt-in scope only), **`BENCH-01..12`** (code + unit tests + host C11 dispatch test, device acceptance pending) |
 | **`NOT_STARTED`** | **150** | Planned across `M4.x` – `M8` (incl. `M6.5`) |
 | **`TOTAL`** | **207** | **207 unique IDs · 0 duplicates** (132 baseline + 63 `2026-12-24` expansion IDs + 12 `BENCH` IDs) |
 
@@ -64,7 +64,7 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `CPU-05` | CPU | Compression / crypto native helpers | `zstd`/`lz4` archive & Keystore/Ed25519 signing/verification primitives | M6 | `CORE-01`, `SEC-02` | `NOT_STARTED` | CPU-first (side-channel safe); verify: KAT + fuzz/round-trip tests |
 | `GPU-01` | GPU | GPU compute backend | Supported API produces correct output on qualified devices | M3 | HW-01 | `VERIFIED` | CI + `25053RT47C` (API 36) |
 | `GPU-02` | GPU | GPU memory/synchronization | Resource lifecycle and fallback tested | M3 | HW-01 | `VERIFIED` | CI + `25053RT47C` (API 36) |
-| `GPU-03` | GPU | Persistent Vulkan pipeline & buffer pool | Reuse `VkInstance`/`VkPipeline` across dispatches; raise 4 MiB cap safely | M4 / M8 | `GPU-01`, `GPU-02` | `NOT_STARTED` | Vulkan `1.2+` device apiVersion; verify: Repeated soak + fallback drill |
+| `GPU-03` | GPU | Persistent Vulkan pipeline & buffer pool | Reuse `VkInstance`/`VkPipeline` across dispatches; raise 4 MiB cap safely | M4 / M8 | `GPU-01`, `GPU-02` | `NOT_STARTED` | `0.5.3-m4` fixed the prerequisite (workgroup grid from the kernel `LocalSize`, `vk_dispatch.c`); remaining: pool persistence + GPU timestamps; verify: Repeated soak + fallback drill |
 | `GPU-04` | GPU | `ggml-vulkan` / GPU LLM offload + `GpuGuard` | Cached `shaderc` build, crash latch in `noBackupFilesDir`, verified speed/thermal vs CPU | M4 | `GPU-03`, `AI-04` | `IMPLEMENTED_UNVERIFIED` | Adreno `CreateQGLCProgram` crash risk; verify: Device opt-in smoke + kill-switch test |
 | `GPU-05` | GPU | Optional OpenCL compute backend (Adreno/Mali) | `<uses-native-library libOpenCL.so required=false>`, stub ICD only, never bundle `.so` | M4 / M8 | `HW-02` | `NOT_STARTED` | Android 12–16 linker namespace; OEM-dep; verify: Device probe + CPU parity test |
 | `GPU-06` | GPU | Image/video shader pipeline (`AGSL`/GLES/Vulkan) | Filter/warp/resize + zero-copy `HardwareBuffer` preview | M6.5 / M8 | `GPU-01` | `NOT_STARTED` | `AGSL` requires API 33+; verify: Golden pixel + FPS/thermal test |
@@ -221,7 +221,7 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `SEC-07` | Security | Rootfs/model/package provenance | Digests, source, licence and signature status verified | M4 | — | `VERIFIED` | CI + `25053RT47C` (API 36) |
 | `SEC-08` | Security | Local service authentication | Management APIs reject unauthenticated callers | M7 | APP-01 | `NOT_STARTED` | Canonical scope |
 | `SEC-09` | Security | Accessibility privacy guard | Sensitive UI exclusion, data minimization and visible stop controls | M8 | APP-01 | `NOT_STARTED` | Canonical scope |
-| `QUAL-01` | Quality | Device/API compatibility matrix | Claims tied to tested device/build combinations | M1–M8 | OPS-01 | `IN_PROGRESS` | API 36 `25053RT47C` covered (incl. 13-step Self-Test in `0.5.0-m4`); API 29–35 hardware open |
+| `QUAL-01` | Quality | Device/API compatibility matrix | Claims tied to tested device/build combinations | M1–M8 | OPS-01 | `IN_PROGRESS` | API 36 `25053RT47C` covered (incl. 13-step Self-Test in `0.5.0-m4`); `0.5.3-m4` adds `ai_answer_language_bangla` so each benchmark run records Bangla answer evidence (previously only English generations existed); API 29–35 hardware open |
 | `QUAL-02` | Quality | Performance/thermal qualification | Sustained workloads and thresholds recorded | M8 | OPS-01 | `NOT_STARTED` | Canonical scope |
 | `QUAL-03` | Quality | Release readiness suite | Regression, security and rollback gates pass | M8 | OPS-01 | `NOT_STARTED` | Canonical scope |
 | `QUAL-04` | Quality | Background lifecycle matrix | Reboot, force-stop, Doze, restricted battery and OEM tests pass | M5 / M8 | OPS-01 | `NOT_STARTED` | Canonical scope |
@@ -234,7 +234,7 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `COMP-04` | Compute | Rendering/media pipeline | Image/video/audio generation and rendering have bounded resource controls | M4.x / M8 | HW-02 | `NOT_STARTED` | Umbrella media/render gate complementing `AI-08`, `AI-13`, `GPU-06`, `DSP-03` |
 | `COMP-05` | Compute | Thermal/resource governor | CPU/GPU/NPU workloads throttle, pause or fall back safely | M8 | HW-02 | `NOT_STARTED` | Umbrella thermal governor gate complementing `CORE-05`, `NPU-05`, `QUAL-02` |
 
-| `BENCH-01` | Benchmark | GPU compute expansion (FP16/FP32/INT8, GEMM 32–1024, dispatch, transfer) | Per-size GPU throughput, dispatch overhead and host round-trip measured; kernel gaps reported as `UNSUPPORTED` | M4.x | `GPU-03`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: integer vector 4 K/64 K/256 K/1 M + 32-dispatch overhead + 1 MiB round-trip; FP16/FP32/INT8 GEMM `UNSUPPORTED` (no shaderc) |
+| `BENCH-01` | Benchmark | GPU compute expansion (FP16/FP32/INT8, GEMM 32–1024, dispatch, transfer) | Per-size GPU throughput, dispatch overhead and host round-trip measured; kernel gaps reported as `UNSUPPORTED` | M4.x | `GPU-03`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4` rows were invalid above 65535 elements (one workgroup per element, `LocalSize 1`); `0.5.3-m4` fixes the dispatch grid (`LocalSize 64`, `ceil(n/64)`), adds `gpu_supported_vector_cap`, and reports GPU rejections as `UNSUPPORTED` with the backend reason; FP16/FP32/INT8 GEMM stays `UNSUPPORTED` (no shaderc) |
 | `BENCH-02` | Benchmark | Vulkan qualification suite | API/queue/SPIR-V correctness, sync and CPU-reference validation kept separate from initialization | M4.x | `GPU-01`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: bit-exact validation retained; GPU timestamps and pipeline-creation split `NOT_TESTED` with reasons |
 | `BENCH-03` | Benchmark | Sustained & thermal qualification (1/5/10 min) | Sustained vs burst ratio, throttle detection, memory-pressure sampling, safety abort | M4.x | `COMP-05`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: 1 s windows, first/last quartile ratio, SEVERE+ abort; power sensor `UNAVAILABLE` |
 | `BENCH-04` | Benchmark | CPU suite (single/multi-core, FP32/FP64, GEMM, threading) | Single-thread int, FP32 dot, FP64 dot, GEMM sizes, 2–4 thread scaling, measurement overhead | M4.x | `CPU-01`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: 256/512/1024 GEMM opt-in; SIMD isolation `UNSUPPORTED` (documented) |
