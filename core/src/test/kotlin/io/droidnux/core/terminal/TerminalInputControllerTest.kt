@@ -23,6 +23,36 @@ class TerminalInputControllerTest {
         assertEquals("echo hi", step2.nextCommittedText)
     }
 
+    /**
+     * Regression for the owner's "a second character erases the first" report on 0.5.9-m4. The controller
+     * is only correct when the caller feeds it the *whole* field text and keeps the returned mirror; a
+     * caller that resets the field after every keystroke makes each diff look like a deletion.
+     */
+    @Test
+    fun livePty_sequentialKeystrokesWithMirrorKeptEmitNoDeletes() {
+        var mirror = ""
+        val sent = StringBuilder()
+        listOf("l", "s", " ", "-", "l", "a").forEach { ch ->
+            val next = mirror + ch
+            val step = TerminalInputController.computeLivePtyDelta(mirror, next, null, null, false, false)
+            sent.append(step.bytesToSend.toString(Charsets.UTF_8))
+            mirror = step.nextCommittedText
+        }
+        assertEquals("ls -la", sent.toString())
+        assertFalse("no ASCII_DEL while appending", sent.contains("\u007F"))
+    }
+
+    @Test
+    fun livePty_resettingTheFieldAfterEachKeystrokeReproducesTheReportedBug() {
+        // Documents *why* the Compose sink must keep its text: with a mirror that is cleared while the
+        // field text stays behind, every new keystroke computes a delete for the characters it "lost".
+        val step = TerminalInputController.computeLivePtyDelta("p", "pw", null, null, false, false)
+        assertEquals("w", step.bytesToSend.toString(Charsets.UTF_8))
+        val broken = TerminalInputController.computeLivePtyDelta("", "pw", null, null, false, false)
+        // The whole word is re-sent against an empty mirror — which is what duplicated/erased characters.
+        assertEquals("pw", broken.bytesToSend.toString(Charsets.UTF_8))
+    }
+
     @Test
     fun livePty_mapsBackspaceAndUnicodeDeleteToSingleDelPerCodePoint() {
         val delAscii = TerminalInputController.computeLivePtyDelta("abc", "ab", null, null, false, false)

@@ -331,6 +331,19 @@ object AnswerQualityGuard {
         }
     }
 
+    /**
+     * Streaming predicate: true once the partial answer is already unsalvageable.
+     *
+     * E9 (0.5.9-m4) burned 13.1 s / 26.1 s per attempt to produce 512 tokens of token salad and only
+     * *then* rejected it. A 0.5B checkpoint that has already emitted CJK or an 8-gram three times will
+     * not recover, so generation is cancelled as soon as that is visible.
+     */
+    fun shouldAbortEarly(text: String, minChars: Int = 48): Boolean {
+        if (text.length < minChars) return false
+        if (ScriptDetection.hasCjkScript(text)) return true
+        return hasDegenerateRepetition(text)
+    }
+
     /** Detects an n-gram repeated [minRepeats] times, which is how small models collapse. */
     fun hasDegenerateRepetition(text: String, ngram: Int = 8, minRepeats: Int = 3): Boolean {
         val tokens = text.split(Regex("\\s+")).filter { it.isNotBlank() }

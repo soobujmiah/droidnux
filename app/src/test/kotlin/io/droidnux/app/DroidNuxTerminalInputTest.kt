@@ -20,6 +20,7 @@ import io.droidnux.core.terminal.TerminalCellStyle
 import io.droidnux.core.terminal.TerminalRenderedLine
 import io.droidnux.core.terminal.TerminalStyledRun
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -120,14 +121,37 @@ class DroidNuxTerminalInputTest {
 
         // Every character reached the shell exactly once …
         assertEquals("pwd", rawChunks.joinToString(""))
-        // … and nothing was buffered anywhere for a second copy to be drawn from.
-        composeRule.onNodeWithTag("terminal_command_input").assertTextEquals("")
+        // … and no erase bytes were injected (0.5.9-m4 regression: the second keystroke deleted the first).
+        assertFalse("no DEL bytes expected", rawChunks.joinToString("").contains('\u007F'))
         assertTrue(submitted.isEmpty())
 
         composeRule.onNodeWithTag("terminal_command_input").performImeAction()
         composeRule.waitForIdle()
         // Enter is a single CR on the live PTY, never a second command submission.
         assertEquals("\r", rawChunks.last())
+        assertTrue(submitted.isEmpty())
+    }
+
+    /**
+     * The owner's report: "typing a second character erases the previous one". The hidden sink used to be
+     * reset to empty after every keystroke, so the next diff saw a shorter field text than the mirror it
+     * compared against and emitted ASCII_DEL. Typing character by character is the exact repro.
+     */
+    @Test
+    fun typingCharacterByCharacterKeepsEverythingAlreadyTyped() {
+        val submitted = mutableListOf<String>()
+        val rawChunks = mutableListOf<String>()
+        setContent(submitted, rawChunks)
+        val field = composeRule.onNodeWithTag("terminal_command_input")
+
+        listOf("l", "s", " ", "-", "l", "a").forEach { ch ->
+            field.performTextInput(ch)
+            composeRule.waitForIdle()
+        }
+
+        val stream = rawChunks.joinToString("")
+        assertEquals("ls -la", stream)
+        assertFalse("no erase bytes may be injected while typing", stream.contains('\u007F'))
         assertTrue(submitted.isEmpty())
     }
 

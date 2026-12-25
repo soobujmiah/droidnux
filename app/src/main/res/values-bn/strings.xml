@@ -356,4 +356,19 @@
     <string name="ai_prompt_placeholder">ঐচ্ছিক অতিরিক্ত নির্দেশনা…</string>
     <string name="ai_prompt_helper">এটি ড্রয়েডনাক্সের অন্তর্নির্মিত উদ্দেশ্য-প্রম্পটের সাথে যোগ হয়। ভাষা, সততা ও নিরাপত্তার নিয়ম সবসময় অপরিবর্তিত থাকে।</string>
     <string name="ai_answer_language_note">উত্তর আপনার প্রশ্নের ভাষা অনুসরণ করে: বাংলায় প্রশ্ন করলে বাংলা লিপিতে, ইংরেজিতে করলে ইংরেজিতে উত্তর আসে।</string>
+    <string name="ai_sampling_section">ডিকোডিং (স্যাম্পলিং)</string>
+    <string name="ai_sampling_section_note">মডেল প্রতিটি পরের টোকেন কীভাবে বেছে নেবে। Temperature কমালে উত্তর বেশি নিরাপদ ও পুনরাবৃত্তিমূলক হয়; বাড়ালে বৈচিত্র্য বাড়ে, কিন্তু আউটপুট এলোমেলো হওয়ার ঝুঁকিও বাড়ে।</string>
+    <string name="ai_top_k_label">Top-K</string>
+    <string name="ai_top_k_helper">শুধু সবচেয়ে সম্ভাব্য K টোকেন প্রার্থী থাকে। 0 দিলে কাটা বন্ধ; ছোট মডেলে ২০–৪০ ভালো।</string>
+    <string name="ai_top_p_label">Top-P (নিউক্লিয়াস)</string>
+    <string name="ai_top_p_helper">ডিস্ট্রিবিউশনের কম-সম্ভাব্য লেজ বাদ দেয়। ১.০ দিলে নিউক্লিয়াস স্যাম্পলিং বন্ধ।</string>
+    <string name="ai_repeat_penalty_label">পুনরাবৃত্তি পেনাল্টি</string>
+    <string name="ai_repeat_penalty_helper">১.০ = বন্ধ। উত্তর একই বাক্য বারবার দিলে ১.২–১.৩ করুন।</string>
+    <string name="ai_sampling_reset">প্রস্তাবিত মানে ফিরুন</string>
+    <string name="ai_output_section">আউটপুট ও কনটেক্সট</string>
+    <string name="ai_performance_section">পারফরম্যান্স</string>
+    <string name="ai_behaviour_section">আচরণ</string>
+    <string name="ai_preset_precise">নির্ভুল</string>
+    <string name="ai_preset_balanced">ভারসাম্য</string>
+    <string name="ai_preset_creative">সৃজনশীল</string>
 </resources>

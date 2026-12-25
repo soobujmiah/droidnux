@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -184,7 +185,9 @@ fun TerminalScreen(
 
     LaunchedEffect(activeSession?.sessionId, activeSession?.bufferRevision) {
         if (renderedLines.isNotEmpty()) {
-            listState.scrollToItem(renderedLines.lastIndex)
+            // Same pin-to-bottom rule as the chat transcript: putting the last line at the *top* of the
+            // viewport hid the live prompt/output under the key bar and the keyboard.
+            listState.scrollBy(1_000_000f)
         }
     }
 
@@ -214,6 +217,7 @@ fun TerminalScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -543,14 +547,20 @@ fun TerminalScreen(
                     if (transition.bytesToSend.isNotEmpty()) {
                         onSendRaw(activeSession.sessionId, transition.bytesToSend)
                     }
-                    // Keep the sink empty: the shell already echoes the text, so a growing buffer
-                    // would double every character in the transcript.
-                    commandInput = TextFieldValue("")
+                    // The mirror must stay in sync with what the field believes it holds: clearing it
+                    // here made the *next* keystroke look like a deletion, so every second character
+                    // wiped the first one (0.5.9-m4 regression). The field is invisible, so the only
+                    // cost of keeping the mirror is a bounded string.
+                    commandInput = next
                 },
                 enabled = isRunning,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(
-                    onSend = { onSendRaw(activeSession.sessionId, byteArrayOf(0x0D)) },
+                    onSend = {
+                        onSendRaw(activeSession.sessionId, byteArrayOf(0x0D))
+                        commandInput = TextFieldValue("")
+                        committedLiveText = ""
+                    },
                 ),
                 cursorBrush = SolidColor(Color.Transparent),
                 textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.Transparent),
@@ -565,21 +575,29 @@ fun TerminalScreen(
                         when {
                             event.isCtrlPressed && event.key == Key.C -> {
                                 ctrlSticky = false
+                                commandInput = TextFieldValue("")
+                                committedLiveText = ""
                                 onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT)
                                 true
                             }
                             event.isCtrlPressed && event.key == Key.D -> {
                                 ctrlSticky = false
+                                commandInput = TextFieldValue("")
+                                committedLiveText = ""
                                 onSendRaw(activeSession.sessionId, byteArrayOf(0x04))
                                 true
                             }
                             event.isCtrlPressed && event.key == Key.L -> {
                                 ctrlSticky = false
+                                commandInput = TextFieldValue("")
+                                committedLiveText = ""
                                 onSendRaw(activeSession.sessionId, byteArrayOf(0x0C))
                                 true
                             }
                             event.key == Key.Enter || event.key == Key.NumPadEnter -> {
                                 onSendRaw(activeSession.sessionId, byteArrayOf(0x0D))
+                                commandInput = TextFieldValue("")
+                                committedLiveText = ""
                                 true
                             }
                             event.key == Key.Backspace -> {

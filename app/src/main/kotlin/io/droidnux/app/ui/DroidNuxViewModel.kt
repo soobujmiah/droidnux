@@ -2061,6 +2061,37 @@ class DroidNuxViewModel(
         }
     }
 
+    /**
+     * Replacement text shown instead of an answer that failed the quality guard on both attempts.
+     *
+     * The owner's requirement is "fix it, do not paper over it": showing the raw 512-token salad with a
+     * small quality chip is exactly the papering-over to avoid. This states what happened and which knob
+     * to change, in the language the answer was supposed to be in.
+     */
+    private fun qualityFallbackMessage(
+        language: io.droidnux.core.ai.AnswerLanguage,
+        detail: String,
+        abortedEarly: Boolean,
+    ): String {
+        val reason = detail.ifBlank { "quality guard failed" }
+        val suffix = if (abortedEarly) " (generation stopped early)" else ""
+        return if (language == io.droidnux.core.ai.AnswerLanguage.BANGLA) {
+            "মডেলটি অর্থপূর্ণ উত্তর তৈরি করতে পারেনি$suffix।\nকারণ: $reason\n\n" +
+                "করণীয়:\n" +
+                "• চ্যাট বক্সের বাঁ দিকের সেটিংস থেকে Temperature কমান (০.২–০.৪)\n" +
+                "• Repetition penalty বাড়ান (১.২–১.৩)\n" +
+                "• Top-K কমিয়ে ২০–৪০ রাখুন\n" +
+                "• ছোট মডেল (০.৫B) বাংলায় দুর্বল; বড় GGUF ইমপোর্ট করে আবার চেষ্টা করুন"
+        } else {
+            "The model could not produce a coherent answer$suffix.\nReason: $reason\n\n" +
+                "What to try:\n" +
+                "• Lower temperature in the chat settings (left of the input box), 0.2-0.4\n" +
+                "• Raise the repetition penalty to 1.2-1.3\n" +
+                "• Keep top-K at 20-40\n" +
+                "• 0.5B checkpoints are weak here; import a larger GGUF and retry"
+        }
+    }
+
     fun updateAiChatConfig(
         contextSize: Int,
         maxOutputTokens: Int,
@@ -2090,6 +2121,19 @@ class DroidNuxViewModel(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Persists the sampling knobs from the chat settings sheet. No model reload: llama.cpp builds a fresh
+     * sampler chain for every generation call, so the next answer already uses the new values.
+     */
+    fun updateAiSampling(topK: Int, topP: Float, repeatPenalty: Float) {
+        viewModelScope.launch {
+            when (val res = container.settingsRepository.updateAiSampling(topK, topP, repeatPenalty)) {
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+                is AppResult.Success -> Unit
             }
         }
     }
@@ -2182,6 +2226,14 @@ class DroidNuxViewModel(
         // A 0.5B model with 8 turns of history answers the history, not the question: keep the last few.
         val turnsForModel = if (smallModel) allTurns.takeLast(5) else allTurns
         val effectiveTemperature = io.droidnux.core.ai.AssistantPrompt.effectiveTemperature(answerLanguage, temperature)
+        // Sampling knobs come from the settings sheet so the user, not a hard-coded constant, decides how
+        // the tail of the distribution is cut (the 0.5.9-m4 failures were partly a decoding problem).
+        val samplingSettings = _uiState.value.settings
+        val topK = samplingSettings.aiTopK
+        val topP = samplingSettings.aiTopP
+        val repeatPenalty = samplingSettings.aiRepeatPenalty
+        // Stream-level abort flag shared with the token callback below.
+        var abortedEarly = false
 
         val userMsg = ChatMessage(id = "u-${System.nanoTime()}", isUser = true, text = cleanPrompt)
         val assistantMsgId = "a-${System.nanoTime()}"
@@ -2201,12 +2253,16 @@ class DroidNuxViewModel(
             suspend fun runGeneration(promptText: String, temp: Float): io.droidnux.app.platform.ai.LlamaGenerationResult {
                 synchronized(acc) { acc.setLength(0) }
                 lastPushMs = 0L
+                abortedEarly = false
                 return withContext(Dispatchers.Default) {
                     container.llamaBridge.generateChat(
                         systemPrompt = promptText,
                         turns = turnsForModel,
                         maxTokens = tokenBudget,
                         temperature = temp,
+                        topK = topK,
+                        topP = topP,
+                        repeatPenalty = repeatPenalty,
                         onToken = { piece ->
                             synchronized(acc) {
                                 acc.append(piece)
@@ -2214,6 +2270,17 @@ class DroidNuxViewModel(
                                 if (nowMs - lastPushMs >= 45L || piece.contains('\n')) {
                                     lastPushMs = nowMs
                                     val snap = acc.toString()
+                                    // Stop as soon as the answer is visibly unrecoverable; waiting for the
+                                    // full budget wastes 10-25 s and only produces more token salad.
+                                    if (!abortedEarly && io.droidnux.core.ai.AnswerQualityGuard.shouldAbortEarly(snap)) {
+                                        abortedEarly = true
+                                        container.logStore.append(
+                                            LogLevel.WARN,
+                                            "ai-llm",
+                                            "Early abort: partial answer failed the quality probe at ${snap.length} chars",
+                                        )
+                                        runCatching { container.llamaBridge.requestCancel() }
+                                    }
                                     _uiState.update { state ->
                                         state.copy(
                                             llamaOutputText = snap,
@@ -2236,7 +2303,9 @@ class DroidNuxViewModel(
                 // A complete GPU token stream is the health signal that clears the crash latch.
                 container.gpuOffloadGuard.onSessionHealthy()
             }
-            var quality = if (res.ok && !res.cancelled) {
+            // An early abort is our own cancel, not a user stop: the partial text still has to be judged so
+            // it is never shown as an answer.
+            var quality = if (res.ok && (!res.cancelled || abortedEarly)) {
                 io.droidnux.core.ai.AnswerQualityGuard.evaluate(
                     answerLanguage,
                     synchronized(acc) { acc.toString() },
@@ -2245,7 +2314,7 @@ class DroidNuxViewModel(
                 io.droidnux.core.ai.AnswerQuality.PASS
             }
             var retried = false
-            if (res.ok && !res.cancelled && !quality.ok) {
+            if (res.ok && (!res.cancelled || abortedEarly) && !quality.ok) {
                 retried = true
                 container.logStore.append(
                     LogLevel.WARN,
@@ -2281,16 +2350,30 @@ class DroidNuxViewModel(
                     }
                 }
             }
-            val finalText = synchronized(acc) { acc.toString() }.ifEmpty { res.text }
+            val rawText = synchronized(acc) { acc.toString() }.ifEmpty { res.text }
+            // A cancelled stream may be a user stop (keep what they saw) or our own early abort (the text
+            // is token salad). Only the user-initiated stop keeps the partial answer.
+            val userCancelled = res.cancelled && !abortedEarly
+            // Never render gibberish: when the guard rejects both attempts the wall of text is replaced by
+            // an honest explanation plus the concrete knobs to change, instead of pretending it is an answer.
+            val finalText = if (!quality.ok && !userCancelled) {
+                qualityFallbackMessage(answerLanguage, quality.detail, abortedEarly)
+            } else {
+                rawText
+            }
             val thermalAfter = ThermalPolicyLevel.fromPlatformLabel(
                 _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
             )
             if (res.ok) {
                 val tps = String.format(java.util.Locale.US, "%.2f", res.tokensPerSecond)
-                val statusPrefix = if (res.cancelled) "Cancelled" else "Generated"
+                val statusPrefix = when {
+                    abortedEarly -> "Stopped early (unintelligible output)"
+                    res.cancelled -> "Cancelled"
+                    else -> "Generated"
+                }
                 val languageLabel = if (answerLanguage == io.droidnux.core.ai.AnswerLanguage.BANGLA) "বাংলা" else "EN"
                 val stats = buildString {
-                    if (res.cancelled) append("Cancelled • ")
+                    if (userCancelled) append("Cancelled • ")
                     append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • $backendLabel • $languageLabel")
                     if (res.promptTokens > 0) append(" • in=${res.promptTokens}")
                     if (res.droppedTurns > 0) append(" • trimmed ${res.droppedTurns}")
@@ -2304,7 +2387,8 @@ class DroidNuxViewModel(
                     "$statusPrefix tokens=${res.generatedTokens} promptTokens=${res.promptTokens} " +
                         "droppedTurns=${res.droppedTurns} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=$backendLabel " +
                         "language=${answerLanguage.name} qualityOk=${quality.ok} retried=$retried " +
-                        "thermal=${thermalBefore.name}->${thermalAfter.name}",
+                        "abortedEarly=$abortedEarly topK=$topK topP=$topP repeatPenalty=$repeatPenalty " +
+                        "temperature=$effectiveTemperature thermal=${thermalBefore.name}->${thermalAfter.name}",
                 )
                 _uiState.update { state ->
                     state.copy(
@@ -2318,12 +2402,12 @@ class DroidNuxViewModel(
                         chatMessages = state.chatMessages.map { m ->
                             if (m.id == assistantMsgId) {
                                 m.copy(
-                                    text = finalText.ifEmpty { if (res.cancelled) "(Stopped)" else "(Empty response)" },
+                                    text = finalText.ifEmpty { if (userCancelled) "(Stopped)" else "(Empty response)" },
                                     stats = stats,
-                                    cancelled = res.cancelled,
+                                    cancelled = userCancelled,
                                     backend = backendLabel,
-                                    qualityOk = quality.ok || res.cancelled,
-                                    qualityIssues = if (quality.ok || res.cancelled) {
+                                    qualityOk = quality.ok || userCancelled,
+                                    qualityIssues = if (quality.ok || userCancelled) {
                                         null
                                     } else {
                                         quality.issues.joinToString(",").ifEmpty { quality.detail }

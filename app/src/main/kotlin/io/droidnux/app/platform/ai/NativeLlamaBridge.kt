@@ -160,6 +160,9 @@ open class NativeLlamaBridge {
         turns: List<LlamaChatTurn>,
         maxTokens: Int = 1024,
         temperature: Float = 0.6f,
+        topK: Int = LlamaSampling.DEFAULT_TOP_K,
+        topP: Float = LlamaSampling.DEFAULT_TOP_P,
+        repeatPenalty: Float = LlamaSampling.DEFAULT_REPEAT_PENALTY,
         onToken: (String) -> Unit = {},
     ): LlamaGenerationResult {
         if (!isAvailable) {
@@ -208,6 +211,9 @@ open class NativeLlamaBridge {
             contents,
             maxTokens.coerceIn(8, MAX_CONTEXT_TOKENS),
             temperature.coerceIn(0f, 1.5f),
+            topK.coerceIn(0, 128),
+            topP.coerceIn(0f, 1f),
+            repeatPenalty.coerceIn(1.0f, 2.0f),
             callback,
         )
         val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
@@ -298,6 +304,9 @@ open class NativeLlamaBridge {
         contents: Array<String>,
         maxTokens: Int,
         temperature: Float,
+        topK: Int,
+        topP: Float,
+        repeatPenalty: Float,
         callback: LlamaTokenCallback,
     ): Int
     private external fun nativeUnloadModel(handle: Long)

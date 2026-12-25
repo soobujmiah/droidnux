@@ -213,6 +213,12 @@ data class AppSettings(
     val aiContextSize: Int = DEFAULT_AI_CONTEXT_SIZE,
     val aiMaxOutputTokens: Int = DEFAULT_AI_MAX_OUTPUT_TOKENS,
     val aiTemperature: Float = DEFAULT_AI_TEMPERATURE,
+    /** Sampling cut-off: keep the K most likely tokens (0 = disabled). */
+    val aiTopK: Int = DEFAULT_AI_TOP_K,
+    /** Nucleus sampling threshold (1.0 = disabled). */
+    val aiTopP: Float = DEFAULT_AI_TOP_P,
+    /** Repetition penalty over the last 128 tokens (1.0 = disabled). */
+    val aiRepeatPenalty: Float = DEFAULT_AI_REPEAT_PENALTY,
     val aiThreads: Int = DEFAULT_AI_THREADS,
     val aiSystemPrompt: String = "",
     /**
@@ -240,6 +246,21 @@ data class AppSettings(
 
         const val DEFAULT_AI_TEMPERATURE = 0.6f
         val AI_TEMPERATURE_PRESETS = listOf(0.0f, 0.3f, 0.6f, 0.9f)
+
+        /**
+         * Sampling knobs, exposed in the chat settings sheet.
+         *
+         * The 0.5.8-m4 export (E8) showed a 0.5B checkpoint rambling into token salad: the sampler had
+         * no repetition penalty and the tail-cutting values were hard-coded, so nothing the user changed
+         * could affect the failure. They are settings now, clamped to ranges llama.cpp accepts.
+         */
+        const val DEFAULT_AI_TOP_K = 40
+        const val MIN_AI_TOP_K = 0
+        const val MAX_AI_TOP_K = 100
+        const val DEFAULT_AI_TOP_P = 0.90f
+        const val DEFAULT_AI_REPEAT_PENALTY = 1.15f
+        const val MIN_AI_REPEAT_PENALTY = 1.0f
+        const val MAX_AI_REPEAT_PENALTY = 1.5f
 
         /** 0 = Auto ((cores / 2).coerceIn(2, 6)); manual 1..8. */
         const val DEFAULT_AI_THREADS = 0

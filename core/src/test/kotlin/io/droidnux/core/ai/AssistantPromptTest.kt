@@ -258,6 +258,26 @@ class GpuOffloadGuardTest {
         assertFalse(compact.contains("Rules you must follow"))
     }
 
+    /** E9 burned 13-26 s to emit 512 tokens of token salad; the streaming probe must cut that short. */
+    @Test
+    fun `streaming probe aborts early on foreign script but not on a healthy prefix`() {
+        assertFalse(AnswerQualityGuard.shouldAbortEarly("অর্ধেক উত্তর"))
+        val cjk = "Here is the answer " + "\u4F60\u597D".repeat(6)
+        assertTrue(AnswerQualityGuard.shouldAbortEarly(cjk))
+        val loop = ("the model keeps repeating this same eight token phrase ").repeat(4)
+        assertTrue(AnswerQualityGuard.shouldAbortEarly(loop))
+        // Short fragments are never judged: a two-word prefix is not evidence of anything.
+        assertFalse(AnswerQualityGuard.shouldAbortEarly("\u4F60\u597D"))
+    }
+
+    @Test
+    fun `quality guard still rejects the e9 failure shape`() {
+        val salad = "\u4F60\u597D\u4E16\u754C answer tokens here"
+        val quality = AnswerQualityGuard.evaluate(AnswerLanguage.ENGLISH, salad)
+        assertFalse(quality.ok)
+        assertTrue(quality.issues.contains(AnswerIssue.FOREIGN_SCRIPT_CONTAMINATION))
+    }
+
     @Test
     fun `small checkpoints are detected and get a bounded output budget`() {
         assertTrue(AssistantPrompt.isSmallModel(630L))
