@@ -2,6 +2,7 @@ package io.droidnux.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -64,9 +67,11 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -136,6 +141,16 @@ fun TerminalScreen(
     var showKeyConfigDialog by remember { mutableStateOf(false) }
     var lastAppliedDims by remember(activeSession?.sessionId) { mutableStateOf<PtyDimensions?>(null) }
     var pendingDims by remember(activeSession?.sessionId) { mutableStateOf<PtyDimensions?>(null) }
+    // Touch support: tapping the terminal transcript focuses the composer and raises the IME, so the
+    // whole viewport behaves like one input surface instead of a read-only log.
+    val commandFocus = remember(activeSession?.sessionId) { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    // requestFocus() throws when the composer is momentarily not attached (mode switch, session
+    // teardown). Typing must never crash because of that, so every request goes through this helper.
+    val focusComposer: () -> Unit = {
+        runCatching { commandFocus.requestFocus() }
+        keyboardController?.show()
+    }
 
     // Debounce PTY resize during IME open/close animations to avoid per-frame SIGWINCH & full viewport rebuilds.
     LaunchedEffect(activeSession?.sessionId, pendingDims) {
@@ -155,13 +170,6 @@ fun TerminalScreen(
     val l0Engine = state.executionEngines.firstOrNull()
     val l0Available = l0Engine?.availability == EngineAvailability.AVAILABLE
 
-    val viewportDraftOverlay = TerminalInputController.viewportDraftOverlay(
-        mode = inputMode,
-        fullText = commandInput.text,
-        compositionStart = commandInput.composition?.start,
-        compositionEnd = commandInput.composition?.end,
-    )
-
     val renderedLines = if (activeSession != null) {
         remember(activeSession.sessionId, activeSession.bufferRevision) {
             renderedLinesProvider(activeSession.sessionId)
@@ -170,7 +178,7 @@ fun TerminalScreen(
         emptyList()
     }
 
-    LaunchedEffect(activeSession?.sessionId, activeSession?.bufferRevision, viewportDraftOverlay) {
+    LaunchedEffect(activeSession?.sessionId, activeSession?.bufferRevision) {
         if (renderedLines.isNotEmpty()) {
             listState.scrollToItem(renderedLines.lastIndex)
         }
@@ -207,6 +215,58 @@ fun TerminalScreen(
                     sendInputWithModifiers(text)
                 } else {
                     onSendCommand(activeSession.sessionId, text)
+                }
+            }
+        }
+    }
+
+    /**
+     * History recall as a first-class action, so it works on touch as well as on a hardware keyboard.
+     *
+     * Line mode copies the previous command into the composer and focuses it, which is what makes the
+     * recalled line *editable*. Live mode forwards ESC[A / ESC[B to the shell and resets the local
+     * mirror, because keeping the old text there made every later keystroke a diff against a stale
+     * string (the reported "recalled command cannot be edited" defect).
+     */
+    val historyUp: () -> Unit = {
+        val session = activeSession
+        if (session != null && session.state == ProcessState.RUNNING) {
+            if (inputMode == TerminalInputMode.LIVE_PTY) {
+                commandInput = TextFieldValue("")
+                committedLiveText = ""
+                onSendRaw(session.sessionId, "\u001B[A".toByteArray())
+            } else {
+                val hist = session.commandHistory
+                if (hist.isNotEmpty()) {
+                    val nextIdx = if (historyCursor < 0) hist.lastIndex else (historyCursor - 1).coerceAtLeast(0)
+                    historyCursor = nextIdx
+                    val picked = hist[nextIdx]
+                    commandInput = TextFieldValue(picked, TextRange(picked.length))
+                    focusComposer()
+                }
+            }
+        }
+    }
+    val historyDown: () -> Unit = {
+        val session = activeSession
+        if (session != null && session.state == ProcessState.RUNNING) {
+            if (inputMode == TerminalInputMode.LIVE_PTY) {
+                commandInput = TextFieldValue("")
+                committedLiveText = ""
+                onSendRaw(session.sessionId, "\u001B[B".toByteArray())
+            } else {
+                val hist = session.commandHistory
+                if (historyCursor >= 0) {
+                    val nextIdx = historyCursor + 1
+                    if (nextIdx >= hist.size) {
+                        historyCursor = -1
+                        commandInput = TextFieldValue("")
+                    } else {
+                        historyCursor = nextIdx
+                        val picked = hist[nextIdx]
+                        commandInput = TextFieldValue(picked, TextRange(picked.length))
+                        focusComposer()
+                    }
                 }
             }
         }
@@ -362,6 +422,11 @@ fun TerminalScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .semantics { contentDescription = viewportDesc }
+                    .pointerInput(activeSession.sessionId) {
+                        detectTapGestures(
+                            onTap = { focusComposer() },
+                        )
+                    }
                     .onSizeChanged { size ->
                         if (size.width > 0 && size.height > 0) {
                             val charWidthPx = with(density) { 7.6.dp.toPx() }
@@ -388,8 +453,10 @@ fun TerminalScreen(
                     ) {
                         itemsIndexed(renderedLines, key = { idx, _ -> idx }) { _, line ->
                             Text(
+                                // The draft is no longer painted over the cursor row: the composer is
+                                // the single editable surface, so the text appears exactly once.
                                 text = line.toAnnotatedString(
-                                    draftOverlay = if (line.isCursorRow) viewportDraftOverlay else "",
+                                    draftOverlay = "",
                                     showCursor = cursorBlinkOn,
                                 ),
                                 fontFamily = FontFamily.Monospace,
@@ -445,12 +512,10 @@ fun TerminalScreen(
             val row2Keys = activeExtraKeys.drop(splitIndex)
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     ExtraKeyChip(
                         label = stringResource(R.string.terminal_mode_line),
@@ -475,6 +540,40 @@ fun TerminalScreen(
                             commandInput = TextFieldValue("")
                             committedLiveText = ""
                         },
+                    )
+                    // Touch-reachable navigation: history recall, Tab and Esc were previously only
+                    // available through a hardware keyboard.
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_key_history_up),
+                        selected = false,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        modifier = Modifier.testTag("terminal_history_up"),
+                        onClick = { historyUp() },
+                    )
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_key_history_down),
+                        selected = false,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        modifier = Modifier.testTag("terminal_history_down"),
+                        onClick = { historyDown() },
+                    )
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_key_tab),
+                        selected = false,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        modifier = Modifier.testTag("terminal_key_tab"),
+                        onClick = { onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte())) },
+                    )
+                    ExtraKeyChip(
+                        label = stringResource(R.string.terminal_key_escape),
+                        selected = false,
+                        height = keyHeight,
+                        fontSize = keyFontSize,
+                        modifier = Modifier.testTag("terminal_key_escape"),
+                        onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x1B)) },
                     )
                     row1Keys.forEach { spec ->
                         val isModSelected = (spec.kind == TerminalKeyKind.MODIFIER_CTRL && ctrlSticky) ||
@@ -531,12 +630,10 @@ fun TerminalScreen(
                 }
 
                 if (row2Keys.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         row2Keys.forEach { spec ->
                             val isModSelected = (spec.kind == TerminalKeyKind.MODIFIER_CTRL && ctrlSticky) ||
@@ -583,6 +680,9 @@ fun TerminalScreen(
                             sendInputWithModifiers(ch.toString())
                         } else {
                             commandInput = next
+                            // An edited line is no longer "the recalled entry", so the next Up starts
+                            // again from the newest history item.
+                            if (historyCursor >= 0) historyCursor = -1
                         }
                     },
                     enabled = isRunning,
@@ -610,6 +710,7 @@ fun TerminalScreen(
                     keyboardActions = KeyboardActions(onSend = { submitCommand() }),
                     modifier = Modifier
                         .weight(1f)
+                        .focusRequester(commandFocus)
                         .testTag("terminal_command_input")
                         .onPreviewKeyEvent { event ->
                             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -649,36 +750,11 @@ fun TerminalScreen(
                                     true
                                 }
                                 event.key == Key.DirectionUp -> {
-                                    if (inputMode == TerminalInputMode.LIVE_PTY) {
-                                        onSendRaw(activeSession.sessionId, "\u001B[A".toByteArray())
-                                    } else {
-                                        val hist = activeSession.commandHistory
-                                        if (hist.isNotEmpty()) {
-                                            val nextIdx = if (historyCursor < 0) hist.lastIndex else (historyCursor - 1).coerceAtLeast(0)
-                                            historyCursor = nextIdx
-                                            val picked = hist[nextIdx]
-                                            commandInput = TextFieldValue(picked, TextRange(picked.length))
-                                        }
-                                    }
+                                    historyUp()
                                     true
                                 }
                                 event.key == Key.DirectionDown -> {
-                                    if (inputMode == TerminalInputMode.LIVE_PTY) {
-                                        onSendRaw(activeSession.sessionId, "\u001B[B".toByteArray())
-                                    } else {
-                                        val hist = activeSession.commandHistory
-                                        if (historyCursor >= 0) {
-                                            val nextIdx = historyCursor + 1
-                                            if (nextIdx >= hist.size) {
-                                                historyCursor = -1
-                                                commandInput = TextFieldValue("")
-                                            } else {
-                                                historyCursor = nextIdx
-                                                val picked = hist[nextIdx]
-                                                commandInput = TextFieldValue(picked, TextRange(picked.length))
-                                            }
-                                        }
-                                    }
+                                    historyDown()
                                     true
                                 }
                                 else -> false

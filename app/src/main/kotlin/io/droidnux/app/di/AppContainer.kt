@@ -421,6 +421,9 @@ class DefaultAppContainer(context: Context) : AppContainer {
  * on uninstall, and always writable inside the app sandbox.
  */
 class FileGpuLatchStore(private val file: java.io.File) : GpuLatchStore {
+    /** Append-only sidecar (`gpu_offload_latch.history`) so the marker stays a single atomic write. */
+    private val historyFile = java.io.File(file.parentFile, "${file.nameWithoutExtension}.history")
+
     override fun readMarker(): String? = runCatching {
         if (file.isFile) file.readText().trim().ifBlank { null } else null
     }.getOrNull()
@@ -437,6 +440,22 @@ class FileGpuLatchStore(private val file: java.io.File) : GpuLatchStore {
             if (file.exists()) file.delete()
         }
     }
+
+    override fun appendHistory(entry: String) {
+        runCatching {
+            val lines = (readHistory() + entry).takeLast(io.droidnux.core.ai.GpuOffloadGuard.MAX_HISTORY_ENTRIES)
+            historyFile.parentFile?.mkdirs()
+            historyFile.writeText(lines.joinToString("\n"))
+        }
+    }
+
+    override fun readHistory(): List<String> = runCatching {
+        if (historyFile.isFile) {
+            historyFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }
+        } else {
+            emptyList()
+        }
+    }.getOrDefault(emptyList())
 }
 
 /** In-memory fallback used by the default interface implementation (tests, previews). */

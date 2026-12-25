@@ -86,6 +86,20 @@ open class NativeLlamaBridge {
             runCatching { nativeIsGpuOffloadActive(handle) }.getOrDefault(false)
     }
 
+    /**
+     * E8: asks the native layer to run ggml-vulkan with every precision-reducing fast path disabled
+     * (fp16 math, coopmat/coopmat2, quantised MMVQ, integer dot product, graph fusion).
+     *
+     * E7 measured the Adreno 825 producing non-word text for a checkpoint the CPU decodes coherently,
+     * so the fast paths are the prime suspect. The flag is applied when the backend is initialised on
+     * the next [loadModel], which is why callers must set it *before* the load, never mid-session.
+     * Costs throughput; correctness is the point of the experiment.
+     */
+    open fun setVulkanPrecisionSafe(enabled: Boolean) {
+        if (!isAvailable) return
+        runCatching { nativeSetVulkanPrecisionSafe(enabled) }
+    }
+
     open fun loadModel(
         modelPath: Path,
         contextSize: Int = 8192,
@@ -253,6 +267,7 @@ open class NativeLlamaBridge {
     }
 
     private external fun nativeIsAvailable(): Boolean
+    private external fun nativeSetVulkanPrecisionSafe(enabled: Boolean)
     private external fun nativeSupportsGpuOffload(): Boolean
     private external fun nativeGpuOffloadBundled(): Boolean
     private external fun nativeSystemInfo(): String
