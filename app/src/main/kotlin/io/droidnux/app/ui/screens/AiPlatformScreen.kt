@@ -233,6 +233,8 @@ fun AiPlatformScreen(
                 onRemoveModel = onRemoveModel,
                 onOpenSettings = onOpenSettings,
                 onOpenRuntime = onOpenRuntime,
+                onToggleGpuOffload = onToggleGpuOffload,
+                onResetGpuLatch = onResetGpuLatch,
             )
             else -> AiSearchTab(
                 state = state,
@@ -1095,6 +1097,8 @@ private fun AiModelsTab(
     onRemoveModel: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenRuntime: () -> Unit,
+    onToggleGpuOffload: (Boolean) -> Unit = {},
+    onResetGpuLatch: () -> Unit = {},
 ) {
     val usedBytes = state.registeredModels.sumOf { it.sizeBytes }
     val quotaRatio = if (state.effectiveModelQuotaBytes > 0L) {
