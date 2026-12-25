@@ -5,13 +5,13 @@ project: droidnux
 repo: soobujmiah/droidnux
 status: m4-active-0.6.0-m5-terminal-and-chat-controls
 strategic_priority: GPU-07 + answer quality — E8 proved the failure was not GPU-only: the 0.5B checkpoint looped on both backends because sampling had no repetition penalty and the prompt (1636 tokens) was far beyond what a 630M model can follow. 0.5.9-m4 fixes sampling, prompt size, history depth and the throughput measurement, and moves typing into the terminal itself (Termux model).
-main_head: 847004e # PR #24 merged 2026-12-25 (0.5.9-m4, code 18) — superseded by 0.6.0-m5 on the active branch
+main_head: 1ff304b # PR #25 merged 2026-12-23 (0.6.0-m5, code 19) — CI 51846156560 both jobs green
 active_branch: arena/0874bc68-droidnux
 candidate_version: 0.6.0-m5 (versionCode 19) — terminal typing regression fixed (sink/mirror stay in sync), chat+terminal transcripts pin to the bottom with imePadding, sampling (top-K/top-P/repetition penalty/temperature) user-tunable through new DataStore keys + native sampler config, reworked settings sheet (Decoding / Output & context / Performance / Behaviour + presets), streaming early-abort and an honest replacement message when a checkpoint cannot answer
 maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4 ggml-vulkan + shaderc) — GPU numerics on Adreno 825 still incorrect, tracked as GPU-07 and gated so it can no longer produce a garbage answer without a label
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-23
-evidence_level: 0.5.8-m4 CI 51822616202 PASS + owner export E8 (code 17) archived under docs/testing/evidence/0.5.8-m4-device-2026-12-25/ — GPU and CPU both produced token salad on long prompts while the 27-token coherence probe stayed coherent; 0.5.9-m4 device evidence pending
+evidence_level: 0.6.0-m5 CI 51846156560 PASS (build/test/lint/APKs + GPU Vulkan APK); device evidence for 0.5.9-m4 archived as E9 under docs/testing/evidence/0.5.9-m4-device-2026-12-25/ (CPU and GPU both qualityOk=false, terminal typing regression, streaming text under the composer); E10 pending
 active_blockers:
   - Production release signing secrets not configured in GitHub Actions (AUD-09, unsigned-release-not-installable)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; AND-06 IN_PROGRESS; AUD-10)
