@@ -356,4 +356,19 @@
     <string name="ai_prompt_placeholder">Optional extra instructions…</string>
     <string name="ai_prompt_helper">Appended to the built-in DroidNux purpose prompt. Language, honesty and safety rules are always kept.</string>
     <string name="ai_answer_language_note">Answers follow the language of your message: a Bangla question is answered in Bangla script, an English question in English.</string>
+    <string name="ai_sampling_section">Decoding (sampling)</string>
+    <string name="ai_sampling_section_note">How the model picks each next token. Lower temperature makes answers safer and more repetitive; higher values make them more varied and more likely to ramble.</string>
+    <string name="ai_top_k_label">Top-K</string>
+    <string name="ai_top_k_helper">Only the K most likely tokens stay candidates. 0 disables the cut; 20-40 suits small models.</string>
+    <string name="ai_top_p_label">Top-P (nucleus)</string>
+    <string name="ai_top_p_helper">Drops the least likely tail of the distribution. 1.0 disables nucleus sampling.</string>
+    <string name="ai_repeat_penalty_label">Repetition penalty</string>
+    <string name="ai_repeat_penalty_helper">1.0 = off. Raise it to 1.2-1.3 when answers loop or repeat the same phrase.</string>
+    <string name="ai_sampling_reset">Reset to recommended</string>
+    <string name="ai_output_section">Output &amp; context</string>
+    <string name="ai_performance_section">Performance</string>
+    <string name="ai_behaviour_section">Behaviour</string>
+    <string name="ai_preset_precise">Precise</string>
+    <string name="ai_preset_balanced">Balanced</string>
+    <string name="ai_preset_creative">Creative</string>
 </resources>

@@ -3,14 +3,14 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m4-active-0.5.9-m4-answer-quality
+status: m4-active-0.6.0-m5-terminal-and-chat-controls
 strategic_priority: GPU-07 + answer quality — E8 proved the failure was not GPU-only: the 0.5B checkpoint looped on both backends because sampling had no repetition penalty and the prompt (1636 tokens) was far beyond what a 630M model can follow. 0.5.9-m4 fixes sampling, prompt size, history depth and the throughput measurement, and moves typing into the terminal itself (Termux model).
-main_head: 1e81d99 # PR #23 merged 2026-12-25 (0.5.8-m4 terminal/chat/GPU-parity, code 17)
-active_branch: arena/a0347fe2-droidnux
-candidate_version: 0.5.9-m4 (versionCode 18) — answer quality (repetition penalty, compact prompt + 512-token budget + short history for <1.5B models), decode-only tok/s, Termux-style inline typing (no composer), 1/2/3-line key rows, animated Ctx/Out header
+main_head: 847004e # PR #24 merged 2026-12-25 (0.5.9-m4, code 18) — superseded by 0.6.0-m5 on the active branch
+active_branch: arena/0874bc68-droidnux
+candidate_version: 0.6.0-m5 (versionCode 19) — terminal typing regression fixed (sink/mirror stay in sync), chat+terminal transcripts pin to the bottom with imePadding, sampling (top-K/top-P/repetition penalty/temperature) user-tunable through new DataStore keys + native sampler config, reworked settings sheet (Decoding / Output & context / Performance / Behaviour + presets), streaming early-abort and an honest replacement message when a checkpoint cannot answer
 maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4 ggml-vulkan + shaderc) — GPU numerics on Adreno 825 still incorrect, tracked as GPU-07 and gated so it can no longer produce a garbage answer without a label
 technical_authority: live repository soobujmiah/droidnux
-last_verified: 2026-12-26
+last_verified: 2026-12-23
 evidence_level: 0.5.8-m4 CI 51822616202 PASS + owner export E8 (code 17) archived under docs/testing/evidence/0.5.8-m4-device-2026-12-25/ — GPU and CPU both produced token salad on long prompts while the 27-token coherence probe stayed coherent; 0.5.9-m4 device evidence pending
 active_blockers:
   - Production release signing secrets not configured in GitHub Actions (AUD-09, unsigned-release-not-installable)
@@ -21,7 +21,7 @@ active_blockers:
   - SM8735 missing from published Google LiteRT Qualcomm supported SoC list (verify QAIRT QnnTypes.h enum before NPU-02)
   - L1 Linux distros (ADR-0002 zproot MIT vs PRoot GPL-2.0, LNX-03) pending device spike under M6; M6.5 GUI/Floating & M7 Online Mode INTERNET ADR flavor split remain NOT_STARTED
   - A 16x throughput cliff was observed inside one E7 session (1.66 tok/s vs 26.40 tok/s); 0.5.8-m4 attributes failures through gpu_latch_history instead of guessing — re-measure with the new fields
-next_gate: Push/CI/merge PR (0.5.8-m4) -> owner installs the GPU debug APK, runs ONE Standard suite on qwen2.5-0.5b with GPU offload on, and reports the single row ai_platform.gpu_parity plus ai_llm_backend_coherence -> if MATCH/PASSED, GPU offload is real and the <1 GiB limit can be raised; if DIVERGE, bisect the disabled knobs one per run
+next_gate: CI on 0.6.0-m5 -> merge -> owner installs and confirms (a) multi-character typing + Backspace + Bangla IME in the terminal, (b) streaming text stays above the composer, (c) the new sampling sliders change the answer distribution; then re-run the Standard suite to archive E10
 ``````
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **207 unique IDs, 1 master table, 0 duplicates**)

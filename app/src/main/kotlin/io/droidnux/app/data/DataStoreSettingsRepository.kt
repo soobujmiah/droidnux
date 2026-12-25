@@ -53,6 +53,9 @@ class DataStoreSettingsRepository(
         val AI_THREADS = intPreferencesKey("ai_threads")
         val AI_SYSTEM_PROMPT = stringPreferencesKey("ai_system_prompt")
         val AI_GPU_OFFLOAD_ENABLED = booleanPreferencesKey("ai_gpu_offload_enabled")
+        val AI_TOP_K = intPreferencesKey("ai_top_k")
+        val AI_TOP_P = stringPreferencesKey("ai_top_p")
+        val AI_REPEAT_PENALTY = stringPreferencesKey("ai_repeat_penalty")
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -99,6 +102,14 @@ class DataStoreSettingsRepository(
                 .coerceIn(AppSettings.MIN_AI_MAX_OUTPUT_TOKENS, AppSettings.MAX_AI_MAX_OUTPUT_TOKENS)
             val aiTemp = prefs[Keys.AI_TEMPERATURE]?.toFloatOrNull()
                 ?.coerceIn(0.0f, 1.5f) ?: AppSettings.DEFAULT_AI_TEMPERATURE
+            val aiTopK = prefs[Keys.AI_TOP_K]
+                ?.coerceIn(AppSettings.MIN_AI_TOP_K, AppSettings.MAX_AI_TOP_K)
+                ?: AppSettings.DEFAULT_AI_TOP_K
+            val aiTopP = prefs[Keys.AI_TOP_P]?.toFloatOrNull()
+                ?.coerceIn(0.0f, 1.0f) ?: AppSettings.DEFAULT_AI_TOP_P
+            val aiRepeatPenalty = prefs[Keys.AI_REPEAT_PENALTY]?.toFloatOrNull()
+                ?.coerceIn(AppSettings.MIN_AI_REPEAT_PENALTY, AppSettings.MAX_AI_REPEAT_PENALTY)
+                ?: AppSettings.DEFAULT_AI_REPEAT_PENALTY
             val rawThreads = prefs[Keys.AI_THREADS] ?: AppSettings.DEFAULT_AI_THREADS
             val aiThreads = if (rawThreads == 0) 0 else rawThreads.coerceIn(1, 8)
             val aiSysPrompt = prefs[Keys.AI_SYSTEM_PROMPT]
@@ -119,6 +130,9 @@ class DataStoreSettingsRepository(
                 aiContextSize = aiCtx,
                 aiMaxOutputTokens = aiMaxOut,
                 aiTemperature = aiTemp,
+                aiTopK = aiTopK,
+                aiTopP = aiTopP,
+                aiRepeatPenalty = aiRepeatPenalty,
                 aiThreads = aiThreads,
                 aiSystemPrompt = aiSysPrompt,
                 aiGpuOffloadEnabled = prefs[Keys.AI_GPU_OFFLOAD_ENABLED] ?: false,
@@ -213,6 +227,24 @@ class DataStoreSettingsRepository(
             it[Keys.AI_TEMPERATURE] = safeTemp.toString()
             it[Keys.AI_THREADS] = safeThreads
             it[Keys.AI_SYSTEM_PROMPT] = safeSys
+        }
+    }
+
+    override suspend fun updateAiSampling(
+        topK: Int,
+        topP: Float,
+        repeatPenalty: Float,
+    ): AppResult<Unit> {
+        val safeTopK = topK.coerceIn(AppSettings.MIN_AI_TOP_K, AppSettings.MAX_AI_TOP_K)
+        val safeTopP = topP.coerceIn(0.0f, 1.0f)
+        val safeRepeat = repeatPenalty.coerceIn(
+            AppSettings.MIN_AI_REPEAT_PENALTY,
+            AppSettings.MAX_AI_REPEAT_PENALTY,
+        )
+        return editSafely {
+            it[Keys.AI_TOP_K] = safeTopK
+            it[Keys.AI_TOP_P] = safeTopP.toString()
+            it[Keys.AI_REPEAT_PENALTY] = safeRepeat.toString()
         }
     }
 

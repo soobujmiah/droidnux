@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +56,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
@@ -115,6 +118,7 @@ fun AiPlatformScreen(
     onCancelLlamaGeneration: () -> Unit,
     onClearChat: () -> Unit = {},
     onUpdateChatConfig: (Int, Int, Float, Int, String, Boolean) -> Unit = { _, _, _, _, _, _ -> },
+    onUpdateAiSampling: (Int, Float, Float) -> Unit = { _, _, _ -> },
     onCopyText: (String, String) -> Unit = { _, _ -> },
     onRunEmbeddingRerank: (String) -> Unit,
     onRunNeuralRerank: (String) -> Unit,
@@ -262,8 +266,16 @@ fun AiPlatformScreen(
         ) {
             AiChatSettingsSheetContent(
                 state = state,
-                onApply = { ctx, maxOut, temp, threads, sysPrompt, reloadNow ->
-                    onUpdateChatConfig(ctx, maxOut, temp, threads, sysPrompt, reloadNow)
+                onApply = { draft ->
+                    onUpdateChatConfig(
+                        draft.contextSize,
+                        draft.maxOutputTokens,
+                        draft.temperature,
+                        draft.threads,
+                        draft.systemPrompt,
+                        draft.reloadModel,
+                    )
+                    onUpdateAiSampling(draft.topK, draft.topP, draft.repeatPenalty)
                     showChatSettingsSheet = false
                 },
                 onUnloadModel = {
@@ -295,7 +307,11 @@ private fun AiChatTab(
     val listState = rememberLazyListState()
     LaunchedEffect(state.chatMessages.size, state.llamaOutputText.length) {
         if (state.chatMessages.isNotEmpty()) {
-            listState.animateScrollToItem(state.chatMessages.lastIndex)
+            // Pin the transcript to its very bottom while it streams. Scrolling the *last item to the top*
+            // (the previous behaviour) pushed the tail of a long or growing answer underneath the composer,
+            // which is exactly the "generated text scrolls below the input box" defect. scrollBy clamps to
+            // the end of the content, so a large value means "stay at the newest line".
+            listState.scrollBy(1_000_000f)
         }
     }
 
@@ -316,7 +332,13 @@ private fun AiChatTab(
     val ctxLabel = ChatMarkdownParser.formatContextLabel(effectiveCtx)
     val outLabel = ChatMarkdownParser.formatContextLabel(state.settings.aiMaxOutputTokens)
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    // imePadding keeps the composer and the newest lines above the on-screen keyboard instead of
+    // letting them slide underneath it.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+    ) {
         // Slim single-row status & action strip (zero clutter above the message composer).
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -859,10 +881,34 @@ private fun AnimatedStatValue(
     }
 }
 
+/** One-tap combination of the four sampling knobs shown in the sheet. */
+private data class SamplingPreset(
+    val labelRes: Int,
+    val temp: Float,
+    val k: Int,
+    val p: Float,
+    val r: Float,
+)
+
+/**
+ * Everything the settings sheet can change, collected so the sheet keeps one apply action.
+ */
+private data class AiChatSettingsDraft(
+    val contextSize: Int,
+    val maxOutputTokens: Int,
+    val temperature: Float,
+    val topK: Int,
+    val topP: Float,
+    val repeatPenalty: Float,
+    val threads: Int,
+    val systemPrompt: String,
+    val reloadModel: Boolean,
+)
+
 @Composable
 private fun AiChatSettingsSheetContent(
     state: MainUiState,
-    onApply: (Int, Int, Float, Int, String, Boolean) -> Unit,
+    onApply: (AiChatSettingsDraft) -> Unit,
     onUnloadModel: () -> Unit,
     onDismiss: () -> Unit,
     onOpenRuntime: () -> Unit,
@@ -871,6 +917,9 @@ private fun AiChatSettingsSheetContent(
     var ctxText by remember { mutableStateOf(state.settings.aiContextSize.toString()) }
     var outText by remember { mutableStateOf(state.settings.aiMaxOutputTokens.toString()) }
     var temperature by remember { mutableFloatStateOf(state.settings.aiTemperature) }
+    var topK by remember { mutableFloatStateOf(state.settings.aiTopK.toFloat()) }
+    var topP by remember { mutableFloatStateOf(state.settings.aiTopP) }
+    var repeatPenalty by remember { mutableFloatStateOf(state.settings.aiRepeatPenalty) }
     var threads by remember { mutableIntStateOf(state.settings.aiThreads) }
     var sysPrompt by remember { mutableStateOf(state.settings.aiSystemPrompt) }
 
@@ -960,6 +1009,11 @@ private fun AiChatSettingsSheetContent(
             }
         }
 
+        SettingsSectionHeader(
+            title = stringResource(R.string.ai_output_section),
+            subtitle = null,
+        )
+
         // Context Window (2K up to 1M + custom, auto-clamped to model n_ctx_train & RAM)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -1034,14 +1088,24 @@ private fun AiChatSettingsSheetContent(
 
         HorizontalDivider()
 
-        // Temperature & CPU Threads
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = stringResource(R.string.ai_temperature_label),
-                style = MaterialTheme.typography.labelLarge,
+        SettingsSectionHeader(
+            title = stringResource(R.string.ai_sampling_section),
+            subtitle = stringResource(R.string.ai_sampling_section_note),
+        )
+
+        // Temperature: presets for the common cases plus a slider for everything in between.
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SettingsValueRow(
+                label = stringResource(R.string.ai_temperature_label),
+                value = String.format(java.util.Locale.US, "%.2f", temperature),
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val labels = listOf(0.0f to "0.0 Precise", 0.3f to "0.3 Balanced", 0.6f to "0.6 Creative", 0.9f to "0.9 Diverse")
+                val labels = listOf(
+                    0.0f to "0.0 Precise",
+                    0.3f to "0.3 Balanced",
+                    0.6f to "0.6 Creative",
+                    0.9f to "0.9 Diverse",
+                )
                 labels.forEach { (value, label) ->
                     FilterChip(
                         selected = kotlin.math.abs(temperature - value) < 0.05f,
@@ -1050,7 +1114,121 @@ private fun AiChatSettingsSheetContent(
                     )
                 }
             }
+            Slider(
+                value = temperature,
+                onValueChange = { temperature = it.coerceIn(0.0f, 1.5f) },
+                valueRange = 0.0f..1.5f,
+                steps = 29,
+                modifier = Modifier.testTag("ai_temperature_slider"),
+            )
         }
+
+        // Top-K
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SettingsValueRow(
+                label = stringResource(R.string.ai_top_k_label),
+                value = if (topK <= 0f) "off" else topK.toInt().toString(),
+            )
+            Slider(
+                value = topK,
+                onValueChange = { topK = it },
+                valueRange = 0f..AppSettings.MAX_AI_TOP_K.toFloat(),
+                steps = 24,
+                modifier = Modifier.testTag("ai_top_k_slider"),
+            )
+            Text(
+                text = stringResource(R.string.ai_top_k_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        // Top-P
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SettingsValueRow(
+                label = stringResource(R.string.ai_top_p_label),
+                value = String.format(java.util.Locale.US, "%.2f", topP),
+            )
+            Slider(
+                value = topP,
+                onValueChange = { topP = it.coerceIn(0.05f, 1.0f) },
+                valueRange = 0.05f..1.0f,
+                steps = 18,
+                modifier = Modifier.testTag("ai_top_p_slider"),
+            )
+            Text(
+                text = stringResource(R.string.ai_top_p_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        // Repetition penalty
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            SettingsValueRow(
+                label = stringResource(R.string.ai_repeat_penalty_label),
+                value = String.format(java.util.Locale.US, "%.2f", repeatPenalty),
+            )
+            Slider(
+                value = repeatPenalty,
+                onValueChange = { repeatPenalty = it },
+                valueRange = AppSettings.MIN_AI_REPEAT_PENALTY..AppSettings.MAX_AI_REPEAT_PENALTY,
+                steps = 9,
+                modifier = Modifier.testTag("ai_repeat_penalty_slider"),
+            )
+            Text(
+                text = stringResource(R.string.ai_repeat_penalty_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        // One-tap presets: sets all four sampling knobs at once, so a user who does not want to think
+        // about top-k still gets a coherent configuration.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val presets = listOf(
+                SamplingPreset(R.string.ai_preset_precise, 0.20f, 20, 0.80f, 1.25f),
+                SamplingPreset(R.string.ai_preset_balanced, AppSettings.DEFAULT_AI_TEMPERATURE, AppSettings.DEFAULT_AI_TOP_K, AppSettings.DEFAULT_AI_TOP_P, AppSettings.DEFAULT_AI_REPEAT_PENALTY),
+                SamplingPreset(R.string.ai_preset_creative, 0.80f, 60, 0.95f, 1.10f),
+            )
+            presets.forEach { preset ->
+                val selected = kotlin.math.abs(temperature - preset.temp) < 0.05f &&
+                    topK.toInt() == preset.k &&
+                    kotlin.math.abs(topP - preset.p) < 0.02f
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        temperature = preset.temp
+                        topK = preset.k.toFloat()
+                        topP = preset.p
+                        repeatPenalty = preset.r
+                    },
+                    label = { Text(stringResource(preset.labelRes)) },
+                )
+            }
+        }
+
+        TextButton(
+            onClick = {
+                temperature = AppSettings.DEFAULT_AI_TEMPERATURE
+                topK = AppSettings.DEFAULT_AI_TOP_K.toFloat()
+                topP = AppSettings.DEFAULT_AI_TOP_P
+                repeatPenalty = AppSettings.DEFAULT_AI_REPEAT_PENALTY
+                threads = AppSettings.DEFAULT_AI_THREADS
+            },
+            modifier = Modifier.testTag("ai_sampling_reset"),
+        ) {
+            Text(stringResource(R.string.ai_sampling_reset))
+        }
+
+        HorizontalDivider()
+
+        SettingsSectionHeader(
+            title = stringResource(R.string.ai_performance_section),
+            subtitle = null,
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
@@ -1168,6 +1346,11 @@ private fun AiChatSettingsSheetContent(
             }
         }
 
+        SettingsSectionHeader(
+            title = stringResource(R.string.ai_behaviour_section),
+            subtitle = null,
+        )
+
         OutlinedTextField(
             value = sysPrompt,
             onValueChange = { sysPrompt = it.take(AppSettings.MAX_AI_SYSTEM_PROMPT_CHARS) },
@@ -1194,7 +1377,21 @@ private fun AiChatSettingsSheetContent(
                 Text(stringResource(R.string.action_cancel))
             }
             Button(
-                onClick = { onApply(parsedCtx, parsedOut, temperature, threads, sysPrompt, needsReload) },
+                onClick = {
+                    onApply(
+                        AiChatSettingsDraft(
+                            contextSize = parsedCtx,
+                            maxOutputTokens = parsedOut,
+                            temperature = temperature,
+                            topK = topK.toInt(),
+                            topP = topP,
+                            repeatPenalty = repeatPenalty,
+                            threads = threads,
+                            systemPrompt = sysPrompt,
+                            reloadModel = needsReload,
+                        ),
+                    )
+                },
                 modifier = Modifier.weight(1f),
             ) {
                 Text(
@@ -1646,5 +1843,47 @@ private fun AiSearchTab(
             }
         }
         item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+/** Section title inside the chat settings sheet: one icon-free line plus an optional explanation. */
+@Composable
+private fun SettingsSectionHeader(title: String, subtitle: String?) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** "Label            value" row used above every slider so the current number is always readable. */
+@Composable
+private fun SettingsValueRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }

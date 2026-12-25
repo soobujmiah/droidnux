@@ -272,6 +272,16 @@ std::vector<llama_token> tokenize_prompt(
     return tokens;
 }
 
+/**
+ * User-tunable sampler values, mirrored from AppSettings so the chat settings sheet really controls
+ * decoding (top-k / top-p / repetition penalty used to be hard-coded up to 0.5.9-m4).
+ */
+struct SamplingConfig {
+    int32_t top_k = 40;
+    float top_p = 0.90f;
+    float repeat_penalty = 1.15f;
+};
+
 int32_t run_generation_core(
     JNIEnv * env,
     LlamaHandle * handle,
@@ -279,7 +289,8 @@ int32_t run_generation_core(
     const std::vector<ChatTurn> & turns,
     int32_t max_tokens_j,
     jfloat temperature_j,
-    jobject callback
+    jobject callback,
+    const SamplingConfig & sampling = SamplingConfig{}
 ) {
     g_abort_requested.store(false, std::memory_order_relaxed);
     g_last_cancelled.store(false, std::memory_order_relaxed);
@@ -368,12 +379,21 @@ int32_t run_generation_core(
         // always pair top-k/top-p with a repetition penalty; without it a 0.5B model rambles for the full
         // 1024-token budget and the quality guard (correctly) rejects every answer.
         const int32_t n_vocab_i = static_cast<int32_t>(llama_vocab_n_tokens(handle->vocab));
-        llama_sampler_chain_add(
-            smpl,
-            llama_sampler_init_penalties(n_vocab_i, 128, 1.15f, 0.0f, 0.0f));
+        const float repeat_penalty = std::clamp<float>(sampling.repeat_penalty, 1.0f, 2.0f);
+        if (repeat_penalty > 1.0f) {
+            llama_sampler_chain_add(
+                smpl,
+                llama_sampler_init_penalties(n_vocab_i, 128, repeat_penalty, 0.0f, 0.0f));
+        }
         // Order: penalise the raw distribution first, then cut the tail, then sample.
-        llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
-        llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.90f, 1));
+        const int32_t top_k = std::clamp<int32_t>(sampling.top_k, 0, 128);
+        if (top_k > 0) {
+            llama_sampler_chain_add(smpl, llama_sampler_init_top_k(top_k));
+        }
+        const float top_p = std::clamp<float>(sampling.top_p, 0.0f, 1.0f);
+        if (top_p > 0.0f && top_p < 1.0f) {
+            llama_sampler_chain_add(smpl, llama_sampler_init_top_p(top_p, 1));
+        }
         llama_sampler_chain_add(smpl, llama_sampler_init_temp(temp));
         llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
     }
@@ -778,6 +798,9 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerateChat(
     jobjectArray contents_j,
     jint max_tokens_j,
     jfloat temperature_j,
+    jint top_k_j,
+    jfloat top_p_j,
+    jfloat repeat_penalty_j,
     jobject callback
 ) {
     std::lock_guard<std::mutex> exec_lock(g_exec_mutex);
@@ -809,7 +832,12 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerateChat(
         set_last_error("Chat turn history is empty.");
         return -2;
     }
-    return run_generation_core(env, handle, sys_prompt, turns, max_tokens_j, temperature_j, callback);
+    SamplingConfig sampling;
+    sampling.top_k = top_k_j;
+    sampling.top_p = top_p_j;
+    sampling.repeat_penalty = repeat_penalty_j;
+    return run_generation_core(
+        env, handle, sys_prompt, turns, max_tokens_j, temperature_j, callback, sampling);
 }
 
 // Compute L2-normalized real transformer embedding vector from the loaded GGUF model.

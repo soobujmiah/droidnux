@@ -31,6 +31,12 @@ interface SettingsRepository {
         threads: Int,
         systemPrompt: String,
     ): AppResult<Unit>
+
+    /**
+     * Persists the sampling knobs separately from the chat config so changing a slider never reloads
+     * the model or rewrites the context window.
+     */
+    suspend fun updateAiSampling(topK: Int, topP: Float, repeatPenalty: Float): AppResult<Unit>
 }
 
 object DefaultSettingsValidator {
