@@ -367,7 +367,11 @@ int32_t run_generation_core(
         // … toHaveBeenCalledTimes …") because nothing penalised repeated tokens. Upstream's own examples
         // always pair top-k/top-p with a repetition penalty; without it a 0.5B model rambles for the full
         // 1024-token budget and the quality guard (correctly) rejects every answer.
-        llama_sampler_chain_add(smpl, llama_sampler_init_penalties(128, 1.15f, 0.0f, 0.0f));
+        const int32_t n_vocab_i = static_cast<int32_t>(llama_vocab_n_tokens(handle->vocab));
+        llama_sampler_chain_add(
+            smpl,
+            llama_sampler_init_penalties(n_vocab_i, 128, 1.15f, 0.0f, 0.0f));
+        // Order: penalise the raw distribution first, then cut the tail, then sample.
         llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
         llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.90f, 1));
         llama_sampler_chain_add(smpl, llama_sampler_init_temp(temp));
