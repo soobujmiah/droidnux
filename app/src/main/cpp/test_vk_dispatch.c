@@ -1,10 +1,10 @@
 /* Host tests for the Vulkan dispatch grid and the bundled SPIR-V kernel shape.
  *
- * These cover the two defects that made the GPU compute rows meaningless:
- *   - the element count was treated as a workgroup count (one workgroup per
- *     element), so >65535 elements were rejected as "limits insufficient";
- *   - the kernel computed (x - 3) + 7 instead of x * 3 + 7, so GPU readback
- *     could never match the CPU reference.
+ * The defect that made the GPU compute rows meaningless was the grid: the element
+ * count was treated as a workgroup count (one workgroup per element), so any
+ * workload above maxComputeWorkGroupCount was rejected as "limits insufficient".
+ * The kernel-shape scan keeps the arithmetic honest: OpIMul (132) multiplies
+ * integers, while 133 is OpFMul and only accepts float types.
  */
 #include "vk_dispatch.h"
 
@@ -13,8 +13,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const uint16_t OP_ISUB = 132;
-static const uint16_t OP_IMUL = 133;
+static const uint16_t OP_ISUB = 130;
+static const uint16_t OP_IMUL = 132;
+static const uint16_t OP_FMUL = 133;
 static const uint32_t DEVICE_MAX_GROUPS = 65535u; /* typical Adreno value */
 static const uint32_t DEVICE_MAX_LOCAL = 256u;
 
@@ -101,6 +102,7 @@ int main(int argc, char **argv) {
 
     int isub_count = 0;
     int imul_count = 0;
+    int fmul_count = 0;
     size_t offset = 5u * 4u;
     while (offset + 4u <= spirv_size) {
         uint32_t first = read_u32(spirv + offset);
@@ -113,13 +115,20 @@ int main(int argc, char **argv) {
             isub_count++;
         } else if (opcode == OP_IMUL) {
             imul_count++;
+        } else if (opcode == OP_FMUL) {
+            fmul_count++;
         }
         offset += (size_t)word_count * 4u;
     }
-    assert(isub_count == 0);
+    /* One integer multiply, no OpFMul (which would be a float opcode on integer operands). */
     assert(imul_count == 1);
+    assert(fmul_count == 0);
+    assert(isub_count == 0);
 
     free(spirv);
-    printf("vk_dispatch host test: OK (LocalSize=%u, OpIMul=1, OpISub=0)\n", local_x);
+    printf(
+        "vk_dispatch host test: OK (LocalSize=%u, OpIMul=1, OpFMul=0, OpISub=0)\n",
+        local_x
+    );
     return 0;
 }

@@ -71,9 +71,9 @@ Action items recorded from this finding (not regressions):
 ## Correction (`0.5.3-m4`, `2026-12-23`)
 
 The GPU numbers in this archive (`vec_transform_i32_4096` `0.75 MOps/s` / `10.97 ms`, `15 611 µs` in
-the self-test) are **invalid as GPU performance measurements**: the bundled kernel computed
-`(x − 3) + 7` instead of `x * 3 + 7` (`OpISub` where `OpIMul` was intended) and the dispatcher
-launched one workgroup per element (`LocalSize = 1`), so any workload above 65535 elements was
-rejected as "limits insufficient". Both defects are fixed in `0.5.3-m4` —
+the self-test) are **invalid as GPU performance measurements**: the dispatcher launched one workgroup per element
+(`LocalSize = 1`), so any workload above `maxComputeWorkGroupCount` (65535) was rejected with
+"limits insufficient" and fell back to the CPU, while the sizes that did run were dispatch-bound
+rather than ALU-bound. The grid is fixed in `0.5.3-m4` (`LocalSize = 64`, `ceil(n / 64)` workgroups) —
 [see the newer archive](../0.5.3-m4-2026-12-23/README.md). Treat these rows as historical only.
 

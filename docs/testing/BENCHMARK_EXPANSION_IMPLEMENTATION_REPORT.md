@@ -7,17 +7,17 @@ what remains.
 
 ## 0. Corrections in `0.5.3-m4` (read this first)
 
-Two defects were found by reading the owner's second diagnostic export, and both invalidated the GPU
-rows in this report:
+Reading the owner's second diagnostic export invalidated the GPU rows in this report. The kernel
+arithmetic (`x * 3 + 7`) was correct; the defect was the launch geometry:
 
-1. `scripts/generate_spirv_kernel.py` declared `OP_I_MUL = 132`, which is `OpISub`. The bundled kernel
-   therefore computed `(x − 3) + 7 = x + 4` while the reference computes `x * 3 + 7`, so no GPU
-   readback could ever validate. Fixed to `OpIMul = 133` and CI now fails if the checked-in `.spv`
-   drifts from the generator.
-2. `runtime_vulkan.c` compared `maxComputeWorkGroupCount[0]` (65535) with the element count and
-   dispatched one workgroup per element. Fixed by `vk_dispatch.{c,h}`: the grid is
-   `ceil(elements / LocalSize)` with `LocalSize = 64`, and a rejection now reports elements, LocalSize
-   and both device limits.
+1. `runtime_vulkan.c` compared `maxComputeWorkGroupCount[0]` (65535) with the element count and
+   dispatched one workgroup per element (`LocalSize = 1`), so every workload above 65535 elements was
+   rejected as "limits insufficient" and fell back to the CPU, and smaller sizes were dispatch-bound.
+   Fixed by `vk_dispatch.{c,h}`: `LocalSize = 64` in the kernel, grid = `ceil(elements / 64)`, and a
+   rejection now reports elements, LocalSize and both device limits.
+2. `scripts/generate_spirv_kernel.py` is now the single source of the asset: CI validates the module
+   with the Khronos `spirv-val` (Vulkan 1.0) and fails if the checked-in `.spv` drifts from the
+   generator.
 
 Behaviour change for the suite: a GPU rejection or CPU fallback is reported as `UNSUPPORTED` with the
 backend's reason (never `FAILED`), a new `gpu_supported_vector_cap` row records the largest configured

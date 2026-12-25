@@ -22,16 +22,12 @@ The root causes below explain them.
 
 ## Root causes found (all ours, none of them the Adreno driver)
 
-1. **The bundled kernel computed the wrong function.**
-   `app/src/main/assets/kernels/vec_transform_i32.spv` emitted `OpISub` where the CPU reference
-   (`x * 3 + 7`) needs `OpIMul`, i.e. the GPU produced `(x − 3) + 7 = x + 4`. Any readback
-   validation had to fail, no matter the device.
-2. **The dispatch grid treated elements as workgroups.**
+1. **The dispatch grid treated elements as workgroups.**
    `runtime_vulkan.c` compared `maxComputeWorkGroupCount[0]` (65535) against the element count and
    dispatched one workgroup per element (`LocalSize = 1,1,1`). Result: every workload above 65535
    elements was rejected with `rc=-4: Device Vulkan compute limits insufficient for workload`, and
    the 4096-element case ran dispatch-bound at ~`0.53–0.75 MOps/s` (`11–15 ms`).
-3. **The broker hid the rejection.**
+2. **The broker hid the rejection.**
    `RuntimeBroker` falls back to CPU when the GPU dispatch fails, so the benchmark saw a successful
    CPU result with `fallback != null`, flagged "validation failed", and reported `FAILED` without a
    reason — which is why the export showed four failures and no explanation.
@@ -40,9 +36,9 @@ The root causes below explain them.
 
 | Area | Change |
 |---|---|
-| Kernel | `scripts/generate_spirv_kernel.py` (fixed) now emits `LocalSize = 64` and uses the real `OpIMul` opcode (133, not 132 = `OpISub`); the asset is regenerated from it and CI verifies the checked-in binary matches the generator; the asset is now 64 elements/workgroup and computes `x * 3 + 7` |
+| Kernel | `scripts/generate_spirv_kernel.py` now declares `LocalSize = 64` (was `1`); the asset is regenerated from it, so one workgroup covers 64 elements, and CI verifies the checked-in binary matches the generator (the arithmetic `x * 3 + 7` was already correct and is now guarded by an opcode scan) |
 | Dispatch | `app/src/main/cpp/vk_dispatch.c/.h` (new): `dn_vk_spirv_local_size_x()` reads the kernel's `LocalSize`, `dn_vk_compute_dispatch_grid()` converts elements → workgroups and rejects only genuine limit violations with the numbers in the message |
-| Native test | `app/src/main/cpp/test_vk_dispatch.c` (new, wired into CI): grid arithmetic for 4096/262 144/1 048 576 elements, the old `LocalSize = 1` rejection as a regression case, and a scan proving the asset has `OpIMul` and no `OpISub` |
+| Native test | `app/src/main/cpp/test_vk_dispatch.c` (new, wired into CI): grid arithmetic for 4096/262 144/1 048 576 elements, the old `LocalSize = 1` rejection as a regression case, and an opcode scan (`OpIMul` 1, `OpFMul` 0, `OpISub` 0) so a wrong integer/float opcode cannot ship |
 | Benchmark honesty | GPU cases preflight the real dispatch: a rejection or a CPU fallback is reported as `UNSUPPORTED` with the backend's own message, never as `FAILED`; new `gpu_supported_vector_cap` row records the largest configured size that dispatched |
 | Diagnostics | Every `FAILED`/`UNSUPPORTED` case is now written to the log store with its reason, so the next export names the failing case instead of only counting it |
 | Bangla evidence (`QUAL-01`) | New `ai_answer_language_bangla` benchmark case runs the real assistant path (`AssistantPrompt` + `AnswerQualityGuard` + one strict retry) and records `expected_language`, `quality_ok`, `issues`, `retried` and an excerpt — so every benchmark run produces Bangla evidence instead of waiting for a manual question |
@@ -50,7 +46,7 @@ The root causes below explain them.
 Host verification available without a device (all pass locally with `gcc 12.2.0`):
 
 ```
-vk_dispatch host test: OK (LocalSize=64, OpIMul=1, OpISub=0)
+vk_dispatch host test: OK (LocalSize=64, OpIMul=1, OpFMul=0, OpISub=0)
 ALL HOST SPIR-V VALIDATOR TESTS PASSED
 ALL HOST CPU RUNTIME KERNEL TESTS PASSED
 ```

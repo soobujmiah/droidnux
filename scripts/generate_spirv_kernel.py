@@ -18,9 +18,13 @@ Equivalent GLSL (zero runtime shader compiler / zero shaderc bundled in APK):
 Uses BufferBlock + StorageClass Uniform for unconditional Vulkan 1.0-1.4 compatibility
 without requiring VK_KHR_storage_buffer_storage_class.
 
-History (0.5.3-m4): the generator previously declared LocalSize 1 and used opcode 132 for the
-multiply. 132 is OpISub, so the kernel computed (x - 3) + 7 = x + 4 while the CPU reference
-computes x * 3 + 7; GPU readback validation could therefore never pass. OpIMul is 133.
+History (0.5.3-m4): the generator used to declare LocalSize 1, so the dispatcher launched one
+workgroup per element and the GPU rejected workloads above maxComputeWorkGroupCount (65535). The
+element must be computed once per 64 invocations (LOCAL_SIZE_X) and the dispatcher divides the
+element count by exactly that value (see vk_dispatch.c).
+
+Opcode note: OpIMul is 132; 133 is OpFMul (float only). spirv-val in CI rejects an integer result
+type on OpFMul, which is how a wrong "fix" of this constant is caught before a build ships.
 """
 import struct
 from pathlib import Path
@@ -53,8 +57,9 @@ OP_ACCESS_CHAIN = 65
 OP_DECORATE = 71
 OP_MEMBER_DECORATE = 72
 OP_I_ADD = 128
-OP_I_SUB = 132
-OP_I_MUL = 133
+OP_I_SUB = 130
+OP_I_MUL = 132
+OP_F_MUL = 133
 OP_U_LESS_THAN = 176
 OP_SELECTION_MERGE = 247
 OP_LABEL = 248
