@@ -4,8 +4,9 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 
 ## Overall State (`2026-12-26`)
 
-- **`main` HEAD (merged baseline):** `833b09f38f59f28b72874adabd244e994d3b5cd6` (**PR #12 merged `2026-12-25T04:14:20Z`** — `0.5.1-m4`, `versionCode = 10`, CI `51683132965` `SUCCESS`; device Self-Test `st-c1ca782f`: **`13/13 PASS`**).
-- **Active branch:** `arena/1ffeff70-droidnux` (**`0.5.2-m4`, `versionCode = 11`**, preparing **PR #13** — Bangla/English answer-path fix, advanced hardware & compute benchmark expansion, GPU offload crash-latch scaffolding, audit + evidence docs).
+- **`main` HEAD (merged baseline):** `55def5551c21bdc54e883299b3cc038f66aba21a` (**PR #13 merged `2026-12-26`** — `0.5.2-m4`, `versionCode = 11`; previous merge `833b09f` = PR #12 / `0.5.1-m4`).
+- **`0.5.2-m4` merged & owner-tested:** PR #13 → `main` `55def55` (`versionCode = 11`); CI [`51729481900`](https://github.com/soobujmiah/droidnux/actions/runs/51729481900) green; on-device Self-Test `st-9af48da8` **`13/13 PASS`** (`2200 ms`) — [evidence](testing/evidence/0.5.2-m4-2026-12-26/README.md).
+- **Active branch:** `arena/412afb02-droidnux` — evidence/docs reconciliation for `0.5.2-m4` (no code change).
 - **Canonical feature counts ([`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), 207 unique IDs, single table, 0 duplicates):**
   - **`VERIFIED`: `38`** (11 M1 + 7 M2 + 7 M3 + 13 M4)
   - **`IN_PROGRESS`: `2`** (`AND-06`, `QUAL-01`)
@@ -48,8 +49,8 @@ Source: [`research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITOR
 
 ## Ordered Next-Step Queue
 
-1. **PR #13 (`0.5.2-m4`, code `11`)** — CI green, merge into `main`, publish the `main` `droidnux-debug-apk` artifact link.
-2. **Owner acceptance of `0.5.2-m4`** — (a) run the expanded benchmark (Quick, then 60 s) and capture per-category summaries; (b) ask one Bangla and one English question with `qwen2.5-0.5b` and once with `qwen2.5-1.5b`, confirm script correctness and the `• বাংলা/EN` + `quality:` marker; (c) export diagnostics and archive under `docs/testing/evidence/0.5.2-m4-<date>/`.
+1. **`0.5.2-m4` acceptance follow-up (owner)** — run the **expanded** benchmark (Quick, then Standard 60 s) and export it so `BENCH-01..12` can leave `IMPLEMENTED_UNVERIFIED`; ask one Bangla and one English question (and one with `llama-3.2-3b`) to confirm the answer-path fix, since `st-9af48da8` step 10 generated only one token.
+2. **Backend attribution fix (code, next PR)** — the `st-9af48da8` step 7 run shows `vec_transform_i32_4096` now resolving to `gpu-vulkan-spirv` at `0.75 MOps/s` (`10.97 ms`) versus `cpu-baseline` at ~`93 MOps/s`: show the backend on the M3 card, add a same-workload CPU-vs-GPU row, and amortise GPU dispatches (`BENCH-01`/`GPU-03`) before quoting GPU throughput for small tensors.
 3. **Unlock `BENCH-01/02`** — bundle `shaderc`/`glslc`, add FP32/FP16/INT8 SPIR-V kernels + GPU timestamps; enable `ggml-vulkan` only behind `GpuGuard` after a device smoke test.
 4. **M5** (`SQLite`+`FTS5` benchmark history + charts, service supervisor, cron scheduler, typed FGS, sensors) → **M6** (`ADR-0002` zproot vs PRoot spike).
 5. **Decide `AI-06`/`AI-07`/`AI-08` disposition** and close `QUAL-01` API 29–35 gaps when hardware is available.

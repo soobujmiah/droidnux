@@ -86,6 +86,26 @@ what remains.
    both Qwen2.5 checkpoints.
 6. Enable `ggml-vulkan` only behind `GpuGuard` after a device smoke test.
 
+## 6b. First device observation (`0.5.2-m4`, `st-9af48da8`)
+
+The first on-device Self-Test after merge (13/13 PASS, 2026-12-25T06:40:55Z) exposed exactly the class of
+misreading this expansion targets — inside the **pre-existing M3 suite**:
+
+| Workload | Backend | Throughput | Median |
+|---|---|---|---|
+| `vec_transform_i32_4096` | `gpu-vulkan-spirv` | `0.75 MOps/s` | `10.97 ms` |
+| `vec_dot_f32_4096` | `cpu-baseline` | `177.92 MFLOP/s` | `0.05 ms` |
+| `gemm_f32_32x32` | `cpu-baseline` | `465.34 MFLOP/s` | `0.14 ms` |
+
+The GPU earned `CORRECT_EXECUTION` in the same run (`elapsedUs=15611`), so `AUTO` routing selected it for
+4096 elements; per-dispatch transfer/submission cost then dominates the result. The expanded suite already
+measures this separately (`gpu_dispatch_overhead_ms`, `gpu_host_roundtrip_1mib_ms`) and never compares
+across different workloads. Follow-ups recorded: backend attribution on the M3 card, an explicit
+same-workload CPU-vs-GPU row, and dispatch amortisation (`BENCH-01`/`GPU-03`).
+
+Also noted: model inventory changed to `qwen2.5-0.5b` + `llama-3.2-3b-instruct-q4_k_m`, and Bangla answer
+quality was **not** re-verified by this run (step 10 produced a single token).
+
 ## 7. Test evidence
 
 | Suite | Contents | Status |
