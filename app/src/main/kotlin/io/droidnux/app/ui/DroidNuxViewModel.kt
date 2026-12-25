@@ -192,6 +192,7 @@ data class MainUiState(
     val lastExtendedBenchmark: io.droidnux.core.hardware.ExtendedBenchmarkReport? = null,
     val isRunningExtendedBenchmark: Boolean = false,
     val extendedBenchmarkPresetLabel: String = "Quick",
+    val lastExtendedBenchmarkAtIso: String = "",
     val isRunningSelfTest: Boolean = false,
     val selfTestProgressText: String = "",
     val selfTestCompletedSteps: Int = 0,
@@ -1342,12 +1343,15 @@ class DroidNuxViewModel(
                     extendedBenchmarkCases = report.cases,
                     extendedBenchmarkProgress = null,
                     lastExtendedBenchmark = report,
+                    lastExtendedBenchmarkAtIso = SystemClock.nowIsoUtc(),
                 )
             }
             report.cases
                 .filter {
                     it.status == io.droidnux.core.hardware.BenchmarkStatus.FAILED ||
-                        it.status == io.droidnux.core.hardware.BenchmarkStatus.UNSUPPORTED
+                        it.status == io.droidnux.core.hardware.BenchmarkStatus.UNSUPPORTED ||
+                        it.status == io.droidnux.core.hardware.BenchmarkStatus.NOT_TESTED ||
+                        it.status == io.droidnux.core.hardware.BenchmarkStatus.UNAVAILABLE
                 }
                 .forEach { case ->
                     container.logStore.append(
@@ -1475,6 +1479,13 @@ class DroidNuxViewModel(
             ),
             hardwareRuntime = hardwareSection,
             aiPlatform = buildAiPlatformSection(),
+            benchmarks = state.lastExtendedBenchmark?.let { report ->
+                io.droidnux.core.diagnostics.DiagnosticBenchmarkMapping.fromReport(
+                    report = report,
+                    preset = state.extendedBenchmarkPresetLabel.ifBlank { "custom" },
+                    ranAtIso = state.lastExtendedBenchmarkAtIso.ifBlank { SystemClock.nowIsoUtc() },
+                )
+            },
             checklistItems = checklistItems,
             auditEvents = container.auditLogStore.recent(50),
         )

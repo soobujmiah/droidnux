@@ -2,13 +2,15 @@
 
 Human-maintained live ledger of milestone, feature, audit, and build progress. Canonical IDs live in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), step-by-step plans in [`ROADMAP.md`](ROADMAP.md), and build/device proof in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
 
-## Overall State (`2026-12-23`)
+## Overall State (`2026-12-25`)
 
 - **`main` HEAD (merged baseline):** `088cc2e` (**PR #15 merged `2026-12-23`** — `0.5.3-m4`, `versionCode = 12`; previous merges `4d4e962` = PR #14 / `0.5.2-m4`, `55def55` = PR #13).
 - **`0.5.3-m4` merged:** PR #15 → `main` `088cc2e` (`versionCode = 12`, `versionName = 0.5.3-m4-debug`); branch CI [`51756441388`](https://github.com/soobujmiah/droidnux/actions/runs/51756441388) green and post-merge `main` CI [`51758382598`](https://github.com/soobujmiah/droidnux/actions/runs/51758382598) green — Khronos `spirv-val` PASS, host C11 (incl. new `test_vk_dispatch`), unit tests `core 117 / app 24` with 0 failures, Lint errors 0. Artifacts: debug APK `17839265021`, unsigned release `17838573239`, reports `17838596710`.
 - **`0.5.2-m4` merged & owner-tested:** PR #14 → `main` `4d4e962` (`versionCode = 11`); CI [`51741542837`](https://github.com/soobujmiah/droidnux/actions/runs/51741542837) green (`9m2s`), post-merge `main` CI [`51742743771`](https://github.com/soobujmiah/droidnux/actions/runs/51742743771) green; on-device Self-Test `st-9af48da8` **`13/13 PASS`** (`2200 ms`) — [evidence](testing/evidence/0.5.2-m4-2026-12-26/README.md).
-- **`0.5.3-m4` (this increment, `versionCode = 12`):** fixes the GPU defect found by reading the owner's second diagnostic export (the dispatcher treated elements as workgroups with `LocalSize = 1`, so every workload above 65535 elements was rejected as "limits insufficient" and fell back to the CPU), makes GPU benchmark rows report `UNSUPPORTED` with the backend's reason instead of an unexplained `FAILED`, and adds the `ai_answer_language_bangla` case so every benchmark run produces Bangla evidence for `QUAL-01` — [evidence](testing/evidence/0.5.3-m4-2026-12-23/README.md).
-- **Active branch:** `arena/8f926136-droidnux` — `0.5.3-m4` GPU correctness + capability-reporting increment.
+- **`0.5.4-m4` (this increment, `versionCode = 13`):** the expanded benchmark suite is now exported (Schema v5 `benchmarks` section + one summary line per case), and every `NOT_TESTED`/`UNAVAILABLE` case is logged with its reason — so an export answers "which GPU size verified / which case is not tested" without a follow-up question.
+- **`0.5.3-m4` device acceptance (`2026-12-25T10:00:04Z`, build `da7b73f`):** extended suite **29 verified / 0 failed / 1 unsupported / 1 unavailable / 1 not tested** (39 cases, `69,195 ms`) versus `24/4/1/1/1` on `4d4e962`; Self-Test `st-d130a7fa` 13/13; GPU `VERIFY_COMPUTE` 20× with zero fallbacks — [evidence](testing/evidence/0.5.3-m4-device-2026-12-25/README.md).
+- **`0.5.3-m4` (previous increment, `versionCode = 12`):** fixes the GPU defect found by reading the owner's second diagnostic export (the dispatcher treated elements as workgroups with `LocalSize = 1`, so every workload above 65535 elements was rejected as "limits insufficient" and fell back to the CPU), makes GPU benchmark rows report `UNSUPPORTED` with the backend's reason instead of an unexplained `FAILED`, and adds the `ai_answer_language_bangla` case so every benchmark run produces Bangla evidence for `QUAL-01` — [evidence](testing/evidence/0.5.3-m4-2026-12-23/README.md).
+- **Active branch:** `arena/bc41eeec-droidnux` — `0.5.4-m4` benchmark-export (Schema v5) increment.
 - **Canonical feature counts ([`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), 207 unique IDs, single table, 0 duplicates):**
   - **`VERIFIED`: `38`** (11 M1 + 7 M2 + 7 M3 + 13 M4)
   - **`IN_PROGRESS`: `2`** (`AND-06`, `QUAL-01`)
@@ -51,11 +53,21 @@ Source: [`research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITOR
 
 ## Ordered Next-Step Queue
 
-1. **`0.5.3-m4` device acceptance (owner)** — install the new debug APK, run the Standard benchmark once, then export the diagnostic ZIP. Expected: the integer GPU rows `VERIFIED` (no more "limits insufficient"), `gpu_supported_vector_cap` naming the largest size that dispatched, `ai_answer_language_bangla` `VERIFIED` with `quality_ok=true`, and no `FAILED` row without a logged reason. This is the run that can finally move `BENCH-01..12` and `QUAL-01`, so it should **not** be repeated before the next code change.
-2. **`GPU-03` persistent pipeline / buffer pool (next code slice, planned)** — reuse `VkInstance`/`VkBuffer`/`VkPipeline` across dispatches and add GPU timestamp queries; the dispatch grid is now correct (`vk_dispatch.c`), so remaining GPU latency is host round-trip. Acceptance: same-workload GPU-vs-CPU row and a repeated-dispatch soak.
+1. **`0.5.4-m4` verification (owner, one run)** — the GPU grid fix is already accepted (`failed=0`); this build only adds export rows, so a single Standard run + export is enough to confirm the `benchmarks` section (per-case rows with `gpu_supported_vector_cap`, the Bangla case's `quality_ok`/excerpt, and the identity of the one `notTested` case). Do not re-run it for the CPU rows.
+2. **`GPU-03` persistent pipeline / buffer pool (next code slice)** — `runtime_vulkan.c` still creates `VkInstance`/`VkDevice`/buffers/pipeline/fence on every dispatch, which is why `vec_transform_i32_4096` reports `0.66 MOps/s` (`12.45 ms`) despite the correct grid. Cache the context + pipeline and add GPU timestamp queries. Acceptance: same-workload GPU-vs-CPU row, repeated-dispatch soak, and a fallback drill proving a poisoned context still degrades to CPU.
 3. **Bundled `shaderc` + vectorised kernels (`BENCH-01/02`, `GPU-04` path)** — FP16/FP32/INT8 and GEMM kernels currently report `UNSUPPORTED` with a reason; this slice replaces the precompiled-only kernel story and enables `ggml-vulkan` behind `GpuGuard`.
 4. **M5 slice 5A (`CPU-04` SQLite + FTS5 benchmark/job history)** — the benchmark results are currently export-only; durable history with charts unblocks trend reporting across builds.
 5. **`AI-06/07/08` disposition and `QUAL-01` API 29–35 matrix** — decide vision/OCR and speech disposition; close the API-level gap when hardware is available.
+
+## `0.5.4-m4` scope (this PR)
+
+| Area | Change | Evidence |
+|---|---|---|
+| Export schema | `DiagnosticSchema.CURRENT_SCHEMA_VERSION = 5`; new `benchmarks` section (suite version, preset, run timestamp, duration, all six status counts, thermal before/after, stability, scoring policy, limitations, up to 80 case rows + omitted count) | `DiagnosticBundleBuilderTest` (rows in summary + JSON, bounded, inconsistent counts rejected) |
+| Case rows | `DiagnosticBenchmarkMapping` maps `ExtendedBenchmarkReport` → export rows (case id, status, backend, provider, workload, metric, value, median/p95/samples, correct/verified, fallback, reason, limitation, metadata) and renders one line per case in `summary.txt` | `DiagnosticBenchmarkMappingTest` (4 tests) |
+| Attribution | every `FAILED`/`UNSUPPORTED`/`NOT_TESTED`/`UNAVAILABLE` case is logged with its reason at run end | ViewModel log filter widened |
+| Schema guard | validator rejects mismatched status counts, mismatched row count, negative counts, blank preset/timestamp | `DiagnosticBundleBuilderTest` |
+| Version | `versionCode = 13`, `versionName = 0.5.4-m4` | `app/build.gradle.kts` |
 
 ## `0.5.3-m4` scope (this PR)
 

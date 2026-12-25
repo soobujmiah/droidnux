@@ -115,14 +115,14 @@ class DiagnosticBundleBuilderTest {
         )
 
         val preview = builder.buildPreview(input)
-        assertEquals(4, preview.schemaVersion)
+        assertEquals(5, preview.schemaVersion)
         assertEquals(1, preview.errorCount)
         assertTrue(preview.redactionsApplied.contains("email_address"))
 
         val bundle = builder.buildBundle(input).getOrNull()
         assertNotNull(bundle)
         assertEquals(Sha256.digestHex(bundle!!.zipBytes), bundle.sha256)
-        assertTrue(bundle.plainTextSummary.contains("Schema v4"))
+        assertTrue(bundle.plainTextSummary.contains("Schema v5"))
         assertTrue(bundle.plainTextSummary.contains("l0-bionic-sh"))
         assertFalse(bundle.plainTextSummary.contains("super-secret-token"))
 
@@ -151,7 +151,7 @@ class DiagnosticBundleBuilderTest {
         assertFalse(logsRaw.contains("me@example.com"))
 
         val parsed = Json.decodeFromString(DiagnosticManifest.serializer(), manifestRaw)
-        assertEquals(4, parsed.schemaVersion)
+        assertEquals(5, parsed.schemaVersion)
         assertEquals("abcdef123456", parsed.build.sourceCommit)
         assertEquals("42", parsed.build.runId)
         assertEquals(36, parsed.device.androidApi)
@@ -212,5 +212,138 @@ class DiagnosticBundleBuilderTest {
         assertNotNull(hints["AI-01"])
         assertNotNull(hints["AI-05"])
         assertNotNull(hints["AGT-05"])
+    }
+
+    private val sampleBenchmarkSection = DiagnosticBenchmarkSection(
+        suiteSchemaVersion = 1,
+        preset = "Standard (60 s sustained)",
+        ranAtIso = "2026-12-25T10:00:00Z",
+        durationMillis = 69_195,
+        casesTotal = 3,
+        verifiedCount = 1,
+        passedCount = 1,
+        failedCount = 0,
+        unsupportedCount = 1,
+        unavailableCount = 0,
+        notTestedCount = 0,
+        cancelled = false,
+        thermalBefore = "NONE",
+        thermalAfter = "NONE",
+        stabilityOk = true,
+        scoringPolicy = "no composite score",
+        limitations = listOf("Sustained run is bounded by the preset."),
+        cases = listOf(
+            DiagnosticBenchmarkCase(
+                caseId = "gpu_int_vector_1048576_ops",
+                category = "GPU_COMPUTE",
+                title = "GPU integer vector transform (1048576)",
+                status = "VERIFIED",
+                backendId = "gpu-vulkan-spirv",
+                provider = "Vulkan 1.3.284 (Adreno (TM) 825)",
+                workload = "vec_transform_i32 n=1048576 via SPIR-V",
+                metric = "OPERATIONS_PER_SECOND",
+                value = 1234.5,
+                formattedValue = "1234.50 MOps/s",
+                medianMs = 1.7,
+                p95Ms = 1.9,
+                sampleCount = 5,
+                correct = true,
+                verifiedExecution = true,
+            ),
+            DiagnosticBenchmarkCase(
+                caseId = "gpu_supported_vector_cap",
+                category = "GPU_COMPUTE",
+                title = "Largest configured GPU size that dispatched",
+                status = "PASSED",
+                backendId = "gpu-vulkan-spirv",
+                provider = "Vulkan 1.3.284 (Adreno (TM) 825)",
+                workload = "probe over 4096/65536/262144/1048576 elements",
+                metric = "NONE",
+                value = 1048576.0,
+                formattedValue = "1048576 ints",
+                correct = true,
+                verifiedExecution = true,
+            ),
+            DiagnosticBenchmarkCase(
+                caseId = "gpu_gemm_fp32_unsupported",
+                category = "GPU_COMPUTE",
+                title = "GPU FP32 GEMM",
+                status = "UNSUPPORTED",
+                backendId = "none",
+                provider = "none",
+                workload = "n/a",
+                metric = "NONE",
+                value = 0.0,
+                formattedValue = "unsupported",
+                reason = "No shaderc/glslc toolchain is bundled",
+            ),
+        ),
+    )
+
+    @Test
+    fun exportIncludesPerCaseBenchmarkRowsAndTheirReasons() {
+        val builder = DiagnosticBundleBuilder(clock = Clock { 1_766_520_000_000L })
+        val input = DiagnosticBundleInput(
+            buildInfo = sampleBuildInfo,
+            deviceProfile = sampleDevice,
+            capabilities = listOf(sampleCap),
+            workspaceSnapshot = null,
+            taskSnapshot = TaskSnapshot(),
+            logs = emptyList(),
+            redactionRulesApplied = emptySet(),
+            benchmarks = sampleBenchmarkSection,
+        )
+
+        val bundle = builder.buildBundle(input).getOrNull()
+        assertNotNull(bundle)
+        val summary = bundle!!.plainTextSummary
+        assertTrue(summary.contains("--- Benchmarks (extended suite)"))
+        assertTrue(summary.contains("Suite: cases=3 verified=1 passed=1 failed=0 unsupported=1"))
+        assertTrue(summary.contains("gpu_int_vector_1048576_ops"))
+        assertTrue(summary.contains("backend=gpu-vulkan-spirv"))
+        assertTrue(summary.contains("med=1.70ms p95=1.90ms n=5"))
+        // The reason for a non-verified row must survive into the summary, not just the JSON.
+        assertTrue(summary.contains("reason=No shaderc/glslc toolchain is bundled"))
+
+        val parsed = Json.decodeFromString(DiagnosticManifest.serializer(), bundle.manifest.let {
+            Json.encodeToString(DiagnosticManifest.serializer(), it)
+        })
+        assertEquals(3, parsed.benchmarks?.casesTotal)
+        assertEquals("gpu-vulkan-spirv", parsed.benchmarks?.cases?.first()?.backendId)
+        assertEquals("UNSUPPORTED", parsed.benchmarks?.cases?.last()?.status)
+        assertEquals(0, parsed.benchmarks?.omittedCaseCount)
+    }
+
+    @Test
+    fun schemaValidatorRejectsInconsistentBenchmarkCounts() {
+        val builder = DiagnosticBundleBuilder(clock = Clock { 1_766_520_000_000L })
+        val manifest = builder.buildBundle(
+            DiagnosticBundleInput(
+                buildInfo = sampleBuildInfo,
+                deviceProfile = sampleDevice,
+                capabilities = listOf(sampleCap),
+                workspaceSnapshot = null,
+                taskSnapshot = TaskSnapshot(),
+                logs = emptyList(),
+                redactionRulesApplied = emptySet(),
+                benchmarks = sampleBenchmarkSection,
+            ),
+        ).getOrNull()!!.manifest
+
+        val badCounts = manifest.copy(
+            benchmarks = sampleBenchmarkSection.copy(casesTotal = 9),
+        )
+        assertEquals(
+            ErrorCode.DIAGNOSTIC_SCHEMA_INVALID,
+            DiagnosticSchemaValidator.validate(badCounts, "{}").errorOrNull()?.code,
+        )
+
+        val badRows = manifest.copy(
+            benchmarks = sampleBenchmarkSection.copy(cases = emptyList(), omittedCaseCount = 0),
+        )
+        assertEquals(
+            ErrorCode.DIAGNOSTIC_SCHEMA_INVALID,
+            DiagnosticSchemaValidator.validate(badRows, "{}").errorOrNull()?.code,
+        )
     }
 }

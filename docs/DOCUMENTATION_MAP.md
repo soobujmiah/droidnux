@@ -13,7 +13,7 @@ README.md (public overview & quick links)
  ├── docs/FEATURE_CATALOG.md  <── SINGLE canonical table (195 unique IDs, 0 duplicates)
  ├── docs/ROADMAP.md          <── SINGLE step-by-step blueprint (M0–M8 + M4.x + M6.5)
  ├── docs/PROGRESS.md         <── Live counts, audit status (AUD-01..10) & ordered queue
- ├── docs/BUILD_RELEASE_DIAGNOSTICS.md (CI artifacts, Schema v4 ZIP & Self-Test v1 spec)
+ ├── docs/BUILD_RELEASE_DIAGNOSTICS.md (CI artifacts, Schema v5 ZIP & Self-Test v1 spec)
  ├── docs/testing/
  │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── SINGLE master digest (0.1.0-m1 → 0.5.0-m4)
  │    ├── evidence/README.md                  <── Raw archive index

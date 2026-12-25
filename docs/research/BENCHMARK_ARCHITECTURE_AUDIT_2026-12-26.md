@@ -14,7 +14,7 @@ Baseline commit: `main` `833b09f` (`0.5.1-m4`, `versionCode = 10`).
 | Backend | `core/hardware/NpuRuntimeAdapter.kt` | Unbundled NPU adapter, always `UNAVAILABLE` |
 | Routing | `core/hardware/RuntimeBroker.kt` | Capability/qualification routing, CPU fallback records, synthetic fault drill |
 | Suite | `core/hardware/RuntimeBenchmarkSuite.kt` | 3 workloads + cancel probe + 10× stability probe, median/P95 |
-| Reporting | `core/diagnostics/*`, `AndroidDiagnosticExporter` | Schema v4 bundle |
+| Reporting | `core/diagnostics/*`, `AndroidDiagnosticExporter` | Schema v5 bundle |
 | UI | `RuntimeScreen.kt`, `CapabilitiesScreen.kt`, `DiagnosticsScreen.kt` | Capability cards, one benchmark summary card |
 
 ## 2. Gaps found against the expansion spec

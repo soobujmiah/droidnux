@@ -2,7 +2,7 @@
 
 > **Single Source of Truth:** This document contains **one unified master table** with all **195 unique feature IDs** — zero duplicate or split tables. Every status change MUST be linked to CI + device evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) and mirrored in [`PROGRESS.md`](PROGRESS.md). See [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) for the full Agent Update Matrix.
 
-## Status Summary (`0.5.3-m4`, PR #15 → `main` `088cc2e`, `versionCode = 12`; `0.5.2-m4` PR #14 `4d4e962`, `0.5.1-m4` `833b09f` archived)
+## Status Summary (`0.5.4-m4`, this PR, `versionCode = 13`; `0.5.3-m4` PR #15 `088cc2e` merged and owner-tested, `0.5.2-m4` PR #14 `4d4e962`, `0.5.1-m4` `833b09f` archived)
 
 | Status | Count | Breakdown |
 |---|---:|---|
@@ -209,7 +209,7 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `NET-02` | Network | Explicit download consent, Wi-Fi & bandwidth policy | Size/quota preview, Wi-Fi-only toggle, pause/cancel, metered warning | M7 | `NET-01` | `NOT_STARTED` | Works gracefully offline; verify: Throttled/offline fallback test |
 | `NET-03` | Network | Download integrity & rollback quarantine | Atomic staging + SHA-256/signature verify before moving to `models/`/`rootfs/` | M6 / M7 | `NET-01`, `SEC-07` | `NOT_STARTED` | Zero partial activation; verify: Corrupt byte + mid-drop test |
 | `NET-04` | Network | Per-domain network audit & offline fallback | Log domain/bytes/outcome (no payload/keys); fallback cleanly when disconnected | M7 | `NET-01`, `OPS-01` | `NOT_STARTED` | Zero hidden telemetry; verify: Audit export verification |
-| `OPS-01` | Operations | Logs/diagnostics | Redacted export and retention controls | M1 | — | `VERIFIED` | Schema v4 ZIP + `0.5.0-m4` 13-step Self-Test (`.txt`/`.json` `schema_version = 1`) |
+| `OPS-01` | Operations | Logs/diagnostics | Redacted export and retention controls | M1 | — | `VERIFIED` | Schema v4 ZIP + `0.5.0-m4` 13-step Self-Test (`.txt`/`.json` `schema_version = 1`); `0.5.4-m4` bumps the export to **Schema v5** with per-case benchmark rows (status/backend/metric/reason) |
 | `OPS-02` | Operations | Backup/restore | Integrity validation and restore drill | M6 | APP-01 | `NOT_STARTED` | Canonical scope |
 | `OPS-03` | Operations | Signed update/rollback | Safe migration and rollback tested | M8 | APP-01 | `NOT_STARTED` | Canonical scope |
 | `SEC-01` | Security | Threat model/permission inventory | Trust boundaries and mitigations documented | M1 | — | `VERIFIED` | CI + `25053RT47C` (API 36) |
@@ -245,7 +245,7 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `BENCH-09` | Benchmark | Performance comparison & scoring policy | Separate categories, explicit same-workload ratios, documented no-composite-score policy | M4.x | `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: 8 category summaries + CPU-vs-GPU / single-vs-multi comparisons; no weighting by design |
 | `BENCH-10` | Benchmark | Benchmark UI, history & export | Per-case cards, live progress, statuses, charts, history comparison, exportable report | M5 | `BENCH-09` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: cards + progress + category matrix + status badges; charts/history persistence pending M5 SQLite |
 | `BENCH-11` | Benchmark | Benchmark safety & resource management | Cancellation in every long case, configurable workloads, RAM caps, thermal gate, no settings changes/reboots | M4.x | `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: polling cancellation, presets, RAM-derived budget, thermal gate, temp cleanup |
-| `BENCH-12` | Benchmark | Benchmark acceptance & regression gate | Existing M3 suite unchanged + new suite tests + documented coverage report | M4.x | `BENCH-01..11` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: audit + implementation report; M3 `RuntimeBenchmarkSuite` untouched |
+| `BENCH-12` | Benchmark | Benchmark acceptance & regression gate | Existing M3 suite unchanged + new suite tests + documented coverage report | M4.x | `BENCH-01..11` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: audit + implementation report; `0.5.3-m4`: owner run `29 verified / 0 failed / 1 unsupported`; `0.5.4-m4`: every case is exported (Schema v5) so acceptance can be checked from the export instead of the source |
 
 ## Governance Rules
 

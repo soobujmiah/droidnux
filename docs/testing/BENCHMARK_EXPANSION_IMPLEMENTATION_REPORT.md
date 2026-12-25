@@ -42,7 +42,7 @@ every run. See [`evidence/0.5.3-m4-2026-12-23`](evidence/0.5.3-m4-2026-12-23/REA
 | Tests | `BenchmarkStatisticsTest` (11), `ExtendedBenchmarkSuiteTest` (14), `AssistantPromptTest` (14), `GpuOffloadGuardTest` (7) |
 
 **Untouched:** `RuntimeBenchmarkSuite`, `RuntimeBroker`, `CpuComputeBackend`, `VulkanGpuComputeBackend`,
-`NpuRuntimeAdapter`, all C11/JNI native sources, diagnostic Schema v4, existing UI test tags.
+`NpuRuntimeAdapter`, all C11/JNI native sources, diagnostic Schema v5 (v4 at the time of writing), existing UI test tags.
 
 ## 2. Coverage per spec section
 
