@@ -2,7 +2,7 @@
 
 > **Single Source of Truth:** This document contains **one unified master table** with all **195 unique feature IDs** — zero duplicate or split tables. Every status change MUST be linked to CI + device evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) and mirrored in [`PROGRESS.md`](PROGRESS.md). See [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) for the full Agent Update Matrix.
 
-## Status Summary (`0.5.4-m4`, this PR, `versionCode = 13`; `0.5.3-m4` PR #15 `088cc2e` merged and owner-tested, `0.5.2-m4` PR #14 `4d4e962`, `0.5.1-m4` `833b09f` archived)
+## Status Summary (`0.5.4-m4`, PR #17 → `main` `20f5eb6`, `versionCode = 13`; `0.5.3-m4` PR #15 `088cc2e` owner-tested, `0.5.2-m4` PR #14 `4d4e962`, `0.5.1-m4` `833b09f` archived)
 
 | Status | Count | Breakdown |
 |---|---:|---|
