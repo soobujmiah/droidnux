@@ -538,7 +538,11 @@ class DroidNuxViewModel(
             )
         }
         val hints = QualificationChecklistCatalog.evaluateHints(allLogs, hrHintSection)
-        val mergedChecklist = QualificationChecklistCatalog.merge(checklistEntries, hints)
+        val machineEvidence = QualificationChecklistCatalog.broadcastMachineEvidence(
+            logs = allLogs,
+            hardwareRuntime = hrHintSection,
+        )
+        val mergedChecklist = QualificationChecklistCatalog.merge(checklistEntries, hints, machineEvidence)
         _uiState.update {
             it.copy(
                 logEntries = logs,
@@ -1506,7 +1510,10 @@ class DroidNuxViewModel(
      * parameter estimate (~0.5 byte/param for 4-5 bit quants) so an oversized model is refused
      * before the driver can OOM-kill the process.
      */
-    private suspend fun resolveGpuOffloadPlan(modelSizeBytes: Long): io.droidnux.core.ai.GpuOffloadPlan {
+    private suspend fun resolveGpuOffloadPlan(
+        modelSizeBytes: Long,
+        availableRamMb: Long,
+    ): io.droidnux.core.ai.GpuOffloadPlan {
         val optIn = runCatching {
             container.settingsRepository.settings.first().aiGpuOffloadEnabled
         }.getOrDefault(false)
@@ -1518,11 +1525,14 @@ class DroidNuxViewModel(
             runtimeSupportsGpuOffload = runtimeSupports,
         )
         val estimatedParamsMillions = if (modelSizeBytes > 0L) modelSizeBytes / 524_288L else 0L
+        val modelSizeMb = if (modelSizeBytes > 0L) modelSizeBytes / (1024L * 1024L) else 0L
         return GpuOffloadPolicy.plan(
             userOptIn = optIn,
             guardAllowed = decision.allowed,
             runtimeSupportsGpuOffload = runtimeSupports,
             modelParamsMillions = estimatedParamsMillions,
+            modelSizeMb = modelSizeMb,
+            availableRamMb = availableRamMb,
         )
     }
 
@@ -1545,7 +1555,12 @@ class DroidNuxViewModel(
         val allLogs = container.logStore.snapshot(LogLevel.DEBUG)
         val hardwareSection = buildHardwareRuntimeSection()
         val hints = QualificationChecklistCatalog.evaluateHints(allLogs, hardwareSection)
-        val checklistItems = QualificationChecklistCatalog.merge(checklistEntries, hints)
+        val aiSection = buildAiPlatformSection()
+        val machineEvidence = QualificationChecklistCatalog.broadcastMachineEvidence(
+            logs = allLogs,
+            hardwareRuntime = hardwareSection,
+        )
+        val checklistItems = QualificationChecklistCatalog.merge(checklistEntries, hints, machineEvidence)
         return DiagnosticBundleInput(
             buildInfo = build,
             deviceProfile = device,
@@ -1571,7 +1586,7 @@ class DroidNuxViewModel(
                 spikeStatus = "PENDING_DEVICE_SPIKE (zproot MIT 12de5d196953 vs PRoot GPL-2.0 v5.5.0)",
             ),
             hardwareRuntime = hardwareSection,
-            aiPlatform = buildAiPlatformSection(),
+            aiPlatform = aiSection,
             benchmarks = state.lastExtendedBenchmark?.let { report ->
                 io.droidnux.core.diagnostics.DiagnosticBenchmarkMapping.fromReport(
                     report = report,
@@ -1777,7 +1792,8 @@ class DroidNuxViewModel(
             } else {
                 currentSettings.aiThreads.coerceIn(1, 8)
             }
-            val gpuPlan = resolveGpuOffloadPlan(model.sizeBytes)
+            val freeRamMb = container.deviceInfoProvider.captureProfile().availableRamMb
+            val gpuPlan = resolveGpuOffloadPlan(model.sizeBytes, freeRamMb)
             if (gpuPlan.offloads) {
                 // Crash latch: written before the first GPU touch, cleared only by a healthy session.
                 container.gpuOffloadGuard.onAttemptStarted("model-load:${model.fileName}")
@@ -2359,10 +2375,22 @@ class DroidNuxViewModel(
             val archPart = it.architecture?.let { a -> " arch=$a" }.orEmpty()
             "v${it.version}$archPart category=${it.category.name} tensors=${it.tensorCount} kv=${it.metadataKvCount} loadable=${it.isLlamaLoadable}"
         }
+        val gpuActive = container.llamaBridge.isGpuOffloadActive()
         val textStatus = when {
-            llamaAvail && container.llamaBridge.isModelLoaded() -> "READY_CPU_LOADED"
-            llamaAvail -> "AVAILABLE_CPU"
-            else -> "UNBUNDLED"
+            !llamaAvail -> "UNBUNDLED"
+            !container.llamaBridge.isModelLoaded() -> "AVAILABLE_CPU"
+            gpuActive -> "READY_GPU_LOADED"
+            else -> "READY_CPU_LOADED"
+        }
+        val llmBackendLabel = when {
+            !llamaAvail -> "UNBUNDLED"
+            !container.llamaBridge.isModelLoaded() -> "IDLE"
+            gpuActive -> {
+                val layers = _uiState.value.loadedLlamaSummary.substringAfter("gpuLayers=", "").substringBefore(")")
+                val warmup = _uiState.value.loadedLlamaSummary.substringAfter("gpuWarmupMs=", "").substringBefore(" ")
+                "GPU(vulkan,gpuLayers=${layers.ifBlank { "?" }}${if (warmup.isNotBlank()) ",warmupMs=$warmup" else ""})"
+            }
+            else -> "CPU"
         }
         return DiagnosticAiPlatformSection(
             modelsCount = models.size,
@@ -2377,6 +2405,10 @@ class DroidNuxViewModel(
             agentsPaused = container.agentPolicyBroker.paused,
             agentDecisionsRecorded = container.agentPolicyBroker.history().size,
             lastGgufHeaderSummary = lastGguf,
+            llmBackend = llmBackendLabel,
+            gpuOffloadBundled = container.llamaBridge.isGpuOffloadBundled,
+            gpuLatchState = _uiState.value.gpuOffloadState,
+            gpuLatchReason = container.gpuOffloadGuard.currentMarker(),
         )
     }
 

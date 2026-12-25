@@ -50,6 +50,16 @@ data class DiagnosticAiPlatformSection(
     @SerialName("agents_paused") val agentsPaused: Boolean,
     @SerialName("agent_decisions_recorded") val agentDecisionsRecorded: Int,
     @SerialName("last_gguf_header_summary") val lastGgufHeaderSummary: String? = null,
+    /**
+     * GPU-04: the compute path the *loaded* model is actually using, taken from the native handle
+     * (`CPU`, `GPU(vulkan,gpuLayers=99)`, `UNBUNDLED`). E5 shipped `text=READY_CPU_LOADED` in the
+     * same export whose logs said `backend=GPU(vulkan,gpuLayers=99)`; this field removes that
+     * contradiction. Optional so Schema v5 files without it stay valid.
+     */
+    @SerialName("llm_backend") val llmBackend: String? = null,
+    @SerialName("gpu_offload_bundled") val gpuOffloadBundled: Boolean? = null,
+    @SerialName("gpu_latch_state") val gpuLatchState: String? = null,
+    @SerialName("gpu_latch_reason") val gpuLatchReason: String? = null,
 )
 
 @Serializable
@@ -450,7 +460,9 @@ class DiagnosticBundleBuilder(
                     status = "M4_OFFLINE_FOUNDATION",
                     detail = "models=${ai.modelsCount} (${ai.modelsTotalBytes}B); emb=${ai.embeddingsBackendStatus}; " +
                         "text=${ai.textGenBackendStatus}; vision=${ai.visionOcrStatus}; speech=${ai.speechAudioStatus}; " +
-                        "offlineOnly=${ai.offlineOnly}; paused=${ai.agentsPaused}; decisions=${ai.agentDecisionsRecorded}",
+                        "offlineOnly=${ai.offlineOnly}; paused=${ai.agentsPaused}; decisions=${ai.agentDecisionsRecorded}" +
+                        (ai.llmBackend?.let { "; llmBackend=$it" } ?: "") +
+                        (ai.gpuLatchState?.let { "; gpuLatch=$it" } ?: ""),
                 )
             } else {
                 DiagnosticSubsystemStatus(
@@ -683,7 +695,8 @@ class DiagnosticBundleBuilder(
                     val notePart = if (item.note.isNotBlank()) " | Note: ${item.note}" else ""
                     val hintPart = if (!item.observedHint.isNullOrBlank()) " | Observed: ${item.observedHint}" else ""
                     val timePart = if (!item.updatedAtIso.isNullOrBlank()) " @ ${item.updatedAtIso}" else ""
-                    appendLine("[${item.status.name}] ${item.definition.id} (${item.definition.featureId}) — ${item.definition.title}$timePart$notePart$hintPart")
+                    val autoPart = if (item.autoVerified) " | Auto: ${item.autoEvidence}" else ""
+                    appendLine("[${item.status.name}] ${item.definition.id} (${item.definition.featureId}) — ${item.definition.title}$timePart$notePart$hintPart$autoPart")
                 }
             }
             appendLine()
@@ -797,7 +810,9 @@ class DiagnosticBundleBuilder(
                 status = "M4_OFFLINE_FOUNDATION",
                 detail = "models=${ai.modelsCount} (${ai.modelsTotalBytes}B); emb=${ai.embeddingsBackendStatus}; " +
                     "text=${ai.textGenBackendStatus}; vision=${ai.visionOcrStatus}; speech=${ai.speechAudioStatus}; " +
-                    "offlineOnly=${ai.offlineOnly}; paused=${ai.agentsPaused}; decisions=${ai.agentDecisionsRecorded}",
+                    "offlineOnly=${ai.offlineOnly}; paused=${ai.agentsPaused}; decisions=${ai.agentDecisionsRecorded}" +
+                    (ai.llmBackend?.let { "; llmBackend=$it" } ?: "") +
+                    (ai.gpuLatchState?.let { "; gpuLatch=$it" } ?: ""),
             )
         } else {
             DiagnosticSubsystemStatus(
@@ -834,6 +849,13 @@ class DiagnosticBundleBuilder(
         manifest.aiPlatform?.let { ai ->
             appendLine("AiPlatform: models=${ai.modelsCount} (${ai.modelsTotalBytes}B) | emb=${ai.embeddingsBackendStatus} text=${ai.textGenBackendStatus} vision=${ai.visionOcrStatus} speech=${ai.speechAudioStatus} multi=${ai.multimodalStatus} | offlineOnly=${ai.offlineOnly} paused=${ai.agentsPaused} decisions=${ai.agentDecisionsRecorded}")
             ai.lastGgufHeaderSummary?.let { appendLine("LastGgufHeader: $it") }
+            if (ai.llmBackend != null || ai.gpuLatchState != null) {
+                appendLine(
+                    "LlmBackend: ${ai.llmBackend ?: "unknown"} | gpuOffloadBundled=${ai.gpuOffloadBundled ?: "unknown"} " +
+                        "| latch=${ai.gpuLatchState ?: "unknown"}" +
+                        (ai.gpuLatchReason?.let { " ($it)" } ?: ""),
+                )
+            }
         }
         appendLine("Errors: ${manifest.diagnostics.errors.size} | Logs: ${sanitizedLogs.size} | Redactions: ${manifest.redactionsApplied.joinToString().ifEmpty { "none" }}")
         if (checklistItems.isNotEmpty()) {
@@ -841,7 +863,11 @@ class DiagnosticBundleBuilder(
             val failed = checklistItems.count { it.status == QualificationCheckStatus.FAIL }
             val skipped = checklistItems.count { it.status == QualificationCheckStatus.SKIPPED }
             val pending = checklistItems.count { it.status == QualificationCheckStatus.PENDING }
-            appendLine("Checklist: pass=$passed fail=$failed skipped=$skipped pending=$pending total=${checklistItems.size}")
+            val auto = checklistItems.count { it.autoVerified }
+            appendLine(
+                "Checklist: pass=$passed (auto=$auto) fail=$failed skipped=$skipped " +
+                    "pending=$pending total=${checklistItems.size}",
+            )
         }
         manifest.benchmarks?.let { bench ->
             appendLine(
