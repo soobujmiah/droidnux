@@ -2,13 +2,13 @@
 
 > **Single Source of Truth:** This document contains **one unified master table** with all **195 unique feature IDs** — zero duplicate or split tables. Every status change MUST be linked to CI + device evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) and mirrored in [`PROGRESS.md`](PROGRESS.md). See [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) for the full Agent Update Matrix.
 
-## Status Summary (`0.5.0-m4`, PR #11 pending CI & device test)
+## Status Summary (`0.5.1-m4`, PR #12 pending CI; `0.5.0-m4` `9f9e6c0821be` archived)
 
 | Status | Count | Breakdown |
 |---|---:|---|
-| **`VERIFIED`** | **37** | **11 M1** (`APP-01..06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`) · **7 M2** (`CORE-02`, `TERM-01..04`, `LNX-01..02` contract/store scope) · **7 M3** (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `HW-02`, `HW-03`, `NPU-03`) · **12 M4** (`AI-01..03` offline SAF scope, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05` hash + `dim=896` neural, `AGT-01..03`, `AGT-05..07`, `SEC-07`) — scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK |
+| **`VERIFIED`** | **38** | **11 M1** (`APP-01..06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`) · **7 M2** (`CORE-02`, `TERM-01..04`, `LNX-01..02` contract/store scope) · **7 M3** (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `HW-02`, `HW-03`, `NPU-03`) · **13 M4** (`AI-01..03` offline SAF scope, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05` hash + `dim=896/1536` neural, **`AI-09`** GGUF KV parser & separate model quota, `AGT-01..03`, `AGT-05..07`, `SEC-07`) — scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK |
 | **`IN_PROGRESS`** | **2** | `AND-06`, `QUAL-01` (API 36 verified; API 29–35 hardware matrix still open) |
-| **`IMPLEMENTED_UNVERIFIED`** | **5** | `NPU-01`, `AI-06`, `AI-07`, `AI-08` (honest unbundled adapters) · **`AI-09`** (`0.5.0-m4` PR #11: bounded GGUF v2/v3 KV parser + separate `models/` quota — awaiting CI & device test) |
+| **`IMPLEMENTED_UNVERIFIED`** | **4** | `NPU-01`, `AI-06`, `AI-07`, `AI-08` (honest unbundled adapters) |
 | **`NOT_STARTED`** | **151** | Planned across `M4.x` – `M8` (incl. `M6.5` desktop/floating UI) |
 | **TOTAL** | **195** | **195 unique IDs · 0 duplicates** (132 baseline + 63 `2026-12-24` expansion IDs) |
 
@@ -93,7 +93,7 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `AI-06` | AI | Vision/OCR | Input handling, quality and privacy tested | M4 | CORE-01, HW-02 | `IMPLEMENTED_UNVERIFIED` | Canonical scope |
 | `AI-07` | AI | Speech/audio | Offline behavior and device constraints documented | M4 | CORE-01, HW-02 | `IMPLEMENTED_UNVERIFIED` | Canonical scope |
 | `AI-08` | AI | Image/multimodal generation | Each supported pipeline separately qualified | M4.x / M8 | CORE-01, HW-02 | `IMPLEMENTED_UNVERIFIED` | Umbrella multimodal/image gen (`SD 1.5 Q8_0` rejected by `llama.cpp`); runtime is `AI-13` |
-| `AI-09` | AI Models | GGUF KV architecture parser & separate model quota | Reads `general.architecture`/tensor prefixes (flags SD/VLM/LLM) + own `models/` quota | M4 | `AI-01`, `AI-02` | `IMPLEMENTED_UNVERIFIED` | `0.5.0-m4` (`AUD-02` + `AUD-03`): bounded GGUF v2/v3 KV parser & separate `models/` quota (pending CI+device) — Addresses `AUD-02` & `AUD-03`; verify: Unit test w/ LLM + SD 1.5 header |
+| `AI-09` | AI Models | GGUF KV architecture parser & separate model quota | Reads `general.architecture`/tensor prefixes (flags SD/VLM/LLM) + own `models/` quota | M4 | `AI-01`, `AI-02` | `VERIFIED` | `0.5.0-m4` (`9f9e6c0821be`, `st-d4809349`): `qwen2.5-1.5b` parsed `v3 arch=qwen2 category=LLM tensors=339 kv=26 loadable=true`; `workspaceQuota=8192MiB modelQuota=8192MiB` separated; Step 9 PASS (optional real SD 1.5 GGUF re-test pending) |
 | `AI-10` | AI Models | Hugging Face Hub search, metadata & resumable download | Filter by arch/quant/format; HTTP Range pause/resume; SHA-256 verify | M4 / M7 | `NET-01`, `AI-02`, `AI-09` | `NOT_STARTED` | Online Hugging Face Hub search & HTTP Range resume (requires `NET-01` ADR flavor split) — Requires Online Mode / ADR; verify: Resume + corrupt-hash reject test |
 | `AI-11` | AI Models | Multi-source repo adapters (GitHub/ModelScope/Ollama/ONNX) | Distinct repository vs registry vs hosted API metadata; checksum enforced | M7 | `AI-10` | `NOT_STARTED` | License & TOS review per source; verify: Adapter contract tests |
 | `AI-12` | AI Models | Backend compatibility pre-flight estimator | Predicts RAM/storage/runtime (`llama.cpp`/`sd.cpp`/`whisper`/`LiteRT`/`QNN`) before download | M4 / M7 | `AI-09`, `HW-01` | `NOT_STARTED` | Honest estimates, never universal claim; verify: Matrix unit tests |

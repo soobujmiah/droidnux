@@ -210,8 +210,35 @@ data class AppSettings(
     val terminalKeyRowCount: Int = DEFAULT_KEY_ROW_COUNT,
     val terminalKeySize: Int = DEFAULT_KEY_SIZE,
     val terminalExtraKeys: List<String> = DEFAULT_EXTRA_KEY_IDS,
+    val aiContextSize: Int = DEFAULT_AI_CONTEXT_SIZE,
+    val aiMaxOutputTokens: Int = DEFAULT_AI_MAX_OUTPUT_TOKENS,
+    val aiTemperature: Float = DEFAULT_AI_TEMPERATURE,
+    val aiThreads: Int = DEFAULT_AI_THREADS,
+    val aiSystemPrompt: String = "",
 ) {
     companion object {
+        const val MIN_AI_CONTEXT_SIZE = 256
+        const val MAX_AI_CONTEXT_SIZE = 1_048_576 // 1M tokens (automatically clamped to model n_ctx_train & RAM)
+        const val DEFAULT_AI_CONTEXT_SIZE = 8192
+        val AI_CONTEXT_PRESETS = listOf(
+            2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1_048_576,
+        )
+
+        const val MIN_AI_MAX_OUTPUT_TOKENS = 8
+        const val MAX_AI_MAX_OUTPUT_TOKENS = 1_048_576
+        const val DEFAULT_AI_MAX_OUTPUT_TOKENS = 1024
+        val AI_OUTPUT_TOKEN_PRESETS = listOf(
+            256, 512, 1024, 2048, 4096, 8192, 16384, 32768,
+        )
+
+        const val DEFAULT_AI_TEMPERATURE = 0.6f
+        val AI_TEMPERATURE_PRESETS = listOf(0.0f, 0.3f, 0.6f, 0.9f)
+
+        /** 0 = Auto ((cores / 2).coerceIn(2, 6)); manual 1..8. */
+        const val DEFAULT_AI_THREADS = 0
+        val AI_THREAD_PRESETS = listOf(0, 2, 4, 6, 8)
+        const val MAX_AI_SYSTEM_PROMPT_CHARS = 4096
+
         const val UNLIMITED_WORKSPACE_QUOTA_MB = 0L
         const val MIN_WORKSPACE_QUOTA_MB = 64L
         const val MAX_WORKSPACE_QUOTA_MB = 1_048_576L // 1 TiB safety cap to prevent Long overflow

@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.droidnux.app.di.AppContainer
+import io.droidnux.app.platform.ai.NativeLlamaBridge
 import io.droidnux.core.agent.AgentDecisionOutcome
 import io.droidnux.core.agent.AgentDecisionRecord
 import io.droidnux.core.agent.AgentPolicyBroker
@@ -171,6 +172,12 @@ data class MainUiState(
     val loadedLlamaModelId: String? = null,
     val loadedLlamaModelName: String? = null,
     val loadedLlamaSummary: String = "",
+    val loadedLlamaContextSize: Int = 0,
+    val loadedLlamaTrainContext: Int = 0,
+    val loadedLlamaThreads: Int = 0,
+    val contextClampNotice: String = "",
+    val lastPromptTokens: Int = 0,
+    val lastDroppedTurns: Int = 0,
     val isLoadingLlama: Boolean = false,
     val isGeneratingText: Boolean = false,
     val llamaOutputText: String = "",
@@ -1391,13 +1398,43 @@ class DroidNuxViewModel(
                 showBanner("Model load deferred due to device thermal state (${thermal.name}).", isError = true)
                 return@launch
             }
-            _uiState.update { it.copy(isLoadingLlama = true, llamaStatsSummary = "Loading ${model.displayName}…") }
+            _uiState.update { it.copy(isLoadingLlama = true, llamaStatsSummary = "Loading ${model.displayName}…", contextClampNotice = "") }
+            val currentSettings = _uiState.value.settings
+            val requestedCtx = currentSettings.aiContextSize.coerceIn(
+                AppSettings.MIN_AI_CONTEXT_SIZE,
+                AppSettings.MAX_AI_CONTEXT_SIZE,
+            )
+            val availableRamMb = container.deviceInfoProvider.captureProfile().availableRamMb
+            val ramSafeCtx = NativeLlamaBridge.clampContextForRam(requestedCtx, availableRamMb)
+            val threads = if (currentSettings.aiThreads <= 0) {
+                NativeLlamaBridge.defaultThreadCount()
+            } else {
+                currentSettings.aiThreads.coerceIn(1, 8)
+            }
             val startMs = System.nanoTime() / 1_000_000L
             val res = withContext(Dispatchers.IO) {
-                container.llamaBridge.loadModel(modelPath = blobPath, contextSize = 2048)
+                container.llamaBridge.loadModel(
+                    modelPath = blobPath,
+                    contextSize = ramSafeCtx,
+                    threads = threads,
+                )
             }
             val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
             if (res.ok) {
+                val effectiveCtx = if (res.effectiveContext > 0) res.effectiveContext else ramSafeCtx
+                val trainCtx = res.trainContext
+                val clampNotice = buildString {
+                    if (effectiveCtx < requestedCtx) {
+                        append("Requested ${io.droidnux.core.ai.ChatMarkdownParser.formatContextLabel(requestedCtx)} → ")
+                        if (trainCtx in 1 until requestedCtx && effectiveCtx == trainCtx) {
+                            append("clamped to model max ${io.droidnux.core.ai.ChatMarkdownParser.formatContextLabel(trainCtx)}")
+                        } else if (ramSafeCtx < requestedCtx && effectiveCtx == ramSafeCtx) {
+                            append("clamped to safe RAM budget ${io.droidnux.core.ai.ChatMarkdownParser.formatContextLabel(ramSafeCtx)}")
+                        } else {
+                            append("effective ${io.droidnux.core.ai.ChatMarkdownParser.formatContextLabel(effectiveCtx)}")
+                        }
+                    }
+                }
                 container.logStore.append(
                     LogLevel.INFO,
                     "ai-llm",
@@ -1418,17 +1455,62 @@ class DroidNuxViewModel(
                         loadedLlamaModelId = model.id,
                         loadedLlamaModelName = model.displayName,
                         loadedLlamaSummary = res.summary,
+                        loadedLlamaContextSize = effectiveCtx,
+                        loadedLlamaTrainContext = trainCtx,
+                        loadedLlamaThreads = threads,
+                        contextClampNotice = clampNotice,
                         llamaStatsSummary = "Loaded in ${elapsedMs} ms",
                         llamaOutputText = "",
                     )
                 }
                 refreshAiPlatformState()
                 refreshDiagnosticsAndAudit()
-                showBanner("Loaded ${model.displayName} into llama.cpp (${elapsedMs} ms)", isError = false)
+                val ctxLabel = io.droidnux.core.ai.ChatMarkdownParser.formatContextLabel(effectiveCtx)
+                showBanner(
+                    if (clampNotice.isNotEmpty()) {
+                        "Loaded ${model.displayName} (${elapsedMs} ms • ctx $ctxLabel)"
+                    } else {
+                        "Ready: ${model.displayName} (${elapsedMs} ms • ctx $ctxLabel)"
+                    },
+                    isError = false,
+                )
             } else {
                 container.logStore.append(LogLevel.ERROR, "ai-llm", "Load failed model=${model.fileName}: ${res.error}")
                 _uiState.update { it.copy(isLoadingLlama = false, llamaStatsSummary = res.error) }
                 showBanner(res.error, isError = true)
+            }
+        }
+    }
+
+    fun updateAiChatConfig(
+        contextSize: Int,
+        maxOutputTokens: Int,
+        temperature: Float,
+        threads: Int,
+        systemPrompt: String,
+        reloadLoadedModel: Boolean = false,
+    ) {
+        viewModelScope.launch {
+            val res = container.settingsRepository.updateAiChatConfig(
+                contextSize = contextSize,
+                maxOutputTokens = maxOutputTokens,
+                temperature = temperature,
+                threads = threads,
+                systemPrompt = systemPrompt,
+            )
+            when (res) {
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+                is AppResult.Success -> {
+                    val loadedId = _uiState.value.loadedLlamaModelId
+                    if (reloadLoadedModel && loadedId != null && !_uiState.value.isGeneratingText && !_uiState.value.isLoadingLlama) {
+                        loadModelIntoLlama(loadedId)
+                    } else {
+                        showBanner(
+                            "Chat settings saved (ctx ${io.droidnux.core.ai.ChatMarkdownParser.formatContextLabel(contextSize)} • max out $maxOutputTokens)",
+                            isError = false,
+                        )
+                    }
+                }
             }
         }
     }
@@ -1450,6 +1532,12 @@ class DroidNuxViewModel(
                     loadedLlamaModelId = null,
                     loadedLlamaModelName = null,
                     loadedLlamaSummary = "",
+                    loadedLlamaContextSize = 0,
+                    loadedLlamaTrainContext = 0,
+                    loadedLlamaThreads = 0,
+                    contextClampNotice = "",
+                    lastPromptTokens = 0,
+                    lastDroppedTurns = 0,
                     llamaStatsSummary = "",
                 )
             }
@@ -1458,7 +1546,11 @@ class DroidNuxViewModel(
         }
     }
 
-    fun generateTextWithLlama(prompt: String, maxTokens: Int = 128, temperature: Float = 0.6f) {
+    fun generateTextWithLlama(
+        prompt: String,
+        maxTokens: Int = _uiState.value.settings.aiMaxOutputTokens,
+        temperature: Float = _uiState.value.settings.aiTemperature,
+    ) {
         val cleanPrompt = prompt.trim()
         if (cleanPrompt.isEmpty()) {
             showBanner("Enter a prompt first.", isError = true)
@@ -1476,6 +1568,19 @@ class DroidNuxViewModel(
             showBanner("Generation deferred due to thermal state (${thermalBefore.name}).", isError = true)
             return
         }
+        // Snapshot prior conversation turns so multi-turn context is preserved seamlessly.
+        val priorTurns = _uiState.value.chatMessages
+            .filter { !it.cancelled && it.text.isNotBlank() && it.text != "(Stopped)" && it.text != "(Empty response)" }
+            .map { msg ->
+                io.droidnux.app.platform.ai.LlamaChatTurn(
+                    role = if (msg.isUser) "user" else "assistant",
+                    content = msg.text,
+                )
+            }
+        val allTurns = priorTurns + io.droidnux.app.platform.ai.LlamaChatTurn(role = "user", content = cleanPrompt)
+        val systemPrompt = _uiState.value.settings.aiSystemPrompt
+            .ifBlank { NativeLlamaBridge.DEFAULT_SYSTEM_PROMPT }
+
         val userMsg = ChatMessage(id = "u-${System.nanoTime()}", isUser = true, text = cleanPrompt)
         val assistantMsgId = "a-${System.nanoTime()}"
         val assistantPlaceholder = ChatMessage(id = assistantMsgId, isUser = false, text = "", stats = "Thinking…")
@@ -1483,7 +1588,7 @@ class DroidNuxViewModel(
             it.copy(
                 isGeneratingText = true,
                 llamaOutputText = "",
-                llamaStatsSummary = "Generating on CPU (max $maxTokens tokens)…",
+                llamaStatsSummary = "Generating on CPU (max $maxTokens tokens • ${allTurns.size} turns)…",
                 chatMessages = it.chatMessages + userMsg + assistantPlaceholder,
             )
         }
@@ -1491,8 +1596,9 @@ class DroidNuxViewModel(
             val acc = StringBuilder()
             var lastPushMs = 0L
             val res = withContext(Dispatchers.Default) {
-                container.llamaBridge.generate(
-                    userPrompt = cleanPrompt,
+                container.llamaBridge.generateChat(
+                    systemPrompt = systemPrompt,
+                    turns = allTurns,
                     maxTokens = maxTokens,
                     temperature = temperature,
                     onToken = { piece ->
@@ -1524,19 +1630,23 @@ class DroidNuxViewModel(
                 val statusPrefix = if (res.cancelled) "Cancelled" else "Generated"
                 val stats = buildString {
                     if (res.cancelled) append("Cancelled • ")
-                    append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • CPU • ${thermalBefore.name}→${thermalAfter.name}")
+                    append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • CPU")
+                    if (res.promptTokens > 0) append(" • in=${res.promptTokens}")
+                    if (res.droppedTurns > 0) append(" • trimmed ${res.droppedTurns}")
                 }
                 // Log metadata only — never persist raw user prompt text in diagnostic logs.
                 container.logStore.append(
                     LogLevel.INFO,
                     "ai-llm",
-                    "$statusPrefix tokens=${res.generatedTokens} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=CPU thermal=${thermalBefore.name}->${thermalAfter.name}",
+                    "$statusPrefix tokens=${res.generatedTokens} promptTokens=${res.promptTokens} droppedTurns=${res.droppedTurns} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=CPU thermal=${thermalBefore.name}->${thermalAfter.name}",
                 )
                 _uiState.update { state ->
                     state.copy(
                         isGeneratingText = false,
                         llamaOutputText = finalText,
                         llamaStatsSummary = stats,
+                        lastPromptTokens = res.promptTokens,
+                        lastDroppedTurns = res.droppedTurns,
                         chatMessages = state.chatMessages.map { m ->
                             if (m.id == assistantMsgId) {
                                 m.copy(text = finalText.ifEmpty { if (res.cancelled) "(Stopped)" else "(Empty response)" }, stats = stats, cancelled = res.cancelled)
@@ -1565,7 +1675,15 @@ class DroidNuxViewModel(
 
     fun clearChatMessages() {
         if (_uiState.value.isGeneratingText) return
-        _uiState.update { it.copy(chatMessages = emptyList(), llamaOutputText = "", llamaStatsSummary = "") }
+        _uiState.update {
+            it.copy(
+                chatMessages = emptyList(),
+                llamaOutputText = "",
+                llamaStatsSummary = "",
+                lastPromptTokens = 0,
+                lastDroppedTurns = 0,
+            )
+        }
     }
 
     fun cancelLlamaGeneration() {
@@ -1960,24 +2078,25 @@ class DroidNuxViewModel(
                         is AppResult.Success -> {
                             val sid = startRes.value
                             try {
-                                delay(250L)
-                                container.processSupervisor.writeCommandLine(sid, "echo $token && exit")
+                                delay(200L)
+                                // Keep the shell alive until marker is observed so auto-close on EXITED cannot clear the buffer first.
+                                container.processSupervisor.writeCommandLine(sid, "echo $token")
                                 var found = false
-                                repeat(18) {
-                                    delay(200L)
+                                for (attempt in 0 until 20) {
+                                    delay(150L)
                                     val rendered = container.processSupervisor.getTerminalBuffer(sid)
                                         ?.renderedLines()?.joinToString("\n") { line ->
                                             line.runs.joinToString("") { it.text }
                                         }.orEmpty()
                                     if (rendered.contains(token)) {
                                         found = true
-                                        return@repeat
+                                        break
                                     }
                                 }
                                 if (found) {
                                     Triple(SelfTestStatus.PASS, "PTY executed shell command & echoed marker", "pageSize=${container.ptyBridge.pageSizeBytes()}B")
                                 } else {
-                                    Triple(SelfTestStatus.WARN, "PTY started but marker not observed within 3.6s", "Check device shell timing")
+                                    Triple(SelfTestStatus.WARN, "PTY started but marker not observed within 3.0s", "Check device shell timing")
                                 }
                             } finally {
                                 container.processSupervisor.closeSession(sid)

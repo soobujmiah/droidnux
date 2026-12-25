@@ -90,5 +90,10 @@ class DroidNuxComposeNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Strictly excluded").assertIsDisplayed()
         composeRule.onNodeWithText("Close").performClick()
+
+        // Regression test: tapping Home from a nested Settings sub-screen must return directly to Home.
+        composeRule.onNodeWithTag("nav_home").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
     }
 }

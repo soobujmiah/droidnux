@@ -10,10 +10,17 @@ interface LlamaTokenCallback {
     fun onToken(piece: String)
 }
 
+data class LlamaChatTurn(
+    val role: String, // "user" or "assistant"
+    val content: String,
+)
+
 data class LlamaLoadResult(
     val ok: Boolean,
     val summary: String = "",
     val error: String = "",
+    val effectiveContext: Int = 0,
+    val trainContext: Int = 0,
 )
 
 data class LlamaGenerationResult(
@@ -22,6 +29,8 @@ data class LlamaGenerationResult(
     val generatedTokens: Int,
     val elapsedMs: Long,
     val cancelled: Boolean = false,
+    val promptTokens: Int = 0,
+    val droppedTurns: Int = 0,
     val error: String = "",
 ) {
     val tokensPerSecond: Double
@@ -58,7 +67,7 @@ open class NativeLlamaBridge {
 
     open fun loadModel(
         modelPath: Path,
-        contextSize: Int = 2048,
+        contextSize: Int = 8192,
         threads: Int = defaultThreadCount(),
     ): LlamaLoadResult {
         if (!isAvailable) {
@@ -66,21 +75,44 @@ open class NativeLlamaBridge {
         }
         synchronized(lock) {
             unloadLocked()
-            val handle = nativeLoadModel(modelPath.toAbsolutePath().toString(), contextSize, threads)
+            val safeCtx = contextSize.coerceIn(256, MAX_CONTEXT_TOKENS)
+            val safeThreads = if (threads <= 0) defaultThreadCount() else threads.coerceIn(1, 8)
+            val handle = nativeLoadModel(modelPath.toAbsolutePath().toString(), safeCtx, safeThreads)
             if (handle == 0L) {
                 val err = runCatching { nativeGetLastError() }.getOrDefault("Failed to load GGUF model.")
                 return LlamaLoadResult(ok = false, error = err.ifBlank { "Failed to load GGUF model." })
             }
             nativeHandle = handle
             val summary = runCatching { nativeGetModelSummary(handle) }.getOrDefault("loaded (CPU)")
-            return LlamaLoadResult(ok = true, summary = summary)
+            val effectiveCtx = runCatching { nativeGetLoadedContext(handle) }.getOrDefault(safeCtx)
+            val trainCtx = runCatching { nativeGetTrainContext(handle) }.getOrDefault(0)
+            return LlamaLoadResult(
+                ok = true,
+                summary = summary,
+                effectiveContext = effectiveCtx,
+                trainContext = trainCtx,
+            )
         }
     }
 
     open fun generate(
         systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
         userPrompt: String,
-        maxTokens: Int = 128,
+        maxTokens: Int = 1024,
+        temperature: Float = 0.6f,
+        onToken: (String) -> Unit = {},
+    ): LlamaGenerationResult = generateChat(
+        systemPrompt = systemPrompt,
+        turns = listOf(LlamaChatTurn(role = "user", content = userPrompt)),
+        maxTokens = maxTokens,
+        temperature = temperature,
+        onToken = onToken,
+    )
+
+    open fun generateChat(
+        systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+        turns: List<LlamaChatTurn>,
+        maxTokens: Int = 1024,
         temperature: Float = 0.6f,
         onToken: (String) -> Unit = {},
     ): LlamaGenerationResult {
@@ -103,6 +135,16 @@ open class NativeLlamaBridge {
                 error = "Load an imported GGUF model first.",
             )
         }
+        val cleanTurns = turns.filter { it.content.isNotBlank() && (it.role == "user" || it.role == "assistant") }
+        if (cleanTurns.isEmpty()) {
+            return LlamaGenerationResult(
+                ok = false,
+                text = "",
+                generatedTokens = 0,
+                elapsedMs = 0L,
+                error = "Enter a prompt first.",
+            )
+        }
         val buffer = StringBuilder()
         val startMs = System.nanoTime() / 1_000_000L
         val callback = object : LlamaTokenCallback {
@@ -111,16 +153,21 @@ open class NativeLlamaBridge {
                 onToken(piece)
             }
         }
-        val rc = nativeGenerate(
+        val roles = cleanTurns.map { it.role }.toTypedArray()
+        val contents = cleanTurns.map { it.content }.toTypedArray()
+        val rc = nativeGenerateChat(
             handle,
-            systemPrompt,
-            userPrompt,
-            maxTokens.coerceIn(8, 1024),
+            systemPrompt.ifBlank { DEFAULT_SYSTEM_PROMPT },
+            roles,
+            contents,
+            maxTokens.coerceIn(8, MAX_CONTEXT_TOKENS),
             temperature.coerceIn(0f, 1.5f),
             callback,
         )
         val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
         val wasCancelled = runCatching { nativeWasLastCancelled() }.getOrDefault(false)
+        val promptTokens = runCatching { nativeGetLastPromptTokens() }.getOrDefault(0)
+        val droppedTurns = runCatching { nativeGetLastDroppedTurns() }.getOrDefault(0)
         return if (rc >= 0) {
             LlamaGenerationResult(
                 ok = true,
@@ -128,6 +175,8 @@ open class NativeLlamaBridge {
                 generatedTokens = rc,
                 elapsedMs = elapsedMs,
                 cancelled = wasCancelled,
+                promptTokens = promptTokens,
+                droppedTurns = droppedTurns,
             )
         } else {
             val err = runCatching { nativeGetLastError() }.getOrDefault("Generation failed (rc=$rc).")
@@ -137,6 +186,8 @@ open class NativeLlamaBridge {
                 generatedTokens = 0,
                 elapsedMs = elapsedMs,
                 cancelled = wasCancelled,
+                promptTokens = promptTokens,
+                droppedTurns = droppedTurns,
                 error = err.ifBlank { "Generation failed (rc=$rc)." },
             )
         }
@@ -174,6 +225,10 @@ open class NativeLlamaBridge {
     private external fun nativeSystemInfo(): String
     private external fun nativeGetLastError(): String
     private external fun nativeLoadModel(modelPath: String, nCtx: Int, nThreads: Int): Long
+    private external fun nativeGetTrainContext(handle: Long): Int
+    private external fun nativeGetLoadedContext(handle: Long): Int
+    private external fun nativeGetLastPromptTokens(): Int
+    private external fun nativeGetLastDroppedTurns(): Int
     private external fun nativeGetModelSummary(handle: Long): String
     private external fun nativeRequestCancel()
     private external fun nativeWasLastCancelled(): Boolean
@@ -186,15 +241,39 @@ open class NativeLlamaBridge {
         temperature: Float,
         callback: LlamaTokenCallback,
     ): Int
+    private external fun nativeGenerateChat(
+        handle: Long,
+        systemPrompt: String,
+        roles: Array<String>,
+        contents: Array<String>,
+        maxTokens: Int,
+        temperature: Float,
+        callback: LlamaTokenCallback,
+    ): Int
     private external fun nativeUnloadModel(handle: Long)
 
     companion object {
+        const val MAX_CONTEXT_TOKENS = 1_048_576
         const val DEFAULT_SYSTEM_PROMPT =
-            "You are a concise, helpful offline assistant running locally inside DroidNux on Android."
+            "You are a concise, helpful offline assistant running locally inside DroidNux on Android. When sharing code, always wrap it in fenced Markdown code blocks with the language name."
 
         fun defaultThreadCount(): Int {
             val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
             return (cores / 2).coerceIn(2, 6)
+        }
+
+        /**
+         * Conservative RAM cap so requesting 512K / 1M context on a large-context model
+         * won't trigger Android LMK/OOM kill on KV cache allocation.
+         * Approximate KV cache footprint (~128 KiB/token safety envelope for small-to-mid LLMs).
+         */
+        fun clampContextForRam(requestedCtx: Int, availableRamMb: Long): Int {
+            val clamped = requestedCtx.coerceIn(256, MAX_CONTEXT_TOKENS)
+            if (availableRamMb <= 0L) return clamped.coerceAtMost(32768)
+            val usableMb = (availableRamMb * 0.40).toLong().coerceAtLeast(256L)
+            // ~64 KiB/token worst-case FP16 KV cache budget (leaves headroom for weights + OS).
+            val safeTokens = ((usableMb * 1024L) / 64L).coerceIn(1024L, MAX_CONTEXT_TOKENS.toLong()).toInt()
+            return clamped.coerceAtMost(safeTokens)
         }
 
         private fun loadLibrarySafely(): Boolean = try {

@@ -317,4 +317,25 @@
     <string name="settings_nav_caps_sub">Android permissions, risk tiers &amp; audit trail</string>
     <string name="settings_nav_diag_sub">Logs, ZIP bundle export &amp; device checklist</string>
     <string name="settings_open_about">About DroidNux</string>
+    <string name="action_clear">Clear</string>
+    <string name="ai_status_loading">LOADING…</string>
+    <string name="ai_status_running_cpu">RUNNING • CPU</string>
+    <string name="ai_status_ready_cpu">READY • CPU</string>
+    <string name="ai_status_idle">NO MODEL</string>
+    <string name="ai_privacy_footer">On-device • Zero Internet permission • Prompts stay private</string>
+    <string name="ai_chat_settings_title">Chat &amp; Generation Settings</string>
+    <string name="ai_context_window_label">Context Window (n_ctx)</string>
+    <string name="ai_context_cap_note">Automatically capped to your model\'s trained context length (n_ctx_train) and safe available RAM.</string>
+    <string name="ai_custom_tokens_label">Custom context size (tokens)</string>
+    <string name="ai_custom_max_output_label">Custom max output tokens</string>
+    <string name="ai_temperature_label">Temperature</string>
+    <string name="ai_threads_label">CPU Threads</string>
+    <string name="ai_runtime_selector_title">Inference Runtimes &amp; Acceleration</string>
+    <string name="ai_gpu_not_bundled_note">Not yet compiled into libdroidnux_llama.so (GPU-04 planned M4.x: requires shaderc + GpuGuard crash latch). Hardware Runtime already tests Adreno Vulkan compute separately.</string>
+    <string name="ai_open_hardware_runtime">Open Hardware Runtime</string>
+    <string name="ai_system_prompt_label">System Prompt</string>
+    <string name="ai_apply_reload_button">Apply &amp; Reload</string>
+    <string name="ai_apply_save_button">Save</string>
+    <string name="ai_copy_code">Copy code</string>
+    <string name="ai_copied_label">Copied</string>
 </resources>

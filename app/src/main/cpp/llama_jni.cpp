@@ -23,8 +23,14 @@ struct LlamaHandle {
     llama_context * ctx = nullptr;
     const llama_vocab * vocab = nullptr;
     uint32_t n_ctx = 2048;
+    int32_t n_ctx_train = 0;
     int32_t n_threads = 4;
     std::string model_summary;
+};
+
+struct ChatTurn {
+    std::string role;
+    std::string content;
 };
 
 std::mutex g_mutex;
@@ -33,6 +39,8 @@ std::string g_last_error;
 std::atomic<bool> g_backend_initialized{false};
 std::atomic<bool> g_abort_requested{false};
 std::atomic<bool> g_last_cancelled{false};
+std::atomic<int32_t> g_last_prompt_tokens{0};
+std::atomic<int32_t> g_last_dropped_turns{0};
 
 void set_last_error(const std::string & msg) {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -105,7 +113,7 @@ std::string drain_complete_utf8(std::string & pending) {
         size_t pos = n - back;
         uint8_t byte = static_cast<uint8_t>(pending[pos]);
         if ((byte & 0xC0) == 0x80) {
-            continue; // continuation byte
+            continue;
         }
         size_t expected = 1;
         if ((byte & 0xE0) == 0xC0) expected = 2;
@@ -161,17 +169,21 @@ std::string jstring_to_utf8(JNIEnv * env, jstring value) {
     return out;
 }
 
-std::string build_prompt(
+std::string build_chat_prompt(
     const llama_model * model,
     const std::string & system_prompt,
-    const std::string & user_prompt
+    const std::vector<ChatTurn> & turns,
+    size_t start_turn_idx
 ) {
     const char * tmpl = llama_model_chat_template(model, nullptr);
     std::vector<llama_chat_message> msgs;
+    msgs.reserve(turns.size() - start_turn_idx + 1);
     if (!system_prompt.empty()) {
         msgs.push_back({"system", system_prompt.c_str()});
     }
-    msgs.push_back({"user", user_prompt.c_str()});
+    for (size_t i = start_turn_idx; i < turns.size(); ++i) {
+        msgs.push_back({turns[i].role.c_str(), turns[i].content.c_str()});
+    }
 
     if (tmpl && tmpl[0] != '\0') {
         int32_t needed = llama_chat_apply_template(
@@ -204,8 +216,201 @@ std::string build_prompt(
     if (!system_prompt.empty()) {
         fallback += "<|im_start|>system\n" + system_prompt + "<|im_end|>\n";
     }
-    fallback += "<|im_start|>user\n" + user_prompt + "<|im_end|>\n<|im_start|>assistant\n";
+    for (size_t i = start_turn_idx; i < turns.size(); ++i) {
+        fallback += "<|im_start|>" + turns[i].role + "\n" + turns[i].content + "<|im_end|>\n";
+    }
+    fallback += "<|im_start|>assistant\n";
     return fallback;
+}
+
+std::vector<llama_token> tokenize_prompt(
+    const llama_vocab * vocab,
+    const std::string & prompt,
+    bool * ok
+) {
+    *ok = false;
+    int32_t n_prompt_tokens = -llama_tokenize(
+        vocab,
+        prompt.c_str(),
+        static_cast<int32_t>(prompt.size()),
+        nullptr,
+        0,
+        true,
+        true
+    );
+    if (n_prompt_tokens <= 0) {
+        return {};
+    }
+    std::vector<llama_token> tokens(static_cast<size_t>(n_prompt_tokens));
+    int32_t actual = llama_tokenize(
+        vocab,
+        prompt.c_str(),
+        static_cast<int32_t>(prompt.size()),
+        tokens.data(),
+        static_cast<int32_t>(tokens.size()),
+        true,
+        true
+    );
+    if (actual < 0) {
+        return {};
+    }
+    tokens.resize(static_cast<size_t>(actual));
+    *ok = true;
+    return tokens;
+}
+
+int32_t run_generation_core(
+    JNIEnv * env,
+    LlamaHandle * handle,
+    const std::string & system_prompt,
+    const std::vector<ChatTurn> & turns,
+    int32_t max_tokens_j,
+    jfloat temperature_j,
+    jobject callback
+) {
+    g_abort_requested.store(false, std::memory_order_relaxed);
+    g_last_cancelled.store(false, std::memory_order_relaxed);
+    g_last_prompt_tokens.store(0, std::memory_order_relaxed);
+    g_last_dropped_turns.store(0, std::memory_order_relaxed);
+    llama_set_abort_callback(handle->ctx, abort_callback, nullptr);
+    llama_memory_clear(llama_get_memory(handle->ctx), true);
+
+    const int32_t max_tokens = std::clamp<int32_t>(max_tokens_j, 8, 1048576);
+    const int32_t min_output_reserve = std::min<int32_t>(
+        max_tokens,
+        std::max<int32_t>(64, static_cast<int32_t>(handle->n_ctx / 8))
+    );
+    const int32_t hard_prompt_cap = std::max<int32_t>(16, static_cast<int32_t>(handle->n_ctx) - 16);
+    const int32_t target_prompt_cap = std::max<int32_t>(16, static_cast<int32_t>(handle->n_ctx) - min_output_reserve);
+
+    // Slide window over oldest turns while keeping system prompt + latest user turn intact.
+    size_t start_idx = 0;
+    const size_t last_idx = turns.empty() ? 0 : turns.size() - 1;
+    std::vector<llama_token> tokens;
+    bool tok_ok = false;
+
+    while (true) {
+        const std::string prompt = build_chat_prompt(handle->model, system_prompt, turns, start_idx);
+        tokens = tokenize_prompt(handle->vocab, prompt, &tok_ok);
+        if (!tok_ok) {
+            set_last_error("Prompt tokenization failed.");
+            return -2;
+        }
+        const int32_t tok_count = static_cast<int32_t>(tokens.size());
+        if (tok_count <= target_prompt_cap || start_idx >= last_idx) {
+            if (tok_count > hard_prompt_cap) {
+                set_last_error("Latest prompt exceeds effective context window (" +
+                    std::to_string(handle->n_ctx) + " tokens).");
+                return -3;
+            }
+            break;
+        }
+        // Drop oldest (user, assistant) pair to preserve template role alternation.
+        if (start_idx + 2 <= last_idx) {
+            start_idx += 2;
+        } else {
+            start_idx += 1;
+        }
+    }
+
+    g_last_prompt_tokens.store(static_cast<int32_t>(tokens.size()), std::memory_order_relaxed);
+    g_last_dropped_turns.store(static_cast<int32_t>(start_idx), std::memory_order_relaxed);
+
+    jmethodID on_token_method = nullptr;
+    if (callback) {
+        jclass cls = env->GetObjectClass(callback);
+        if (cls) {
+            on_token_method = env->GetMethodID(cls, "onToken", "(Ljava/lang/String;)V");
+            env->DeleteLocalRef(cls);
+        }
+    }
+
+    const size_t chunk_size = 256;
+    for (size_t offset = 0; offset < tokens.size(); offset += chunk_size) {
+        if (g_abort_requested.load(std::memory_order_relaxed)) {
+            g_last_cancelled.store(true, std::memory_order_relaxed);
+            return 0;
+        }
+        const int32_t count = static_cast<int32_t>(std::min(chunk_size, tokens.size() - offset));
+        llama_batch batch = llama_batch_get_one(tokens.data() + offset, count);
+        int32_t rc = llama_decode(handle->ctx, batch);
+        if (rc == 2 || g_abort_requested.load(std::memory_order_relaxed)) {
+            g_last_cancelled.store(true, std::memory_order_relaxed);
+            return 0;
+        }
+        if (rc != 0) {
+            set_last_error("Prompt decode failed (rc=" + std::to_string(rc) + ").");
+            return -4;
+        }
+    }
+
+    auto sparams = llama_sampler_chain_default_params();
+    llama_sampler * smpl = llama_sampler_chain_init(sparams);
+    const float temp = std::clamp<float>(temperature_j, 0.0f, 1.5f);
+    if (temp <= 0.01f) {
+        llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
+    } else {
+        llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
+        llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.90f, 1));
+        llama_sampler_chain_add(smpl, llama_sampler_init_temp(temp));
+        llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    }
+
+    std::string pending_utf8;
+    char piece_buf[256];
+    int32_t generated_count = 0;
+    const int32_t budget = std::min(
+        max_tokens,
+        std::max<int32_t>(0, static_cast<int32_t>(handle->n_ctx) - static_cast<int32_t>(tokens.size()) - 1)
+    );
+
+    for (int32_t step = 0; step < budget; ++step) {
+        if (g_abort_requested.load(std::memory_order_relaxed)) {
+            g_last_cancelled.store(true, std::memory_order_relaxed);
+            break;
+        }
+        const llama_token next_tok = llama_sampler_sample(smpl, handle->ctx, -1);
+        if (llama_vocab_is_eog(handle->vocab, next_tok)) {
+            break;
+        }
+        int32_t len = llama_token_to_piece(handle->vocab, next_tok, piece_buf, sizeof(piece_buf), 0, false);
+        if (len > 0) {
+            pending_utf8.append(piece_buf, static_cast<size_t>(std::min<int32_t>(len, sizeof(piece_buf))));
+            std::string ready = drain_complete_utf8(pending_utf8);
+            if (!ready.empty() && callback && on_token_method) {
+                jstring jchunk = utf8_to_jstring_safe(env, ready);
+                env->CallVoidMethod(callback, on_token_method, jchunk);
+                env->DeleteLocalRef(jchunk);
+                if (env->ExceptionCheck()) {
+                    env->ExceptionClear();
+                    break;
+                }
+            }
+        }
+        ++generated_count;
+
+        llama_token single = next_tok;
+        llama_batch batch = llama_batch_get_one(&single, 1);
+        int32_t rc = llama_decode(handle->ctx, batch);
+        if (rc == 2 || g_abort_requested.load(std::memory_order_relaxed)) {
+            g_last_cancelled.store(true, std::memory_order_relaxed);
+            break;
+        }
+        if (rc != 0) {
+            set_last_error("Token decode stopped (rc=" + std::to_string(rc) + ").");
+            break;
+        }
+    }
+
+    if (!pending_utf8.empty() && callback && on_token_method) {
+        jstring jtail = utf8_to_jstring_safe(env, pending_utf8);
+        env->CallVoidMethod(callback, on_token_method, jtail);
+        env->DeleteLocalRef(jtail);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+
+    llama_sampler_free(smpl);
+    return generated_count;
 }
 
 } // namespace
@@ -263,7 +468,7 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     }
 
     auto mparams = llama_model_default_params();
-    mparams.n_gpu_layers = 0; // CPU backend in v0.4.2-m4; ggml-vulkan offload planned next.
+    mparams.n_gpu_layers = 0; // CPU backend; ggml-vulkan offload (GPU-04) requires shaderc + GpuGuard.
     llama_model * model = llama_model_load_from_file(model_path.c_str(), mparams);
     if (!model) {
         set_last_error("llama_model_load_from_file failed (unsupported architecture, corrupt GGUF, or low RAM).");
@@ -271,7 +476,7 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     }
 
     const int32_t train_ctx = llama_model_n_ctx_train(model);
-    uint32_t n_ctx = static_cast<uint32_t>(std::clamp<int>(n_ctx_j, 256, 4096));
+    uint32_t n_ctx = static_cast<uint32_t>(std::clamp<int>(n_ctx_j, 256, 1048576));
     if (train_ctx > 0 && n_ctx > static_cast<uint32_t>(train_ctx)) {
         n_ctx = static_cast<uint32_t>(train_ctx);
     }
@@ -289,7 +494,8 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     llama_context * ctx = llama_init_from_model(model, cparams);
     if (!ctx) {
         llama_model_free(model);
-        set_last_error("llama_init_from_model failed (insufficient RAM for KV cache).");
+        set_last_error("llama_init_from_model failed (insufficient RAM for KV cache at ctx=" +
+            std::to_string(n_ctx) + "). Try a smaller context window.");
         return 0;
     }
 
@@ -298,6 +504,7 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     handle->ctx = ctx;
     handle->vocab = llama_model_get_vocab(model);
     handle->n_ctx = n_ctx;
+    handle->n_ctx_train = train_ctx;
     handle->n_threads = n_threads;
 
     const uint64_t params_m = llama_model_n_params(model) / 1000000ULL;
@@ -308,6 +515,32 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
         "; backend=CPU";
     LOGI("Loaded GGUF model: %s", handle->model_summary.c_str());
     return reinterpret_cast<jlong>(handle);
+}
+
+JNIEXPORT jint JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetTrainContext(
+    JNIEnv *, jobject, jlong handle_ptr
+) {
+    auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
+    return handle ? handle->n_ctx_train : 0;
+}
+
+JNIEXPORT jint JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetLoadedContext(
+    JNIEnv *, jobject, jlong handle_ptr
+) {
+    auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
+    return handle ? static_cast<jint>(handle->n_ctx) : 0;
+}
+
+JNIEXPORT jint JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetLastPromptTokens(JNIEnv *, jobject) {
+    return g_last_prompt_tokens.load(std::memory_order_relaxed);
+}
+
+JNIEXPORT jint JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetLastDroppedTurns(JNIEnv *, jobject) {
+    return g_last_dropped_turns.load(std::memory_order_relaxed);
 }
 
 JNIEXPORT jstring JNICALL
@@ -348,147 +581,54 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerate(
         set_last_error("No GGUF model loaded.");
         return -1;
     }
-
-    g_abort_requested.store(false, std::memory_order_relaxed);
-    g_last_cancelled.store(false, std::memory_order_relaxed);
-    llama_set_abort_callback(handle->ctx, abort_callback, nullptr);
-    llama_memory_clear(llama_get_memory(handle->ctx), true);
-
     const std::string sys_prompt = jstring_to_utf8(env, system_prompt_j);
-    const std::string user_prompt = jstring_to_utf8(env, user_prompt_j);
-    const std::string prompt = build_prompt(handle->model, sys_prompt, user_prompt);
-    const int32_t max_tokens = std::clamp<int32_t>(max_tokens_j, 8, 1024);
+    std::vector<ChatTurn> turns;
+    turns.push_back({"user", jstring_to_utf8(env, user_prompt_j)});
+    return run_generation_core(env, handle, sys_prompt, turns, max_tokens_j, temperature_j, callback);
+}
 
-    // Tokenize prompt
-    int32_t n_prompt_tokens = -llama_tokenize(
-        handle->vocab,
-        prompt.c_str(),
-        static_cast<int32_t>(prompt.size()),
-        nullptr,
-        0,
-        true,
-        true
-    );
-    if (n_prompt_tokens <= 0) {
-        set_last_error("Prompt tokenization failed.");
-        return -2;
+JNIEXPORT jint JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGenerateChat(
+    JNIEnv * env,
+    jobject,
+    jlong handle_ptr,
+    jstring system_prompt_j,
+    jobjectArray roles_j,
+    jobjectArray contents_j,
+    jint max_tokens_j,
+    jfloat temperature_j,
+    jobject callback
+) {
+    std::lock_guard<std::mutex> exec_lock(g_exec_mutex);
+    auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
+    if (!handle || !handle->ctx || !handle->model || !handle->vocab) {
+        set_last_error("No GGUF model loaded.");
+        return -1;
     }
-    const int32_t max_prompt = static_cast<int32_t>(handle->n_ctx) - 16;
-    if (n_prompt_tokens > max_prompt) {
-        set_last_error("Prompt exceeds loaded context window.");
-        return -3;
-    }
-
-    std::vector<llama_token> tokens(static_cast<size_t>(n_prompt_tokens));
-    int32_t actual = llama_tokenize(
-        handle->vocab,
-        prompt.c_str(),
-        static_cast<int32_t>(prompt.size()),
-        tokens.data(),
-        static_cast<int32_t>(tokens.size()),
-        true,
-        true
-    );
-    if (actual < 0) {
-        set_last_error("Prompt tokenization buffer mismatch.");
-        return -2;
-    }
-    tokens.resize(static_cast<size_t>(actual));
-
-    // Resolve Java callback method (void onToken(String))
-    jmethodID on_token_method = nullptr;
-    if (callback) {
-        jclass cls = env->GetObjectClass(callback);
-        if (cls) {
-            on_token_method = env->GetMethodID(cls, "onToken", "(Ljava/lang/String;)V");
-            env->DeleteLocalRef(cls);
-        }
-    }
-
-    // Feed prompt in chunks <= 256 so cancellation responds rapidly and ubatch fits cleanly.
-    const size_t chunk_size = 256;
-    for (size_t offset = 0; offset < tokens.size(); offset += chunk_size) {
-        if (g_abort_requested.load(std::memory_order_relaxed)) {
-            g_last_cancelled.store(true, std::memory_order_relaxed);
-            return 0;
-        }
-        const int32_t count = static_cast<int32_t>(std::min(chunk_size, tokens.size() - offset));
-        llama_batch batch = llama_batch_get_one(tokens.data() + offset, count);
-        int32_t rc = llama_decode(handle->ctx, batch);
-        if (rc == 2 || g_abort_requested.load(std::memory_order_relaxed)) {
-            g_last_cancelled.store(true, std::memory_order_relaxed);
-            return 0;
-        }
-        if (rc != 0) {
-            set_last_error("Prompt decode failed (rc=" + std::to_string(rc) + ").");
-            return -4;
-        }
-    }
-
-    auto sparams = llama_sampler_chain_default_params();
-    llama_sampler * smpl = llama_sampler_chain_init(sparams);
-    const float temp = std::clamp<float>(temperature_j, 0.0f, 1.5f);
-    if (temp <= 0.01f) {
-        llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
-    } else {
-        llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
-        llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.90f, 1));
-        llama_sampler_chain_add(smpl, llama_sampler_init_temp(temp));
-        llama_sampler_chain_add(smpl, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
-    }
-
-    std::string pending_utf8;
-    char piece_buf[256];
-    int32_t generated_count = 0;
-    const int32_t budget = std::min(max_tokens, static_cast<int32_t>(handle->n_ctx) - static_cast<int32_t>(tokens.size()) - 1);
-
-    for (int32_t step = 0; step < budget; ++step) {
-        if (g_abort_requested.load(std::memory_order_relaxed)) {
-            g_last_cancelled.store(true, std::memory_order_relaxed);
-            break;
-        }
-        const llama_token next_tok = llama_sampler_sample(smpl, handle->ctx, -1);
-        if (llama_vocab_is_eog(handle->vocab, next_tok)) {
-            break;
-        }
-        int32_t len = llama_token_to_piece(handle->vocab, next_tok, piece_buf, sizeof(piece_buf), 0, false);
-        if (len > 0) {
-            pending_utf8.append(piece_buf, static_cast<size_t>(std::min<int32_t>(len, sizeof(piece_buf))));
-            std::string ready = drain_complete_utf8(pending_utf8);
-            if (!ready.empty() && callback && on_token_method) {
-                jstring jchunk = utf8_to_jstring_safe(env, ready);
-                env->CallVoidMethod(callback, on_token_method, jchunk);
-                env->DeleteLocalRef(jchunk);
-                if (env->ExceptionCheck()) {
-                    env->ExceptionClear();
-                    break;
-                }
+    const std::string sys_prompt = jstring_to_utf8(env, system_prompt_j);
+    std::vector<ChatTurn> turns;
+    if (roles_j && contents_j) {
+        const jsize r_len = env->GetArrayLength(roles_j);
+        const jsize c_len = env->GetArrayLength(contents_j);
+        const jsize count = std::min(r_len, c_len);
+        turns.reserve(static_cast<size_t>(count));
+        for (jsize i = 0; i < count; ++i) {
+            auto r_obj = static_cast<jstring>(env->GetObjectArrayElement(roles_j, i));
+            auto c_obj = static_cast<jstring>(env->GetObjectArrayElement(contents_j, i));
+            std::string role = jstring_to_utf8(env, r_obj);
+            std::string content = jstring_to_utf8(env, c_obj);
+            if (r_obj) env->DeleteLocalRef(r_obj);
+            if (c_obj) env->DeleteLocalRef(c_obj);
+            if (!content.empty() && (role == "user" || role == "assistant" || role == "system")) {
+                turns.push_back({std::move(role), std::move(content)});
             }
         }
-        ++generated_count;
-
-        llama_token single = next_tok;
-        llama_batch batch = llama_batch_get_one(&single, 1);
-        int32_t rc = llama_decode(handle->ctx, batch);
-        if (rc == 2 || g_abort_requested.load(std::memory_order_relaxed)) {
-            g_last_cancelled.store(true, std::memory_order_relaxed);
-            break;
-        }
-        if (rc != 0) {
-            set_last_error("Token decode stopped (rc=" + std::to_string(rc) + ").");
-            break;
-        }
     }
-
-    if (!pending_utf8.empty() && callback && on_token_method) {
-        jstring jtail = utf8_to_jstring_safe(env, pending_utf8);
-        env->CallVoidMethod(callback, on_token_method, jtail);
-        env->DeleteLocalRef(jtail);
-        if (env->ExceptionCheck()) env->ExceptionClear();
+    if (turns.empty()) {
+        set_last_error("Chat turn history is empty.");
+        return -2;
     }
-
-    llama_sampler_free(smpl);
-    return generated_count;
+    return run_generation_core(env, handle, sys_prompt, turns, max_tokens_j, temperature_j, callback);
 }
 
 // Compute L2-normalized real transformer embedding vector from the loaded GGUF model.

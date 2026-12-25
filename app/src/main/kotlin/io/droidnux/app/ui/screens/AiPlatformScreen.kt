@@ -3,28 +3,49 @@ package io.droidnux.app.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -32,9 +53,11 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,21 +66,33 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.ChatMessage
 import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.components.DroidNuxCard
+import io.droidnux.app.ui.components.DroidNuxIcons
 import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.formatBytes
+import io.droidnux.core.ai.ChatContentBlock
+import io.droidnux.core.ai.ChatMarkdownParser
 import io.droidnux.core.ai.GgufModelCategory
 import io.droidnux.core.ai.ModelFormat
 import io.droidnux.core.ai.ModelModality
+import io.droidnux.core.model.AppSettings
 import java.util.Locale
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiPlatformScreen(
     state: MainUiState,
@@ -66,19 +101,22 @@ fun AiPlatformScreen(
     onRemoveModel: (String) -> Unit,
     onLoadLlamaModel: (String) -> Unit,
     onUnloadLlamaModel: () -> Unit,
-    onGenerateLlamaText: (String, Int) -> Unit,
+    onGenerateLlamaText: (String) -> Unit,
     onCancelLlamaGeneration: () -> Unit,
     onClearChat: () -> Unit = {},
+    onUpdateChatConfig: (Int, Int, Float, Int, String, Boolean) -> Unit = { _, _, _, _, _, _ -> },
+    onCopyText: (String, String) -> Unit = { _, _ -> },
     onRunEmbeddingRerank: (String) -> Unit,
     onRunNeuralRerank: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenRuntime: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedModality by remember { mutableStateOf(ModelModality.TEXT) }
     var llmPromptInput by remember { mutableStateOf("") }
-    var maxTokens by remember { mutableIntStateOf(128) }
     var queryInput by remember { mutableStateOf("vulkan gpu fallback") }
+    var showChatSettingsSheet by remember { mutableStateOf(false) }
 
     val modelPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -88,33 +126,56 @@ fun AiPlatformScreen(
         }
     }
 
+    val isModelLoaded = state.loadedLlamaModelId != null
+    val statusBadgeText = when {
+        state.isLoadingLlama -> stringResource(R.string.ai_status_loading)
+        state.isGeneratingText -> stringResource(R.string.ai_status_running_cpu)
+        isModelLoaded -> stringResource(R.string.ai_status_ready_cpu)
+        else -> stringResource(R.string.ai_status_idle)
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
+        // Compact, unambiguous model header (replaces confusing bare OFFLINE badge).
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = null,
+                tint = if (isModelLoaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
             Text(
                 text = state.loadedLlamaModelName ?: stringResource(R.string.ai_no_model_badge),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StatusBadge(
+                label = statusBadgeText,
+                containerColor = when {
+                    state.isGeneratingText || state.isLoadingLlama -> MaterialTheme.colorScheme.tertiaryContainer
+                    isModelLoaded -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceVariant
+                },
+                contentColor = when {
+                    state.isGeneratingText || state.isLoadingLlama -> MaterialTheme.colorScheme.onTertiaryContainer
+                    isModelLoaded -> MaterialTheme.colorScheme.onPrimaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            if (state.agentsPaused) {
                 StatusBadge(
-                    label = if (state.agentOfflineOnly) "OFFLINE" else "CUSTOM",
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    label = "PAUSED",
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
                 )
-                if (state.agentsPaused) {
-                    StatusBadge(
-                        label = "PAUSED",
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    )
-                }
             }
         }
 
@@ -141,12 +202,10 @@ fun AiPlatformScreen(
                 state = state,
                 promptInput = llmPromptInput,
                 onPromptChange = { llmPromptInput = it },
-                maxTokens = maxTokens,
-                onMaxTokensChange = { maxTokens = it },
                 onSend = {
                     val prompt = llmPromptInput.trim()
                     if (prompt.isNotEmpty()) {
-                        onGenerateLlamaText(prompt, maxTokens)
+                        onGenerateLlamaText(prompt)
                         llmPromptInput = ""
                     }
                 },
@@ -154,6 +213,8 @@ fun AiPlatformScreen(
                 onClearChat = onClearChat,
                 onUnloadModel = onUnloadLlamaModel,
                 onOpenModelsTab = { selectedTab = 1 },
+                onOpenChatSettings = { showChatSettingsSheet = true },
+                onCopyText = onCopyText,
             )
             1 -> AiModelsTab(
                 state = state,
@@ -168,6 +229,7 @@ fun AiPlatformScreen(
                 onVerifyModel = onVerifyModel,
                 onRemoveModel = onRemoveModel,
                 onOpenSettings = onOpenSettings,
+                onOpenRuntime = onOpenRuntime,
             )
             else -> AiSearchTab(
                 state = state,
@@ -178,6 +240,27 @@ fun AiPlatformScreen(
             )
         }
     }
+
+    if (showChatSettingsSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showChatSettingsSheet = false },
+            sheetState = sheetState,
+        ) {
+            AiChatSettingsSheetContent(
+                state = state,
+                onApply = { ctx, maxOut, temp, threads, sysPrompt, reloadNow ->
+                    onUpdateChatConfig(ctx, maxOut, temp, threads, sysPrompt, reloadNow)
+                    showChatSettingsSheet = false
+                },
+                onDismiss = { showChatSettingsSheet = false },
+                onOpenRuntime = {
+                    showChatSettingsSheet = false
+                    onOpenRuntime()
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -185,13 +268,13 @@ private fun AiChatTab(
     state: MainUiState,
     promptInput: String,
     onPromptChange: (String) -> Unit,
-    maxTokens: Int,
-    onMaxTokensChange: (Int) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
     onClearChat: () -> Unit,
     onUnloadModel: () -> Unit,
     onOpenModelsTab: () -> Unit,
+    onOpenChatSettings: () -> Unit,
+    onCopyText: (String, String) -> Unit,
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(state.chatMessages.size, state.llamaOutputText.length) {
@@ -200,146 +283,245 @@ private fun AiChatTab(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        if (state.loadedLlamaModelId == null) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                DroidNuxCard {
-                    Text(
-                        text = stringResource(R.string.ai_chat_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = stringResource(R.string.ai_chat_empty_body),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(onClick = onOpenModelsTab) {
-                        Text(stringResource(R.string.ai_open_models_button))
-                    }
-                }
-            }
+    val effectiveCtx = if (state.loadedLlamaContextSize > 0) {
+        state.loadedLlamaContextSize
+    } else {
+        state.settings.aiContextSize
+    }
+    val roughUsedTokens = remember(state.chatMessages, state.lastPromptTokens) {
+        if (state.lastPromptTokens > 0) {
+            state.lastPromptTokens
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = state.llamaStatsSummary.ifBlank { "llama.cpp v1.2.0 • CPU" },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (state.chatMessages.isNotEmpty() && !state.isGeneratingText) {
-                    TextButton(onClick = onClearChat) {
-                        Text(stringResource(R.string.terminal_clear))
-                    }
-                }
-                if (!state.isGeneratingText) {
-                    TextButton(onClick = onUnloadModel) {
-                        Text(stringResource(R.string.ai_llm_unload_button))
-                    }
-                }
-            }
-
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (state.chatMessages.isEmpty()) {
-                    item {
-                        DroidNuxCard {
-                            Text(
-                                text = stringResource(R.string.ai_chat_ready_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                } else {
-                    items(state.chatMessages, key = { it.id }) { msg ->
-                        ChatBubble(message = msg)
-                    }
-                }
-                item { Spacer(Modifier.height(4.dp)) }
-            }
+            state.chatMessages.sumOf { ChatMarkdownParser.estimateTokensRough(it.text) }
         }
+    }
+    val ctxLabel = ChatMarkdownParser.formatContextLabel(effectiveCtx)
+    val maxOutLabel = ChatMarkdownParser.formatContextLabel(state.settings.aiMaxOutputTokens)
 
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Slim single-row status & action strip (zero clutter above the message composer).
         Surface(
-            tonalElevation = 2.dp,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    onClick = onOpenChatSettings,
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.testTag("ai_chat_settings_pill"),
                 ) {
-                    Text(
-                        text = stringResource(R.string.ai_llm_max_tokens_label),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    listOf(64, 128, 256, 512).forEach { cap ->
-                        FilterChip(
-                            selected = maxTokens == cap,
-                            onClick = { onMaxTokensChange(cap) },
-                            label = { Text("$cap") },
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = DroidNuxIcons.Tune,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "Ctx $ctxLabel • Out $maxOutLabel",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    OutlinedTextField(
-                        value = promptInput,
-                        onValueChange = onPromptChange,
-                        maxLines = 3,
-                        placeholder = { Text(stringResource(R.string.ai_llm_prompt_placeholder)) },
-                        enabled = state.loadedLlamaModelId != null && !state.isLoadingLlama,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("ai_llm_prompt_input"),
+                if (state.chatMessages.isNotEmpty()) {
+                    Text(
+                        text = "~$roughUsedTokens/$ctxLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (state.isGeneratingText) {
-                        OutlinedButton(
-                            onClick = onStop,
-                            modifier = Modifier.testTag("ai_llm_stop_button"),
-                        ) {
-                            Text(stringResource(R.string.ai_llm_stop_button))
+                }
+                Spacer(Modifier.weight(1f))
+                if (state.chatMessages.isNotEmpty() && !state.isGeneratingText) {
+                    IconButton(
+                        onClick = onClearChat,
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = stringResource(R.string.action_clear),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                if (state.loadedLlamaModelId != null) {
+                    TextButton(
+                        onClick = onUnloadModel,
+                        enabled = !state.isLoadingLlama,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_llm_unload_button),
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.contextClampNotice.isNotEmpty()) {
+            Surface(
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = state.contextClampNotice,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        HorizontalDivider()
+
+        if (state.isLoadingLlama) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        // Chat transcript area
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            if (state.chatMessages.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ai_chat_empty_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (state.loadedLlamaModelId == null) {
+                            stringResource(R.string.ai_chat_empty_body)
+                        } else {
+                            stringResource(R.string.ai_chat_ready_hint)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_privacy_footer),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (state.loadedLlamaModelId == null) {
+                        Button(onClick = onOpenModelsTab) {
+                            Text(stringResource(R.string.ai_open_models_button))
                         }
-                    } else {
-                        Button(
-                            onClick = onSend,
-                            enabled = state.loadedLlamaModelId != null &&
-                                promptInput.isNotBlank() &&
-                                !state.isLoadingLlama,
-                            modifier = Modifier.testTag("ai_llm_generate_button"),
-                        ) {
-                            Text(stringResource(R.string.ai_send_button))
-                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item { Spacer(Modifier.height(6.dp)) }
+                    items(state.chatMessages, key = { it.id }) { msg ->
+                        ChatBubble(
+                            message = msg,
+                            onCopyText = onCopyText,
+                        )
+                    }
+                    item { Spacer(Modifier.height(8.dp)) }
+                }
+            }
+        }
+
+        HorizontalDivider()
+
+        // Clean single-row composer (Settings button + rounded input + Send/Stop button).
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalIconButton(
+                    onClick = onOpenChatSettings,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .testTag("ai_chat_tune_button"),
+                ) {
+                    Icon(
+                        imageVector = DroidNuxIcons.Tune,
+                        contentDescription = stringResource(R.string.ai_chat_settings_title),
+                    )
+                }
+                OutlinedTextField(
+                    value = promptInput,
+                    onValueChange = onPromptChange,
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.ai_llm_prompt_placeholder),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    maxLines = 4,
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("ai_llm_prompt_input"),
+                )
+                if (state.isGeneratingText) {
+                    FilledIconButton(
+                        onClick = onStop,
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        modifier = Modifier
+                            .size(44.dp)
+                            .testTag("ai_llm_stop_button"),
+                    ) {
+                        Icon(
+                            imageVector = DroidNuxIcons.Stop,
+                            contentDescription = stringResource(R.string.ai_llm_stop_button),
+                        )
+                    }
+                } else {
+                    FilledIconButton(
+                        onClick = onSend,
+                        enabled = state.loadedLlamaModelId != null && !state.isLoadingLlama && promptInput.isNotBlank(),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .testTag("ai_llm_send_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = stringResource(R.string.ai_send_button),
+                        )
                     }
                 }
             }
@@ -348,52 +530,502 @@ private fun AiChatTab(
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (message.isUser) Arrangement.End else Arrangement.Start,
-    ) {
-        Surface(
-            color = if (message.isUser) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            },
-            contentColor = if (message.isUser) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            shape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (message.isUser) 16.dp else 4.dp,
-                bottomEnd = if (message.isUser) 4.dp else 16.dp,
-            ),
-            tonalElevation = if (message.isUser) 0.dp else 1.dp,
+private fun ChatBubble(
+    message: ChatMessage,
+    onCopyText: (String, String) -> Unit,
+) {
+    var copiedFull by remember(message.id) { mutableStateOf(false) }
+    LaunchedEffect(copiedFull) {
+        if (copiedFull) {
+            delay(1500L)
+            copiedFull = false
+        }
+    }
+
+    val bubbleAlignment = if (message.isUser) Alignment.CenterEnd else Alignment.CenterStart
+    val containerColor = when {
+        message.isUser -> MaterialTheme.colorScheme.primaryContainer
+        message.cancelled -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val contentColor = when {
+        message.isUser -> MaterialTheme.colorScheme.onPrimaryContainer
+        message.cancelled -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val shape = if (message.isUser) {
+        RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp)
+    } else {
+        RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 18.dp)
+    }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
             modifier = Modifier
-                .widthIn(max = 320.dp)
-                .then(if (!message.isUser) Modifier.testTag("ai_llm_output_text") else Modifier),
+                .align(bubbleAlignment)
+                .widthIn(max = if (message.isUser) 320.dp else 560.dp),
+            horizontalAlignment = if (message.isUser) Alignment.End else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Surface(
+                color = containerColor,
+                contentColor = contentColor,
+                shape = shape,
             ) {
-                Text(
-                    text = message.text.ifEmpty { "…" },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                message.stats?.let { stats ->
-                    Text(
-                        text = stats,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (message.cancelled) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (message.text.isEmpty() && !message.isUser) {
+                        Text(
+                            text = "…",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    } else if (message.isUser) {
+                        SelectionContainer {
+                            Text(
+                                text = message.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    } else {
+                        val blocks = remember(message.text) { ChatMarkdownParser.parse(message.text) }
+                        blocks.forEach { block ->
+                            when (block) {
+                                is ChatContentBlock.Prose -> {
+                                    val styled = remember(block.text) { formatInlineMarkdown(block.text) }
+                                    SelectionContainer {
+                                        Text(
+                                            text = styled,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
+                                is ChatContentBlock.Code -> {
+                                    CodeBlockCard(
+                                        language = block.language,
+                                        code = block.code,
+                                        onCopy = { code -> onCopyText("DroidNux Code", code) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Message metadata + quick copy action bar
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 4.dp),
+            ) {
+                if (message.text.isNotEmpty() && (!message.isUser || message.text.length > 18)) {
+                    Surface(
+                        onClick = {
+                            onCopyText("DroidNux Chat", message.text)
+                            copiedFull = true
                         },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (copiedFull) Icons.Filled.Check else DroidNuxIcons.Copy,
+                                contentDescription = stringResource(R.string.action_copy),
+                                tint = if (copiedFull) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = if (copiedFull) {
+                                    stringResource(R.string.ai_copied_label)
+                                } else {
+                                    stringResource(R.string.action_copy)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (copiedFull) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                if (!message.stats.isNullOrBlank()) {
+                    Text(
+                        text = message.stats,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodeBlockCard(
+    language: String,
+    code: String,
+    onCopy: (String) -> Unit,
+) {
+    var copied by remember(code) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1500L)
+            copied = false
+        }
+    }
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = if (language.isNotBlank()) language.uppercase(Locale.US) else "CODE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Surface(
+                        onClick = {
+                            onCopy(code)
+                            copied = true
+                        },
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (copied) Icons.Filled.Check else DroidNuxIcons.Copy,
+                                contentDescription = stringResource(R.string.ai_copy_code),
+                                tint = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = if (copied) {
+                                    stringResource(R.string.ai_copied_label)
+                                } else {
+                                    stringResource(R.string.ai_copy_code)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (copied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+            SelectionContainer {
+                Text(
+                    text = code,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
+    var i = 0
+    while (i < raw.length) {
+        when {
+            raw.startsWith("**", i) -> {
+                val end = raw.indexOf("**", i + 2)
+                if (end > i + 2) {
+                    pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold))
+                    append(raw.substring(i + 2, end))
+                    pop()
+                    i = end + 2
+                } else {
+                    append("**")
+                    i += 2
+                }
+            }
+            raw[i] == '`' -> {
+                val end = raw.indexOf('`', i + 1)
+                if (end > i + 1) {
+                    pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium))
+                    append(raw.substring(i + 1, end))
+                    pop()
+                    i = end + 1
+                } else {
+                    append('`')
+                    i++
+                }
+            }
+            else -> {
+                append(raw[i])
+                i++
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AiChatSettingsSheetContent(
+    state: MainUiState,
+    onApply: (Int, Int, Float, Int, String, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onOpenRuntime: () -> Unit,
+) {
+    var ctxText by remember { mutableStateOf(state.settings.aiContextSize.toString()) }
+    var outText by remember { mutableStateOf(state.settings.aiMaxOutputTokens.toString()) }
+    var temperature by remember { mutableFloatStateOf(state.settings.aiTemperature) }
+    var threads by remember { mutableIntStateOf(state.settings.aiThreads) }
+    var sysPrompt by remember { mutableStateOf(state.settings.aiSystemPrompt) }
+
+    val parsedCtx = ctxText.toIntOrNull()?.coerceIn(AppSettings.MIN_AI_CONTEXT_SIZE, AppSettings.MAX_AI_CONTEXT_SIZE)
+        ?: state.settings.aiContextSize
+    val parsedOut = outText.toIntOrNull()?.coerceIn(AppSettings.MIN_AI_MAX_OUTPUT_TOKENS, AppSettings.MAX_AI_MAX_OUTPUT_TOKENS)
+        ?: state.settings.aiMaxOutputTokens
+    val needsReload = state.loadedLlamaModelId != null &&
+        (parsedCtx != state.settings.aiContextSize || threads != state.settings.aiThreads)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.ai_chat_settings_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+
+        // Context Window (2K up to 1M + custom, auto-clamped to model n_ctx_train & RAM)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.ai_context_window_label),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            if (state.loadedLlamaTrainContext > 0) {
+                Text(
+                    text = "Loaded: ${ChatMarkdownParser.formatContextLabel(state.loadedLlamaContextSize)} • Model max: ${ChatMarkdownParser.formatContextLabel(state.loadedLlamaTrainContext)} (${state.loadedLlamaTrainContext} tok)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = stringResource(R.string.ai_context_cap_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AppSettings.AI_CONTEXT_PRESETS.forEach { preset ->
+                    FilterChip(
+                        selected = parsedCtx == preset,
+                        onClick = { ctxText = preset.toString() },
+                        label = { Text(ChatMarkdownParser.formatContextLabel(preset)) },
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = ctxText,
+                onValueChange = { s -> ctxText = s.filter { it.isDigit() }.take(7) },
+                label = { Text(stringResource(R.string.ai_custom_tokens_label)) },
+                supportingText = { Text("256 – 1,048,576 (1M)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        HorizontalDivider()
+
+        // Max Output Tokens (256 up to 32K presets + custom up to 1M)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.ai_llm_max_tokens_label),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                AppSettings.AI_OUTPUT_TOKEN_PRESETS.forEach { preset ->
+                    FilterChip(
+                        selected = parsedOut == preset,
+                        onClick = { outText = preset.toString() },
+                        label = { Text(ChatMarkdownParser.formatContextLabel(preset)) },
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = outText,
+                onValueChange = { s -> outText = s.filter { it.isDigit() }.take(7) },
+                label = { Text(stringResource(R.string.ai_custom_max_output_label)) },
+                supportingText = { Text("8 – 1,048,576 (capped to free context)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        HorizontalDivider()
+
+        // Temperature & CPU Threads
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.ai_temperature_label),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val labels = listOf(0.0f to "0.0 Precise", 0.3f to "0.3 Balanced", 0.6f to "0.6 Creative", 0.9f to "0.9 Diverse")
+                labels.forEach { (value, label) ->
+                    FilterChip(
+                        selected = kotlin.math.abs(temperature - value) < 0.05f,
+                        onClick = { temperature = value },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.ai_threads_label),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AppSettings.AI_THREAD_PRESETS.forEach { preset ->
+                    FilterChip(
+                        selected = threads == preset,
+                        onClick = { threads = preset },
+                        label = { Text(if (preset == 0) "Auto" else "$preset") },
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider()
+
+        // Honest Inference Backend Selector
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.ai_runtime_selector_title),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("CPU • llama.cpp v1.2.0", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Active on-device engine (NEON/DotProd)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    StatusBadge("ACTIVE", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("GPU • Vulkan (ggml-vulkan)", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            stringResource(R.string.ai_gpu_not_bundled_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    StatusBadge("PLANNED", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("NPU • Qualcomm QNN / LiteRT", style = MaterialTheme.typography.bodyMedium)
+                        Text("Vendor SDK unbundled • NNAPI excluded", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    StatusBadge("UNAVAILABLE", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            TextButton(onClick = onOpenRuntime) {
+                Text(stringResource(R.string.ai_open_hardware_runtime))
+            }
+        }
+
+        OutlinedTextField(
+            value = sysPrompt,
+            onValueChange = { sysPrompt = it.take(AppSettings.MAX_AI_SYSTEM_PROMPT_CHARS) },
+            label = { Text(stringResource(R.string.ai_system_prompt_label)) },
+            placeholder = { Text("Optional custom instructions…") },
+            maxLines = 4,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
+            Button(
+                onClick = { onApply(parsedCtx, parsedOut, temperature, threads, sysPrompt, needsReload) },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    if (needsReload) {
+                        stringResource(R.string.ai_apply_reload_button)
+                    } else {
+                        stringResource(R.string.ai_apply_save_button)
+                    },
+                )
             }
         }
     }
@@ -410,6 +1042,7 @@ private fun AiModelsTab(
     onVerifyModel: (String) -> Unit,
     onRemoveModel: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenRuntime: () -> Unit,
 ) {
     val usedBytes = state.registeredModels.sumOf { it.sizeBytes }
     val quotaRatio = if (state.effectiveModelQuotaBytes > 0L) {
@@ -568,6 +1201,83 @@ private fun AiModelsTab(
             }
         }
 
+        // Honest Compute & Acceleration Runtimes Matrix
+        item {
+            SectionHeader(stringResource(R.string.ai_runtime_selector_title))
+            DroidNuxCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("llama.cpp v1.2.0 (CPU)", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Active local LLM & neural embeddings engine (multi-turn, up to 1M ctx clamped to model).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    StatusBadge(
+                        label = if (state.llamaRuntimeAvailable) "ACTIVE" else "MISSING",
+                        containerColor = if (state.llamaRuntimeAvailable) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.errorContainer
+                        },
+                        contentColor = if (state.llamaRuntimeAvailable) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        },
+                    )
+                }
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("GPU Vulkan (ggml-vulkan)", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            stringResource(R.string.ai_gpu_not_bundled_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    StatusBadge(
+                        label = if (state.llamaGpuOffload) "READY" else "NOT BUNDLED",
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("NPU (Qualcomm QNN / LiteRT)", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Vendor NPU SDK is not bundled; Android NNAPI is excluded.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    StatusBadge(
+                        label = "UNAVAILABLE",
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = onOpenRuntime) {
+                    Text(stringResource(R.string.ai_open_hardware_runtime))
+                }
+            }
+        }
+
         item {
             SectionHeader(stringResource(R.string.ai_adapters_title))
             DroidNuxCard {
@@ -627,7 +1337,7 @@ private fun AiSearchTab(
             DroidNuxCard {
                 Text(
                     text = stringResource(R.string.ai_workbench_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     text = stringResource(R.string.ai_workbench_note),
@@ -637,17 +1347,15 @@ private fun AiSearchTab(
                 OutlinedTextField(
                     value = queryInput,
                     onValueChange = onQueryChange,
-                    singleLine = true,
                     label = { Text(stringResource(R.string.ai_query_label)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ai_query_input"),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Button(
+                    FilledTonalButton(
                         onClick = onRunHash,
                         modifier = Modifier
                             .weight(1f)
@@ -655,55 +1363,30 @@ private fun AiSearchTab(
                     ) {
                         Text(stringResource(R.string.ai_run_rerank_button))
                     }
-                    OutlinedButton(
+                    Button(
                         onClick = onRunNeural,
-                        enabled = state.loadedLlamaModelId != null &&
-                            !state.isRunningNeuralRerank &&
-                            !state.isGeneratingText &&
-                            !state.isLoadingLlama,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("ai_run_neural_rerank_button"),
+                        enabled = state.loadedLlamaModelId != null && !state.isRunningNeuralRerank && !state.isGeneratingText,
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text(stringResource(R.string.ai_run_neural_rerank_button))
                     }
                 }
+                if (state.isRunningNeuralRerank) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
                 if (state.lastRankedModeLabel.isNotBlank()) {
                     Text(
                         text = state.lastRankedModeLabel,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-            }
-        }
-
-        if (state.lastRankedDocs.isNotEmpty()) {
-            items(state.lastRankedDocs.withIndex().toList(), key = { it.value.id }) { (index, doc) ->
-                DroidNuxCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "#${index + 1} ${doc.title}",
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = String.format(Locale.US, "%.3f", doc.cosineScore),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    LinearProgressIndicator(
-                        progress = { doc.cosineScore.toFloat().coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                state.lastRankedDocs.forEach { doc ->
+                    val scoreFmt = String.format(Locale.US, "%.3f", doc.cosineScore)
+                    KeyValueRow(doc.title, "$scoreFmt • ${doc.snippet.take(64)}")
                 }
             }
         }
-
         item { Spacer(Modifier.height(16.dp)) }
     }
 }
