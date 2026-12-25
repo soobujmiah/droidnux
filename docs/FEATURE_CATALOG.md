@@ -2,15 +2,15 @@
 
 > **Single Source of Truth:** This document contains **one unified master table** with all **195 unique feature IDs** — zero duplicate or split tables. Every status change MUST be linked to CI + device evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) and mirrored in [`PROGRESS.md`](PROGRESS.md). See [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) for the full Agent Update Matrix.
 
-## Status Summary (`0.5.1-m4`, PR #12 pending CI; `0.5.0-m4` `9f9e6c0821be` archived)
+## Status Summary (`0.5.2-m4`, PR #13; `0.5.1-m4` `833b09f` archived)
 
 | Status | Count | Breakdown |
 |---|---:|---|
-| **`VERIFIED`** | **38** | **11 M1** (`APP-01..06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`) · **7 M2** (`CORE-02`, `TERM-01..04`, `LNX-01..02` contract/store scope) · **7 M3** (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `HW-02`, `HW-03`, `NPU-03`) · **13 M4** (`AI-01..03` offline SAF scope, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05` hash + `dim=896/1536` neural, **`AI-09`** GGUF KV parser & separate model quota, `AGT-01..03`, `AGT-05..07`, `SEC-07`) — scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK |
-| **`IN_PROGRESS`** | **2** | `AND-06`, `QUAL-01` (API 36 verified; API 29–35 hardware matrix still open) |
-| **`IMPLEMENTED_UNVERIFIED`** | **4** | `NPU-01`, `AI-06`, `AI-07`, `AI-08` (honest unbundled adapters) |
-| **`NOT_STARTED`** | **151** | Planned across `M4.x` – `M8` (incl. `M6.5` desktop/floating UI) |
-| **TOTAL** | **195** | **195 unique IDs · 0 duplicates** (132 baseline + 63 `2026-12-24` expansion IDs) |
+| **`VERIFIED`** | **38** | **11 M1** (`APP-01..06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`) · **7 M2** (`CORE-02`, `TERM-01..04`, `LNX-01..02`) · **7 M3** (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `HW-02`, `HW-03`, `NPU-03`) · **13 M4** (`AI-01..03`, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05`, `AI-09`, `AGT-01..03`, `AGT-05..07`, `SEC-07`) — CI + Xiaomi `25053RT47C` / Android 16 API 36 |
+| **`IN_PROGRESS`** | **2** | `AND-06`, `QUAL-01` (API 36 verified; API 29–35 matrix open) |
+| **`IMPLEMENTED_UNVERIFIED`** | **17** | `NPU-01`, `AI-06`, `AI-07`, `AI-08`, `GPU-04` (latch + opt-in scope only), **`BENCH-01..12`** (code + 46 unit tests, device acceptance pending) |
+| **`NOT_STARTED`** | **150** | Planned across `M4.x` – `M8` (incl. `M6.5`) |
+| **`TOTAL`** | **207** | **207 unique IDs · 0 duplicates** (132 baseline + 63 `2026-12-24` expansion IDs + 12 `BENCH` IDs) |
 
 ## Status Vocabulary
 
@@ -65,7 +65,7 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `GPU-01` | GPU | GPU compute backend | Supported API produces correct output on qualified devices | M3 | HW-01 | `VERIFIED` | CI + `25053RT47C` (API 36) |
 | `GPU-02` | GPU | GPU memory/synchronization | Resource lifecycle and fallback tested | M3 | HW-01 | `VERIFIED` | CI + `25053RT47C` (API 36) |
 | `GPU-03` | GPU | Persistent Vulkan pipeline & buffer pool | Reuse `VkInstance`/`VkPipeline` across dispatches; raise 4 MiB cap safely | M4 / M8 | `GPU-01`, `GPU-02` | `NOT_STARTED` | Vulkan `1.2+` device apiVersion; verify: Repeated soak + fallback drill |
-| `GPU-04` | GPU | `ggml-vulkan` / GPU LLM offload + `GpuGuard` | Cached `shaderc` build, crash latch in `noBackupFilesDir`, verified speed/thermal vs CPU | M4 | `GPU-03`, `AI-04` | `NOT_STARTED` | Adreno `CreateQGLCProgram` crash risk; verify: Device opt-in smoke + kill-switch test |
+| `GPU-04` | GPU | `ggml-vulkan` / GPU LLM offload + `GpuGuard` | Cached `shaderc` build, crash latch in `noBackupFilesDir`, verified speed/thermal vs CPU | M4 | `GPU-03`, `AI-04` | `IMPLEMENTED_UNVERIFIED` | Adreno `CreateQGLCProgram` crash risk; verify: Device opt-in smoke + kill-switch test |
 | `GPU-05` | GPU | Optional OpenCL compute backend (Adreno/Mali) | `<uses-native-library libOpenCL.so required=false>`, stub ICD only, never bundle `.so` | M4 / M8 | `HW-02` | `NOT_STARTED` | Android 12–16 linker namespace; OEM-dep; verify: Device probe + CPU parity test |
 | `GPU-06` | GPU | Image/video shader pipeline (`AGSL`/GLES/Vulkan) | Filter/warp/resize + zero-copy `HardwareBuffer` preview | M6.5 / M8 | `GPU-01` | `NOT_STARTED` | `AGSL` requires API 33+; verify: Golden pixel + FPS/thermal test |
 | `NPU-01` | NPU | NPU provider discovery | Provider and access verified per device | M3 / M4 | HW-01 | `IMPLEMENTED_UNVERIFIED` | Unbundled adapter reports `UNAVAILABLE (hint=true, nnapiExcluded=true)`; vendor SDK needed |
@@ -233,6 +233,19 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `COMP-03` | Compute | NPU provider adapters | Provider identity, actual placement and correctness proven per device | M8 | HW-02 | `NOT_STARTED` | Umbrella NPU placement gate complementing `NPU-01..05` |
 | `COMP-04` | Compute | Rendering/media pipeline | Image/video/audio generation and rendering have bounded resource controls | M4.x / M8 | HW-02 | `NOT_STARTED` | Umbrella media/render gate complementing `AI-08`, `AI-13`, `GPU-06`, `DSP-03` |
 | `COMP-05` | Compute | Thermal/resource governor | CPU/GPU/NPU workloads throttle, pause or fall back safely | M8 | HW-02 | `NOT_STARTED` | Umbrella thermal governor gate complementing `CORE-05`, `NPU-05`, `QUAL-02` |
+
+| `BENCH-01` | Benchmark | GPU compute expansion (FP16/FP32/INT8, GEMM 32–1024, dispatch, transfer) | Per-size GPU throughput, dispatch overhead and host round-trip measured; kernel gaps reported as `UNSUPPORTED` | M4.x | `GPU-03`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: integer vector 4 K/64 K/256 K/1 M + 32-dispatch overhead + 1 MiB round-trip; FP16/FP32/INT8 GEMM `UNSUPPORTED` (no shaderc) |
+| `BENCH-02` | Benchmark | Vulkan qualification suite | API/queue/SPIR-V correctness, sync and CPU-reference validation kept separate from initialization | M4.x | `GPU-01`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: bit-exact validation retained; GPU timestamps and pipeline-creation split `NOT_TESTED` with reasons |
+| `BENCH-03` | Benchmark | Sustained & thermal qualification (1/5/10 min) | Sustained vs burst ratio, throttle detection, memory-pressure sampling, safety abort | M4.x | `COMP-05`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: 1 s windows, first/last quartile ratio, SEVERE+ abort; power sensor `UNAVAILABLE` |
+| `BENCH-04` | Benchmark | CPU suite (single/multi-core, FP32/FP64, GEMM, threading) | Single-thread int, FP32 dot, FP64 dot, GEMM sizes, 2–4 thread scaling, measurement overhead | M4.x | `CPU-01`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: 256/512/1024 GEMM opt-in; SIMD isolation `UNSUPPORTED` (documented) |
+| `BENCH-05` | Benchmark | Memory & internal-storage suite | Allocation latency, seq read/write, copy, strided access, app-private storage I/O with cleanup | M4.x | `CORE-01`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: 5 memory + 4 storage cases; external/SD storage never scanned |
+| `BENCH-06` | Benchmark | AI/ML micro-benchmarks (INT8/FP16/FP32, conv, attention, FFN, tok/s, TTFT) | Synthetic micro-benchmarks plus real LLM tok/s and TTFT when a model is loaded | M4.x | `AI-04`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: INT8 dot, software FP16 GEMM, 3×3 conv, 8-head attention, FFN, `LlmTimingProbe` |
+| `BENCH-07` | Benchmark | NPU / accelerator qualification | Detection vs accessible runtime vs verified execution kept separate; fallback validated | M8 | `NPU-01..04`, `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: NNAPI/QNN/LiteRT `UNAVAILABLE` with reasons; zero NPU throughput claimed |
+| `BENCH-08` | Benchmark | Accuracy & reproducibility engine | Warm-up, N iterations, median/mean/min/max/P95/stddev/CV, loop overhead, environment metadata, serializable export | M4.x | `HW-03` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: `BenchmarkStatistics` + `BenchmarkEnvironment`, 11 unit tests |
+| `BENCH-09` | Benchmark | Performance comparison & scoring policy | Separate categories, explicit same-workload ratios, documented no-composite-score policy | M4.x | `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: 8 category summaries + CPU-vs-GPU / single-vs-multi comparisons; no weighting by design |
+| `BENCH-10` | Benchmark | Benchmark UI, history & export | Per-case cards, live progress, statuses, charts, history comparison, exportable report | M5 | `BENCH-09` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: cards + progress + category matrix + status badges; charts/history persistence pending M5 SQLite |
+| `BENCH-11` | Benchmark | Benchmark safety & resource management | Cancellation in every long case, configurable workloads, RAM caps, thermal gate, no settings changes/reboots | M4.x | `BENCH-08` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: polling cancellation, presets, RAM-derived budget, thermal gate, temp cleanup |
+| `BENCH-12` | Benchmark | Benchmark acceptance & regression gate | Existing M3 suite unchanged + new suite tests + documented coverage report | M4.x | `BENCH-01..11` | `IMPLEMENTED_UNVERIFIED` | `0.5.2-m4`: audit + implementation report; M3 `RuntimeBenchmarkSuite` untouched |
 
 ## Governance Rules
 
