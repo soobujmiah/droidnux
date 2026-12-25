@@ -51,6 +51,20 @@ ALL HOST SPIR-V VALIDATOR TESTS PASSED
 ALL HOST CPU RUNTIME KERNEL TESTS PASSED
 ```
 
+## CI verification (merged build)
+
+- PR [#15](https://github.com/soobujmiah/droidnux/pull/15) → `main` `088cc2e`; branch CI
+  [`51756441388`](https://github.com/soobujmiah/droidnux/actions/runs/51756441388) and post-merge
+  `main` CI [`51758382598`](https://github.com/soobujmiah/droidnux/actions/runs/51758382598) both green.
+- Khronos `spirv-val` (vulkan1.0): **PASS**; SPIR-V asset matches its generator.
+- Host C11: PTY core, CPU kernels, SPIR-V validator, **new vk-dispatch** — all pass.
+- Unit tests: core **117 / 0 failures**, app **24 / 0 failures**; Lint errors 0; 16 KiB ELF alignment pass.
+- Build: `versionCode = 12`, `versionName = 0.5.3-m4-debug`; debug APK `58,918,199 B`
+  (artifact `17839265021`), unsigned release `8,108,109 B` (artifact `17838573239`).
+- Note: an intermediate attempt to change the multiply opcode `132 → 133` produced `OpFMul` on
+  integers; the Khronos validator rejected it before any APK shipped, the change was reverted, and
+  `test_vk_dispatch` now asserts `OpIMul = 1 / OpFMul = 0 / OpISub = 0`.
+
 ## What the next device build must show
 
 1. `gpu_int_vector_4096_ops` (and `65 536 / 262 144 / 1 048 576` in the Standard preset) `VERIFIED`
