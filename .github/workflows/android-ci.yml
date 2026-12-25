@@ -569,16 +569,36 @@ jobs:
         run: echo "DROIDNUX_BUILD_TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
 
       - name: Build GPU-enabled debug APK (ggml-vulkan + shaderc)
+        env:
+          # glslang/SPIRV-Tools/shaderc TUs are large; cap parallelism so the 4 vCPU runner is not
+          # OOM-killed mid-build (an OOM kill leaves no compiler error, only a dead step).
+          CMAKE_BUILD_PARALLEL_LEVEL: "3"
         run: |
           set -o pipefail
-          if ! ./gradlew :app:assembleDebug -PdroidnuxGpuOffload=true --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-gpu.log; then
-            # CMake error bodies live on the lines *after* "CMake Error at", so keep context.
-            grep -A4 -E "CMake Error|CMake Failure" /tmp/assemble-gpu.log | tail -n 30 | while IFS= read -r line; do
-              echo "::error title=GPU Offload CMake::${line:0:400}"
-            done
-            grep -E "e: |FAILURE:|Execution failed|error:" /tmp/assemble-gpu.log | tail -n 20 | while IFS= read -r line; do
-              echo "::error title=GPU Offload Build::${line:0:400}"
-            done
+          set +e
+          ./gradlew :app:assembleDebug -PdroidnuxGpuOffload=true --no-daemon --stacktrace \
+            -Dorg.gradle.workers.max=3 -Pandroid.native.buildOutput=verbose 2>&1 | tee /tmp/assemble-gpu.log
+          rc=$?
+          set -e
+          if [[ $rc -ne 0 ]]; then
+            RC=$rc python3 - <<'PYEOF'
+          import os
+          from pathlib import Path
+
+          rc = os.environ.get("RC", "?")
+          log = Path("/tmp/assemble-gpu.log")
+          lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+          keys = ("CMake Error", "FAILURE:", "error:", "e: ", "Killed", "OutOfMemory", "Out of memory",
+                  "terminated", "undefined reference", "ld: ", "No such file", "FAILED:")
+          hits = [i for i, line in enumerate(lines) if any(k in line for k in keys)]
+          print(f"::error title=GPU Offload Build::gradlew exited {rc} after {len(lines)} log lines, {len(hits)} candidate error lines")
+          for i in hits[:5]:
+              for line in lines[i:i + 3]:
+                  print("::error title=GPU Offload Build::" + line[:350])
+          if not hits:
+              for line in lines[-8:]:
+                  print("::error title=GPU Log Tail::" + line[:350])
+          PYEOF
             exit 1
           fi
 
