@@ -247,4 +247,25 @@ class GpuOffloadGuardTest {
         assertNull(GpuLatchCodec.decode(""))
         assertNull(GpuLatchCodec.decode(null))
     }
+
+    @Test
+    fun `compact prompt is much shorter than the full prompt and keeps the language rule`() {
+        val full = AssistantPrompt.compose(AnswerLanguage.BANGLA)
+        val compact = AssistantPrompt.composeCompact(AnswerLanguage.BANGLA)
+        assertTrue(compact.length * 3 < full.length)
+        assertTrue(compact.contains("বাংলা"))
+        assertTrue(compact.contains("Never output Chinese"))
+        assertFalse(compact.contains("Rules you must follow"))
+    }
+
+    @Test
+    fun `small checkpoints are detected and get a bounded output budget`() {
+        assertTrue(AssistantPrompt.isSmallModel(630L))
+        assertFalse(AssistantPrompt.isSmallModel(3_212L))
+        assertFalse(AssistantPrompt.isSmallModel(0L))
+        assertEquals(512, AssistantPrompt.effectiveMaxTokens(630L, 1024))
+        assertEquals(1_024, AssistantPrompt.effectiveMaxTokens(3_212L, 1_024))
+        // An unknown size keeps whatever the caller asked for.
+        assertEquals(1_024, AssistantPrompt.effectiveMaxTokens(0L, 1_024))
+    }
 }

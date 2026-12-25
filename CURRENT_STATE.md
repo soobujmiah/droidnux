@@ -3,15 +3,15 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m4-active-0.5.8-m4-gpu-numerics
-strategic_priority: GPU-07 — make ggml-vulkan compute the same tokens as the CPU on Adreno 825. E7 proved GPU speed (17.27 tok/s) but also proved the GPU output is garbage while the CPU reference on the same checkpoint is coherent; 0.5.8-m4 disables every precision-reducing Vulkan fast path and exports gpu_parity so one Standard run decides.
-main_head: f8ee439 # PR #22 merged 2026-12-25 (0.5.7-m4 LLM coherence A/B, code 16)
-active_branch: arena/ef388121-droidnux
-candidate_version: 0.5.8-m4 (versionCode 17) — interactive terminal (editable history, Tab/Esc/history keys, whole-surface typing), header cleanup (pill + top Unload removed, read-only Ctx/Out caption, Unload in the settings sheet), per-answer backend + quality labels, Vulkan precision-safe mode, gpu_parity + gpu_latch_history export, 3x RAM gate and a <1 GiB offload limit
+status: m4-active-0.5.9-m4-answer-quality
+strategic_priority: GPU-07 + answer quality — E8 proved the failure was not GPU-only: the 0.5B checkpoint looped on both backends because sampling had no repetition penalty and the prompt (1636 tokens) was far beyond what a 630M model can follow. 0.5.9-m4 fixes sampling, prompt size, history depth and the throughput measurement, and moves typing into the terminal itself (Termux model).
+main_head: 1e81d99 # PR #23 merged 2026-12-25 (0.5.8-m4 terminal/chat/GPU-parity, code 17)
+active_branch: arena/a0347fe2-droidnux
+candidate_version: 0.5.9-m4 (versionCode 18) — answer quality (repetition penalty, compact prompt + 512-token budget + short history for <1.5B models), decode-only tok/s, Termux-style inline typing (no composer), 1/2/3-line key rows, animated Ctx/Out header
 maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4 ggml-vulkan + shaderc) — GPU numerics on Adreno 825 still incorrect, tracked as GPU-07 and gated so it can no longer produce a garbage answer without a label
 technical_authority: live repository soobujmiah/droidnux
-last_verified: 2026-12-25
-evidence_level: 0.5.7-m4 CI 51808784230 / 51808788999 / 51810294027 PASS + owner export E7 (code 16, Xiaomi 25053RT47C, API 36) archived under docs/testing/evidence/0.5.7-m4-device-2026-12-25/ — GPU 17.27 tok/s but ai_llm_backend_coherence FAILED (word_like_ratio=0.11) with a coherent CPU reference; 0.5.8-m4 device evidence not collected yet
+last_verified: 2026-12-26
+evidence_level: 0.5.8-m4 CI 51822616202 PASS + owner export E8 (code 17) archived under docs/testing/evidence/0.5.8-m4-device-2026-12-25/ — GPU and CPU both produced token salad on long prompts while the 27-token coherence probe stayed coherent; 0.5.9-m4 device evidence pending
 active_blockers:
   - Production release signing secrets not configured in GitHub Actions (AUD-09, unsigned-release-not-installable)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; AND-06 IN_PROGRESS; AUD-10)

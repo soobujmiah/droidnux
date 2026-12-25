@@ -24,6 +24,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -75,6 +80,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.ChatMessage
@@ -307,6 +313,8 @@ private fun AiChatTab(
     }
     val usageLabel = ChatStatusText.usage(roughUsedTokens, effectiveCtx)
     val usageLevel = ChatStatusText.usageLevel(roughUsedTokens, effectiveCtx)
+    val ctxLabel = ChatMarkdownParser.formatContextLabel(effectiveCtx)
+    val outLabel = ChatMarkdownParser.formatContextLabel(state.settings.aiMaxOutputTokens)
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Slim single-row status & action strip (zero clutter above the message composer).
@@ -321,37 +329,32 @@ private fun AiChatTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                // Read-only status caption. The settings entry point and Unload both live in the
-                // settings sheet opened from the composer, so they are not duplicated here.
-                Text(
-                    text = ChatStatusText.contextAndOutput(effectiveCtx, state.settings.aiMaxOutputTokens),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                // Read-only status strip: Ctx on the left, Out on the right, usage in the middle.
+                // Both labels share one colour and one typeface so the row reads as a single unit;
+                // the numbers animate when they change instead of snapping. Neither is a control —
+                // the settings entry point and Unload live in the settings sheet.
+                AnimatedStatValue(
+                    label = "Ctx",
+                    value = ctxLabel,
                     modifier = Modifier.testTag("ai_chat_config_caption"),
                 )
+                Spacer(Modifier.weight(1f))
                 if (usageLabel != null && state.chatMessages.isNotEmpty()) {
-                    Text(
-                        text = "·",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = usageLabel,
-                        style = MaterialTheme.typography.labelSmall,
+                    val usageColor = when (usageLevel) {
+                        ChatUsageLevel.NORMAL -> MaterialTheme.colorScheme.onSurfaceVariant
+                        ChatUsageLevel.WARN -> MaterialTheme.colorScheme.tertiary
+                        ChatUsageLevel.CRITICAL -> MaterialTheme.colorScheme.error
+                    }
+                    AnimatedStatValue(
+                        label = "",
+                        value = usageLabel,
+                        color = usageColor,
                         fontWeight = if (usageLevel == ChatUsageLevel.NORMAL) FontWeight.Normal else FontWeight.SemiBold,
-                        color = when (usageLevel) {
-                            ChatUsageLevel.NORMAL -> MaterialTheme.colorScheme.onSurfaceVariant
-                            ChatUsageLevel.WARN -> MaterialTheme.colorScheme.tertiary
-                            ChatUsageLevel.CRITICAL -> MaterialTheme.colorScheme.error
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("ai_chat_usage_caption"),
                     )
                 }
                 Spacer(Modifier.weight(1f))
+                AnimatedStatValue(label = "Out", value = outLabel)
                 if (state.chatMessages.isNotEmpty() && !state.isGeneratingText) {
                     IconButton(
                         onClick = onClearChat,
@@ -811,6 +814,51 @@ private fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedS
 }
 
 @OptIn(ExperimentalLayoutApi::class)
+/**
+ * One `label value` pair whose value cross-fades when it changes.
+ *
+ * The 0.5.8-m4 header printed a pre-formatted `Ctx 8K · Out 1K` string, so a context change made the
+ * whole caption flicker and both numbers sat on the same side. Numbers now animate individually and
+ * the pair is split to the two edges of the row (owner request).
+ */
+@Composable
+private fun AnimatedStatValue(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fontWeight: FontWeight = FontWeight.Medium,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (label.isNotEmpty()) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
+                maxLines = 1,
+            )
+        }
+        AnimatedContent(
+            targetState = value,
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
+            label = "stat-$label",
+        ) { current ->
+            Text(
+                text = current,
+                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                fontWeight = fontWeight,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 private fun AiChatSettingsSheetContent(
     state: MainUiState,

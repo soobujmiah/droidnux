@@ -213,6 +213,7 @@
     <string name="terminal_keys_rows_label">Toolbar Rows</string>
     <string name="terminal_keys_rows_1">1 Row</string>
     <string name="terminal_keys_rows_2">2 Rows</string>
+    <string name="terminal_keys_rows_3">3 Rows</string>
     <string name="terminal_keys_size_label">Key Size</string>
     <string name="terminal_keys_size_compact">Compact</string>
     <string name="terminal_keys_size_medium">Medium</string>

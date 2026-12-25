@@ -1,12 +1,8 @@
 package io.droidnux.app
 
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
@@ -31,6 +27,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+/**
+ * The terminal follows Termux: there is no composer row, every keystroke goes to the PTY and the shell
+ * echoes it into the transcript. These tests pin that contract — the 0.5.7-m4 build painted the draft
+ * twice (viewport overlay + composer) and a recalled command could not be edited, which is what the
+ * owner reported.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp", application = DroidNuxApplication::class)
 class DroidNuxTerminalInputTest {
@@ -72,10 +74,6 @@ class DroidNuxTerminalInputTest {
         activeTerminalSessionId = "sess-1",
     )
 
-    private fun fakeStateWithHistory() = fakeState().copy(
-        terminalSessions = fakeState().terminalSessions.map { it.copy(commandHistory = listOf("echo hi")) },
-    )
-
     private fun promptLines() = listOf(
         TerminalRenderedLine(
             runs = listOf(TerminalStyledRun("$", TerminalCellStyle.DEFAULT)),
@@ -84,11 +82,10 @@ class DroidNuxTerminalInputTest {
         ),
     )
 
-    @Test
-    fun lineMode_keepsTheDraftInOneEditableSurfaceAndSubmitsOnce() {
-        val submitted = mutableListOf<String>()
-        val rawChunks = mutableListOf<String>()
-
+    private fun setContent(
+        submitted: MutableList<String>,
+        rawChunks: MutableList<String>,
+    ) {
         composeRule.setContent {
             DroidNuxTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
                 TerminalScreen(
@@ -110,103 +107,58 @@ class DroidNuxTerminalInputTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun typingGoesStraightToThePtyAndIsEchoedOnlyOnce() {
+        val submitted = mutableListOf<String>()
+        val rawChunks = mutableListOf<String>()
+        setContent(submitted, rawChunks)
 
         composeRule.onNodeWithTag("terminal_command_input").performTextInput("pwd")
         composeRule.waitForIdle()
 
-        // 0.5.8-m4: the composer is the *only* editable surface. The draft used to be painted a second
-        // time over the viewport cursor row, which is what made recalled commands uneditable and made
-        // the same text appear twice; that overlay is gone, so "pwd" exists in exactly one node.
-        composeRule.onNodeWithTag("terminal_command_input").assertTextContains("pwd")
-        composeRule.onAllNodesWithText("pwd", substring = true).assertCountEquals(1)
-        assertTrue(submitted.isEmpty())
-        assertTrue(rawChunks.isEmpty())
-
-        composeRule.onNodeWithTag("terminal_command_input").performImeAction()
-        composeRule.waitForIdle()
-        assertEquals(listOf("pwd"), submitted)
-    }
-
-    @Test
-    fun lineMode_historyRecallFillsTheComposerAndStaysEditable() {
-        val submitted = mutableListOf<String>()
-        composeRule.setContent {
-            DroidNuxTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
-                TerminalScreen(
-                    state = fakeStateWithHistory(),
-                    renderedLinesProvider = { promptLines() },
-                    onStartSession = {},
-                    onSelectSession = {},
-                    onCloseSession = {},
-                    onStopAll = {},
-                    onSendCommand = { _, cmd -> submitted.add(cmd) },
-                    onSendRaw = { _, _ -> },
-                    onSendSignal = { _, _ -> },
-                    onResize = { _, _ -> },
-                    onClearBuffer = {},
-                    onRefreshEnvironments = {},
-                    onVerifyRootfs = {},
-                    onRemoveRootfs = {},
-                    onCopyText = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("terminal_history_up").performClick()
-        composeRule.waitForIdle()
-
-        // The recalled line lands in the editable composer, not in a read-only viewport copy.
-        composeRule.onNodeWithTag("terminal_command_input").assertTextContains("echo hi")
-        composeRule.onAllNodesWithText("echo hi", substring = true).assertCountEquals(1)
-
-        // It is editable: appending text edits the recalled command, and Enter submits the edit.
-        composeRule.onNodeWithTag("terminal_command_input").performTextInput(" there")
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("terminal_command_input").assertTextContains("echo hi there")
-        composeRule.onNodeWithTag("terminal_command_input").performImeAction()
-        composeRule.waitForIdle()
-        assertEquals(listOf("echo hi there"), submitted)
-    }
-
-    @Test
-    fun livePtyMode_streamsBytesDirectlyAndSendsOnlyCrOnEnter() {
-        val submitted = mutableListOf<String>()
-        val rawChunks = mutableListOf<String>()
-
-        composeRule.setContent {
-            DroidNuxTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
-                TerminalScreen(
-                    state = fakeState(),
-                    renderedLinesProvider = { promptLines() },
-                    onStartSession = {},
-                    onSelectSession = {},
-                    onCloseSession = {},
-                    onStopAll = {},
-                    onSendCommand = { _, cmd -> submitted.add(cmd) },
-                    onSendRaw = { _, bytes -> rawChunks.add(bytes.toString(Charsets.UTF_8)) },
-                    onSendSignal = { _, _ -> },
-                    onResize = { _, _ -> },
-                    onClearBuffer = {},
-                    onRefreshEnvironments = {},
-                    onVerifyRootfs = {},
-                    onRemoveRootfs = {},
-                    onCopyText = {},
-                )
-            }
-        }
-
-        composeRule.onNodeWithTag("terminal_mode_live").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("terminal_command_input").performTextInput("ls")
-        composeRule.waitForIdle()
-
-        assertEquals("ls", rawChunks.joinToString(""))
+        // Every character reached the shell exactly once …
+        assertEquals("pwd", rawChunks.joinToString(""))
+        // … and nothing was buffered anywhere for a second copy to be drawn from.
+        composeRule.onNodeWithTag("terminal_command_input").assertTextEquals("")
         assertTrue(submitted.isEmpty())
 
         composeRule.onNodeWithTag("terminal_command_input").performImeAction()
         composeRule.waitForIdle()
-        // Enter must emit single CR only (zero duplicate command submission).
+        // Enter is a single CR on the live PTY, never a second command submission.
         assertEquals("\r", rawChunks.last())
         assertTrue(submitted.isEmpty())
+    }
+
+    @Test
+    fun historyKeysAreReachableOnTouchAndSendEscapeSequences() {
+        val submitted = mutableListOf<String>()
+        val rawChunks = mutableListOf<String>()
+        setContent(submitted, rawChunks)
+
+        composeRule.onNodeWithTag("terminal_key_history_up").performClick()
+        composeRule.waitForIdle()
+        assertEquals("\u001B[A", rawChunks.last())
+
+        composeRule.onNodeWithTag("terminal_key_history_down").performClick()
+        composeRule.waitForIdle()
+        assertEquals("\u001B[B", rawChunks.last())
+        assertTrue(submitted.isEmpty())
+    }
+
+    @Test
+    fun tabAndEscapeKeysSendTheirControlBytes() {
+        val submitted = mutableListOf<String>()
+        val rawChunks = mutableListOf<String>()
+        setContent(submitted, rawChunks)
+
+        composeRule.onNodeWithTag("terminal_key_tab").performClick()
+        composeRule.waitForIdle()
+        assertEquals("\t", rawChunks.last())
+
+        composeRule.onNodeWithTag("terminal_key_escape").performClick()
+        composeRule.waitForIdle()
+        assertEquals("\u001B", rawChunks.last())
     }
 }

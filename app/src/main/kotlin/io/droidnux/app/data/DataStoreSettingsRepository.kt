@@ -90,7 +90,7 @@ class DataStoreSettingsRepository(
             } else {
                 AppSettings.DEFAULT_TARGET_FPS
             }
-            val keyRowCount = (prefs[Keys.TERMINAL_KEY_ROW_COUNT] ?: AppSettings.DEFAULT_KEY_ROW_COUNT).coerceIn(1, 2)
+            val keyRowCount = (prefs[Keys.TERMINAL_KEY_ROW_COUNT] ?: AppSettings.DEFAULT_KEY_ROW_COUNT).coerceIn(1, 3)
             val keySize = (prefs[Keys.TERMINAL_KEY_SIZE] ?: AppSettings.DEFAULT_KEY_SIZE).coerceIn(0, 2)
             val extraKeys = TerminalExtraKeys.decodeIds(prefs[Keys.TERMINAL_EXTRA_KEYS])
             val aiCtx = (prefs[Keys.AI_CONTEXT_SIZE] ?: AppSettings.DEFAULT_AI_CONTEXT_SIZE)
