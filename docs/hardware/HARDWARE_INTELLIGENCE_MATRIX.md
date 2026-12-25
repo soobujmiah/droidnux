@@ -215,4 +215,4 @@ Design principles:
 2. **Offline-first & permission-aware:** `CAMERA`, `RECORD_AUDIO`, `ACTIVITY_RECOGNITION`, and `<uses-native-library libOpenCL.so>` are requested **only** when their owning milestone/feature ships and the user opts in.
 3. **Crash-safe GPU/NPU probing (`GpuGuard` pattern):** Write a durable latch file inside `noBackupFilesDir` before driver probe/load/first dispatch; if a vendor driver triggers native `SIGSEGV`/`abort()` (uncatchable in Kotlin), auto-disable that backend on next launch and log the reason cleanly.
 4. **Backward-compatible & zero bloat:** Heavy proprietary SDKs (QNN/QAIRT) remain **optional dynamic modules or build flavors**, never bloating core offline APK installs by default.
-5. **Runtime Diagnostics:** Schema v4 exports provider version, driver ID, actual placement backend, fallback reason, `med`/`p95` latency, peak memory, thermal delta, and crash-guard trips.
+5. **Runtime Diagnostics:** Schema v5 exports provider version, driver ID, actual placement backend, fallback reason, `med`/`p95` latency, peak memory, thermal delta, and crash-guard trips.

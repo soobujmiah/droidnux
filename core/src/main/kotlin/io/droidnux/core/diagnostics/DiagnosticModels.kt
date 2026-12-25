@@ -26,7 +26,9 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 object DiagnosticSchema {
-    const val CURRENT_SCHEMA_VERSION = 4
+    const val CURRENT_SCHEMA_VERSION = 5
+
+    /** v4 → v5: top-level `benchmarks` section carrying the expanded suite's per-case rows. */
     const val MANIFEST_FILE = "manifest.json"
     const val CAPABILITIES_FILE = "capabilities.json"
     const val LOGS_FILE = "logs.jsonl"
@@ -150,6 +152,59 @@ data class DiagnosticBody(
     @SerialName("log_entry_count") val logEntryCount: Int,
 )
 
+/**
+ * One expanded-benchmark case exactly as the suite produced it. The owner's earlier exports only
+ * carried aggregate counts, which is why a failing GPU row could not be identified without reading
+ * the app. Every row now keeps its status, backend, metric and (for non-verified rows) the reason.
+ */
+@Serializable
+data class DiagnosticBenchmarkCase(
+    @SerialName("case_id") val caseId: String,
+    @SerialName("category") val category: String,
+    @SerialName("title") val title: String,
+    @SerialName("status") val status: String,
+    @SerialName("backend_id") val backendId: String,
+    @SerialName("provider") val provider: String,
+    @SerialName("workload") val workload: String,
+    @SerialName("metric") val metric: String,
+    @SerialName("value") val value: Double,
+    @SerialName("formatted_value") val formattedValue: String,
+    @SerialName("median_ms") val medianMs: Double? = null,
+    @SerialName("p95_ms") val p95Ms: Double? = null,
+    @SerialName("sample_count") val sampleCount: Int? = null,
+    @SerialName("correct") val correct: Boolean = false,
+    @SerialName("verified_execution") val verifiedExecution: Boolean = false,
+    @SerialName("fallback_used") val fallbackUsed: Boolean = false,
+    @SerialName("fallback_reason") val fallbackReason: String? = null,
+    @SerialName("reason") val reason: String? = null,
+    @SerialName("limitation") val limitation: String = "",
+    @SerialName("metadata") val metadata: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class DiagnosticBenchmarkSection(
+    @SerialName("suite") val suite: String = "ExtendedBenchmarkSuite",
+    @SerialName("suite_schema_version") val suiteSchemaVersion: Int,
+    @SerialName("preset") val preset: String,
+    @SerialName("ran_at") val ranAtIso: String,
+    @SerialName("duration_ms") val durationMillis: Long,
+    @SerialName("cases_total") val casesTotal: Int,
+    @SerialName("verified_count") val verifiedCount: Int,
+    @SerialName("passed_count") val passedCount: Int,
+    @SerialName("failed_count") val failedCount: Int,
+    @SerialName("unsupported_count") val unsupportedCount: Int,
+    @SerialName("unavailable_count") val unavailableCount: Int,
+    @SerialName("not_tested_count") val notTestedCount: Int,
+    @SerialName("cancelled") val cancelled: Boolean,
+    @SerialName("thermal_before") val thermalBefore: String,
+    @SerialName("thermal_after") val thermalAfter: String,
+    @SerialName("stability_ok") val stabilityOk: Boolean,
+    @SerialName("scoring_policy") val scoringPolicy: String,
+    @SerialName("limitations") val limitations: List<String> = emptyList(),
+    @SerialName("cases") val cases: List<DiagnosticBenchmarkCase> = emptyList(),
+    @SerialName("omitted_case_count") val omittedCaseCount: Int = 0,
+)
+
 @Serializable
 data class DiagnosticManifest(
     @SerialName("schema_version") val schemaVersion: Int,
@@ -161,6 +216,7 @@ data class DiagnosticManifest(
     @SerialName("execution") val execution: DiagnosticExecutionSection? = null,
     @SerialName("hardware_runtime") val hardwareRuntime: DiagnosticHardwareRuntimeSection? = null,
     @SerialName("ai_platform") val aiPlatform: DiagnosticAiPlatformSection? = null,
+    @SerialName("benchmarks") val benchmarks: DiagnosticBenchmarkSection? = null,
     @SerialName("redactions_applied") val redactionsApplied: List<String>,
 )
 
@@ -175,6 +231,7 @@ data class DiagnosticBundleInput(
     val execution: DiagnosticExecutionSection? = null,
     val hardwareRuntime: DiagnosticHardwareRuntimeSection? = null,
     val aiPlatform: DiagnosticAiPlatformSection? = null,
+    val benchmarks: DiagnosticBenchmarkSection? = null,
     val checklistItems: List<QualificationCheckItem> = emptyList(),
     val auditEvents: List<AuditEvent> = emptyList(),
 )
@@ -246,6 +303,22 @@ object DiagnosticSchemaValidator {
         if (manifest.device.androidApi <= 0 || manifest.device.primaryAbi.isBlank()) {
             return failure("Diagnostic device API/ABI fields are invalid")
         }
+        manifest.benchmarks?.let { bench ->
+            val counted = bench.verifiedCount + bench.passedCount + bench.failedCount +
+                bench.unsupportedCount + bench.unavailableCount + bench.notTestedCount
+            if (counted != bench.casesTotal) {
+                return failure("Benchmark section status counts ($counted) do not match cases_total (${bench.casesTotal})")
+            }
+            if (bench.cases.size + bench.omittedCaseCount != bench.casesTotal) {
+                return failure("Benchmark section case rows do not match cases_total")
+            }
+            if (bench.verifiedCount < 0 || bench.failedCount < 0 || bench.casesTotal < 0) {
+                return failure("Benchmark section contains negative counts")
+            }
+            if (bench.preset.isBlank() || bench.ranAtIso.isBlank()) {
+                return failure("Benchmark section is missing preset or timestamp")
+            }
+        }
         val leaked = prohibitedSubstrings.firstOrNull { rawJsonPayload.contains(it) }
         if (leaked != null) {
             return failure("Diagnostic payload rejected by privacy filter")
@@ -289,6 +362,7 @@ class DiagnosticBundleBuilder(
                 "Android Native and Workstation capability states (${input.capabilities.size} entries)",
                 "App-owned workspace summary and last integrity task state",
                 "Bounded redacted app-owned logs (${input.logs.size} entries) and structured error codes",
+                "Expanded benchmark rows (case id, status, backend, metric, and the reason for anything not verified)",
                 "SHA-256 checksums for every file inside the diagnostic zip",
             ),
             excludedItems = listOf(
@@ -425,6 +499,7 @@ class DiagnosticBundleBuilder(
             execution = input.execution,
             hardwareRuntime = input.hardwareRuntime,
             aiPlatform = input.aiPlatform,
+            benchmarks = input.benchmarks,
             redactionsApplied = redactions,
         )
 
@@ -573,6 +648,7 @@ class DiagnosticBundleBuilder(
             execution = input.execution,
             hardwareRuntime = input.hardwareRuntime,
             aiPlatform = input.aiPlatform,
+            benchmarks = input.benchmarks,
             redactionsApplied = redactions,
         )
 
@@ -766,6 +842,24 @@ class DiagnosticBundleBuilder(
             val skipped = checklistItems.count { it.status == QualificationCheckStatus.SKIPPED }
             val pending = checklistItems.count { it.status == QualificationCheckStatus.PENDING }
             appendLine("Checklist: pass=$passed fail=$failed skipped=$skipped pending=$pending total=${checklistItems.size}")
+        }
+        manifest.benchmarks?.let { bench ->
+            appendLine(
+                "--- Benchmarks (extended suite): preset=${bench.preset} ranAt=${bench.ranAtIso} " +
+                    "durationMs=${bench.durationMillis} ---",
+            )
+            appendLine(
+                "Suite: cases=${bench.casesTotal} verified=${bench.verifiedCount} passed=${bench.passedCount} " +
+                    "failed=${bench.failedCount} unsupported=${bench.unsupportedCount} " +
+                    "unavailable=${bench.unavailableCount} notTested=${bench.notTestedCount} " +
+                    "cancelled=${bench.cancelled} thermal=${bench.thermalBefore}->${bench.thermalAfter} " +
+                    "stability=${bench.stabilityOk}",
+            )
+            bench.cases.forEach { appendLine(DiagnosticBenchmarkMapping.formatRow(it)) }
+            if (bench.omittedCaseCount > 0) {
+                appendLine("Omitted: ${bench.omittedCaseCount} case(s) beyond the export bound")
+            }
+            bench.limitations.forEach { appendLine("Limit: $it") }
         }
         appendLine("--- Subsystems ---")
         manifest.diagnostics.subsystems.forEach { (k, v) ->

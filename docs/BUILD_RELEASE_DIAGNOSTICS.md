@@ -172,6 +172,49 @@ These states must not be conflated. Hardware/backend claims require evidence fro
   - `summary-3.txt` == `656bf834da93f150d64fec9d3cc85c8d6e44fb8c8ff88a70ce9f934cc03904f0` (64/64 match)
 - **Runtime OS page size vs ELF alignment:** Runtime `sysconf(_SC_PAGESIZE)` on `25053RT47C` is **`4096 B`** (labeled `osPageSize=4096B` in `summary.txt`); ELF `LOAD` segment alignment in CI `readelf -lW` is **`0x4000` (16 KiB)** across all `.so` libs (`libdroidnux_pty.so`, `libdroidnux_runtime.so`, `libdroidnux_llama.so` + transitive). These are distinct properties — a 4 KiB-page OS happily executes 16 KiB-aligned ELFs.
 
+## 9.1 Diagnostic Schema v5 — `benchmarks` section (`0.5.4-m4`)
+
+The export was Schema v4 from `0.4.x-m4` to `0.5.3-m4`. It carried only aggregate benchmark counts
+(`verified=24 failed=4 ...`), so a failing or missing row could not be identified from the export: the
+`0.5.3-m4` device run left a reader unable to tell which GPU size verified, whether the Bangla answer
+case ran, or which case was `notTested`.
+
+Schema v5 adds one top-level section. Nothing else changes; v4 files keep their meaning.
+
+```json
+"benchmarks": {
+  "suite": "ExtendedBenchmarkSuite",
+  "suite_schema_version": 1,
+  "preset": "Standard (60 s sustained)",
+  "ran_at": "2026-12-25T09:56:19Z",
+  "duration_ms": 69195,
+  "cases_total": 39,
+  "verified_count": 29, "passed_count": 7, "failed_count": 0,
+  "unsupported_count": 1, "unavailable_count": 1, "not_tested_count": 1,
+  "cancelled": false,
+  "thermal_before": "NONE", "thermal_after": "NONE",
+  "stability_ok": true,
+  "scoring_policy": "...no composite score...",
+  "limitations": ["..."],
+  "cases": [
+    { "case_id": "gpu_int_vector_1048576_ops", "category": "GPU_COMPUTE", "status": "VERIFIED",
+      "backend_id": "gpu-vulkan-spirv", "metric": "OPERATIONS_PER_SECOND", "value": 1234.5,
+      "formatted_value": "1234.50 MOps/s", "median_ms": 1.7, "p95_ms": 1.9, "sample_count": 5,
+      "correct": true, "verified_execution": true, "limitation": "..." }
+  ],
+  "omitted_case_count": 0
+}
+```
+
+- Bound: at most 80 rows are exported (`DiagnosticBenchmarkMapping.MAX_EXPORTED_CASES`); the rest are
+  counted in `omitted_case_count`.
+- `summary.txt` renders `--- Benchmarks (extended suite) ---`, one `Suite:` line, then one line per
+  case: `[STATUS] case_id (CATEGORY) backend=... metric=... value=... med=... p95=... n=...` plus
+  `reason=...` for anything not `VERIFIED`/`PASSED` and `excerpt=...` for the Bangla answer case.
+- `DiagnosticSchemaValidator` rejects a section whose status counts do not sum to `cases_total`, whose
+  rows plus omitted count do not equal `cases_total`, that carries negative counts, or that has a blank
+  preset/timestamp.
+
 ## 10. `0.5.0-m4` One-Click 13-Step Self-Test Report Contract (`schema_version = 1`)
 
 Added in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models):
