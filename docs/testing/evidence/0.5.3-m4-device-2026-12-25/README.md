@@ -39,6 +39,16 @@ first-class `benchmarks` section in the Schema v5 manifest, rendered as one line
 `summary.txt` (status, backend, metric, median/p95/samples, and the reason for anything not verified),
 and every `NOT_TESTED`/`UNAVAILABLE` case is logged with its reason.
 
+## `0.5.4-m4` build that answers the open questions
+
+- PR [#17](https://github.com/soobujmiah/droidnux/pull/17) → `main` `20f5eb6`; branch CI
+  [`51767333873`](https://github.com/soobujmiah/droidnux/actions/runs/51767333873) and post-merge
+  `main` CI [`51769263098`](https://github.com/soobujmiah/droidnux/actions/runs/51769263098) green.
+- Unit tests `core 123 / app 24` (0 failures), Khronos `spirv-val` PASS, Lint errors 0,
+  `versionCode 13` / `0.5.4-m4-debug`; debug APK artifact `17843000847`, reports `17842721607`.
+- Next export from this build contains the `benchmarks` section, so the three open questions above
+  become part of the pasted report itself.
+
 ## GPU throughput is still setup-bound (next slice)
 
 The M3 short-suite row is unchanged in character:
