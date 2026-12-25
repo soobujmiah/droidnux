@@ -1264,11 +1264,21 @@ class DroidNuxViewModel(
                     } else {
                         result.elapsedMs
                     }
+                    // The bridge reports (tokens x 1000 / elapsed), which includes prompt prefill. With a
+                    // 24-token probe that made a healthy CPU session read 0.68 tok/s while the chat logged
+                    // 17.72 tok/s in the same process (E8 export). Report decode throughput and keep
+                    // prefill in the separate TTFT row.
+                    val decodeMs = (result.elapsedMs - ttftMs).coerceAtLeast(1L)
+                    val decodeTokensPerSecond = if (result.generatedTokens > 1) {
+                        (result.generatedTokens - 1) * 1000.0 / decodeMs.toDouble()
+                    } else {
+                        result.tokensPerSecond
+                    }
                     return io.droidnux.core.hardware.LlmTimingSample(
                         generatedTokens = result.generatedTokens,
                         totalMs = result.elapsedMs.coerceAtLeast(1L),
                         timeToFirstTokenMs = ttftMs.coerceAtLeast(1L),
-                        tokensPerSecond = result.tokensPerSecond,
+                        tokensPerSecond = decodeTokensPerSecond,
                     )
                 }
             }
@@ -1296,14 +1306,23 @@ class DroidNuxViewModel(
 
                     val startedNs = System.nanoTime()
                     val capabilities = assistantCapabilities()
-                    val first = generate(
+                    val benchmarkSmallModel =
+                        io.droidnux.core.ai.AssistantPrompt.isSmallModel(loadedModelParamsMillions())
+                    fun composeForBenchmark(strict: Boolean) = if (benchmarkSmallModel) {
+                        io.droidnux.core.ai.AssistantPrompt.composeCompact(
+                            language = language,
+                            customPrompt = customPrompt,
+                            strictRetry = strict,
+                        )
+                    } else {
                         io.droidnux.core.ai.AssistantPrompt.compose(
                             language = language,
                             customPrompt = customPrompt,
+                            strictRetry = strict,
                             capabilities = capabilities,
-                        ),
-                        temperature,
-                    )
+                        )
+                    }
+                    val first = generate(composeForBenchmark(false), temperature)
                     if (!first.second.ok || first.second.cancelled) return null
                     var quality = io.droidnux.core.ai.AnswerQualityGuard.evaluate(language, first.first)
                     var answer = first.first
@@ -1311,15 +1330,7 @@ class DroidNuxViewModel(
                     var retried = false
                     if (!quality.ok) {
                         retried = true
-                        val strict = generate(
-                            io.droidnux.core.ai.AssistantPrompt.compose(
-                                language = language,
-                                customPrompt = customPrompt,
-                                strictRetry = true,
-                                capabilities = capabilities,
-                            ),
-                            0.0f,
-                        )
+                        val strict = generate(composeForBenchmark(true), 0.0f)
                         if (strict.second.ok && !strict.second.cancelled) {
                             answer = strict.first
                             result = strict.second
@@ -2151,11 +2162,25 @@ class DroidNuxViewModel(
         // Bangla question received an unrelated or garbled answer.
         val answerLanguage = io.droidnux.core.ai.ScriptDetection.detectPromptLanguage(cleanPrompt).language
         val customInstructions = _uiState.value.settings.aiSystemPrompt
-        val systemPrompt = io.droidnux.core.ai.AssistantPrompt.compose(
-            language = answerLanguage,
-            customPrompt = customInstructions,
-            capabilities = assistantCapabilities(),
-        )
+        // E8: a sub-1.5B checkpoint gets the compact prompt and a 512-token budget. The full ~500-token
+        // rule book plus history pushed a 0.5B model into token salad on both CPU and GPU.
+        val paramsMillions = loadedModelParamsMillions()
+        val smallModel = io.droidnux.core.ai.AssistantPrompt.isSmallModel(paramsMillions)
+        val systemPrompt = if (smallModel) {
+            io.droidnux.core.ai.AssistantPrompt.composeCompact(
+                language = answerLanguage,
+                customPrompt = customInstructions,
+            )
+        } else {
+            io.droidnux.core.ai.AssistantPrompt.compose(
+                language = answerLanguage,
+                customPrompt = customInstructions,
+                capabilities = assistantCapabilities(),
+            )
+        }
+        val tokenBudget = io.droidnux.core.ai.AssistantPrompt.effectiveMaxTokens(paramsMillions, maxTokens)
+        // A 0.5B model with 8 turns of history answers the history, not the question: keep the last few.
+        val turnsForModel = if (smallModel) allTurns.takeLast(5) else allTurns
         val effectiveTemperature = io.droidnux.core.ai.AssistantPrompt.effectiveTemperature(answerLanguage, temperature)
 
         val userMsg = ChatMessage(id = "u-${System.nanoTime()}", isUser = true, text = cleanPrompt)
@@ -2165,7 +2190,7 @@ class DroidNuxViewModel(
             it.copy(
                 isGeneratingText = true,
                 llamaOutputText = "",
-                llamaStatsSummary = "Generating (max $maxTokens tokens • ${allTurns.size} turns)…",
+                llamaStatsSummary = "Generating (max $tokenBudget tokens • ${turnsForModel.size} turns)…",
                 chatMessages = it.chatMessages + userMsg + assistantPlaceholder,
             )
         }
@@ -2179,8 +2204,8 @@ class DroidNuxViewModel(
                 return withContext(Dispatchers.Default) {
                     container.llamaBridge.generateChat(
                         systemPrompt = promptText,
-                        turns = allTurns,
-                        maxTokens = maxTokens,
+                        turns = turnsForModel,
+                        maxTokens = tokenBudget,
                         temperature = temp,
                         onToken = { piece ->
                             synchronized(acc) {
@@ -2228,12 +2253,20 @@ class DroidNuxViewModel(
                     "Answer quality retry language=${answerLanguage.name} issues=${quality.issues.joinToString(",")}",
                 )
                 val firstAttemptText = synchronized(acc) { acc.toString() }
-                val strictPrompt = io.droidnux.core.ai.AssistantPrompt.compose(
-                    language = answerLanguage,
-                    customPrompt = customInstructions,
-                    strictRetry = true,
-                    capabilities = assistantCapabilities(),
-                )
+                val strictPrompt = if (smallModel) {
+                    io.droidnux.core.ai.AssistantPrompt.composeCompact(
+                        language = answerLanguage,
+                        customPrompt = customInstructions,
+                        strictRetry = true,
+                    )
+                } else {
+                    io.droidnux.core.ai.AssistantPrompt.compose(
+                        language = answerLanguage,
+                        customPrompt = customInstructions,
+                        strictRetry = true,
+                        capabilities = assistantCapabilities(),
+                    )
+                }
                 val retry = runGeneration(strictPrompt, 0.0f)
                 if (retry.ok && !retry.cancelled) {
                     res = retry
@@ -2563,6 +2596,16 @@ class DroidNuxViewModel(
         val left = first.filterNot { it.isWhitespace() }.take(probeChars)
         val right = second.filterNot { it.isWhitespace() }.take(probeChars)
         return left.isNotEmpty() && left == right
+    }
+
+    /**
+     * Parameter count of the loaded checkpoint, read from the native summary (`params=630M`).
+     * 0 means unknown, which keeps the full prompt and the caller's token budget.
+     */
+    private fun loadedModelParamsMillions(): Long {
+        val summary = _uiState.value.loadedLlamaSummary
+        val raw = summary.substringAfter("params=", "").substringBefore('M').trim()
+        return raw.toLongOrNull()?.takeIf { it > 0L } ?: 0L
     }
 
     /** What this APK/session can actually do, so the assistant prompt never denies a shipped capability. */

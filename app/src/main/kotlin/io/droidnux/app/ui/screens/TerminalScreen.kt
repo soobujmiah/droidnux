@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -44,7 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,9 +59,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -130,10 +133,11 @@ fun TerminalScreen(
     val activeSession = state.terminalSessions.firstOrNull { it.sessionId == state.activeTerminalSessionId }
         ?: state.terminalSessions.lastOrNull()
     var commandInput by remember(activeSession?.sessionId) { mutableStateOf(TextFieldValue("")) }
-    var inputMode by remember { mutableStateOf(TerminalInputMode.LINE_IME_SAFE) }
+    // Termux semantics (owner request 0.5.9-m4): every keystroke goes straight to the shell, which echoes
+    // it into the transcript. The old "Line (IME-safe)" mode buffered the line in a composer row that
+    // no longer exists, so it is gone rather than left reachable.
+    val inputMode = TerminalInputMode.LIVE_PTY
     var committedLiveText by remember(activeSession?.sessionId, inputMode) { mutableStateOf("") }
-    val submitGuard = remember(activeSession?.sessionId) { TerminalInputController.SubmitDedupeGuard() }
-    var historyCursor by remember(activeSession?.sessionId) { mutableIntStateOf(-1) }
     var ctrlSticky by remember { mutableStateOf(false) }
     var altSticky by remember { mutableStateOf(false) }
     var showEnvDialog by remember { mutableStateOf(false) }
@@ -184,91 +188,26 @@ fun TerminalScreen(
         }
     }
 
-    val sendInputWithModifiers: (String) -> Unit = { raw ->
-        if (activeSession != null && activeSession.state == ProcessState.RUNNING) {
-            val payload = when {
-                ctrlSticky && raw.length == 1 -> {
-                    val ch = raw[0].uppercaseChar()
-                    if (ch in '@'..'_') byteArrayOf((ch.code - 64).toByte()) else raw.toByteArray(Charsets.UTF_8)
-                }
-                altSticky -> byteArrayOf(TerminalInputController.ASCII_ESC) + raw.toByteArray(Charsets.UTF_8)
-                else -> raw.toByteArray(Charsets.UTF_8)
-            }
-            ctrlSticky = false
-            altSticky = false
-            onSendRaw(activeSession.sessionId, payload)
-        }
-    }
-
-    val submitCommand: () -> Unit = {
-        if (activeSession != null && activeSession.state == ProcessState.RUNNING) {
-            val now = android.os.SystemClock.elapsedRealtime()
-            val text = commandInput.text
-            if (submitGuard.shouldAllow(text, now)) {
-                commandInput = TextFieldValue("")
-                committedLiveText = ""
-                historyCursor = -1
-                if (inputMode == TerminalInputMode.LIVE_PTY) {
-                    // Characters were already streamed live to PTY; send single CR only (zero duplicate command).
-                    onSendRaw(activeSession.sessionId, byteArrayOf(TerminalInputController.ASCII_CR))
-                } else if (ctrlSticky && text.length == 1) {
-                    sendInputWithModifiers(text)
-                } else {
-                    onSendCommand(activeSession.sessionId, text)
-                }
-            }
-        }
-    }
-
     /**
-     * History recall as a first-class action, so it works on touch as well as on a hardware keyboard.
-     *
-     * Line mode copies the previous command into the composer and focuses it, which is what makes the
-     * recalled line *editable*. Live mode forwards ESC[A / ESC[B to the shell and resets the local
-     * mirror, because keeping the old text there made every later keystroke a diff against a stale
-     * string (the reported "recalled command cannot be edited" defect).
+     * History recall, Termux-style: the arrow keys are forwarded to the shell, which owns the history and
+     * echoes the recalled line into the transcript where it can be edited character by character.
+     * (The 0.5.7-m4 build copied the entry into an app-side buffer instead, and every later keystroke
+     * became a diff against that stale string — the "cannot edit the recalled command" defect.)
      */
     val historyUp: () -> Unit = {
         val session = activeSession
         if (session != null && session.state == ProcessState.RUNNING) {
-            if (inputMode == TerminalInputMode.LIVE_PTY) {
-                commandInput = TextFieldValue("")
-                committedLiveText = ""
-                onSendRaw(session.sessionId, "\u001B[A".toByteArray())
-            } else {
-                val hist = session.commandHistory
-                if (hist.isNotEmpty()) {
-                    val nextIdx = if (historyCursor < 0) hist.lastIndex else (historyCursor - 1).coerceAtLeast(0)
-                    historyCursor = nextIdx
-                    val picked = hist[nextIdx]
-                    commandInput = TextFieldValue(picked, TextRange(picked.length))
-                    focusComposer()
-                }
-            }
+            commandInput = TextFieldValue("")
+            committedLiveText = ""
+            onSendRaw(session.sessionId, "\u001B[A".toByteArray())
         }
     }
     val historyDown: () -> Unit = {
         val session = activeSession
         if (session != null && session.state == ProcessState.RUNNING) {
-            if (inputMode == TerminalInputMode.LIVE_PTY) {
-                commandInput = TextFieldValue("")
-                committedLiveText = ""
-                onSendRaw(session.sessionId, "\u001B[B".toByteArray())
-            } else {
-                val hist = session.commandHistory
-                if (historyCursor >= 0) {
-                    val nextIdx = historyCursor + 1
-                    if (nextIdx >= hist.size) {
-                        historyCursor = -1
-                        commandInput = TextFieldValue("")
-                    } else {
-                        historyCursor = nextIdx
-                        val picked = hist[nextIdx]
-                        commandInput = TextFieldValue(picked, TextRange(picked.length))
-                        focusComposer()
-                    }
-                }
-            }
+            commandInput = TextFieldValue("")
+            committedLiveText = ""
+            onSendRaw(session.sessionId, "\u001B[B".toByteArray())
         }
     }
 
@@ -470,7 +409,7 @@ fun TerminalScreen(
             }
 
             // Customizable extra-keys shortcut bar (persisted in AppSettings)
-            val keyRowCount = state.settings.terminalKeyRowCount.coerceIn(1, 2)
+            val keyRowCount = state.settings.terminalKeyRowCount.coerceIn(1, 3)
             val keySizeLevel = state.settings.terminalKeySize.coerceIn(0, 2)
             val keyHeight = when (keySizeLevel) {
                 0 -> 28.dp
@@ -503,271 +442,170 @@ fun TerminalScreen(
                     }
                 }
             }
-            val splitIndex = if (keyRowCount == 2 && activeExtraKeys.size > 1) {
-                (activeExtraKeys.size + 1) / 2
-            } else {
-                activeExtraKeys.size
-            }
-            val row1Keys = activeExtraKeys.take(splitIndex)
-            val row2Keys = activeExtraKeys.drop(splitIndex)
+            // Key rows: ONE line by default (as before), 2-3 lines from the Keys dialog. Every row
+            // is evenly divided so all buttons come out the same width and nothing looks scattered.
+            data class TerminalChip(val id: String, val label: String, val action: () -> Unit)
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_mode_line),
-                        selected = inputMode == TerminalInputMode.LINE_IME_SAFE,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        modifier = Modifier.testTag("terminal_mode_line"),
-                        onClick = {
-                            inputMode = TerminalInputMode.LINE_IME_SAFE
-                            commandInput = TextFieldValue("")
-                            committedLiveText = ""
-                        },
-                    )
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_mode_live),
-                        selected = inputMode == TerminalInputMode.LIVE_PTY,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        modifier = Modifier.testTag("terminal_mode_live"),
-                        onClick = {
-                            inputMode = TerminalInputMode.LIVE_PTY
-                            commandInput = TextFieldValue("")
-                            committedLiveText = ""
-                        },
-                    )
-                    // Touch-reachable navigation: history recall, Tab and Esc were previously only
-                    // available through a hardware keyboard.
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_key_history_up),
-                        selected = false,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        modifier = Modifier.testTag("terminal_history_up"),
-                        onClick = { historyUp() },
-                    )
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_key_history_down),
-                        selected = false,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        modifier = Modifier.testTag("terminal_history_down"),
-                        onClick = { historyDown() },
-                    )
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_key_tab),
-                        selected = false,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        modifier = Modifier.testTag("terminal_key_tab"),
-                        onClick = { onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte())) },
-                    )
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_key_escape),
-                        selected = false,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        modifier = Modifier.testTag("terminal_key_escape"),
-                        onClick = { onSendRaw(activeSession.sessionId, byteArrayOf(0x1B)) },
-                    )
-                    row1Keys.forEach { spec ->
-                        val isModSelected = (spec.kind == TerminalKeyKind.MODIFIER_CTRL && ctrlSticky) ||
-                            (spec.kind == TerminalKeyKind.MODIFIER_ALT && altSticky)
-                        ExtraKeyChip(
-                            label = spec.label,
-                            selected = isModSelected,
-                            height = keyHeight,
-                            fontSize = keyFontSize,
-                            onClick = { onPressExtraKey(spec) },
-                        )
+            val fixedChips = listOf(
+                TerminalChip("history_up", stringResource(R.string.terminal_key_history_up)) { historyUp() },
+                TerminalChip("history_down", stringResource(R.string.terminal_key_history_down)) { historyDown() },
+                TerminalChip("tab", stringResource(R.string.terminal_key_tab)) {
+                    onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte()))
+                },
+                TerminalChip("escape", stringResource(R.string.terminal_key_escape)) {
+                    onSendRaw(activeSession.sessionId, byteArrayOf(0x1B))
+                },
+                TerminalChip("copy", stringResource(R.string.terminal_copy)) {
+                    onCopyText(activeSession.terminalText)
+                },
+                TerminalChip("paste", stringResource(R.string.terminal_paste)) {
+                    val pasted = clipboardManager.getText()?.text.orEmpty()
+                    if (pasted.isNotEmpty()) {
+                        onSendRaw(activeSession.sessionId, pasted.toByteArray(Charsets.UTF_8))
                     }
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_copy),
-                        selected = false,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        onClick = { onCopyText(activeSession.terminalText) },
-                    )
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_paste),
-                        selected = false,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        onClick = {
-                            val pasted = clipboardManager.getText()?.text.orEmpty()
-                            if (pasted.isNotEmpty()) {
-                                if (inputMode == TerminalInputMode.LIVE_PTY) {
-                                    onSendRaw(activeSession.sessionId, pasted.toByteArray(Charsets.UTF_8))
-                                } else {
-                                    val nextText = commandInput.text + pasted.replace("\r\n", " ").replace('\n', ' ')
-                                    commandInput = TextFieldValue(
-                                        text = nextText,
-                                        selection = TextRange(nextText.length),
-                                    )
-                                }
-                            }
-                        },
-                    )
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_clear),
-                        selected = false,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        onClick = { onClearBuffer(activeSession.sessionId) },
-                    )
-                    ExtraKeyChip(
-                        label = stringResource(R.string.terminal_keys_button),
-                        selected = showKeyConfigDialog,
-                        height = keyHeight,
-                        fontSize = keyFontSize,
-                        onClick = { showKeyConfigDialog = true },
-                    )
-                }
+                },
+                TerminalChip("clear", stringResource(R.string.terminal_clear)) {
+                    onClearBuffer(activeSession.sessionId)
+                },
+                TerminalChip("keys", stringResource(R.string.terminal_keys_button)) {
+                    showKeyConfigDialog = true
+                },
+            )
+            val chips = fixedChips + activeExtraKeys.map { spec ->
+                TerminalChip(spec.id, spec.label) { onPressExtraKey(spec) }
+            }
+            val rowsToDraw = keyRowCount.coerceIn(1, 3)
 
-                if (row2Keys.isNotEmpty()) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (rowsToDraw <= 1) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        row2Keys.forEach { spec ->
-                            val isModSelected = (spec.kind == TerminalKeyKind.MODIFIER_CTRL && ctrlSticky) ||
-                                (spec.kind == TerminalKeyKind.MODIFIER_ALT && altSticky)
+                        chips.forEach { chip ->
                             ExtraKeyChip(
-                                label = spec.label,
-                                selected = isModSelected,
+                                label = chip.label,
+                                selected = false,
                                 height = keyHeight,
                                 fontSize = keyFontSize,
-                                onClick = { onPressExtraKey(spec) },
+                                modifier = Modifier
+                                    .widthIn(min = 40.dp)
+                                    .testTag("terminal_key_${chip.id}"),
+                                onClick = chip.action,
                             )
+                        }
+                    }
+                } else {
+                    val perRow = (chips.size + rowsToDraw - 1) / rowsToDraw
+                    chips.chunked(perRow).forEach { rowChips ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            rowChips.forEach { chip ->
+                                ExtraKeyChip(
+                                    label = chip.label,
+                                    selected = false,
+                                    height = keyHeight,
+                                    fontSize = keyFontSize,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("terminal_key_${chip.id}"),
+                                    onClick = chip.action,
+                                )
+                            }
+                            repeat(perRow - rowChips.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
             }
 
-            // Command input with hardware key support & history navigation
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = commandInput,
-                    onValueChange = { next ->
-                        if (inputMode == TerminalInputMode.LIVE_PTY) {
-                            val transition = TerminalInputController.computeLivePtyDelta(
-                                previousCommitted = committedLiveText,
-                                fullText = next.text,
-                                compositionStart = next.composition?.start,
-                                compositionEnd = next.composition?.end,
-                                ctrlActive = ctrlSticky,
-                                altActive = altSticky,
-                            )
-                            committedLiveText = transition.nextCommittedText
-                            if (transition.consumedCtrl) ctrlSticky = false
-                            if (transition.consumedAlt) altSticky = false
-                            if (transition.bytesToSend.isNotEmpty()) {
-                                onSendRaw(activeSession.sessionId, transition.bytesToSend)
+            // Termux-style input: there is no composer row. A zero-height text field stays focused and
+            // forwards every keystroke to the PTY, so the shell echoes the characters inside the
+            // transcript — the user types where the log is, not in a separate box.
+            BasicTextField(
+                value = commandInput,
+                onValueChange = { next ->
+                    val transition = TerminalInputController.computeLivePtyDelta(
+                        previousCommitted = committedLiveText,
+                        fullText = next.text,
+                        compositionStart = next.composition?.start,
+                        compositionEnd = next.composition?.end,
+                        ctrlActive = ctrlSticky,
+                        altActive = altSticky,
+                    )
+                    committedLiveText = transition.nextCommittedText
+                    if (transition.consumedCtrl) ctrlSticky = false
+                    if (transition.consumedAlt) altSticky = false
+                    if (transition.bytesToSend.isNotEmpty()) {
+                        onSendRaw(activeSession.sessionId, transition.bytesToSend)
+                    }
+                    // Keep the sink empty: the shell already echoes the text, so a growing buffer
+                    // would double every character in the transcript.
+                    commandInput = TextFieldValue("")
+                },
+                enabled = isRunning,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(
+                    onSend = { onSendRaw(activeSession.sessionId, byteArrayOf(0x0D)) },
+                ),
+                cursorBrush = SolidColor(Color.Transparent),
+                textStyle = MaterialTheme.typography.bodySmall.copy(color = Color.Transparent),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .alpha(0.01f)
+                    .focusRequester(commandFocus)
+                    .testTag("terminal_command_input")
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when {
+                            event.isCtrlPressed && event.key == Key.C -> {
+                                ctrlSticky = false
+                                onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT)
+                                true
                             }
-                            commandInput = next
-                        } else if ((ctrlSticky || altSticky) && next.text.length == commandInput.text.length + 1 && next.text.isNotEmpty()) {
-                            val ch = next.text.last()
-                            sendInputWithModifiers(ch.toString())
-                        } else {
-                            commandInput = next
-                            // An edited line is no longer "the recalled entry", so the next Up starts
-                            // again from the newest history item.
-                            if (historyCursor >= 0) historyCursor = -1
+                            event.isCtrlPressed && event.key == Key.D -> {
+                                ctrlSticky = false
+                                onSendRaw(activeSession.sessionId, byteArrayOf(0x04))
+                                true
+                            }
+                            event.isCtrlPressed && event.key == Key.L -> {
+                                ctrlSticky = false
+                                onSendRaw(activeSession.sessionId, byteArrayOf(0x0C))
+                                true
+                            }
+                            event.key == Key.Enter || event.key == Key.NumPadEnter -> {
+                                onSendRaw(activeSession.sessionId, byteArrayOf(0x0D))
+                                true
+                            }
+                            event.key == Key.Backspace -> {
+                                onSendRaw(activeSession.sessionId, byteArrayOf(TerminalInputController.ASCII_DEL))
+                                true
+                            }
+                            event.key == Key.Escape -> {
+                                onSendRaw(activeSession.sessionId, byteArrayOf(0x1B))
+                                true
+                            }
+                            event.key == Key.Tab -> {
+                                onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte()))
+                                true
+                            }
+                            event.key == Key.DirectionUp -> {
+                                historyUp()
+                                true
+                            }
+                            event.key == Key.DirectionDown -> {
+                                historyDown()
+                                true
+                            }
+                            else -> false
                         }
                     },
-                    enabled = isRunning,
-                    singleLine = true,
-                    prefix = {
-                        Text(
-                            text = "$ ",
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF7DD3FC),
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            stringResource(
-                                if (inputMode == TerminalInputMode.LIVE_PTY) {
-                                    R.string.terminal_input_hint_live
-                                } else {
-                                    R.string.terminal_input_hint
-                                },
-                            ),
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { submitCommand() }),
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(commandFocus)
-                        .testTag("terminal_command_input")
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when {
-                                event.isCtrlPressed && event.key == Key.C -> {
-                                    commandInput = TextFieldValue("")
-                                    committedLiveText = ""
-                                    onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT)
-                                    true
-                                }
-                                event.isCtrlPressed && event.key == Key.D -> {
-                                    commandInput = TextFieldValue("")
-                                    committedLiveText = ""
-                                    onSendRaw(activeSession.sessionId, byteArrayOf(0x04))
-                                    true
-                                }
-                                event.isCtrlPressed && event.key == Key.L -> {
-                                    commandInput = TextFieldValue("")
-                                    committedLiveText = ""
-                                    onSendRaw(activeSession.sessionId, byteArrayOf(0x0C))
-                                    true
-                                }
-                                event.key == Key.Enter || event.key == Key.NumPadEnter -> {
-                                    submitCommand()
-                                    true
-                                }
-                                event.key == Key.Backspace && inputMode == TerminalInputMode.LIVE_PTY && commandInput.text.isEmpty() -> {
-                                    onSendRaw(activeSession.sessionId, byteArrayOf(TerminalInputController.ASCII_DEL))
-                                    true
-                                }
-                                event.key == Key.Escape -> {
-                                    onSendRaw(activeSession.sessionId, byteArrayOf(0x1B))
-                                    true
-                                }
-                                event.key == Key.Tab -> {
-                                    onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte()))
-                                    true
-                                }
-                                event.key == Key.DirectionUp -> {
-                                    historyUp()
-                                    true
-                                }
-                                event.key == Key.DirectionDown -> {
-                                    historyDown()
-                                    true
-                                }
-                                else -> false
-                            }
-                        },
-                )
-                Button(
-                    onClick = submitCommand,
-                    enabled = isRunning,
-                ) {
-                    Text(stringResource(R.string.terminal_send))
-                }
-            }
+            )
         }
     }
 
@@ -877,7 +715,7 @@ fun TerminalScreen(
 
     if (showKeyConfigDialog) {
         var draftRows by remember(state.settings.terminalKeyRowCount) {
-            mutableIntStateOf(state.settings.terminalKeyRowCount.coerceIn(1, 2))
+            mutableIntStateOf(state.settings.terminalKeyRowCount.coerceIn(1, 3))
         }
         var draftSize by remember(state.settings.terminalKeySize) {
             mutableIntStateOf(state.settings.terminalKeySize.coerceIn(0, 2))
@@ -911,6 +749,11 @@ fun TerminalScreen(
                             selected = draftRows == 2,
                             onClick = { draftRows = 2 },
                             label = { Text(stringResource(R.string.terminal_keys_rows_2)) },
+                        )
+                        FilterChip(
+                            selected = draftRows == 3,
+                            onClick = { draftRows = 3 },
+                            label = { Text(stringResource(R.string.terminal_keys_rows_3)) },
                         )
                     }
 

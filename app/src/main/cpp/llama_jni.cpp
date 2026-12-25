@@ -363,6 +363,15 @@ int32_t run_generation_core(
     if (temp <= 0.01f) {
         llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
     } else {
+        // E8: the 0.5.7-m4 export showed a small checkpoint collapsing into loops ("… toHaveBeenCalledTimes
+        // … toHaveBeenCalledTimes …") because nothing penalised repeated tokens. Upstream's own examples
+        // always pair top-k/top-p with a repetition penalty; without it a 0.5B model rambles for the full
+        // 1024-token budget and the quality guard (correctly) rejects every answer.
+        const int32_t n_vocab_i = static_cast<int32_t>(llama_vocab_n_tokens(handle->vocab));
+        llama_sampler_chain_add(
+            smpl,
+            llama_sampler_init_penalties(n_vocab_i, 128, 1.15f, 0.0f, 0.0f));
+        // Order: penalise the raw distribution first, then cut the tail, then sample.
         llama_sampler_chain_add(smpl, llama_sampler_init_top_k(40));
         llama_sampler_chain_add(smpl, llama_sampler_init_top_p(0.90f, 1));
         llama_sampler_chain_add(smpl, llama_sampler_init_temp(temp));
@@ -462,9 +471,13 @@ void apply_vulkan_tuning_env(bool precision_safe) {
 void ensure_backend_initialized(bool precision_safe) {
     const int tuning = precision_safe ? 1 : 0;
     if (g_backend_initialized.load() && g_backend_tuning.load() != tuning) {
-        LOGI("Vulkan tuning changed (%d -> %d); re-initialising the llama backend", g_backend_tuning.load(), tuning);
-        llama_backend_free();
-        g_backend_initialized.store(false);
+        // The knobs are read by ggml-vulkan while it registers, which already happened. Re-initialising
+        // the whole backend registry mid-process is not a supported lifecycle (it was tried in
+        // 0.5.8-m4 and never proven safe), so the mode simply applies from the next process.
+        LOGI("Vulkan tuning is %d but the backend is already initialised with %d; "
+             "the new mode applies after the app is restarted",
+             tuning, g_backend_tuning.load());
+        return;
     }
     if (!g_backend_initialized.exchange(true)) {
         apply_vulkan_tuning_env(precision_safe);

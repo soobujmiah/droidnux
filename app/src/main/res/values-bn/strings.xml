@@ -213,6 +213,7 @@
     <string name="terminal_keys_rows_label">টুলবার সারি</string>
     <string name="terminal_keys_rows_1">১ সারি</string>
     <string name="terminal_keys_rows_2">২ সারি</string>
+    <string name="terminal_keys_rows_3">৩ সারি</string>
     <string name="terminal_keys_size_label">কী-এর আকার</string>
     <string name="terminal_keys_size_compact">ছোট</string>
     <string name="terminal_keys_size_medium">মাঝারি</string>

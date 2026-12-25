@@ -1016,7 +1016,8 @@ class ExtendedBenchmarkSuite(
                 formattedValue = BenchmarkFormat.perSecondValue(sample.tokensPerSecond, BenchmarkMetric.TOKENS_PER_SECOND),
                 correct = true,
                 verifiedExecution = true,
-                limitation = "Single real generation sample from the loaded model; not an average of repeated runs.",
+                limitation = "Decode-only throughput (prompt prefill is the separate TTFT row); a single "
+                    + "real generation from the loaded model, not an average of repeated runs.",
             )
             out += BenchmarkCaseResult(
                 caseId = "ai_llm_ttft_ms",

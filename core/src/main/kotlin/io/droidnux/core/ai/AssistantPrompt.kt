@@ -197,6 +197,65 @@ object AssistantPrompt {
         AnswerLanguage.ENGLISH -> requested.coerceIn(0.0f, 1.5f)
     }
 
+    /**
+     * Checkpoints below this size get the compact prompt.
+     *
+     * The 0.5.8-m4 export (E8, `qwen2.5-0.5b-instruct-q4_0`) showed a 0.5B model collapsing into
+     * loops and foreign-script salad with the full rule book in front of it (1636 prompt tokens for a
+     * one-line question). A 0.5B model can follow ~3 instructions, not ~20; the full prompt is kept
+     * for checkpoints that can actually use it.
+     */
+    const val SMALL_MODEL_PARAM_MILLIONS = 1_500L
+
+    /** True when [paramsMillions] is a small checkpoint that needs [composeCompact]. */
+    fun isSmallModel(paramsMillions: Long): Boolean = paramsMillions in 1 until SMALL_MODEL_PARAM_MILLIONS
+
+    /**
+     * Short prompt for small checkpoints: identity, three rules, one format line, one language line.
+     * Roughly a quarter of the tokens of [compose] so the model spends its context on the question.
+     */
+    fun composeCompact(
+        language: AnswerLanguage,
+        customPrompt: String = "",
+        strictRetry: Boolean = false,
+    ): String {
+        val builder = StringBuilder()
+        builder.append("You are DroidNux Assistant, the offline assistant inside the DroidNux Android app ")
+        builder.append("(terminal, local AI, hardware benchmarks, diagnostics). No internet access.\n")
+        builder.append("Rules: answer only what DroidNux is or does; never invent numbers or features; ")
+        builder.append("if you are unsure, say so instead of guessing.\n")
+        builder.append("Answer in 2-4 short sentences or a few bullets, without repeating yourself.\n")
+        builder.append(
+            when (language) {
+                AnswerLanguage.BANGLA ->
+                    "OUTPUT LANGUAGE: Bengali (বাংলা). Answer only in Bengali script; keep literal product names " +
+                        "(DroidNux, Vulkan, llama.cpp) in Latin letters. Never output Chinese, Japanese or Korean characters.\n"
+                AnswerLanguage.ENGLISH -> "OUTPUT LANGUAGE: English. Answer only in English.\n"
+            },
+        )
+        val trimmedCustom = customPrompt.trim().take(MAX_CUSTOM_PROMPT_CHARS)
+        if (trimmedCustom.isNotEmpty()) {
+            builder.append("Operator instructions: ").append(trimmedCustom).append('\n')
+        }
+        if (strictRetry) {
+            builder.append(strictRetryDirective(language)).append('\n')
+        }
+        return builder.toString().trim()
+    }
+
+    /**
+     * Output budget per checkpoint size. A 0.5B model asked for 1024 tokens answers the question in
+     * the first 50 and then talks itself into a loop; the budget is what actually reaches the user.
+     */
+    fun effectiveMaxTokens(paramsMillions: Long, requested: Int): Int {
+        if (paramsMillions <= 0L) return requested.coerceIn(8, 4096)
+        return if (isSmallModel(paramsMillions)) {
+            requested.coerceIn(8, 512)
+        } else {
+            requested.coerceIn(8, 4096)
+        }
+    }
+
     /** Short one-line description for the UI so users understand what the built-in prompt does. */
     fun summaryFor(language: AnswerLanguage): String = when (language) {
         AnswerLanguage.BANGLA -> "DroidNux purpose prompt • উত্তর বাংলা লিপিতে, বানানো তথ্য নয়"
