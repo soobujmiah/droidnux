@@ -262,7 +262,9 @@ class GpuOffloadGuardTest {
     @Test
     fun `streaming probe aborts early on foreign script but not on a healthy prefix`() {
         assertFalse(AnswerQualityGuard.shouldAbortEarly("অর্ধেক উত্তর"))
-        val cjk = "Here is the answer " + "\u4F60\u597D".repeat(6)
+        // A healthy prefix of the same length must not trip the probe.
+        assertFalse(AnswerQualityGuard.shouldAbortEarly("Here is the answer to your question."))
+        val cjk = "Here is the answer " + "\u4F60\u597D\u4E16\u754C".repeat(6)
         assertTrue(AnswerQualityGuard.shouldAbortEarly(cjk))
         val loop = ("the model keeps repeating this same eight token phrase ").repeat(4)
         assertTrue(AnswerQualityGuard.shouldAbortEarly(loop))

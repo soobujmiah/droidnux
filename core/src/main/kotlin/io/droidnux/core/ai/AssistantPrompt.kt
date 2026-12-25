@@ -338,7 +338,7 @@ object AnswerQualityGuard {
      * *then* rejected it. A 0.5B checkpoint that has already emitted CJK or an 8-gram three times will
      * not recover, so generation is cancelled as soon as that is visible.
      */
-    fun shouldAbortEarly(text: String, minChars: Int = 48): Boolean {
+    fun shouldAbortEarly(text: String, minChars: Int = 24): Boolean {
         if (text.length < minChars) return false
         if (ScriptDetection.hasCjkScript(text)) return true
         return hasDegenerateRepetition(text)
