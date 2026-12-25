@@ -14,6 +14,7 @@ import io.droidnux.core.agent.AgentDecisionRecord
 import io.droidnux.core.agent.AgentPolicyBroker
 import io.droidnux.core.agent.AgentToolRequest
 import io.droidnux.core.ai.GgufHeaderParser
+import io.droidnux.core.ai.GpuOffloadPolicy
 import io.droidnux.core.ai.GgufModelCategory
 import io.droidnux.core.ai.InferenceAdapterDescriptor
 import io.droidnux.core.ai.InferenceSessionManager
@@ -94,6 +95,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -187,6 +189,8 @@ data class MainUiState(
     val lastAnswerQuality: String = "",
     val gpuOffloadState: String = "UNKNOWN",
     val gpuOffloadReason: String = "",
+    val llamaGpuOffloadBundled: Boolean = false,
+    val aiGpuOffloadEnabled: Boolean = false,
     val extendedBenchmarkCases: List<io.droidnux.core.hardware.BenchmarkCaseResult> = emptyList(),
     val extendedBenchmarkProgress: io.droidnux.core.hardware.BenchmarkProgress? = null,
     val lastExtendedBenchmark: io.droidnux.core.hardware.ExtendedBenchmarkReport? = null,
@@ -1328,6 +1332,16 @@ class DroidNuxViewModel(
                     llmProbe = llmProbe,
                     llmLanguageProbe = banglaProbe,
                     graphicsProbe = { _uiState.value.hardwareSnapshot?.graphicsApi?.glesRenderer },
+                    llmBackendLabelProvider = {
+                        if (container.llamaBridge.isGpuOffloadActive()) {
+                            val layers = _uiState.value.loadedLlamaSummary
+                                .substringAfter("gpuLayers=", "")
+                                .substringBefore(")")
+                            "GPU(vulkan,gpuLayers=${layers.ifBlank { "?" }})"
+                        } else {
+                            "CPU"
+                        }
+                    },
                 )
                 suite.run(
                     config = config,
@@ -1410,7 +1424,14 @@ class DroidNuxViewModel(
             gpuRenderer = snapshot?.graphicsApi?.glesRenderer ?: "",
             vulkanApiVersion = snapshot?.vulkan?.apiVersion ?: "",
             vulkanDevice = snapshot?.vulkan?.deviceName ?: "",
-            llmRuntime = if (state.llamaRuntimeAvailable) "llama.cpp v1.2.0 (CPU)" else "unbundled",
+            llmRuntime = when {
+                !state.llamaRuntimeAvailable -> "unbundled"
+                state.llamaGpuOffloadBundled && state.llamaGpuOffload ->
+                    "llama.cpp v1.2.0 (ggml-vulkan available, offload=${if (state.aiGpuOffloadEnabled) "opt-in" else "off"})"
+                state.llamaGpuOffloadBundled ->
+                    "llama.cpp v1.2.0 (ggml-vulkan built, no Vulkan device registered)"
+                else -> "llama.cpp v1.2.0 (CPU-only build)"
+            },
             thermalBefore = snapshot?.thermalLevel?.name ?: "UNKNOWN",
             thermalAfter = snapshot?.thermalLevel?.name ?: "UNKNOWN",
             availableRamMb = state.deviceProfile?.availableRamMb ?: 0L,
@@ -1420,17 +1441,89 @@ class DroidNuxViewModel(
 
     /** Re-evaluates the GPU offload crash latch so the UI never advertises an unavailable backend. */
     fun refreshGpuOffloadState() {
-        val decision = container.gpuOffloadGuard.evaluate(
-            userOptIn = false,
-            backendBundled = container.llamaBridge.supportsGpuOffload,
-            runtimeSupportsGpuOffload = container.llamaBridge.supportsGpuOffload,
-        )
-        _uiState.update {
-            it.copy(
-                gpuOffloadState = decision.state.name,
-                gpuOffloadReason = decision.reason,
+        viewModelScope.launch {
+            val optIn = runCatching {
+                container.settingsRepository.settings.first().aiGpuOffloadEnabled
+            }.getOrDefault(false)
+            val bundled = container.llamaBridge.isGpuOffloadBundled
+            val runtimeSupports = container.llamaBridge.supportsGpuOffload
+            val decision = container.gpuOffloadGuard.evaluate(
+                userOptIn = optIn,
+                backendBundled = bundled,
+                runtimeSupportsGpuOffload = runtimeSupports,
             )
+            _uiState.update {
+                it.copy(
+                    gpuOffloadState = decision.state.name,
+                    gpuOffloadReason = decision.reason,
+                    llamaGpuOffloadBundled = bundled,
+                    aiGpuOffloadEnabled = optIn,
+                )
+            }
         }
+    }
+
+    /**
+     * GPU-04 opt-in. Never clears a tripped crash latch: enabling offload after a driver crash must
+     * go through [resetGpuOffloadLatch] so the user sees the warning first.
+     */
+    fun setAiGpuOffloadEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            when (val res = container.settingsRepository.updateAiGpuOffloadEnabled(enabled)) {
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+                is AppResult.Success -> {
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "ai-llm",
+                        "GPU LLM offload opt-in=${if (enabled) "ON" else "OFF"} " +
+                            "(bundled=${container.llamaBridge.isGpuOffloadBundled}, " +
+                            "runtime=${container.llamaBridge.supportsGpuOffload})",
+                    )
+                    refreshGpuOffloadState()
+                    showBanner(
+                        if (enabled) {
+                            "GPU LLM offload enabled (experimental, ggml-vulkan). Reload the model to offload layers."
+                        } else {
+                            "GPU LLM offload disabled — next model load uses the CPU backend."
+                        },
+                        isError = false,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Explicit user action after a latched crash: allow one more GPU attempt. */
+    fun resetGpuOffloadLatch() {
+        container.gpuOffloadGuard.resetLatch()
+        container.logStore.append(LogLevel.WARN, "ai-llm", "GPU offload crash latch cleared by user request")
+        refreshGpuOffloadState()
+        showBanner("GPU offload crash latch cleared — next model load may use ggml-vulkan again.", isError = false)
+    }
+
+    /**
+     * Resolves the `n_gpu_layers` value for the next model load. Uses the on-disk GGUF size as a
+     * parameter estimate (~0.5 byte/param for 4-5 bit quants) so an oversized model is refused
+     * before the driver can OOM-kill the process.
+     */
+    private suspend fun resolveGpuOffloadPlan(modelSizeBytes: Long): io.droidnux.core.ai.GpuOffloadPlan {
+        val optIn = runCatching {
+            container.settingsRepository.settings.first().aiGpuOffloadEnabled
+        }.getOrDefault(false)
+        val bundled = container.llamaBridge.isGpuOffloadBundled
+        val runtimeSupports = container.llamaBridge.supportsGpuOffload
+        val decision = container.gpuOffloadGuard.evaluate(
+            userOptIn = optIn,
+            backendBundled = bundled,
+            runtimeSupportsGpuOffload = runtimeSupports,
+        )
+        val estimatedParamsMillions = if (modelSizeBytes > 0L) modelSizeBytes / 524_288L else 0L
+        return GpuOffloadPolicy.plan(
+            userOptIn = optIn,
+            guardAllowed = decision.allowed,
+            runtimeSupportsGpuOffload = runtimeSupports,
+            modelParamsMillions = estimatedParamsMillions,
+        )
     }
 
     private fun showBanner(message: String, isError: Boolean) {
@@ -1602,6 +1695,8 @@ class DroidNuxViewModel(
 
     fun refreshAiPlatformState() {
         viewModelScope.launch {
+            // Latch + opt-in state must be fresh before the AI screen renders the GPU row.
+            refreshGpuOffloadState()
             val models = withContext(Dispatchers.IO) { container.modelRegistryStore.listModels() }
             val hasGguf = models.any { it.ggufHeader != null }
             val llamaAvail = container.llamaBridge.isAvailable
@@ -1682,15 +1777,30 @@ class DroidNuxViewModel(
             } else {
                 currentSettings.aiThreads.coerceIn(1, 8)
             }
+            val gpuPlan = resolveGpuOffloadPlan(model.sizeBytes)
+            if (gpuPlan.offloads) {
+                // Crash latch: written before the first GPU touch, cleared only by a healthy session.
+                container.gpuOffloadGuard.onAttemptStarted("model-load:${model.fileName}")
+            }
+            container.logStore.append(LogLevel.INFO, "ai-llm", "GPU offload plan: ${gpuPlan.reason}")
             val startMs = System.nanoTime() / 1_000_000L
             val res = withContext(Dispatchers.IO) {
                 container.llamaBridge.loadModel(
                     modelPath = blobPath,
                     contextSize = ramSafeCtx,
                     threads = threads,
+                    gpuLayers = gpuPlan.gpuLayers,
                 )
             }
             val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
+            if (!res.ok && gpuPlan.offloads) {
+                container.gpuOffloadGuard.onAttemptFailed("model load failed with $gpuPlan.gpuLayers GPU layers: ${res.error}")
+                container.logStore.append(
+                    LogLevel.ERROR,
+                    "ai-llm",
+                    "GPU offload load failed; latch tripped (${res.error}); next load falls back to CPU",
+                )
+            }
             if (res.ok) {
                 val effectiveCtx = if (res.effectiveContext > 0) res.effectiveContext else ramSafeCtx
                 val trainCtx = res.trainContext
@@ -1867,7 +1977,7 @@ class DroidNuxViewModel(
             it.copy(
                 isGeneratingText = true,
                 llamaOutputText = "",
-                llamaStatsSummary = "Generating on CPU (max $maxTokens tokens • ${allTurns.size} turns)…",
+                llamaStatsSummary = "Generating (max $maxTokens tokens • ${allTurns.size} turns)…",
                 chatMessages = it.chatMessages + userMsg + assistantPlaceholder,
             )
         }
@@ -1907,6 +2017,12 @@ class DroidNuxViewModel(
             }
 
             var res = runGeneration(systemPrompt, effectiveTemperature)
+            // Honest backend label for logs + chat stats: GPU only when the native handle confirms it.
+            val backendLabel = if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"
+            if (res.ok && res.generatedTokens > 0 && backendLabel != "CPU") {
+                // A complete GPU token stream is the health signal that clears the crash latch.
+                container.gpuOffloadGuard.onSessionHealthy()
+            }
             var quality = if (res.ok && !res.cancelled) {
                 io.droidnux.core.ai.AnswerQualityGuard.evaluate(
                     answerLanguage,
@@ -1953,7 +2069,7 @@ class DroidNuxViewModel(
                 val languageLabel = if (answerLanguage == io.droidnux.core.ai.AnswerLanguage.BANGLA) "বাংলা" else "EN"
                 val stats = buildString {
                     if (res.cancelled) append("Cancelled • ")
-                    append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • CPU • $languageLabel")
+                    append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • $backendLabel • $languageLabel")
                     if (res.promptTokens > 0) append(" • in=${res.promptTokens}")
                     if (res.droppedTurns > 0) append(" • trimmed ${res.droppedTurns}")
                     if (retried) append(" • retried once")
@@ -1964,7 +2080,7 @@ class DroidNuxViewModel(
                     LogLevel.INFO,
                     "ai-llm",
                     "$statusPrefix tokens=${res.generatedTokens} promptTokens=${res.promptTokens} " +
-                        "droppedTurns=${res.droppedTurns} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=CPU " +
+                        "droppedTurns=${res.droppedTurns} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=$backendLabel " +
                         "language=${answerLanguage.name} qualityOk=${quality.ok} retried=$retried " +
                         "thermal=${thermalBefore.name}->${thermalAfter.name}",
                 )
@@ -2161,7 +2277,7 @@ class DroidNuxViewModel(
                 container.logStore.append(
                     LogLevel.INFO,
                     "ai-inference",
-                    "Neural embedding rerank dim=$dim docs=${docs.size} elapsed=${elapsedMs}ms topScore=${String.format(java.util.Locale.US, "%.3f", ranked.first().cosineScore)} backend=CPU",
+                    "Neural embedding rerank dim=$dim docs=${docs.size} elapsed=${elapsedMs}ms topScore=${String.format(java.util.Locale.US, "%.3f", ranked.first().cosineScore)} backend=${if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}",
                 )
                 _uiState.update {
                     it.copy(
@@ -2633,7 +2749,8 @@ class DroidNuxViewModel(
                                 Triple(
                                     status,
                                     "Gen ${genRes.generatedTokens} tok @ $tps tok/s | cancel=${cancelRes.cancelled} (${cancelRes.generatedTokens} tok, ${cancelRes.elapsedMs} ms)",
-                                    "loadedBySelfTest=$loadedBySelfTest backend=CPU",
+                                    "loadedBySelfTest=$loadedBySelfTest " +
+                                        "backend=${if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}",
                                 )
                             }
                         }

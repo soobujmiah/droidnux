@@ -2,13 +2,13 @@
 
 > **Single Source of Truth:** This document contains **one unified master table** with all **195 unique feature IDs** — zero duplicate or split tables. Every status change MUST be linked to CI + device evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) and mirrored in [`PROGRESS.md`](PROGRESS.md). See [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md) for the full Agent Update Matrix.
 
-## Status Summary (`0.5.4-m4`, PR #17 → `main` `20f5eb6`, `versionCode = 13`; `0.5.3-m4` PR #15 `088cc2e` owner-tested, `0.5.2-m4` PR #14 `4d4e962`, `0.5.1-m4` `833b09f` archived)
+## Status Summary (`0.5.5-m4` GPU-04 build/runtime increment, `versionCode = 14`; `0.5.4-m4` PR #17 → `main` `20f5eb6`, `versionCode = 13`; `0.5.3-m4` PR #15 `088cc2e` owner-tested, `0.5.2-m4` PR #14 `4d4e962`, `0.5.1-m4` `833b09f` archived)
 
 | Status | Count | Breakdown |
 |---|---:|---|
 | **`VERIFIED`** | **38** | **11 M1** (`APP-01..06`, `CORE-01`, `OPS-01`, `SEC-01`, `AND-01`, `AND-07`) · **7 M2** (`CORE-02`, `TERM-01..04`, `LNX-01..02`) · **7 M3** (`HW-01`, `CPU-01`, `GPU-01`, `GPU-02`, `HW-02`, `HW-03`, `NPU-03`) · **13 M4** (`AI-01..03`, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05`, `AI-09`, `AGT-01..03`, `AGT-05..07`, `SEC-07`) — CI + Xiaomi `25053RT47C` / Android 16 API 36 |
-| **`IN_PROGRESS`** | **2** | `AND-06`, `QUAL-01` (API 36 verified; API 29–35 matrix open) |
-| **`IMPLEMENTED_UNVERIFIED`** | **17** | `NPU-01`, `AI-06`, `AI-07`, `AI-08`, `GPU-04` (latch + opt-in scope only), **`BENCH-01..12`** (code + unit tests + host C11 dispatch test, device acceptance pending) |
+| **`IN_PROGRESS`** | **3** | `AND-06`, `QUAL-01` (API 36 verified; API 29–35 matrix open), `GPU-04` (ggml-vulkan build + latch + opt-in landed in `0.5.5-m4`; on-device speed/thermal acceptance pending) |
+| **`IMPLEMENTED_UNVERIFIED`** | **16** | `NPU-01`, `AI-06`, `AI-07`, `AI-08`, **`BENCH-01..12`** (code + unit tests + host C11 dispatch test, device acceptance pending) |
 | **`NOT_STARTED`** | **150** | Planned across `M4.x` – `M8` (incl. `M6.5`) |
 | **`TOTAL`** | **207** | **207 unique IDs · 0 duplicates** (132 baseline + 63 `2026-12-24` expansion IDs + 12 `BENCH` IDs) |
 
@@ -65,7 +65,7 @@ Certain IDs intentionally represent **different architectural layers or umbrella
 | `GPU-01` | GPU | GPU compute backend | Supported API produces correct output on qualified devices | M3 | HW-01 | `VERIFIED` | CI + `25053RT47C` (API 36) |
 | `GPU-02` | GPU | GPU memory/synchronization | Resource lifecycle and fallback tested | M3 | HW-01 | `VERIFIED` | CI + `25053RT47C` (API 36) |
 | `GPU-03` | GPU | Persistent Vulkan pipeline & buffer pool | Reuse `VkInstance`/`VkPipeline` across dispatches; raise 4 MiB cap safely | M4 / M8 | `GPU-01`, `GPU-02` | `NOT_STARTED` | `0.5.3-m4` fixed the prerequisite (workgroup grid from the kernel `LocalSize`, `vk_dispatch.c`); remaining: pool persistence + GPU timestamps; verify: Repeated soak + fallback drill |
-| `GPU-04` | GPU | `ggml-vulkan` / GPU LLM offload + `GpuGuard` | Cached `shaderc` build, crash latch in `noBackupFilesDir`, verified speed/thermal vs CPU | M4 | `GPU-03`, `AI-04` | `IMPLEMENTED_UNVERIFIED` | Adreno `CreateQGLCProgram` crash risk; verify: Device opt-in smoke + kill-switch test |
+| `GPU-04` | GPU | `ggml-vulkan` / GPU LLM offload + `GpuGuard` | `-DDROIDNUX_GPU_OFFLOAD=ON` build (ggml-vulkan + sha256-pinned `shaderc`/`glslang`/SPIRV-Tools, NDK `libvulkan.so` stub), `n_gpu_layers` plumbed through JNI, `GpuOffloadPolicy` + crash latch in `noBackupFilesDir`, opt-in switch; contract in [`architecture/GPU_LLM_VULKAN_OFFLOAD.md`](architecture/GPU_LLM_VULKAN_OFFLOAD.md) | M4 | `GPU-03`, `AI-04` | `IN_PROGRESS` | Build + plumbing merged, CI verifies the backend is linked into `libdroidnux_llama.so`; **no device GPU tok/s yet** — CPU-only artifacts stay default. Adreno `CreateQGLCProgram` crash risk; verify: one Standard run with `backend=GPU(...)` + latch drill |
 | `GPU-05` | GPU | Optional OpenCL compute backend (Adreno/Mali) | `<uses-native-library libOpenCL.so required=false>`, stub ICD only, never bundle `.so` | M4 / M8 | `HW-02` | `NOT_STARTED` | Android 12–16 linker namespace; OEM-dep; verify: Device probe + CPU parity test |
 | `GPU-06` | GPU | Image/video shader pipeline (`AGSL`/GLES/Vulkan) | Filter/warp/resize + zero-copy `HardwareBuffer` preview | M6.5 / M8 | `GPU-01` | `NOT_STARTED` | `AGSL` requires API 33+; verify: Golden pixel + FPS/thermal test |
 | `NPU-01` | NPU | NPU provider discovery | Provider and access verified per device | M3 / M4 | HW-01 | `IMPLEMENTED_UNVERIFIED` | Unbundled adapter reports `UNAVAILABLE (hint=true, nnapiExcluded=true)`; vendor SDK needed |

@@ -11,11 +11,11 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 - **`0.5.4-m4` scope: the expanded benchmark suite is now exported (Schema v5 `benchmarks` section + one summary line per case), and every `NOT_TESTED`/`UNAVAILABLE` case is logged with its reason — so an export answers "which GPU size verified / which case is not tested" without a follow-up question.
 - **`0.5.3-m4` device acceptance (`2026-12-25T10:00:04Z`, build `da7b73f`):** extended suite **29 verified / 0 failed / 1 unsupported / 1 unavailable / 1 not tested** (39 cases, `69,195 ms`) versus `24/4/1/1/1` on `4d4e962`; Self-Test `st-d130a7fa` 13/13; GPU `VERIFY_COMPUTE` 20× with zero fallbacks — [evidence](testing/evidence/0.5.3-m4-device-2026-12-25/README.md).
 - **`0.5.3-m4` (previous increment, `versionCode = 12`):** fixes the GPU defect found by reading the owner's second diagnostic export (the dispatcher treated elements as workgroups with `LocalSize = 1`, so every workload above 65535 elements was rejected as "limits insufficient" and fell back to the CPU), makes GPU benchmark rows report `UNSUPPORTED` with the backend's reason instead of an unexplained `FAILED`, and adds the `ai_answer_language_bangla` case so every benchmark run produces Bangla evidence for `QUAL-01` — [evidence](testing/evidence/0.5.3-m4-2026-12-23/README.md).
-- **Active branch:** `arena/bc41eeec-droidnux` — `0.5.4-m4` benchmark-export (Schema v5) increment.
+- **Active branch:** `arena/c2858532-droidnux` — `0.5.5-m4` GPU-04 (`ggml-vulkan` build + guarded runtime) increment.
 - **Canonical feature counts ([`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), 207 unique IDs, single table, 0 duplicates):**
   - **`VERIFIED`: `38`** (11 M1 + 7 M2 + 7 M3 + 13 M4)
-  - **`IN_PROGRESS`: `2`** (`AND-06`, `QUAL-01`)
-  - **`IMPLEMENTED_UNVERIFIED`: `17`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`, `GPU-04` latch scope, `BENCH-01..12`)
+  - **`IN_PROGRESS`: `3`** (`AND-06`, `QUAL-01`, `GPU-04` — build/runtime landed `0.5.5-m4`, device speed/thermal pending)
+  - **`IMPLEMENTED_UNVERIFIED`: `16`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`, `BENCH-01..12`)
   - **`NOT_STARTED`: `150`**
 - **Reference device:** Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`) · Android 16 (API 36), `arm64-v8a` · Adreno 825 (Vulkan `1.3.284`).
 

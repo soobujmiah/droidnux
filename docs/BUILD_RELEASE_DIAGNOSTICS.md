@@ -215,6 +215,30 @@ Schema v5 adds one top-level section. Nothing else changes; v4 files keep their 
   rows plus omitted count do not equal `cases_total`, that carries negative counts, or that has a blank
   preset/timestamp.
 
+## 9.2 GPU LLM offload build & artifact (`0.5.5-m4`, `GPU-04`)
+
+The default `droidnux-debug-apk` / `droidnux-release-apk` artifacts stay **CPU-only**. A second,
+opt-in build compiles the `ggml-vulkan` backend into `libdroidnux_llama.so`:
+
+```bash
+./gradlew :app:assembleDebug -PdroidnuxGpuOffload=true   # or DROIDNUX_GPU_OFFLOAD=true
+```
+
+- Gradle passes `-DDROIDNUX_GPU_OFFLOAD=ON` to CMake (default `OFF`, so no existing artifact changes).
+- CMake enables `GGML_VULKAN`, resolves the NDK sysroot via `app/src/main/cpp/cmake/FindVulkan.cmake`
+  (`vulkan/vulkan.h` + `libvulkan.so` stub) and links `Vulkan::Vulkan` into `droidnux_llama`.
+- ggml cross-compiles sha256-pinned `shaderc`/`glslang`/`SPIRV-Tools` and statically links them; shaders
+  stay embedded as GLSL and are compiled to SPIR-V on first use (no host `glslc`, no extra `.so`).
+- CI job **`gpu-offload-apk`** (push events only, `timeout-minutes: 90`) uploads
+  `droidnux-gpu-debug-apk` = APK + `vulkan-backend.txt`, and fails unless the `.so` shows a
+  `libvulkan.so` `DT_NEEDED` entry, at least two of the `ggml_vk_` / `ggml_vulkan` / `glslang` build
+  markers, 16 KiB LOAD alignment, and **no** packaged `libvulkan.so`.
+- Runtime remains opt-in: `AppSettings.aiGpuOffloadEnabled` (default false) + `GpuOffloadGuard` crash
+  latch + `GpuOffloadPolicy` layer budget. Diagnostics report the truth in `ai_platform.llm_runtime`
+  (`CPU-only build` / `ggml-vulkan built, no Vulkan device registered` / `ggml-vulkan available,
+  offload=opt-in|off`) and every model load logs `backend=CPU` or `backend=GPU(vulkan,gpuLayers=N)`.
+- Acceptance contract: [`architecture/GPU_LLM_VULKAN_OFFLOAD.md`](architecture/GPU_LLM_VULKAN_OFFLOAD.md) §4.
+
 ## 10. `0.5.0-m4` One-Click 13-Step Self-Test Report Contract (`schema_version = 1`)
 
 Added in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models):

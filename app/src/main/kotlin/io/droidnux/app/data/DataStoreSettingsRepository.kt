@@ -52,6 +52,7 @@ class DataStoreSettingsRepository(
         val AI_TEMPERATURE = stringPreferencesKey("ai_temperature")
         val AI_THREADS = intPreferencesKey("ai_threads")
         val AI_SYSTEM_PROMPT = stringPreferencesKey("ai_system_prompt")
+        val AI_GPU_OFFLOAD_ENABLED = booleanPreferencesKey("ai_gpu_offload_enabled")
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -120,6 +121,7 @@ class DataStoreSettingsRepository(
                 aiTemperature = aiTemp,
                 aiThreads = aiThreads,
                 aiSystemPrompt = aiSysPrompt,
+                aiGpuOffloadEnabled = prefs[Keys.AI_GPU_OFFLOAD_ENABLED] ?: false,
             )
         }
 
@@ -185,6 +187,10 @@ class DataStoreSettingsRepository(
         it[Keys.TERMINAL_EXTRA_KEYS] = TerminalExtraKeys.encodeIds(
             if (extraKeys.isEmpty()) TerminalExtraKeys.DEFAULT_KEY_IDS else extraKeys,
         )
+    }
+
+    override suspend fun updateAiGpuOffloadEnabled(enabled: Boolean): AppResult<Unit> = editSafely {
+        it[Keys.AI_GPU_OFFLOAD_ENABLED] = enabled
     }
 
     override suspend fun updateAiChatConfig(

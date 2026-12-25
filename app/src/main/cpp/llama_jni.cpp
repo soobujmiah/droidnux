@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "llama.h"
+#include "ggml-backend.h"
 
 #define LOG_TAG "DroidNuxLlama"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -25,6 +26,8 @@ struct LlamaHandle {
     uint32_t n_ctx = 2048;
     int32_t n_ctx_train = 0;
     int32_t n_threads = 4;
+    int32_t n_gpu_layers = 0;   // requested ggml-vulkan offload (0 = CPU only)
+    bool gpu_offload_active = false;
     std::string model_summary;
 };
 
@@ -424,7 +427,18 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeIsAvailable(JNIEnv *, j
 
 JNIEXPORT jboolean JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeSupportsGpuOffload(JNIEnv *, jobject) {
+    // True only when the ggml-vulkan backend is compiled into this .so (GPU-04 build flag) AND
+    // ggml registered a GPU device. A CPU-only build returns false, never a false promise.
     return llama_supports_gpu_offload() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGpuOffloadBundled(JNIEnv *, jobject) {
+#if defined(DROIDNUX_GPU_OFFLOAD_BUNDLED) && DROIDNUX_GPU_OFFLOAD_BUNDLED
+    return JNI_TRUE;
+#else
+    return JNI_FALSE;
+#endif
 }
 
 JNIEXPORT jstring JNICALL
@@ -432,6 +446,23 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeSystemInfo(JNIEnv * env
     const char * raw = llama_print_system_info();
     std::string info = std::string("llama.cpp v1.2.0 (7b923e60) | gpuOffload=") +
         (llama_supports_gpu_offload() ? "true" : "false");
+#if defined(DROIDNUX_GPU_OFFLOAD_BUNDLED) && DROIDNUX_GPU_OFFLOAD_BUNDLED
+    info += " (ggml-vulkan bundled)";
+#else
+    info += " (CPU-only build)";
+#endif
+    info += " | devices=";
+    const size_t n_devs = ggml_backend_dev_count();
+    if (n_devs == 0) {
+        info += "none";
+    } else {
+        for (size_t i = 0; i < n_devs; ++i) {
+            ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+            const char * name = dev ? ggml_backend_dev_name(dev) : nullptr;
+            if (i > 0) info += ",";
+            info += (name && name[0] != '\0') ? name : "unknown";
+        }
+    }
     if (raw && raw[0] != '\0') {
         info += " | ";
         info += raw;
@@ -451,7 +482,8 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     jobject,
     jstring model_path_j,
     jint n_ctx_j,
-    jint n_threads_j
+    jint n_threads_j,
+    jint n_gpu_layers_j
 ) {
     if (!g_backend_initialized.exchange(true)) {
         llama_log_set(droidnux_llama_log_callback, nullptr);
@@ -467,8 +499,16 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
         return 0;
     }
 
+    // GPU-04: offload only when the caller asks for it *and* this build actually carries the
+    // ggml-vulkan backend. The Kotlin GpuOffloadGuard latch decides whether to ask.
+    const bool gpu_bundled = llama_supports_gpu_offload();
+    int32_t requested_gpu_layers = std::clamp<int>(n_gpu_layers_j, 0, 1024);
+    if (!gpu_bundled) {
+        requested_gpu_layers = 0;
+    }
+
     auto mparams = llama_model_default_params();
-    mparams.n_gpu_layers = 0; // CPU backend; ggml-vulkan offload (GPU-04) requires shaderc + GpuGuard.
+    mparams.n_gpu_layers = requested_gpu_layers;
     llama_model * model = llama_model_load_from_file(model_path.c_str(), mparams);
     if (!model) {
         set_last_error("llama_model_load_from_file failed (unsupported architecture, corrupt GGUF, or low RAM).");
@@ -506,15 +546,35 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     handle->n_ctx = n_ctx;
     handle->n_ctx_train = train_ctx;
     handle->n_threads = n_threads;
+    handle->n_gpu_layers = requested_gpu_layers;
+    handle->gpu_offload_active = requested_gpu_layers > 0 && gpu_bundled;
 
     const uint64_t params_m = llama_model_n_params(model) / 1000000ULL;
     const uint64_t size_mb = llama_model_size(model) / (1024ULL * 1024ULL);
     handle->model_summary = "params=" + std::to_string(params_m) + "M; size=" +
         std::to_string(size_mb) + "MiB; ctx=" + std::to_string(n_ctx) +
         "/" + std::to_string(train_ctx) + "; threads=" + std::to_string(n_threads) +
-        "; backend=CPU";
+        "; backend=" + (handle->gpu_offload_active
+            ? ("GPU(vulkan,gpuLayers=" + std::to_string(handle->n_gpu_layers) + ")")
+            : std::string("CPU"));
     LOGI("Loaded GGUF model: %s", handle->model_summary.c_str());
     return reinterpret_cast<jlong>(handle);
+}
+
+JNIEXPORT jint JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetLoadedGpuLayers(
+    JNIEnv *, jobject, jlong handle_ptr
+) {
+    auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
+    return handle ? handle->n_gpu_layers : 0;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeIsGpuOffloadActive(
+    JNIEnv *, jobject, jlong handle_ptr
+) {
+    auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
+    return (handle && handle->gpu_offload_active) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL

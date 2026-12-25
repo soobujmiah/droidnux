@@ -1,0 +1,101 @@
+# GPU LLM offload (`ggml-vulkan`) — build, runtime and verification contract
+
+**Feature ID:** `GPU-04` · **Slice:** 4x-D · **Status:** code + CI build landed in `0.5.5-m4`; device speed/thermal acceptance **pending owner run**
+
+This document is the contract for running llama.cpp generation on the Adreno GPU.
+It states exactly what is built, what is *not* built, and how a run is proven — so no
+"GPU accelerated" claim can be made from a log line alone.
+
+## 1. What was missing before `0.5.5-m4`
+
+`libdroidnux_llama.so` was compiled CPU-only:
+
+```
+target_link_libraries(droidnux_llama llama android log)   # no ggml-vulkan, no libvulkan
+mparams.n_gpu_layers = 0;                                 # hard-coded CPU
+```
+
+The Models tab therefore reported `GPU Vulkan (ggml-vulkan) NOT BUNDLED`, and the
+`ai_llm_tokens_per_second` row measured the CPU path only. That was correct, not a bug —
+but it is also why a "GPU LLM" claim was impossible.
+
+## 2. What `0.5.5-m4` adds
+
+### 2.1 Build (`app/src/main/cpp/CMakeLists.txt`, `cmake/FindVulkan.cmake`)
+
+| Piece | Detail |
+| --- | --- |
+| Flag | `-DDROIDNUX_GPU_OFFLOAD=ON` (Gradle: `-PdroidnuxGpuOffload=true`) — **default OFF** |
+| Backend | `GGML_VULKAN=ON`; `ggml-vulkan` is linked through `ggml` (static, `ggml_add_backend_library`) |
+| Shader compiler | `shaderc` + `glslang` + `SPIRV-Tools`, sha256-pinned by ggml (`ggml/src/ggml-vulkan/cmake/shaderc/sources.json`), cross-compiled per ABI and statically linked |
+| Shaders | GLSL embedded as text (`embed-shader-sources.cmake`), compiled to SPIR-V at first use — no host `glslc`, no extra `.so` to package |
+| Loader | `libvulkan.so` from the **NDK sysroot stub**; the device loader is used at runtime, the stub is never packaged in the APK |
+| `FindVulkan` | Android-only shim resolving `<ndk>/toolchains/llvm/prebuilt/*/sysroot` headers + `libvulkan.so`; fails loudly instead of silently producing a CPU shim |
+
+The default release/debug artifacts produced by the main CI job are unchanged CPU-only builds.
+
+### 2.2 Native (`llama_jni.cpp`)
+
+* `nativeLoadModel(modelPath, nCtx, nThreads, nGpuLayers)` — `n_gpu_layers` is clamped to `0..1024`
+  and forced to `0` in any build where `llama_supports_gpu_offload()` is false.
+* `nativeGetLoadedGpuLayers(handle)` / `nativeIsGpuOffloadActive(handle)` — the applied layer count
+  and the confirmed offload state, never inferred on the Kotlin side.
+* `nativeGpuOffloadBundled()` — compile-time truth (`DROIDNUX_GPU_OFFLOAD_BUNDLED`).
+* `nativeSystemInfo()` now lists registered ggml devices (`devices=CPU,Vulkan0`).
+* Model summary carries `backend=GPU(vulkan,gpuLayers=N)` or `backend=CPU`.
+
+### 2.3 Runtime policy (`core/…/ai/GpuOffloadPolicy.kt`, `GpuOffloadGuard.kt`)
+
+`n_gpu_layers > 0` requires **all** of:
+
+1. `supportsGpuOffload` — the backend is compiled in *and* ggml registered a Vulkan device;
+2. `AppSettings.aiGpuOffloadEnabled` — explicit user opt-in (AI tab switch, default **off**);
+3. unlatched `GpuOffloadGuard` — no previous GPU crash/hard failure marker in `noBackupFilesDir`;
+4. model estimate ≤ `4096M` params (GGUF size / 0.5 byte-per-param), else CPU with a reason.
+
+Every non-offloading path logs a reason such as `CPU only: this build has no ggml-vulkan backend`.
+
+Latch lifecycle: `onAttemptStarted()` before the first GPU touch → `onSessionHealthy()` after a
+complete GPU token stream → `onAttemptFailed(reason)` on load failure. A latched build keeps
+running on CPU until the user presses **Reset GPU crash latch**. Adreno's `libllvm-qgl.so`
+`CreateQGLCProgram` segfault (leehack#2) is a native crash that Kotlin cannot catch; the latch is
+the mitigation, not a guarantee.
+
+## 3. Producing a GPU-capable APK
+
+```bash
+./gradlew :app:assembleDebug -PdroidnuxGpuOffload=true
+# or: DROIDNUX_GPU_OFFLOAD=true ./gradlew :app:assembleDebug
+```
+
+CI job `gpu-offload-apk` (push to `main` / `arena/**`) builds it and uploads
+`droidnux-gpu-debug-apk` with `vulkan-backend.txt`. The job fails unless all of:
+
+* `readelf -dW libdroidnux_llama.so` shows a `libvulkan.so` `DT_NEEDED` entry;
+* the `.so` string table contains at least two of `ggml_vk_`, `ggml_vulkan`, `glslang`;
+* LOAD segments keep 16 KiB alignment;
+* **no** `libvulkan.so` is packaged inside the APK (the system loader must be used).
+
+## 4. Verification on device (owner, one run)
+
+1. Install `droidnux-gpu-debug.apk` (arm64), open **AI → Models**, confirm the GPU row says
+   `READY` (backend bundled + device registered) instead of `NOT BUNDLED`.
+2. Import the LLM GGUF, enable **Offload layers to GPU**, load the model.
+   Expected log: `GPU offload plan: GPU offload requested: …M params → n_gpu_layers=99` and
+   `backend=GPU(vulkan,gpuLayers=99)`.
+3. Generate one answer, then run the Standard benchmark once.
+   Evidence required in the export: `ai_llm_tokens_per_second` with `tokens_per_second` **greater
+   than the CPU baseline** (CPU baseline on `0.5.4-m4`: 2.45 tok/s at ctx 8192) and the same
+   `backend=GPU(...)` string in the `ai_platform` section.
+4. If the app dies during load/generate, relaunch: the row must show `LATCHED`, the app must stay
+   on CPU, and the export must contain the `IN_FLIGHT` marker timestamp. That is a *successful*
+   latch test, not a mystery failure.
+
+## 5. Honest limitations
+
+* Hugging Face / QNN **NPU** is still not bundled; this slice is GPU only.
+* shaderc increases the GPU APK size substantially; it is not part of the main release artifact.
+* The GPU path is **opt-in and experimental**. A CPU-only build is still the default and remains the
+  reference for all benchmark rows unless `backend=GPU(...)` is printed for that run.
+* If the Adreno driver crashes reproducibly, the correct outcome is a documented deferral with the
+  latch evidence in `docs/testing/`, not a "GPU is faster" claim.

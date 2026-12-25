@@ -3,20 +3,21 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m4-active-0.5.0-m4-pr11-ready
-strategic_priority: null
-main_head: bff76e20f44a51c23f9f2f2e062094935860d0bf # PR #10 merged 2026-12-24T21:26:15Z (0.4.3-m4 code 8 + docs/evidence)
-active_branch: arena/af9c6d40-droidnux
-candidate_version: 0.5.0-m4 (versionCode 9, PR #11 pending CI & device test)
-maturity: M0–M3 + M4 CPU LLM (0.4.2-m4, 30.24–63.38 tok/s) + M4 neural embeddings (0.4.3-m4, dim=896, 52.13 tok/s) merged on main; 0.5.0-m4 adds 5-tab UI polish, 13-step One-Click Self-Test (.txt/.json), AI-09 (AUD-02/03), AUD-01, AUD-06, and full docs overhaul (single 195-row catalog, consolidated evidence report, doc map)
+status: m4-active-0.5.5-m4-gpu04-build-runtime
+strategic_priority: GPU-04 device acceptance (one Standard run with backend=GPU)
+main_head: cf10a81ccefe55cf7790fd617d5834d4ce83db40 # PR #18 merged (0.5.4-m4 Schema v5 docs, code 13)
+active_branch: arena/c2858532-droidnux
+candidate_version: 0.5.5-m4 (versionCode 14, GPU-04 ggml-vulkan build + guarded runtime, CI pending)
+maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4: `-DDROIDNUX_GPU_OFFLOAD=ON` ggml-vulkan + shaderc cross-build, `n_gpu_layers` JNI plumbing, `GpuOffloadPolicy` + crash latch + opt-in, CI `gpu-offload-apk` job; device GPU tok/s still pending)
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: PR #10 CI 51662160979 PASS + owner Xiaomi 25053RT47C Schema v4 exports archived under docs/testing/evidence/0.4.2-m4-2026-12-24/ & 0.4.3-m4-2026-12-24/ (manifest/capabilities/logs SHA-256 64/64 exact match); 0.5.0-m4 pending CI & device test
+evidence_level: 0.5.4-m4 CI 51767333873 PASS + post-merge 51773658739 PASS; owner export E4 (2026-12-25T11:54:39.350Z, code 13) proves Schema v5 `benchmarks` section (35 cases, omitted_case_count=0) — archived under docs/testing/evidence/0.5.3-m4-device-2026-12-25/; 0.5.5-m4 GPU build pending CI
 active_blockers:
   - Production release signing secrets not configured in GitHub Actions (AUD-09, unsigned-release-not-installable)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; AND-06 IN_PROGRESS; AUD-10)
   - 0.4.3-m4 mid-stream Stop cancel log (Cancelled tokens=...) not yet exercised on device (AUD-04; automated in 0.5.0-m4 Self-Test step 10)
-  - GPU LLM/SD offload (ggml-vulkan / OpenCL) deferred pending shaderc build + Adreno CreateQGLCProgram crash guard (leehack#2)
+  - GPU LLM offload build + runtime plumbing landed in 0.5.5-m4; on-device GPU tok/s/thermal acceptance (backend=GPU(...) row + latch drill) still pending — Adreno CreateQGLCProgram crash risk (leehack#2) mitigated by the crash latch only
+  - GPU-enabled APK is a separate CI artifact (droidnux-gpu-debug-apk); the default debug/release APKs stay CPU-only
   - SM8735 missing from published Google LiteRT Qualcomm supported SoC list (verify QAIRT QnnTypes.h enum before NPU-02)
   - L1 Linux distros (ADR-0002 zproot MIT vs PRoot GPL-2.0, LNX-03) pending device spike under M6; M6.5 GUI/Floating & M7 Online Mode INTERNET ADR flavor split remain NOT_STARTED
 resolved_in_0_5_0_m4_pending_ci_device:
@@ -30,12 +31,12 @@ resolved_in_0_5_0_m4_pending_ci_device:
 next_gate: Push/CI/merge PR #11 (0.5.0-m4) -> owner runs One-Click 13-step Self-Test (.txt/.json) & verifies AI-09 + Stop cancel on Xiaomi 25053RT47C -> archive under docs/testing/evidence/0.5.0-m4-<date>/ -> proceed to M4.x (GPU-03, whisper.cpp v1.9.6, sd.cpp CPU) or M5
 ```
 
-## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **195 unique IDs, 1 master table**)
+## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **207 unique IDs, 1 master table, 0 duplicates**)
 
-- **`VERIFIED`: 37** (11 M1 + 7 M2 [`LNX-01` = store/contract scope] + 7 M3 + 12 M4: `AI-01..03` offline SAF scope, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05` hash + `dim=896` neural, `AGT-01..03`, `AGT-05..07`, `SEC-07`; scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK)
-- **`IN_PROGRESS`: 2** (`AND-06`, `QUAL-01`)
-- **`IMPLEMENTED_UNVERIFIED`: 5** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`, **`AI-09`** `0.5.0-m4` pending CI+device)
-- **`NOT_STARTED`: 151** (planned across `M4.x` – `M8`, incl. `M6.5`)
+- **`VERIFIED`: 38** (11 M1 + 7 M2 [`LNX-01` = store/contract scope] + 7 M3 + 12 M4: `AI-01..03` offline SAF scope, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05` hash + `dim=896` neural, `AGT-01..03`, `AGT-05..07`, `SEC-07`; scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK)
+- **`IN_PROGRESS`: 3** (`AND-06`, `QUAL-01`, `GPU-04` — build/runtime landed `0.5.5-m4`, device speed/thermal pending)
+- **`IMPLEMENTED_UNVERIFIED`: 16** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`, `BENCH-01..12`)
+- **`NOT_STARTED`: 150** (planned across `M4.x` – `M8`, incl. `M6.5`)
 
 ## Authoritative Entry Points
 

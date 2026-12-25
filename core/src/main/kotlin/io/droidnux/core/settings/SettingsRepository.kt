@@ -22,6 +22,8 @@ interface SettingsRepository {
     suspend fun resetOnboarding(): AppResult<Unit>
     suspend fun updateTargetFps(fps: Int): AppResult<Unit>
     suspend fun updateTerminalKeyLayout(rowCount: Int, sizeLevel: Int, extraKeys: List<String>): AppResult<Unit>
+    /** GPU-04 opt-in toggle. Persisted separately from chat config so it survives context edits. */
+    suspend fun updateAiGpuOffloadEnabled(enabled: Boolean): AppResult<Unit>
     suspend fun updateAiChatConfig(
         contextSize: Int,
         maxOutputTokens: Int,

@@ -27,7 +27,7 @@
 
 ## Verified on Hardware (`0.4.3-m4` merged on `main` at `bff76e2`; `0.5.0-m4` in PR #11)
 
-Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)** · Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`) · Android 16 (API 36), `arm64-v8a` only · **37 / 195 catalog features `VERIFIED`** (`2 IN_PROGRESS`, `5 IMPLEMENTED_UNVERIFIED`, `151 NOT_STARTED`).
+Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)** · Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`) · Android 16 (API 36), `arm64-v8a` only · **38 / 207 catalog features `VERIFIED`** (`3 IN_PROGRESS` incl. `GPU-04` ggml-vulkan build, `16 IMPLEMENTED_UNVERIFIED`, `150 NOT_STARTED`).
 
 | Area | What Actually Works Today | Evidence |
 |---|---|---|

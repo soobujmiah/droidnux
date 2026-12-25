@@ -348,6 +348,8 @@ fun DroidNuxApp(
                             onRunNeuralRerank = viewModel::runNeuralEmbeddingRerank,
                             onOpenSettings = { navigateTo(DroidNuxDestination.SETTINGS) },
                             onOpenRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
+                            onToggleGpuOffload = viewModel::setAiGpuOffloadEnabled,
+                            onResetGpuLatch = viewModel::resetGpuOffloadLatch,
                         )
                     }
                     composable(DroidNuxDestination.DIAGNOSTICS.route) {
