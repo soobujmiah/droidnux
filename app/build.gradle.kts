@@ -94,7 +94,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            // GPU-04 artifacts target the physical-device ABI only: it halves the shaderc/glslang
+            // cross-build cost (build time + runner disk) and the owner's device is arm64-v8a.
+            // CPU-only release artifacts keep both ABIs.
+            abiFilters += if (gpuOffloadBuild) listOf("arm64-v8a") else listOf("arm64-v8a", "x86_64")
         }
 
         externalNativeBuild {

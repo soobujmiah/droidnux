@@ -569,6 +569,12 @@ jobs:
       - name: Record build timestamp
         run: echo "DROIDNUX_BUILD_TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
 
+      - name: Report runner headroom (GPU build uses ~10 GB for shaderc + 2 ABI caches)
+        run: |
+          df -h / /home/runner 2>/dev/null | tail -n 3 || true
+          free -m | head -n 2 || true
+          echo "::notice title=Runner Headroom::$(df -h /home/runner 2>/dev/null | tail -n1 | awk '{print $4" free on /home/runner"}') / $(free -m | awk '/Mem:/ {print $7" MiB mem available"}')"
+
       - name: Build GPU-enabled debug APK (ggml-vulkan + shaderc)
         env:
           # glslang/SPIRV-Tools/shaderc TUs are large; cap parallelism so the 4 vCPU runner is not
@@ -584,21 +590,30 @@ jobs:
           if [[ $rc -ne 0 ]]; then
             RC=$rc python3 - <<'PYEOF'
           import os
+          import re
           from pathlib import Path
 
           rc = os.environ.get("RC", "?")
           log = Path("/tmp/assemble-gpu.log")
           lines = log.read_text(errors="replace").splitlines() if log.exists() else []
-          keys = ("CMake Error", "FAILURE:", "error:", "e: ", "Killed", "OutOfMemory", "Out of memory",
-                  "terminated", "undefined reference", "ld: ", "No such file", "FAILED:")
-          hits = [i for i, line in enumerate(lines) if any(k in line for k in keys)]
-          print(f"::error title=GPU Offload Build::gradlew exited {rc} after {len(lines)} log lines, {len(hits)} candidate error lines")
-          for i in hits[:5]:
-              for line in lines[i:i + 3]:
-                  print("::error title=GPU Offload Build::" + line[:350])
+          print(f"::error title=GPU Offload Build::gradlew exited {rc} ({len(lines)} log lines)")
+
+          strict = re.compile(
+              r"(error:|ERROR:|FAILED:|Killed|No space left|out of memory|OutOfMemory|"
+              r"undefined reference|ninja: error|CMake Error|Cannot find|"
+              r"No matching function|not found)")
+          hits = [i for i, line in enumerate(lines) if strict.search(line)]
+          shown = 0
+          for i in hits:
+              if shown >= 6:
+                  break
+              block = [l for l in lines[i:i + 4] if l.strip()][:3]
+              for line in block:
+                  print("::error title=GPU Offload Build::" + line.strip()[:340])
+              shown += 1
           if not hits:
-              for line in lines[-8:]:
-                  print("::error title=GPU Log Tail::" + line[:350])
+              for line in lines[-12:]:
+                  print("::error title=GPU Log Tail::" + line.strip()[:340])
           PYEOF
             exit 1
           fi
