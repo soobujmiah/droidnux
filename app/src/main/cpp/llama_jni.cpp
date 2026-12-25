@@ -28,6 +28,7 @@ struct LlamaHandle {
     int32_t n_threads = 4;
     int32_t n_gpu_layers = 0;   // requested ggml-vulkan offload (0 = CPU only)
     bool gpu_offload_active = false;
+    int64_t gpu_warmup_ms = -1; // GPU smoke decode latency at load time (-1 = not run)
     std::string model_summary;
 };
 
@@ -549,6 +550,39 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     handle->n_gpu_layers = requested_gpu_layers;
     handle->gpu_offload_active = requested_gpu_layers > 0 && gpu_bundled;
 
+    // GPU-04 smoke: decode one token through the Vulkan graph before the handle reaches Kotlin.
+    // shaderc compiles ggml's shaders on first use (measured 14.3 s on an Adreno 825 for the first
+    // GPU embedding call), so paying it here keeps the user's first token from looking like a hang.
+    // It also fails fast: a broken/incompatible driver now dies at load time instead of mid-chat.
+    if (handle->gpu_offload_active) {
+        const int64_t warm_start = ggml_time_us();
+        const llama_token bos = llama_vocab_bos(handle->vocab);
+        llama_token smoke = bos;
+        if (smoke < 0) {
+            const llama_token nl = llama_vocab_nl(handle->vocab);
+            smoke = nl >= 0 ? nl : 0;
+        }
+        llama_token probe = smoke;
+        llama_batch warm_batch = llama_batch_get_one(&probe, 1);
+        const int32_t warm_rc = llama_decode(handle->ctx, warm_batch);
+        handle->gpu_warmup_ms = (ggml_time_us() - warm_start) / 1000;
+        if (warm_rc != 0) {
+            const int64_t warm_ms = handle->gpu_warmup_ms;
+            const int32_t layers = handle->n_gpu_layers;
+            llama_free(handle->ctx);
+            llama_model_free(handle->model);
+            delete handle;
+            set_last_error(
+                "GPU warmup decode failed (rc=" + std::to_string(warm_rc) + ", layers=" +
+                std::to_string(layers) + ", " + std::to_string(warm_ms) +
+                " ms). This device/driver cannot run ggml-vulkan for this model; "
+                "turn GPU offload off or pick a smaller model.");
+            return 0;
+        }
+        llama_memory_clear(llama_get_memory(handle->ctx), true);
+        LOGI("GPU warmup: 1-token Vulkan decode %lld ms", static_cast<long long>(handle->gpu_warmup_ms));
+    }
+
     const uint64_t params_m = llama_model_n_params(model) / 1000000ULL;
     const uint64_t size_mb = llama_model_size(model) / (1024ULL * 1024ULL);
     handle->model_summary = "params=" + std::to_string(params_m) + "M; size=" +
@@ -557,8 +591,19 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
         "; backend=" + (handle->gpu_offload_active
             ? ("GPU(vulkan,gpuLayers=" + std::to_string(handle->n_gpu_layers) + ")")
             : std::string("CPU"));
+    if (handle->gpu_offload_active && handle->gpu_warmup_ms >= 0) {
+        handle->model_summary += "; gpuWarmupMs=" + std::to_string(handle->gpu_warmup_ms);
+    }
     LOGI("Loaded GGUF model: %s", handle->model_summary.c_str());
     return reinterpret_cast<jlong>(handle);
+}
+
+JNIEXPORT jlong JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetGpuWarmupMs(
+    JNIEnv *, jobject, jlong handle_ptr
+) {
+    auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
+    return handle ? static_cast<jlong>(handle->gpu_warmup_ms) : -1;
 }
 
 JNIEXPORT jint JNICALL

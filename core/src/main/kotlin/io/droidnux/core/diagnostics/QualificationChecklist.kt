@@ -35,13 +35,25 @@ data class QualificationCheckItem(
     val note: String = "",
     val updatedAtIso: String? = null,
     val observedHint: String? = null,
+    /** Status came from machine evidence in the log/runtime snapshot, not from the owner. */
+    val autoVerified: Boolean = false,
+    /** Why the check was auto-verified, empty for owner-recorded statuses. */
+    val autoEvidence: String = "",
 )
 
 /**
  * In-app physical-device qualification & verification checklist.
  *
- * Auto-detected hints are STRICTLY read-only observations drawn from live runtime state/logs.
- * They NEVER automatically mark a check PASS — only the device owner records PASS/FAIL/SKIPPED.
+ * Two evidence classes, deliberately kept apart:
+ *  - **Machine evidence** ([autoVerified]) — a check whose acceptance is a fact already recorded in
+ *    the log/runtime snapshot (e.g. `gpu-vulkan-spirv ok=true`, `npu=UNAVAILABLE` + `nnapiExcluded`,
+ *    a real `Generated tokens=` line). These auto-pass, because making the owner re-click a checkbox
+ *    for something already proven produced five exports with `pass=0 pending=16` while the same
+ *    export's logs proved the behaviour.
+ *  - **Owner evidence** — anything only a human can judge (IME composition, keyboard layout,
+ *    "no crash observed"). Those stay `PENDING` until the owner records PASS/FAIL/SKIPPED.
+ *
+ * A persisted owner status always wins over the computed status, and hints stay read-only.
  */
 object QualificationChecklistCatalog {
 
@@ -203,19 +215,82 @@ object QualificationChecklistCatalog {
         return hints
     }
 
+    /**
+     * Checks that the device itself has already proven this session. [id] → evidence sentence.
+     * Only non-manual checks are eligible; `manualOnly` definitions can never auto-pass.
+     */
+    fun broadcastMachineEvidence(
+        logs: List<LogEntry>,
+        hardwareRuntime: DiagnosticHardwareRuntimeSection?,
+    ): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        val gpuVerifies = logs.count {
+            it.tag == "runtime" && it.message.contains("backend=gpu-vulkan-spirv") && it.message.contains("ok=true")
+        }
+        if (gpuVerifies >= 1) {
+            out["GPU-01"] = "auto: gpu-vulkan-spirv ok=true ($gpuVerifies verified run(s)) in logs.jsonl"
+        }
+        val fallbacks = logs.count { it.tag == "runtime" && it.message.contains("fallback=none").not() && it.message.contains("backend=gpu") }
+        if (gpuVerifies >= 3 && fallbacks == 0 && hardwareRuntime?.lastFallbackReason.isNullOrBlank()) {
+            out["GPU-02"] = "auto: $gpuVerifies GPU verify runs, no GPU->CPU fallback recorded"
+        }
+        if (hardwareRuntime != null && hardwareRuntime.npuStatus == "UNAVAILABLE" && hardwareRuntime.nnapiDefaultExcluded) {
+            out["NPU-03"] = "auto: npu=UNAVAILABLE and nnapiExcluded=true in the runtime snapshot"
+        }
+        if (!hardwareRuntime?.lastSelectionReason.isNullOrBlank()) {
+            out["HW-02"] = "auto: last selection trace = ${hardwareRuntime.lastSelectionReason.take(120)}"
+        }
+        if (logs.any { it.tag == "runtime" && it.message.contains("Synthetic GPU fallback drill ok=true") }) {
+            out["GPU-02-DRILL"] = "auto: synthetic GPU -> CPU fallback drill ok=true"
+        }
+        if (logs.any { it.tag == "ai-models" && it.message.contains("Imported model=") }) {
+            val n = logs.count { it.tag == "ai-models" && it.message.contains("Imported model=") }
+            out["AI-01"] = "auto: $n GGUF/ONNX import(s) with SHA-256 provenance and header inspection"
+        }
+        val generated = logs.filter { it.tag == "ai-llm" && it.message.contains("Generated tokens=") }
+        if (generated.isNotEmpty()) {
+            val last = generated.last().message
+            val tps = Regex("tokPerSec=([0-9.]+)").find(last)?.groupValues?.get(1)
+            val backend = Regex("backend=([^ ]+)").find(last)?.groupValues?.get(1)
+            out["AI-04"] = "auto: ${generated.size} real generation(s)" +
+                (tps?.let { ", last $it tok/s" } ?: "") +
+                (backend?.let { ", backend=$it" } ?: "")
+        }
+        if (logs.any { it.tag == "ai-inference" && it.message.contains("Embedding session=") }) {
+            out["AI-05"] = "auto: offline embedding/rerank sessions recorded"
+        }
+        if (logs.any { it.tag == "agent-broker" && it.message.contains("BLOCKED_PROMPT_INJECTION") }) {
+            out["AGT-05"] = "auto: prompt-injection decision blocked by the policy broker"
+        }
+        val hasStopAll = logs.any { it.tag == "supervisor" && it.message.contains("trigger=user_stop_all") }
+        val hasClose = logs.any { it.tag == "supervisor" && it.message.contains("Closed session=") }
+        if (hasStopAll && hasClose) {
+            out["SYS-01"] = "auto: user_stop_all and session close both logged"
+        }
+        return out
+    }
+
     fun merge(
         persisted: List<QualificationCheckEntry>,
         hints: Map<String, String> = emptyMap(),
+        machineEvidence: Map<String, String> = emptyMap(),
     ): List<QualificationCheckItem> {
         val byId = persisted.associateBy { it.id }
         return definitions.map { def ->
             val saved = byId[def.id]
+            val autoEvidence = if (def.manualOnly) null else machineEvidence[def.id]
             QualificationCheckItem(
                 definition = def,
-                status = saved?.status ?: QualificationCheckStatus.PENDING,
+                status = saved?.status ?: if (autoEvidence != null) {
+                    QualificationCheckStatus.PASS
+                } else {
+                    QualificationCheckStatus.PENDING
+                },
                 note = saved?.note?.let { LogRedactor.redact(it).sanitized }.orEmpty(),
                 updatedAtIso = saved?.updatedAtIso,
                 observedHint = if (def.manualOnly) null else hints[def.id],
+                autoVerified = saved == null && autoEvidence != null,
+                autoEvidence = autoEvidence.orEmpty(),
             )
         }
     }

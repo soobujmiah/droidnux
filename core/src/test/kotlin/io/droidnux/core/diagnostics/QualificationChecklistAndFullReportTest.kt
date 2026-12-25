@@ -114,6 +114,63 @@ class QualificationChecklistAndFullReportTest {
     }
 
     @Test
+    fun machineEvidenceAutoPassesOnlyProvableChecks_andOwnerStatusWins() {
+        // Reproduces the E5 complaint: five exports showed pass=0 pending=16 while logs.jsonl already
+        // proved GPU compute, NPU refusal, model import, embeddings and a GPU-offloaded load.
+        val logs = listOf(
+            LogEntry("2026-12-25T14:11:59Z", LogLevel.INFO, "runtime", "Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none"),
+            LogEntry("2026-12-25T14:12:05Z", LogLevel.INFO, "runtime", "Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none"),
+            LogEntry("2026-12-25T14:12:09Z", LogLevel.INFO, "runtime", "Verified compute backend=gpu-vulkan-spirv tier=CORRECT_EXECUTION ok=true fallback=none"),
+            LogEntry("2026-12-25T14:13:15Z", LogLevel.INFO, "ai-models", "Imported model=qwen2.5-0.5b-instruct-q4_0.gguf format=GGUF bytes=428730208 sha=7671c0c304e6 gguf=true"),
+            LogEntry("2026-12-25T14:14:29Z", LogLevel.INFO, "ai-llm", "Loaded model=qwen2.5-0.5b-instruct-q4_0.gguf elapsed=716ms params=630M; backend=CPU"),
+            LogEntry("2026-12-25T14:16:07Z", LogLevel.INFO, "ai-inference", "Embedding session=inf-bcc6cf7c elapsed=5ms docs=4; topK=4; topScore=0.461; dim=128"),
+        )
+        val hardware = DiagnosticHardwareRuntimeSection(
+            cpuAbi = "arm64-v8a",
+            cpuCores = 8,
+            cpuSimd = "ARM64 NEON + DotProd + I8MM",
+            cpuNativeKernelLoaded = true,
+            glesVersion = "OpenGL ES 3.2",
+            glesRenderer = "Adreno (TM) 825",
+            vulkanLoaderPresent = true,
+            vulkanApiVersion = "1.3.284",
+            vulkanDeviceName = "Adreno (TM) 825",
+            vulkanGraphicsQueue = true,
+            vulkanComputeQueue = true,
+            npuHintDetected = true,
+            npuStatus = "UNAVAILABLE",
+            nnapiDefaultExcluded = true,
+            thermalLevel = "NONE",
+        )
+        val evidence = QualificationChecklistCatalog.broadcastMachineEvidence(logs, hardware)
+        assertTrue(evidence.containsKey("GPU-01"))
+        assertTrue(evidence.containsKey("GPU-02"))
+        assertTrue(evidence.containsKey("NPU-03"))
+        assertTrue(evidence.containsKey("AI-01"))
+        assertTrue(evidence.containsKey("AI-05"))
+        // No generation line in E5 -> AI-04 must stay pending, never be auto-passed.
+        assertFalse(evidence.containsKey("AI-04"))
+
+        val ownerEntry = QualificationChecklistCatalog.sanitizeEntry(
+            QualificationCheckEntry(id = "GPU-01", status = QualificationCheckStatus.FAIL, note = "owner saw artifacts"),
+        )
+        val merged = QualificationChecklistCatalog.merge(listOf(ownerEntry), emptyMap(), evidence)
+        val gpu01 = merged.first { it.definition.id == "GPU-01" }
+        assertEquals(QualificationCheckStatus.FAIL, gpu01.status) // owner wins
+        assertFalse(gpu01.autoVerified)
+        val ai01 = merged.first { it.definition.id == "AI-01" }
+        assertEquals(QualificationCheckStatus.PASS, ai01.status)
+        assertTrue(ai01.autoVerified)
+        assertTrue(ai01.autoEvidence.contains("import"))
+        // Manual-only checks can never auto-pass, even with evidence present.
+        val term = merged.first { it.definition.id == "TERM-01b" }
+        assertEquals(QualificationCheckStatus.PENDING, term.status)
+        assertFalse(term.autoVerified)
+        // AI-04 has no generation evidence in this snapshot.
+        assertEquals(QualificationCheckStatus.PENDING, merged.first { it.definition.id == "AI-04" }.status)
+    }
+
+    @Test
     fun buildFullAgentReport_includesAllLogsJsonChecklistAuditAndChecksums() {
         val builder = DiagnosticBundleBuilder(clock = Clock { 1_766_520_000_000L })
         val logs = (1..40).map { i ->

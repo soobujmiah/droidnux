@@ -29,9 +29,28 @@ object GpuOffloadPolicy {
     /**
      * Above this many parameters the weights no longer fit comfortably in the shared GPU/CPU
      * memory budget of a phone, so offload is refused rather than letting the driver OOM-kill the
-     * process. The 630M model measured on the SM8750 device is far below the cap.
+     * process.
      */
     const val MAX_OFFLOAD_PARAMS_MILLIONS = 4096L
+
+    /**
+     * Peak-RAM multiple used to gate offload. ggml-vulkan keeps the model in device-local memory
+     * **and** stages it through host-visible memory, plus KV cache and descriptor sets, so peak
+     * usage is roughly twice the GGUF size. Measured on the reference device (`25053RT47C`,
+     * 2026-12-25): a 1918 MiB `llama-3.2-3b-q4_k_m` offloaded with 4191 MB free RAM killed the app
+     * ~20 s after load (the crash latch caught it), while a 403 MiB `qwen2.5-0.5b-q4_0` offloaded
+     * from the same free RAM ran fine. `2.0 x GGUF + 1024 MB` reproduces both observations.
+     */
+    const val OFFLOAD_PEAK_RAM_MULTIPLIER = 2.0
+    const val OFFLOAD_RAM_HEADROOM_MB = 1_024L
+
+    /** Minimum free RAM needed to offload a model of [modelSizeMb] megabytes. */
+    fun requiredFreeRamMb(modelSizeMb: Long): Long =
+        if (modelSizeMb <= 0L) {
+            0L
+        } else {
+            (modelSizeMb * OFFLOAD_PEAK_RAM_MULTIPLIER).toLong() + OFFLOAD_RAM_HEADROOM_MB
+        }
 
     val CPU_ONLY = GpuOffloadPlan(gpuLayers = 0, reason = "CPU only (offload not requested).")
 
@@ -40,6 +59,8 @@ object GpuOffloadPolicy {
         guardAllowed: Boolean,
         runtimeSupportsGpuOffload: Boolean,
         modelParamsMillions: Long,
+        modelSizeMb: Long = 0L,
+        availableRamMb: Long = 0L,
     ): GpuOffloadPlan {
         if (!runtimeSupportsGpuOffload) {
             return GpuOffloadPlan(
@@ -65,6 +86,17 @@ object GpuOffloadPolicy {
                 reason = "CPU only: ${modelParamsMillions}M params exceeds the ${MAX_OFFLOAD_PARAMS_MILLIONS}M " +
                     "GPU offload budget.",
             )
+        }
+        if (modelSizeMb > 0L && availableRamMb > 0L) {
+            val required = requiredFreeRamMb(modelSizeMb)
+            if (availableRamMb < required) {
+                return GpuOffloadPlan(
+                    gpuLayers = 0,
+                    reason = "CPU only: GPU offload needs about ${required} MB free RAM for a " +
+                        "${modelSizeMb} MB model (Vulkan keeps a device copy plus a host staging " +
+                        "copy); device has ${availableRamMb} MB free. Load a smaller model or free RAM.",
+                )
+            }
         }
         val modelLabel = if (modelParamsMillions > 0L) "${modelParamsMillions}M params" else "unknown size"
         return GpuOffloadPlan(

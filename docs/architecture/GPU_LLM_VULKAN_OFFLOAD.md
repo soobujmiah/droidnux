@@ -51,7 +51,24 @@ The default release/debug artifacts produced by the main CI job are unchanged CP
 1. `supportsGpuOffload` — the backend is compiled in *and* ggml registered a Vulkan device;
 2. `AppSettings.aiGpuOffloadEnabled` — explicit user opt-in (AI tab switch, default **off**);
 3. unlatched `GpuOffloadGuard` — no previous GPU crash/hard failure marker in `noBackupFilesDir`;
-4. model estimate ≤ `4096M` params (GGUF size / 0.5 byte-per-param), else CPU with a reason.
+4. model estimate ≤ `4096M` params (GGUF size / 0.5 byte-per-param);
+5. **free RAM ≥ `2 × GGUF + 1024 MB`** — ggml-vulkan keeps a device-local copy *and* a host staging
+   copy. Measured on `25053RT47C`: a 1918 MiB `llama-3.2-3b-q4_k_m` (needs 4860 MB) killed the app
+   ~20 s after load with 4191 MB free, while a 403 MiB `qwen2.5-0.5b-q4_0` (needs 1830 MB) ran fine.
+
+Any refusal returns CPU with that arithmetic spelled out in the log, e.g.
+`CPU only: GPU offload needs about 4860 MB free RAM for a 1918 MB model …; device has 4191 MB free.`
+
+### 2.4 Load-time GPU smoke (`gpuWarmupMs`)
+
+shaderc compiles ggml's shaders on first use; the first GPU embedding call cost **14,353 ms** on
+device (E5) versus 1,524 ms on CPU. `nativeLoadModel` therefore runs a **1-token Vulkan decode**
+when offload is active, before the handle is returned:
+
+* the shader/pipeline cost is paid at load, not on the user's first question;
+* `handle->gpu_warmup_ms` is reported as `gpuWarmupMs=` in the model summary and the export;
+* `rc != 0` unloads the model and returns an actionable error (turn offload off / smaller model)
+  instead of dying mid-chat.
 
 Every non-offloading path logs a reason such as `CPU only: this build has no ggml-vulkan backend`.
 
@@ -78,7 +95,19 @@ CI job `gpu-offload-apk` (push to `main` / `arena/**`, arm64-only artifact) buil
 | GPU debug APK | `23,271,918 B` (artifact `17851027647`) |
 | `lib/arm64-v8a/libdroidnux_llama.so` | `24,604,488 B`, `align=0x4000`, `vulkan=linked`, markers `ggml_vk_`, `ggml_vulkan`, `glslang` |
 | NDK Vulkan toolchain | `sysroot/usr/include/vulkan/vulkan.h` + `sysroot/usr/lib/aarch64-linux-android/33/libvulkan.so`; **no** `vulkan.hpp` in the NDK → CMake fetches sha256-pinned Vulkan-Headers `1.3.296` |
-| CPU-only artifacts | unchanged path: debug `21,377,574 B` (`17851461126`), unsigned release `8,118,063 B` (`17850812456`) | The job fails unless all of:
+| CPU-only artifacts | unchanged path: debug `21,377,574 B` (`17851461126`), unsigned release `8,118,063 B` (`17850812456`) |
+
+### 3.1 First device result (E5, `0.5.5-m4`, 2026-12-25)
+
+`backend=GPU(vulkan,gpuLayers=99)` was observed for two models (`630M` in 685 ms, `3212M` in 2908 ms)
+— the offload path is real. Two defects came out of that run and are fixed in `0.5.6-m4`:
+
+| Symptom | Root cause | Fix |
+| --- | --- | --- |
+| Process died ~20 s after offloading the 1.9 GB model | no RAM gate; Vulkan peak ≈ 2 × GGUF | `2 × GGUF + 1024 MB` free-RAM requirement |
+| First GPU embedding 14.3 s; no tok/s yet | shaderc shader compile on first use | load-time 1-token smoke + `gpuWarmupMs` |
+| Export said `text=READY_CPU_LOADED` while logs said GPU | status string hard-coded CPU | `READY_GPU_LOADED` + `ai_platform.llm_backend` / `gpu_latch_state` |
+| Checklist `pass=0 pending=16` with proof in logs | hints were display-only | machine-evidence auto-pass with `Auto:` notes | The job fails unless all of:
 
 * `readelf -dW libdroidnux_llama.so` shows a `libvulkan.so` `DT_NEEDED` entry;
 * the `.so` string table contains at least two of `ggml_vk_`, `ggml_vulkan`, `glslang`;
@@ -92,7 +121,8 @@ CI job `gpu-offload-apk` (push to `main` / `arena/**`, arm64-only artifact) buil
 2. Import the LLM GGUF, enable **Offload layers to GPU**, load the model.
    Expected log: `GPU offload plan: GPU offload requested: …M params → n_gpu_layers=99` and
    `backend=GPU(vulkan,gpuLayers=99)`.
-3. Generate one answer, then run the Standard benchmark once.
+3. Use a **≤ 1 GB** GGUF (a larger model is refused on CPU with the RAM arithmetic), generate one
+   answer, then run the Standard benchmark once.
    Evidence required in the export: `ai_llm_tokens_per_second` with `tokens_per_second` **greater
    than the CPU baseline** (CPU baseline on `0.5.4-m4`: 2.45 tok/s at ctx 8192) and the same
    `backend=GPU(...)` string in the `ai_platform` section.
