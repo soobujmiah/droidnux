@@ -372,7 +372,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             requiredApiLevel = 29,
             isOptional = false,
             isUserGrantable = false,
-            detail = "M4 offline platform: models=${models.size}, gguf=$ggufCount, llamaCpp=${if (llamaReady) "READY_CPU" else "UNAVAILABLE"}, gpuOffload=${llamaBridge.supportsGpuOffload}, embeddings=$embMode, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
+            detail = "M4 offline platform: models=${models.size}, gguf=$ggufCount, llamaCpp=${if (llamaReady) "READY" else "UNAVAILABLE"}, gpuOffloadBundled=${llamaBridge.isGpuOffloadBundled}, gpuOffloadRuntime=${llamaBridge.supportsGpuOffload}, embeddings=$embMode, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
             limitations = "CPU llama.cpp v1.2.0 only (ggml-vulkan GPU offload, NPU vendor SDK, OCR/VLM, ASR, and Stable Diffusion image-gen are not yet bundled).",
             evidenceLevel = evidence,
             lastCheckedEpochMillis = SystemClock.nowEpochMillis(),

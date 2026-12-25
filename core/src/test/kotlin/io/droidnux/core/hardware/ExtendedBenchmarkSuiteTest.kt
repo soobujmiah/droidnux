@@ -201,6 +201,55 @@ class ExtendedBenchmarkSuiteTest {
     }
 
     @Test
+    fun gpuOffloadedLlmRowsAreLabelledVulkanNotCpu() {
+        // GPU-04: the backend label must come from the native handle, never be assumed CPU.
+        val probe = object : LlmTimingProbe {
+            override fun sample() = LlmTimingSample(
+                generatedTokens = 40,
+                totalMs = 1_000L,
+                timeToFirstTokenMs = 120L,
+                tokensPerSecond = 40.0,
+            )
+        }
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            llmProbe = probe,
+            llmBackendLabelProvider = { "GPU(vulkan,gpuLayers=99)" },
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.AI_INFERENCE)),
+            environment = { environment() },
+        )
+        val tps = report.caseById("ai_llm_tokens_per_second")!!
+        assertEquals("llama.cpp-vulkan", tps.backendId)
+        assertEquals("llama.cpp v1.2.0 (GPU(vulkan,gpuLayers=99))", tps.provider)
+        assertEquals("llama.cpp-vulkan", report.caseById("ai_llm_ttft_ms")!!.backendId)
+    }
+
+    @Test
+    fun llmRowsDefaultToTheCpuBackendId() {
+        val probe = object : LlmTimingProbe {
+            override fun sample() = LlmTimingSample(
+                generatedTokens = 12,
+                totalMs = 1_000L,
+                timeToFirstTokenMs = 200L,
+                tokensPerSecond = 12.0,
+            )
+        }
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            llmProbe = probe,
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.AI_INFERENCE)),
+            environment = { environment() },
+        )
+        assertEquals("llama.cpp-cpu", report.caseById("ai_llm_tokens_per_second")!!.backendId)
+    }
+
+    @Test
     fun cancellationStopsTheRunAndIsRecorded() {
         val suite = ExtendedBenchmarkSuite(broker = newBroker(), thermalProvider = { ThermalPolicyLevel.NONE })
         val report = suite.run(

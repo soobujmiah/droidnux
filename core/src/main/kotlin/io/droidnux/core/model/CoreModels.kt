@@ -215,6 +215,13 @@ data class AppSettings(
     val aiTemperature: Float = DEFAULT_AI_TEMPERATURE,
     val aiThreads: Int = DEFAULT_AI_THREADS,
     val aiSystemPrompt: String = "",
+    /**
+     * GPU-04: explicit opt-in for ggml-vulkan LLM offload. Only effective in a build that bundles
+     * the backend and only while [io.droidnux.core.ai.GpuOffloadGuard] has not latched a crash.
+     * Default false: a CPU-only release APK and a GPU-enabled APK behave identically until the user
+     * turns this on.
+     */
+    val aiGpuOffloadEnabled: Boolean = false,
 ) {
     companion object {
         const val MIN_AI_CONTEXT_SIZE = 256

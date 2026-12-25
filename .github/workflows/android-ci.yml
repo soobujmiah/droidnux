@@ -474,3 +474,211 @@ jobs:
             app/build/test-results/
             app/build/reports/tests/
             app/build/reports/lint-results-debug.*
+
+  # ---------------------------------------------------------------------------------------------
+  # GPU-04: opt-in ggml-vulkan LLM offload build.
+  #
+  # Separate job on purpose: it compiles shaderc + glslang + SPIRV-Tools for the target ABIs and
+  # must not slow down or widen the blast radius of the CPU-only release path. The main job above
+  # keeps producing the CPU-only APKs that the owner qualifies on device; this job proves the
+  # GPU-enabled runtime compiles, links the NDK libvulkan stub and actually contains the Vulkan
+  # backend, then uploads `droidnux-gpu-debug.apk` for device testing.
+  # ---------------------------------------------------------------------------------------------
+  gpu-offload-apk:
+    name: GPU LLM offload APK (ggml-vulkan)
+    # Pull-request runs stay CPU-only; pushes to main/arena branches exercise this job.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JDK_VERSION }}
+
+      - name: Cache pinned llama.cpp source (MIT v1.2.0)
+        id: llama_cache_gpu
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: third_party/llama.cpp
+          key: llama-cpp-${{ env.LLAMA_CPP_COMMIT }}
+
+      - name: Fetch pinned llama.cpp source
+        if: steps.llama_cache_gpu.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p third_party
+          rm -rf third_party/llama.cpp
+          git init third_party/llama.cpp
+          git -C third_party/llama.cpp remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C third_party/llama.cpp fetch --depth 1 origin "${LLAMA_CPP_COMMIT}"
+          git -C third_party/llama.cpp checkout --detach FETCH_HEAD
+          actual_sha="$(git -C third_party/llama.cpp rev-parse HEAD)"
+          if [[ "$actual_sha" != "$LLAMA_CPP_COMMIT" ]]; then
+            echo "ERROR: llama.cpp commit mismatch: expected $LLAMA_CPP_COMMIT got $actual_sha"
+            exit 1
+          fi
+
+      - name: Set up Android SDK (API 37.2 / Build-Tools 37.0.0 / NDK r29 / CMake 3.31.6)
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: "platform-tools platforms;android-37.2 build-tools;37.0.0 ndk;29.0.14206865 cmake;3.31.6"
+
+      - name: Preflight NDK Vulkan toolchain (headers + libvulkan stub)
+        run: |
+          set -euo pipefail
+          ndk="$ANDROID_HOME/ndk/${NDK_VERSION}"
+          sysroot="$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+
+          # Diagnostic listing first: it is the only way to see the NDK layout from annotations.
+          echo "== NDK Vulkan artefacts =="
+          find "$ndk" -name 'vulkan.h' 2>/dev/null | head -n 10 || true
+          find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 10 || true
+
+          header="$(find "$ndk" -path '*/vulkan/vulkan.h' 2>/dev/null | head -n 1)"
+          stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | grep -m1 'aarch64' || true)"
+          if [[ -z "$stub" ]]; then
+            stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 1)"
+          fi
+
+          if [[ -z "$header" || -z "$stub" ]]; then
+            echo "::error title=NDK Vulkan toolchain::header='${header:-MISSING}' stub='${stub:-MISSING}' under $ndk"
+            echo "The NDK r29 package does not expose Vulkan headers/libvulkan.so; ggml-vulkan cannot be compiled."
+            exit 1
+          fi
+          header_version="$(grep -m1 '#define VK_HEADER_VERSION ' "$header" | awk '{print $3}' || echo unknown)"
+          hpp="$(find "$ndk" -path '*/vulkan/vulkan.hpp' 2>/dev/null | head -n 1)"
+          echo "::notice title=NDK Vulkan Toolchain::VK_HEADER_VERSION=$header_version header=$header stub=$stub hpp=${hpp:-ABSENT-Vulkan-Hpp-is-fetched-by-CMake}"
+          echo "DROIDNUX_NDK_VULKAN_HEADER=$header" >> "$GITHUB_ENV"
+          echo "DROIDNUX_NDK_LIBVULKAN=$stub" >> "$GITHUB_ENV"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: Record build timestamp
+        run: echo "DROIDNUX_BUILD_TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
+
+      - name: Report runner headroom (GPU build uses ~10 GB for shaderc + 2 ABI caches)
+        run: |
+          df -h / /home/runner 2>/dev/null | tail -n 3 || true
+          free -m | head -n 2 || true
+          echo "::notice title=Runner Headroom::$(df -h /home/runner 2>/dev/null | tail -n1 | awk '{print $4" free on /home/runner"}') / $(free -m | awk '/Mem:/ {print $7" MiB mem available"}')"
+
+      - name: Build GPU-enabled debug APK (ggml-vulkan + shaderc)
+        env:
+          # glslang/SPIRV-Tools/shaderc TUs are large; cap parallelism so the 4 vCPU runner is not
+          # OOM-killed mid-build (an OOM kill leaves no compiler error, only a dead step).
+          CMAKE_BUILD_PARALLEL_LEVEL: "3"
+        run: |
+          set -o pipefail
+          set +e
+          ./gradlew :app:assembleDebug -PdroidnuxGpuOffload=true --no-daemon --stacktrace \
+            -Dorg.gradle.workers.max=3 -Pandroid.native.buildOutput=verbose 2>&1 | tee /tmp/assemble-gpu.log
+          rc=$?
+          set -e
+          if [[ $rc -ne 0 ]]; then
+            RC=$rc python3 - <<'PYEOF'
+          import os
+          import re
+          from pathlib import Path
+
+          rc = os.environ.get("RC", "?")
+          log = Path("/tmp/assemble-gpu.log")
+          lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+          print(f"::error title=GPU Offload Build::gradlew exited {rc} ({len(lines)} log lines)")
+
+          strict = re.compile(
+              r"(error:|ERROR:|FAILED:|Killed|No space left|out of memory|OutOfMemory|"
+              r"undefined reference|ninja: error|CMake Error|Cannot find|"
+              r"No matching function|not found)")
+          hits = [i for i, line in enumerate(lines) if strict.search(line)]
+          shown = 0
+          for i in hits:
+              if shown >= 6:
+                  break
+              block = [l for l in lines[i:i + 4] if l.strip()][:3]
+              for line in block:
+                  print("::error title=GPU Offload Build::" + line.strip()[:340])
+              shown += 1
+          if not hits:
+              for line in lines[-12:]:
+                  print("::error title=GPU Log Tail::" + line.strip()[:340])
+          PYEOF
+            exit 1
+          fi
+
+      - name: Verify Vulkan backend is really inside libdroidnux_llama.so
+        run: |
+          python3 - <<'PYEOF'
+          import subprocess
+          import zipfile
+          from pathlib import Path
+
+          apk = Path("app/build/outputs/apk/debug/app-debug.apk")
+          if not apk.exists():
+              raise SystemExit("ERROR: GPU-enabled debug APK missing")
+
+          markers = ("ggml_vk_", "ggml_vulkan", "glslang")
+          results = []
+          with zipfile.ZipFile(apk) as zf:
+              names = zf.namelist()
+              packaged_vulkan = [n for n in names if n.endswith("libvulkan.so")]
+              if packaged_vulkan:
+                  raise SystemExit(
+                      "ERROR: APK packages libvulkan.so " + str(packaged_vulkan) +
+                      " — Android provides the Vulkan loader, bundling it would shadow the system one."
+                  )
+              targets = [n for n in names if n.endswith("libdroidnux_llama.so")]
+              if not targets:
+                  raise SystemExit("ERROR: libdroidnux_llama.so not found in APK")
+              out_dir = Path("artifacts-gpu")
+              out_dir.mkdir(exist_ok=True)
+              for name in sorted(targets):
+                  so = out_dir / f"{name.split('/')[1]}-{Path(name).name}"
+                  so.write_bytes(zf.read(name))
+                  dynamic = subprocess.check_output(["readelf", "-dW", str(so)], text=True)
+                  if "libvulkan.so" not in dynamic:
+                      raise SystemExit(f"ERROR: {name} has no libvulkan.so DT_NEEDED entry — backend not linked")
+                  # ggml-vulkan symbols are hidden by -fvisibility=hidden, so the reliable proof is
+                  # the embedded backend/shader string table plus the DT_NEEDED loader reference.
+                  blob = subprocess.check_output(
+                      ["strings", "-a", str(so)], text=True, errors="replace")
+                  found = [m for m in markers if m in blob]
+                  if len(found) < 2:
+                      raise SystemExit(
+                          f"ERROR: {name} lacks ggml-vulkan build markers (found {found}) — "
+                          "DROIDNUX_GPU_OFFLOAD did not take effect")
+                  aligns = [line.split()[-1] for line in
+                            subprocess.check_output(["readelf", "-lW", str(so)], text=True).splitlines()
+                            if line.strip().startswith("LOAD")]
+                  min_align = min(int(a, 16) for a in aligns)
+                  if min_align < 16384:
+                      raise SystemExit(f"ERROR: {name} LOAD alignment 0x{min_align:x} < 16 KiB")
+                  results.append(
+                      f"{name}={so.stat().st_size}B align=0x{min_align:x} "
+                      f"vulkan=linked markers={','.join(found)}")
+              Path("artifacts-gpu/vulkan-backend.txt").write_text("\n".join(results) + "\n", encoding="utf-8")
+              print("::notice title=GPU Offload Backend PASS::" + "; ".join(results))
+          PYEOF
+          cp app/build/outputs/apk/debug/app-debug.apk artifacts-gpu/droidnux-gpu-debug.apk
+
+      - name: Upload GPU offload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: droidnux-gpu-debug-apk
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            artifacts-gpu/droidnux-gpu-debug.apk
+            artifacts-gpu/vulkan-backend.txt

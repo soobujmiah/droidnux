@@ -107,6 +107,12 @@ class ExtendedBenchmarkSuite(
     private val llmProbe: LlmTimingProbe? = null,
     private val llmLanguageProbe: LlmLanguageProbe? = null,
     private val graphicsProbe: () -> String? = { null },
+    /**
+     * GPU-04: label of the llama.cpp compute path for this run, e.g. `CPU` or
+     * `GPU(vulkan,gpuLayers=99)`. Supplied by the app from the native handle, never assumed, so an
+     * offloaded run can never be reported as `llama.cpp-cpu`.
+     */
+    private val llmBackendLabelProvider: () -> String = { "CPU" },
 ) {
 
     fun run(
@@ -954,6 +960,8 @@ class ExtendedBenchmarkSuite(
             true
         }?.let { out += it }
 
+        val llmBackendLabel = llmBackendLabelProvider()
+        val llmBackendId = if (llmBackendLabel.startsWith("GPU")) "llama.cpp-vulkan" else "llama.cpp-cpu"
         val sample = llmProbe?.sample()
         if (sample == null) {
             out += blockedCase(
@@ -969,8 +977,8 @@ class ExtendedBenchmarkSuite(
                 category = BenchmarkCategory.AI_INFERENCE,
                 title = "LLM generation throughput",
                 status = BenchmarkStatus.PASSED,
-                backendId = "llama.cpp-cpu",
-                provider = "llama.cpp v1.2.0 (CPU)",
+                backendId = llmBackendId,
+                provider = "llama.cpp v1.2.0 ($llmBackendLabel)",
                 workload = "measured generation of ${sample.generatedTokens} tokens",
                 metric = BenchmarkMetric.TOKENS_PER_SECOND,
                 value = sample.tokensPerSecond,
@@ -984,8 +992,8 @@ class ExtendedBenchmarkSuite(
                 category = BenchmarkCategory.AI_INFERENCE,
                 title = "LLM time to first token",
                 status = BenchmarkStatus.PASSED,
-                backendId = "llama.cpp-cpu",
-                provider = "llama.cpp v1.2.0 (CPU)",
+                backendId = llmBackendId,
+                provider = "llama.cpp v1.2.0 ($llmBackendLabel)",
                 workload = "prompt prefill before the first token",
                 metric = BenchmarkMetric.LATENCY_MS,
                 value = sample.timeToFirstTokenMs.toDouble(),
@@ -1013,8 +1021,8 @@ class ExtendedBenchmarkSuite(
                 category = BenchmarkCategory.AI_INFERENCE,
                 title = "Bangla answer quality (local model)",
                 status = if (bangla.qualityOk) BenchmarkStatus.VERIFIED else BenchmarkStatus.FAILED,
-                backendId = "llama.cpp-cpu",
-                provider = "llama.cpp v1.2.0 (CPU)",
+                backendId = llmBackendId,
+                provider = "llama.cpp v1.2.0 ($llmBackendLabel)",
                 workload = "Bangla question answered through AssistantPrompt + AnswerQualityGuard" +
                     if (bangla.retried) " (with strict retry)" else "",
                 metric = BenchmarkMetric.TOKENS_PER_SECOND,

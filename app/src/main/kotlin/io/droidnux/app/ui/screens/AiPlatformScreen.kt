@@ -49,6 +49,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -110,6 +111,8 @@ fun AiPlatformScreen(
     onRunNeuralRerank: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenRuntime: () -> Unit = {},
+    onToggleGpuOffload: (Boolean) -> Unit = {},
+    onResetGpuLatch: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -230,6 +233,8 @@ fun AiPlatformScreen(
                 onRemoveModel = onRemoveModel,
                 onOpenSettings = onOpenSettings,
                 onOpenRuntime = onOpenRuntime,
+                onToggleGpuOffload = onToggleGpuOffload,
+                onResetGpuLatch = onResetGpuLatch,
             )
             else -> AiSearchTab(
                 state = state,
@@ -966,13 +971,28 @@ private fun AiChatSettingsSheetContent(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("GPU • Vulkan (ggml-vulkan)", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            stringResource(R.string.ai_gpu_not_bundled_note),
+                            if (state.llamaGpuOffloadBundled) {
+                                "ggml-vulkan is bundled in this build. Offload is opt-in per model load and guarded by a crash latch."
+                            } else {
+                                stringResource(R.string.ai_gpu_not_bundled_note)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (state.gpuOffloadReason.isNotBlank()) {
                             Text(
                                 text = state.gpuOffloadReason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (state.llamaGpuOffloadBundled) {
+                            Text(
+                                if (state.aiGpuOffloadEnabled) {
+                                    "Offload opt-in is ON (AI → Models)."
+                                } else {
+                                    "Offload opt-in is OFF — generation runs on CPU."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1066,6 +1086,8 @@ private fun AiModelsTab(
     onRemoveModel: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenRuntime: () -> Unit,
+    onToggleGpuOffload: (Boolean) -> Unit = {},
+    onResetGpuLatch: () -> Unit = {},
 ) {
     val usedBytes = state.registeredModels.sumOf { it.sizeBytes }
     val quotaRatio = if (state.effectiveModelQuotaBytes > 0L) {
@@ -1264,16 +1286,61 @@ private fun AiModelsTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("GPU Vulkan (ggml-vulkan)", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            stringResource(R.string.ai_gpu_not_bundled_note),
+                            if (state.llamaGpuOffloadBundled) {
+                                if (state.llamaGpuOffload) {
+                                    "Backend compiled and a Vulkan device is registered."
+                                } else {
+                                    "Backend compiled, but no Vulkan device was registered by ggml."
+                                }
+                            } else {
+                                stringResource(R.string.ai_gpu_not_bundled_note)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     StatusBadge(
-                        label = if (state.llamaGpuOffload) "READY" else "NOT BUNDLED",
+                        label = if (state.llamaGpuOffload) "READY" else if (state.llamaGpuOffloadBundled) "NO DEVICE" else "NOT BUNDLED",
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (state.llamaGpuOffloadBundled) {
+                    if (state.gpuOffloadReason.isNotBlank()) {
+                        Text(
+                            text = state.gpuOffloadReason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (state.aiGpuOffloadEnabled) {
+                                "Offload layers to GPU (experimental)"
+                            } else {
+                                "GPU offload off — generation runs on CPU"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = state.aiGpuOffloadEnabled,
+                            onCheckedChange = onToggleGpuOffload,
+                            enabled = state.gpuOffloadState == "ALLOWED" ||
+                                state.gpuOffloadState == "DISABLED_BY_USER",
+                        )
+                    }
+                    if (state.gpuOffloadState == "TRIPPED_PREVIOUS_CRASH" ||
+                        state.gpuOffloadState == "TRIPPED_PREVIOUS_FAILURE"
+                    ) {
+                        TextButton(onClick = onResetGpuLatch) {
+                            Text("Reset GPU crash latch")
+                        }
+                    }
                 }
                 HorizontalDivider()
                 Row(

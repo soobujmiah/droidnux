@@ -21,7 +21,14 @@ data class LlamaLoadResult(
     val error: String = "",
     val effectiveContext: Int = 0,
     val trainContext: Int = 0,
-)
+    /** Layers actually requested from ggml-vulkan (0 = pure CPU path). */
+    val gpuLayers: Int = 0,
+    /** True only when the native side confirmed GPU offload for this handle. */
+    val gpuOffloadActive: Boolean = false,
+) {
+    val backendLabel: String
+        get() = if (gpuOffloadActive) "GPU(vulkan,gpuLayers=$gpuLayers)" else "CPU"
+}
 
 data class LlamaGenerationResult(
     val ok: Boolean,
@@ -57,6 +64,13 @@ open class NativeLlamaBridge {
     open val supportsGpuOffload: Boolean
         get() = isAvailable && runCatching { nativeSupportsGpuOffload() }.getOrDefault(false)
 
+    /**
+     * True when this build carried `-DDROIDNUX_GPU_OFFLOAD=ON` (ggml-vulkan compiled in), regardless
+     * of whether a Vulkan device was registered. `supportsGpuOffload` is the stricter runtime check.
+     */
+    open val isGpuOffloadBundled: Boolean
+        get() = isAvailable && runCatching { nativeGpuOffloadBundled() }.getOrDefault(false)
+
     open fun systemInfo(): String = if (isAvailable) {
         runCatching { nativeSystemInfo() }.getOrDefault("llama.cpp v1.2.0 (system info unavailable)")
     } else {
@@ -65,10 +79,18 @@ open class NativeLlamaBridge {
 
     open fun isModelLoaded(): Boolean = synchronized(lock) { nativeHandle != 0L }
 
+    /** True when the currently loaded handle is running layers on ggml-vulkan. */
+    open fun isGpuOffloadActive(): Boolean = synchronized(lock) {
+        val handle = nativeHandle
+        handle != 0L && isAvailable &&
+            runCatching { nativeIsGpuOffloadActive(handle) }.getOrDefault(false)
+    }
+
     open fun loadModel(
         modelPath: Path,
         contextSize: Int = 8192,
         threads: Int = defaultThreadCount(),
+        gpuLayers: Int = 0,
     ): LlamaLoadResult {
         if (!isAvailable) {
             return LlamaLoadResult(ok = false, error = "llama.cpp native engine is not available in this build.")
@@ -77,7 +99,13 @@ open class NativeLlamaBridge {
             unloadLocked()
             val safeCtx = contextSize.coerceIn(256, MAX_CONTEXT_TOKENS)
             val safeThreads = if (threads <= 0) defaultThreadCount() else threads.coerceIn(1, 8)
-            val handle = nativeLoadModel(modelPath.toAbsolutePath().toString(), safeCtx, safeThreads)
+            val safeGpuLayers = gpuLayers.coerceIn(0, MAX_GPU_LAYERS)
+            val handle = nativeLoadModel(
+                modelPath.toAbsolutePath().toString(),
+                safeCtx,
+                safeThreads,
+                safeGpuLayers,
+            )
             if (handle == 0L) {
                 val err = runCatching { nativeGetLastError() }.getOrDefault("Failed to load GGUF model.")
                 return LlamaLoadResult(ok = false, error = err.ifBlank { "Failed to load GGUF model." })
@@ -86,11 +114,15 @@ open class NativeLlamaBridge {
             val summary = runCatching { nativeGetModelSummary(handle) }.getOrDefault("loaded (CPU)")
             val effectiveCtx = runCatching { nativeGetLoadedContext(handle) }.getOrDefault(safeCtx)
             val trainCtx = runCatching { nativeGetTrainContext(handle) }.getOrDefault(0)
+            val appliedLayers = runCatching { nativeGetLoadedGpuLayers(handle) }.getOrDefault(0)
+            val gpuActive = runCatching { nativeIsGpuOffloadActive(handle) }.getOrDefault(false)
             return LlamaLoadResult(
                 ok = true,
                 summary = summary,
                 effectiveContext = effectiveCtx,
                 trainContext = trainCtx,
+                gpuLayers = appliedLayers,
+                gpuOffloadActive = gpuActive,
             )
         }
     }
@@ -222,9 +254,12 @@ open class NativeLlamaBridge {
 
     private external fun nativeIsAvailable(): Boolean
     private external fun nativeSupportsGpuOffload(): Boolean
+    private external fun nativeGpuOffloadBundled(): Boolean
     private external fun nativeSystemInfo(): String
     private external fun nativeGetLastError(): String
-    private external fun nativeLoadModel(modelPath: String, nCtx: Int, nThreads: Int): Long
+    private external fun nativeLoadModel(modelPath: String, nCtx: Int, nThreads: Int, nGpuLayers: Int): Long
+    private external fun nativeGetLoadedGpuLayers(handle: Long): Int
+    private external fun nativeIsGpuOffloadActive(handle: Long): Boolean
     private external fun nativeGetTrainContext(handle: Long): Int
     private external fun nativeGetLoadedContext(handle: Long): Int
     private external fun nativeGetLastPromptTokens(): Int
@@ -254,6 +289,9 @@ open class NativeLlamaBridge {
 
     companion object {
         const val MAX_CONTEXT_TOKENS = 1_048_576
+
+        /** Upper bound mirrored by llama_jni.cpp (`std::clamp(n_gpu_layers, 0, 1024)`). */
+        const val MAX_GPU_LAYERS = 1024
         const val DEFAULT_SYSTEM_PROMPT =
             "You are a concise, helpful offline assistant running locally inside DroidNux on Android. When sharing code, always wrap it in fenced Markdown code blocks with the language name."
 
