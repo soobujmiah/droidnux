@@ -66,6 +66,19 @@ data class DiagnosticAiPlatformSection(
      * backends produced non-word text) or `UNKNOWN` (no check ran yet).
      */
     @SerialName("llm_coherence") val llmCoherence: String? = null,
+    /**
+     * E8: greedy (`temperature=0`) token-stream agreement between the GPU and CPU backends for the
+     * same prompt and checkpoint. `MATCH` means the two argmax streams agree on the first probe
+     * window (logits are numerically equivalent), `DIVERGE` means they do not, `UNKNOWN` means the
+     * A/B never ran. This is the missing "is the GPU computing the same thing as the CPU" evidence
+     * that E7 could not supply.
+     */
+    @SerialName("gpu_parity") val gpuParity: String? = null,
+    /**
+     * Oldest-first GPU latch events (`epochMs|EVENT|detail`, newest 40). E7's export carried only the
+     * current marker, so a session with three GPU experiments could not say which one tripped it.
+     */
+    @SerialName("gpu_latch_history") val gpuLatchHistory: List<String>? = null,
 )
 
 @Serializable

@@ -123,6 +123,15 @@ data class ChatMessage(
     val text: String,
     val stats: String? = null,
     val cancelled: Boolean = false,
+    /** Compute path that produced this answer, e.g. `GPU(vulkan)` or `CPU`; null for user turns. */
+    val backend: String? = null,
+    /**
+     * False when the answer failed [io.droidnux.core.ai.AnswerQualityGuard]. Such a message is kept
+     * (the user should see what happened) but must be labelled, never shown as a normal answer.
+     */
+    val qualityOk: Boolean = true,
+    /** Guard issues, e.g. `LANGUAGE_MISMATCH`. */
+    val qualityIssues: String? = null,
 )
 
 data class MainUiState(
@@ -1398,6 +1407,18 @@ class DroidNuxViewModel(
                                 if (cpuRun.second.ok && !cpuRun.second.cancelled) {
                                     cpuLabel = "CPU(reference)"
                                     cpuText = cpuRun.first
+                                    // Same checkpoint, same prompt, temperature 0: identical argmax
+                                    // prefixes mean the GPU logits match the CPU ones.
+                                    llmParityStatus = if (greedyTextsAgree(currentText, cpuRun.first)) {
+                                        "MATCH"
+                                    } else {
+                                        "DIVERGE"
+                                    }
+                                    container.logStore.append(
+                                        LogLevel.INFO,
+                                        "ai-llm",
+                                        "LLM parity (greedy GPU vs CPU prefix): $llmParityStatus",
+                                    )
                                     val cpuVerdict = io.droidnux.core.ai.LlmCoherence.evaluate(cpuRun.first)
                                     if (cpuVerdict.coherent) {
                                         // Keep the CPU backend for this session: a coherent answer beats noise.
@@ -1936,7 +1957,19 @@ class DroidNuxViewModel(
                 // Crash latch: written before the first GPU touch, cleared only by a healthy session.
                 container.gpuOffloadGuard.onAttemptStarted("model-load:${model.fileName}")
             }
-            container.logStore.append(LogLevel.INFO, "ai-llm", "GPU offload plan: ${gpuPlan.reason}")
+            // E8: a GPU load always runs ggml-vulkan with its precision-reducing fast paths disabled.
+            // E7 measured correct CPU output and garbage GPU output on the same checkpoint, so the
+            // fast paths are the suspect; this is a single-variable experiment (numerics vs tok/s).
+            container.llamaBridge.setVulkanPrecisionSafe(gpuPlan.offloads)
+            container.logStore.append(
+                LogLevel.INFO,
+                "ai-llm",
+                "GPU offload plan: ${gpuPlan.reason}" + if (gpuPlan.offloads) {
+                    " Vulkan precision-safe mode ON (fp16/coopmat/MMVQ/dot-product/graph-fusion disabled)."
+                } else {
+                    ""
+                },
+            )
             val startMs = System.nanoTime() / 1_000_000L
             val res = withContext(Dispatchers.IO) {
                 container.llamaBridge.loadModel(
@@ -2255,6 +2288,13 @@ class DroidNuxViewModel(
                                     text = finalText.ifEmpty { if (res.cancelled) "(Stopped)" else "(Empty response)" },
                                     stats = stats,
                                     cancelled = res.cancelled,
+                                    backend = backendLabel,
+                                    qualityOk = quality.ok || res.cancelled,
+                                    qualityIssues = if (quality.ok || res.cancelled) {
+                                        null
+                                    } else {
+                                        quality.issues.joinToString(",").ifEmpty { quality.detail }
+                                    },
                                 )
                             } else {
                                 m
@@ -2506,6 +2546,25 @@ class DroidNuxViewModel(
      */
     private var llmCoherenceStatus: String = "UNKNOWN"
 
+    /**
+     * Verdict of the last GPU-vs-CPU greedy parity probe, exported as `ai_platform.gpu_parity`.
+     * `UNKNOWN` until a run produces text on both backends for the same prompt.
+     */
+    private var llmParityStatus: String = "UNKNOWN"
+
+    /**
+     * Compares the first [probeChars] non-whitespace characters of two `temperature = 0` generations.
+     *
+     * Greedy decoding is a pure argmax over the logits, so two backends that compute the same logits
+     * emit the same tokens. A divergence there is direct evidence of a numerics difference, which is
+     * stronger than "one of the outputs looks like words".
+     */
+    private fun greedyTextsAgree(first: String, second: String, probeChars: Int = 32): Boolean {
+        val left = first.filterNot { it.isWhitespace() }.take(probeChars)
+        val right = second.filterNot { it.isWhitespace() }.take(probeChars)
+        return left.isNotEmpty() && left == right
+    }
+
     /** What this APK/session can actually do, so the assistant prompt never denies a shipped capability. */
     private fun assistantCapabilities(): io.droidnux.core.ai.AssistantPrompt.AssistantCapabilities {
         val gpuActive = container.llamaBridge.isModelLoaded() && container.llamaBridge.isGpuOffloadActive()
@@ -2574,6 +2633,8 @@ class DroidNuxViewModel(
             gpuLatchState = _uiState.value.gpuOffloadState,
             gpuLatchReason = container.gpuOffloadGuard.currentMarker(),
             llmCoherence = llmCoherenceStatus,
+            gpuParity = llmParityStatus,
+            gpuLatchHistory = container.gpuOffloadGuard.history(),
         )
     }
 

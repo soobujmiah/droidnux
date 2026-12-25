@@ -36,13 +36,32 @@ object GpuOffloadPolicy {
     /**
      * Peak-RAM multiple used to gate offload. ggml-vulkan keeps the model in device-local memory
      * **and** stages it through host-visible memory, plus KV cache and descriptor sets, so peak
-     * usage is roughly twice the GGUF size. Measured on the reference device (`25053RT47C`,
-     * 2026-12-25): a 1918 MiB `llama-3.2-3b-q4_k_m` offloaded with 4191 MB free RAM killed the app
-     * ~20 s after load (the crash latch caught it), while a 403 MiB `qwen2.5-0.5b-q4_0` offloaded
-     * from the same free RAM ran fine. `2.0 x GGUF + 1024 MB` reproduces both observations.
+     * usage is a multiple of the GGUF size, not one copy of it.
+     *
+     * Measured on the reference device (`25053RT47C`, Android 16, 11233 MB total RAM):
+     * - E5: a 1918 MiB `llama-3.2-3b-q4_k_m` offloaded with 4191 MB free died ~20 s after load.
+     * - E5: a 403 MiB `qwen2.5-0.5b-q4_0` offloaded from the same free RAM ran fine.
+     * - E7: a 1100 MiB `qwen2.5-1.5b-instruct-q4_k_m` passed the old `2.0 x GGUF + 1024` gate
+     *   (3155 MB required vs 3938 MB free) and the process was killed 9 s after load. That gate
+     *   was therefore *not* conservative enough.
+     *
+     * `3.0 x GGUF + 1024 MB` reproduces all three observations with margin: 3 x 403 + 1024 = 2233
+     * MB (allowed at 4191 MB free), 3 x 1100 + 1024 = 4324 MB (refused at 3938 MB free), so the
+     * E7 crash cannot be planned again on this device.
      */
-    const val OFFLOAD_PEAK_RAM_MULTIPLIER = 2.0
+    const val OFFLOAD_PEAK_RAM_MULTIPLIER = 3.0
     const val OFFLOAD_RAM_HEADROOM_MB = 1_024L
+
+    /**
+     * Largest checkpoint (MiB) still allowed to offload before GPU numerics are verified.
+     *
+     * E7 proved the *small* checkpoint (403 MiB, `qwen2.5-0.5b`) runs on ggml-vulkan but produces
+     * non-word output on the Adreno 825 while the CPU reference on the same file is coherent, so
+     * "it fits in RAM" is not evidence that the GPU path computes correctly. Until a load/parity
+     * run passes, offload stays restricted to sub-1 GiB models where the failure mode is slow
+     * output instead of a killed process.
+     */
+    const val MAX_UNVERIFIED_OFFLOAD_MODEL_MB = 1_024L
 
     /** Minimum free RAM needed to offload a model of [modelSizeMb] megabytes. */
     fun requiredFreeRamMb(modelSizeMb: Long): Long =
@@ -85,6 +104,15 @@ object GpuOffloadPolicy {
                 gpuLayers = 0,
                 reason = "CPU only: ${modelParamsMillions}M params exceeds the ${MAX_OFFLOAD_PARAMS_MILLIONS}M " +
                     "GPU offload budget.",
+            )
+        }
+        if (modelSizeMb >= MAX_UNVERIFIED_OFFLOAD_MODEL_MB) {
+            return GpuOffloadPlan(
+                gpuLayers = 0,
+                reason = "CPU only: a ${modelSizeMb} MB model is at or above the " +
+                    "${MAX_UNVERIFIED_OFFLOAD_MODEL_MB} MB limit for GPU offload until GPU numerics are " +
+                    "verified on this device (E7: the 1100 MB model was killed 9 s after the GPU load, and " +
+                    "the 403 MB model's GPU output failed the coherence guard).",
             )
         }
         if (modelSizeMb > 0L && availableRamMb > 0L) {

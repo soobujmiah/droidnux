@@ -38,16 +38,28 @@ data class GpuGuardDecision(
     val latchReason: String? = null,
 )
 
-/** Minimal persistence surface so tests can use an in-memory double. */
+/**
+ * Minimal persistence surface so tests can use an in-memory double.
+ *
+ * `appendHistory`/`readHistory` are default-implemented because the latch itself must keep working
+ * on stores that only know how to hold one marker: history is diagnostics, never a gate.
+ */
 interface GpuLatchStore {
     fun readMarker(): String?
     fun writeMarker(value: String)
     fun clearMarker()
+
+    /** Records one latch event (`epochMs|event|reason`). Appends only; never overwrites the marker. */
+    fun appendHistory(entry: String) {}
+
+    /** Oldest-first latch events, bounded by the implementation. */
+    fun readHistory(): List<String> = emptyList()
 }
 
 /** In-memory latch store for unit tests and for builds without a writable directory. */
 class InMemoryGpuLatchStore(initial: String? = null) : GpuLatchStore {
     private var marker: String? = initial
+    private val history = mutableListOf<String>()
 
     override fun readMarker(): String? = marker
 
@@ -58,6 +70,13 @@ class InMemoryGpuLatchStore(initial: String? = null) : GpuLatchStore {
     override fun clearMarker() {
         marker = null
     }
+
+    override fun appendHistory(entry: String) {
+        history += entry
+        while (history.size > GpuOffloadGuard.MAX_HISTORY_ENTRIES) history.removeAt(0)
+    }
+
+    override fun readHistory(): List<String> = history.toList()
 }
 
 /** Serializes the latch marker as `STATE|timestampEpochMs|reason`. */
@@ -83,10 +102,42 @@ object GpuLatchCodec {
     }
 }
 
+/**
+ * Encodes one latch-history line. History exists because E7's export only carried the *current*
+ * marker (`TRIPPED_PREVIOUS_FAILURE` + one reason), which was enough to see that GPU offload was
+ * blocked but not to reconstruct which of the three GPU experiments in that session tripped it.
+ */
+object GpuLatchHistory {
+    private const val SEPARATOR = '|'
+
+    fun encode(timestampEpochMs: Long, event: String, detail: String): String =
+        listOf(timestampEpochMs.toString(), event, detail.replace(SEPARATOR, ' '))
+            .joinToString(SEPARATOR.toString())
+
+    fun decode(raw: String): Triple<Long, String, String> {
+        val parts = raw.split(SEPARATOR, limit = 3)
+        return Triple(
+            parts.getOrNull(0)?.toLongOrNull() ?: 0L,
+            parts.getOrNull(1)?.trim().orEmpty(),
+            parts.getOrNull(2)?.trim().orEmpty(),
+        )
+    }
+}
+
 class GpuOffloadGuard(
     private val store: GpuLatchStore,
     private val clockMillis: () -> Long = System::currentTimeMillis,
 ) {
+
+    companion object {
+        /** Newest 40 events are kept: enough for several sessions, small enough for one export row. */
+        const val MAX_HISTORY_ENTRIES = 40
+
+        private const val EVENT_ATTEMPT_STARTED = "ATTEMPT_STARTED"
+        private const val EVENT_SESSION_HEALTHY = "SESSION_HEALTHY"
+        private const val EVENT_ATTEMPT_FAILED = "ATTEMPT_FAILED"
+        private const val EVENT_LATCH_RESET = "LATCH_RESET"
+    }
 
     /** Evaluates the gate without side effects. */
     fun evaluate(
@@ -137,23 +188,32 @@ class GpuOffloadGuard(
 
     /** Call immediately before the first GPU-offload model load in this process. */
     fun onAttemptStarted(reason: String = "gpu-offload-model-load") {
-        store.writeMarker(GpuLatchCodec.encode(GpuLatchCodec.STATE_IN_FLIGHT, clockMillis(), reason))
+        val now = clockMillis()
+        store.writeMarker(GpuLatchCodec.encode(GpuLatchCodec.STATE_IN_FLIGHT, now, reason))
+        store.appendHistory(GpuLatchHistory.encode(now, EVENT_ATTEMPT_STARTED, reason))
     }
 
     /** Call after the model loaded AND the first token was produced on the GPU path. */
     fun onSessionHealthy() {
         store.clearMarker()
+        store.appendHistory(GpuLatchHistory.encode(clockMillis(), EVENT_SESSION_HEALTHY, "latch cleared"))
     }
 
     /** Call on any hard GPU failure (driver error, validation mismatch, abort code). */
     fun onAttemptFailed(reason: String) {
-        store.writeMarker(GpuLatchCodec.encode(GpuLatchCodec.STATE_FAILED, clockMillis(), reason))
+        val now = clockMillis()
+        store.writeMarker(GpuLatchCodec.encode(GpuLatchCodec.STATE_FAILED, now, reason))
+        store.appendHistory(GpuLatchHistory.encode(now, EVENT_ATTEMPT_FAILED, reason))
     }
 
     /** Explicit user action: clear the latch and allow another attempt. */
     fun resetLatch() {
         store.clearMarker()
+        store.appendHistory(GpuLatchHistory.encode(clockMillis(), EVENT_LATCH_RESET, "reset by user"))
     }
 
     fun currentMarker(): String? = store.readMarker()
+
+    /** Oldest-first latch events, exported as `ai_platform.gpu_latch_history`. */
+    fun history(): List<String> = store.readHistory().takeLast(MAX_HISTORY_ENTRIES)
 }

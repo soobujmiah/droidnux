@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -41,6 +42,14 @@ std::mutex g_mutex;
 std::mutex g_exec_mutex;
 std::string g_last_error;
 std::atomic<bool> g_backend_initialized{false};
+
+// E8: ggml-vulkan precision-safe tuning. E7 showed the Adreno 825 producing non-word output on the
+// same checkpoint the CPU decodes coherently, which points at a Vulkan fast path (fp16 math, coopmat,
+// quantised MMVQ, integer dot product, graph fusion) rather than at the weights. Kotlin flips this
+// flag before a GPU load; the knobs are read by ggml-vulkan while the backend registers, so they are
+// applied right before llama_backend_init() and the backend is re-initialised when the mode changes.
+std::atomic<bool> g_vulkan_precision_safe{false};
+std::atomic<int> g_backend_tuning{-1};
 std::atomic<bool> g_abort_requested{false};
 std::atomic<bool> g_last_cancelled{false};
 std::atomic<int32_t> g_last_prompt_tokens{0};
@@ -417,6 +426,54 @@ int32_t run_generation_core(
     return generated_count;
 }
 
+/**
+ * Disables every ggml-vulkan knob that trades precision for speed. Names are runtime lookups inside
+ * ggml-vulkan, so an unknown one is a no-op rather than a build error.
+ */
+void apply_vulkan_tuning_env(bool precision_safe) {
+    if (!precision_safe) {
+        unsetenv("GGML_VK_DISABLE_F16");
+        unsetenv("GGML_VK_DISABLE_COOPMAT");
+        unsetenv("GGML_VK_DISABLE_COOPMAT2");
+        unsetenv("GGML_VK_DISABLE_MMVQ");
+        unsetenv("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT");
+        unsetenv("GGML_VK_DISABLE_GRAPH_OPTIMIZE");
+        return;
+    }
+    const char * const vars[] = {
+        "GGML_VK_DISABLE_F16",
+        "GGML_VK_DISABLE_COOPMAT",
+        "GGML_VK_DISABLE_COOPMAT2",
+        "GGML_VK_DISABLE_MMVQ",
+        "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT",
+        "GGML_VK_DISABLE_GRAPH_OPTIMIZE",
+    };
+    for (const char * var : vars) {
+        setenv(var, "1", 1);
+    }
+    LOGI("Vulkan precision-safe mode ON: %zu ggml-vulkan fast paths disabled", sizeof(vars) / sizeof(vars[0]));
+}
+
+/**
+ * Brings the llama backend up under the requested tuning. A live handle would make re-initialising
+ * the backend unsafe, so this is only ever called from nativeLoadModel, after Kotlin has released
+ * the previous handle.
+ */
+void ensure_backend_initialized(bool precision_safe) {
+    const int tuning = precision_safe ? 1 : 0;
+    if (g_backend_initialized.load() && g_backend_tuning.load() != tuning) {
+        LOGI("Vulkan tuning changed (%d -> %d); re-initialising the llama backend", g_backend_tuning.load(), tuning);
+        llama_backend_free();
+        g_backend_initialized.store(false);
+    }
+    if (!g_backend_initialized.exchange(true)) {
+        apply_vulkan_tuning_env(precision_safe);
+        g_backend_tuning.store(tuning);
+        llama_log_set(droidnux_llama_log_callback, nullptr);
+        llama_backend_init();
+    }
+}
+
 } // namespace
 
 extern "C" {
@@ -424,6 +481,14 @@ extern "C" {
 JNIEXPORT jboolean JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeIsAvailable(JNIEnv *, jobject) {
     return JNI_TRUE;
+}
+
+JNIEXPORT void JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeSetVulkanPrecisionSafe(JNIEnv *, jobject, jboolean enabled) {
+    // Stored only: the knobs are applied by ensure_backend_initialized() on the next model load, so
+    // this call is safe from the Kotlin main thread while no handle is live.
+    g_vulkan_precision_safe.store(enabled == JNI_TRUE);
+    LOGI("Vulkan precision-safe mode requested: %s", enabled == JNI_TRUE ? "on" : "off");
 }
 
 JNIEXPORT jboolean JNICALL
@@ -486,11 +551,8 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     jint n_threads_j,
     jint n_gpu_layers_j
 ) {
-    if (!g_backend_initialized.exchange(true)) {
-        llama_log_set(droidnux_llama_log_callback, nullptr);
-        llama_backend_init();
-    }
     std::lock_guard<std::mutex> exec_lock(g_exec_mutex);
+    ensure_backend_initialized(g_vulkan_precision_safe.load());
     g_abort_requested.store(false, std::memory_order_relaxed);
     g_last_cancelled.store(false, std::memory_order_relaxed);
 
@@ -589,7 +651,8 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
         std::to_string(size_mb) + "MiB; ctx=" + std::to_string(n_ctx) +
         "/" + std::to_string(train_ctx) + "; threads=" + std::to_string(n_threads) +
         "; backend=" + (handle->gpu_offload_active
-            ? ("GPU(vulkan,gpuLayers=" + std::to_string(handle->n_gpu_layers) + ")")
+            ? ("GPU(vulkan,gpuLayers=" + std::to_string(handle->n_gpu_layers) +
+                (g_vulkan_precision_safe.load() ? ",safe" : "") + ")")
             : std::string("CPU"));
     if (handle->gpu_offload_active && handle->gpu_warmup_ms >= 0) {
         handle->model_summary += "; gpuWarmupMs=" + std::to_string(handle->gpu_warmup_ms);

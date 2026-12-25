@@ -31,7 +31,11 @@
     <string name="terminal_env_dialog_title">Execution Environments &amp; Rootfs</string>
     <string name="terminal_engines_header">Registered Execution Engines</string>
     <string name="terminal_rootfs_empty">No Linux distribution rootfs installed yet. L1 engine selection awaits the M2.4 device spike (ADR-0002).</string>
-    <string name="terminal_input_hint">Type command (live preview at cursor)</string>
+    <string name="terminal_input_hint">Type a command, then Send</string>
+    <string name="terminal_key_history_up">↑</string>
+    <string name="terminal_key_history_down">↓</string>
+    <string name="terminal_key_tab">Tab</string>
+    <string name="terminal_key_escape">Esc</string>
     <string name="terminal_input_hint_live">Live PTY (streams keystrokes immediately)</string>
     <string name="terminal_mode_line">Line (IME)</string>
     <string name="terminal_mode_live">Live PTY</string>
@@ -228,6 +232,12 @@
     <string name="ai_llm_load_button">Load</string>
     <string name="ai_llm_loaded_badge">Loaded</string>
     <string name="ai_llm_unload_button">Unload</string>
+    <string name="ai_chat_loaded_model_title">Loaded model</string>
+    <string name="ai_chat_loaded_model_none">No model is loaded. Import a GGUF in the Models tab and tap Load.</string>
+    <string name="ai_chat_unload_confirm_title">Unload model?</string>
+    <string name="ai_chat_unload_confirm_body">Frees the model from memory and stops any generation. Chat history is kept; load the model again to continue.</string>
+    <string name="ai_chat_quality_warning">⚠ Answer failed the language/quality guard: %1$s</string>
+    <string name="ai_answer_quality_unknown">unknown</string>
     <string name="ai_llm_prompt_label">Local prompt (never logged)</string>
     <string name="ai_llm_max_tokens_label">Max tokens</string>
     <string name="ai_llm_generate_button">Generate</string>

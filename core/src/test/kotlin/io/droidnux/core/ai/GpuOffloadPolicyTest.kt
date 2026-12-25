@@ -90,27 +90,8 @@ class GpuOffloadPolicyTest {
     }
 
     @Test
-    fun `E5 device crash is prevented by the ram gate - 3b model with 4191 MB free stays on cpu`() {
-        // Reference device 25053RT47C, 2026-12-25: llama-3.2-3b-q4_k_m (1918 MiB, 3212M params) was
-        // offloaded with 4191 MB free RAM and the process died ~20 s later. Vulkan needs a device
-        // copy plus a host staging copy: 2 x 1918 + 1024 = 4860 MB > 4191 MB free.
-        val plan = GpuOffloadPolicy.plan(
-            userOptIn = true,
-            guardAllowed = true,
-            runtimeSupportsGpuOffload = true,
-            modelParamsMillions = 3851L,
-            modelSizeMb = 1_918L,
-            availableRamMb = 4_191L,
-        )
-        assertFalse(plan.offloads)
-        assertEquals(0, plan.gpuLayers)
-        assertTrue(plan.reason.contains("4860 MB"))
-        assertTrue(plan.reason.contains("4191 MB"))
-    }
-
-    @Test
     fun `E5 device success is still allowed - 0_5b model with 4191 MB free offloads`() {
-        // qwen2.5-0.5b-q4_0 (403 MiB) loaded on Vulkan and stayed alive: 2 x 403 + 1024 = 1830 MB.
+        // qwen2.5-0.5b-q4_0 (403 MiB) loaded on Vulkan and stayed alive: 3 x 403 + 1024 = 2233 MB.
         val plan = GpuOffloadPolicy.plan(
             userOptIn = true,
             guardAllowed = true,
@@ -124,10 +105,46 @@ class GpuOffloadPolicyTest {
     }
 
     @Test
+    fun `E7 1_5b model is refused because it is at or above the unverified offload limit`() {
+        // Reference device 25053RT47C, 0.5.7-m4 (2026-12-25 16:14): qwen2.5-1.5b-q4_k_m (1100 MiB)
+        // passed the old `2 x size + 1024` gate (3155 MB required, 3938 MB free) and the process was
+        // killed 9 s after the load. 3 x 1100 + 1024 = 4324 MB > 3938 MB free, and the model is also
+        // above MAX_UNVERIFIED_OFFLOAD_MODEL_MB, so it can never be planned onto the GPU again.
+        val plan = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 2_131L,
+            modelSizeMb = 1_100L,
+            availableRamMb = 3_938L,
+        )
+        assertFalse(plan.offloads)
+        assertEquals(0, plan.gpuLayers)
+        assertTrue(plan.reason.contains("1 GiB") || plan.reason.contains("1024 MB"))
+    }
+
+    @Test
+    fun `ram gate refuses a sub 1 GiB model that no longer fits the 3x peak`() {
+        // 900 MiB model, 3000 MB free: 3 x 900 + 1024 = 3724 MB > 3000 MB, so the plan stays on CPU
+        // for a model that is still under the unverified-size limit (the RAM gate must stand alone).
+        val plan = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 1_700L,
+            modelSizeMb = 900L,
+            availableRamMb = 3_000L,
+        )
+        assertFalse(plan.offloads)
+        assertTrue(plan.reason.contains("3724 MB"))
+        assertTrue(plan.reason.contains("3000 MB"))
+    }
+
+    @Test
     fun `ram requirement scales with model size and adds fixed headroom`() {
         assertEquals(0L, GpuOffloadPolicy.requiredFreeRamMb(0L))
-        assertEquals(1_830L, GpuOffloadPolicy.requiredFreeRamMb(403L))
-        assertEquals(4_860L, GpuOffloadPolicy.requiredFreeRamMb(1_918L))
+        assertEquals(2_233L, GpuOffloadPolicy.requiredFreeRamMb(403L))
+        assertEquals(6_778L, GpuOffloadPolicy.requiredFreeRamMb(1_918L))
     }
 
     @Test
@@ -146,5 +163,52 @@ class GpuOffloadPolicyTest {
     @Test
     fun `gpu offload opt in defaults to off in settings`() {
         assertFalse(AppSettings().aiGpuOffloadEnabled)
+    }
+
+    @Test
+    fun `latch history records started then failed with the reason and stays readable`() {
+        val store = InMemoryGpuLatchStore()
+        val guard = GpuOffloadGuard(store = store, clockMillis = { 1_700_000_000_000L })
+        guard.onAttemptStarted("model-load:qwen2.5-0.5b-instruct-q4_0.gguf")
+        guard.onAttemptFailed("GPU output failed the LLM coherence guard")
+
+        val history = guard.history()
+        assertEquals(2, history.size)
+        val (startedAt, startedEvent, startedDetail) = GpuLatchHistory.decode(history[0])
+        assertEquals(1_700_000_000_000L, startedAt)
+        assertEquals("ATTEMPT_STARTED", startedEvent)
+        assertTrue(startedDetail.contains("qwen2.5-0.5b"))
+        val (_, failedEvent, failedDetail) = GpuLatchHistory.decode(history[1])
+        assertEquals("ATTEMPT_FAILED", failedEvent)
+        assertTrue(failedDetail.contains("coherence guard"))
+        // The latch itself is unaffected by history: the current marker still blocks offload.
+        assertEquals(GpuGuardState.TRIPPED_PREVIOUS_FAILURE, guard.evaluate(true, true, true).state)
+    }
+
+    @Test
+    fun `latch history keeps only the newest entries`() {
+        val store = InMemoryGpuLatchStore()
+        val guard = GpuOffloadGuard(store = store, clockMillis = { 0L })
+        repeat(GpuOffloadGuard.MAX_HISTORY_ENTRIES + 10) { index ->
+            guard.onAttemptStarted("attempt-$index")
+        }
+        val history = guard.history()
+        assertEquals(GpuOffloadGuard.MAX_HISTORY_ENTRIES, history.size)
+        assertTrue(GpuLatchHistory.decode(history.last()).third == "attempt-${GpuOffloadGuard.MAX_HISTORY_ENTRIES + 9}")
+    }
+
+    @Test
+    fun `reset and healthy sessions are appended to the history`() {
+        val store = InMemoryGpuLatchStore()
+        val guard = GpuOffloadGuard(store = store, clockMillis = { 42L })
+        guard.onAttemptStarted("model-load:x.gguf")
+        guard.onSessionHealthy()
+        guard.onAttemptFailed("driver validation error")
+        guard.resetLatch()
+        assertEquals(
+            listOf("ATTEMPT_STARTED", "SESSION_HEALTHY", "ATTEMPT_FAILED", "LATCH_RESET"),
+            guard.history().map { GpuLatchHistory.decode(it).second },
+        )
+        assertEquals(null, guard.currentMarker())
     }
 }

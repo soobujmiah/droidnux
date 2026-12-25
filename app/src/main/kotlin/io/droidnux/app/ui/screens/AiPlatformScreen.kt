@@ -46,6 +46,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -86,6 +87,8 @@ import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.ai.ChatContentBlock
 import io.droidnux.core.ai.ChatMarkdownParser
+import io.droidnux.core.ai.ChatStatusText
+import io.droidnux.core.ai.ChatUsageLevel
 import io.droidnux.core.ai.GgufModelCategory
 import io.droidnux.core.ai.ModelFormat
 import io.droidnux.core.ai.ModelModality
@@ -214,7 +217,6 @@ fun AiPlatformScreen(
                 },
                 onStop = onCancelLlamaGeneration,
                 onClearChat = onClearChat,
-                onUnloadModel = onUnloadLlamaModel,
                 onOpenModelsTab = { selectedTab = 1 },
                 onOpenChatSettings = { showChatSettingsSheet = true },
                 onCopyText = onCopyText,
@@ -258,6 +260,10 @@ fun AiPlatformScreen(
                     onUpdateChatConfig(ctx, maxOut, temp, threads, sysPrompt, reloadNow)
                     showChatSettingsSheet = false
                 },
+                onUnloadModel = {
+                    showChatSettingsSheet = false
+                    onUnloadLlamaModel()
+                },
                 onDismiss = { showChatSettingsSheet = false },
                 onOpenRuntime = {
                     showChatSettingsSheet = false
@@ -276,7 +282,6 @@ private fun AiChatTab(
     onSend: () -> Unit,
     onStop: () -> Unit,
     onClearChat: () -> Unit,
-    onUnloadModel: () -> Unit,
     onOpenModelsTab: () -> Unit,
     onOpenChatSettings: () -> Unit,
     onCopyText: (String, String) -> Unit,
@@ -300,8 +305,8 @@ private fun AiChatTab(
             state.chatMessages.sumOf { ChatMarkdownParser.estimateTokensRough(it.text) }
         }
     }
-    val ctxLabel = ChatMarkdownParser.formatContextLabel(effectiveCtx)
-    val maxOutLabel = ChatMarkdownParser.formatContextLabel(state.settings.aiMaxOutputTokens)
+    val usageLabel = ChatStatusText.usage(roughUsedTokens, effectiveCtx)
+    val usageLevel = ChatStatusText.usageLevel(roughUsedTokens, effectiveCtx)
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Slim single-row status & action strip (zero clutter above the message composer).
@@ -316,37 +321,34 @@ private fun AiChatTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Surface(
-                    onClick = onOpenChatSettings,
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.testTag("ai_chat_settings_pill"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Icon(
-                            imageVector = DroidNuxIcons.Tune,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = "Ctx $ctxLabel • Out $maxOutLabel",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-                if (state.chatMessages.isNotEmpty()) {
+                // Read-only status caption. The settings entry point and Unload both live in the
+                // settings sheet opened from the composer, so they are not duplicated here.
+                Text(
+                    text = ChatStatusText.contextAndOutput(effectiveCtx, state.settings.aiMaxOutputTokens),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("ai_chat_config_caption"),
+                )
+                if (usageLabel != null && state.chatMessages.isNotEmpty()) {
                     Text(
-                        text = "~$roughUsedTokens/$ctxLabel",
+                        text = "·",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = usageLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (usageLevel == ChatUsageLevel.NORMAL) FontWeight.Normal else FontWeight.SemiBold,
+                        color = when (usageLevel) {
+                            ChatUsageLevel.NORMAL -> MaterialTheme.colorScheme.onSurfaceVariant
+                            ChatUsageLevel.WARN -> MaterialTheme.colorScheme.tertiary
+                            ChatUsageLevel.CRITICAL -> MaterialTheme.colorScheme.error
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("ai_chat_usage_caption"),
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -359,17 +361,6 @@ private fun AiChatTab(
                             imageVector = Icons.Filled.Delete,
                             contentDescription = stringResource(R.string.action_clear),
                             modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                if (state.loadedLlamaModelId != null) {
-                    TextButton(
-                        onClick = onUnloadModel,
-                        enabled = !state.isLoadingLlama,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ai_llm_unload_button),
-                            style = MaterialTheme.typography.labelMedium,
                         )
                     }
                 }
@@ -619,6 +610,26 @@ private fun ChatBubble(
                 }
             }
 
+            // A failed answer is labelled, never shown as a normal reply (E7 shipped a stale
+            // GPU-garbled answer with no indication that the guard had rejected it).
+            if (!message.isUser && !message.qualityOk) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.testTag("ai_chat_quality_warning"),
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.ai_chat_quality_warning,
+                            message.qualityIssues ?: stringResource(R.string.ai_answer_quality_unknown),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
             // Message metadata + quick copy action bar
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -657,6 +668,15 @@ private fun ChatBubble(
                             )
                         }
                     }
+                }
+                if (!message.isUser && message.backend != null) {
+                    Text(
+                        text = message.backend,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("ai_chat_backend_badge"),
+                    )
                 }
                 if (!message.stats.isNullOrBlank()) {
                     Text(
@@ -795,9 +815,11 @@ private fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedS
 private fun AiChatSettingsSheetContent(
     state: MainUiState,
     onApply: (Int, Int, Float, Int, String, Boolean) -> Unit,
+    onUnloadModel: () -> Unit,
     onDismiss: () -> Unit,
     onOpenRuntime: () -> Unit,
 ) {
+    var showUnloadConfirm by remember { mutableStateOf(false) }
     var ctxText by remember { mutableStateOf(state.settings.aiContextSize.toString()) }
     var outText by remember { mutableStateOf(state.settings.aiMaxOutputTokens.toString()) }
     var temperature by remember { mutableFloatStateOf(state.settings.aiTemperature) }
@@ -824,6 +846,71 @@ private fun AiChatSettingsSheetContent(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
+
+        // Loaded model + the single Unload action for the chat side. The Models tab keeps its own
+        // Unload button for the model list; this one exists because the header button was removed so
+        // that every control lives in exactly one place.
+        val loadedModelName = state.loadedLlamaModelName
+            ?.takeIf { it.isNotBlank() }
+            ?: state.loadedLlamaModelId.orEmpty()
+        val loadedBackend = parseLoadedBackend(state.loadedLlamaSummary)
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ai_chat_loaded_model_title),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                if (state.loadedLlamaModelId == null) {
+                    Text(
+                        text = stringResource(R.string.ai_chat_loaded_model_none),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = loadedModelName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.testTag("ai_chat_loaded_model_name"),
+                    )
+                    Text(
+                        text = ChatStatusText.contextAndOutput(
+                            if (state.loadedLlamaContextSize > 0) state.loadedLlamaContextSize else state.settings.aiContextSize,
+                            state.settings.aiMaxOutputTokens,
+                        ) + " · " + loadedBackend,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (state.loadedLlamaSummary.isNotBlank()) {
+                        Text(
+                            text = state.loadedLlamaSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showUnloadConfirm = true },
+                        enabled = !state.isLoadingLlama && !state.isGeneratingText,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_chat_unload_button"),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_llm_unload_button),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        }
 
         // Context Window (2K up to 1M + custom, auto-clamped to model n_ctx_train & RAM)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1071,6 +1158,39 @@ private fun AiChatSettingsSheetContent(
                 )
             }
         }
+    }
+
+    if (showUnloadConfirm) {
+        AlertDialog(
+            onDismissRequest = { showUnloadConfirm = false },
+            title = { Text(stringResource(R.string.ai_chat_unload_confirm_title)) },
+            text = { Text(stringResource(R.string.ai_chat_unload_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showUnloadConfirm = false
+                        onUnloadModel()
+                    },
+                ) {
+                    Text(stringResource(R.string.ai_llm_unload_button))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUnloadConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+/** Reads `backend=...` out of the native model summary; falls back to an honest unknown label. */
+internal fun parseLoadedBackend(summary: String): String {
+    val raw = summary.substringAfter("backend=", "").substringBefore(';').trim()
+    return when {
+        raw.startsWith("GPU") -> raw
+        raw == "CPU" -> "CPU"
+        else -> "backend unknown"
     }
 }
 
