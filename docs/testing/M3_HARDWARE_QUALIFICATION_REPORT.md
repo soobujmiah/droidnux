@@ -35,7 +35,7 @@ export_timestamp: 2026-12-24T09:20:56.435Z
 
 | Workload | Backend | Reported Throughput | Qualification Level | Measurement Methodology & Honest Limitations |
 |---|---|---|---|---|
-| `vec_transform_i32_4096` (int32) | `gpu-vulkan-spirv` (Vulkan `1.3.284`, Adreno 825) | **`0.68 MOps/s`** | `CORRECT_EXECUTION` | `runtime_vulkan.c` creates & tears down `dlopen` + `VkInstance` + `VkDevice` + `VkBuffer`s + `VkShaderModule` + `VkPipeline` + `VkCommandPool` + `VkFence` **on every call**, and runs `local_size_x = 1` (`4096` single-thread workgroups). Throughput reflects per-dispatch setup/teardown overhead (~12 ms/call), **NOT** Adreno 825 shader ALU peak. Do **not** compare directly to CPU float32 MFLOP/s! |
+| `vec_transform_i32_4096` (int32) | `gpu-vulkan-spirv` (Vulkan `1.3.284`, Adreno 825) | **`0.68 MOps/s`** | `CORRECT_EXECUTION` | `runtime_vulkan.c` creates & tears down `dlopen` + `VkInstance` + `VkDevice` + `VkBuffer`s + `VkShaderModule` + `VkPipeline` + `VkCommandPool` + `VkFence` **on every call**, and until `0.5.3-m4` ran `local_size_x = 1` (`4096` single-thread workgroups); the grid is now `ceil(n / 64)`. Throughput reflects per-dispatch setup/teardown overhead (~12 ms/call), **NOT** Adreno 825 shader ALU peak. Do **not** compare directly to CPU float32 MFLOP/s! |
 | `vec_dot_f32_4096` (float32) | `cpu-baseline` (`libdroidnux_runtime.so`, C11) | **`181.62 MFLOP/s`** | `SUSTAINED_STABILITY` *(10× short loop)* | Synthetic micro-benchmark only; NOT LLM/vision inference throughput. |
 | `gemm_f32_32x32` (float32) | `cpu-baseline` (`libdroidnux_runtime.so`, C11) | **`473.76 MFLOP/s`** | `SUSTAINED_STABILITY` *(10× short loop)* | Synthetic 32×32 matrix multiply only; NOT LLM/vision inference throughput. |
 

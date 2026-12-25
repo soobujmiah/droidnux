@@ -5,6 +5,25 @@ Branch `arena/1ffeff70-droidnux` (PR #13), based on `main` `833b09f` (`0.5.1-m4`
 defect. It states what is implemented, what is actually measured, what is deliberately unsupported, and
 what remains.
 
+## 0. Corrections in `0.5.3-m4` (read this first)
+
+Two defects were found by reading the owner's second diagnostic export, and both invalidated the GPU
+rows in this report:
+
+1. `scripts/generate_spirv_kernel.py` declared `OP_I_MUL = 132`, which is `OpISub`. The bundled kernel
+   therefore computed `(x − 3) + 7 = x + 4` while the reference computes `x * 3 + 7`, so no GPU
+   readback could ever validate. Fixed to `OpIMul = 133` and CI now fails if the checked-in `.spv`
+   drifts from the generator.
+2. `runtime_vulkan.c` compared `maxComputeWorkGroupCount[0]` (65535) with the element count and
+   dispatched one workgroup per element. Fixed by `vk_dispatch.{c,h}`: the grid is
+   `ceil(elements / LocalSize)` with `LocalSize = 64`, and a rejection now reports elements, LocalSize
+   and both device limits.
+
+Behaviour change for the suite: a GPU rejection or CPU fallback is reported as `UNSUPPORTED` with the
+backend's reason (never `FAILED`), a new `gpu_supported_vector_cap` row records the largest configured
+size that actually dispatched, and `ai_answer_language_bangla` produces Bangla answer evidence on
+every run. See [`evidence/0.5.3-m4-2026-12-23`](evidence/0.5.3-m4-2026-12-23/README.md).
+
 ## 1. Changed components
 
 | File | Change |

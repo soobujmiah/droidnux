@@ -2,11 +2,12 @@
 
 Human-maintained live ledger of milestone, feature, audit, and build progress. Canonical IDs live in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), step-by-step plans in [`ROADMAP.md`](ROADMAP.md), and build/device proof in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
 
-## Overall State (`2026-12-26`)
+## Overall State (`2026-12-23`)
 
-- **`main` HEAD (merged baseline):** `55def5551c21bdc54e883299b3cc038f66aba21a` (**PR #13 merged `2026-12-26`** — `0.5.2-m4`, `versionCode = 11`; previous merge `833b09f` = PR #12 / `0.5.1-m4`).
-- **`0.5.2-m4` merged & owner-tested:** PR #13 → `main` `55def55` (`versionCode = 11`); CI [`51729481900`](https://github.com/soobujmiah/droidnux/actions/runs/51729481900) green; on-device Self-Test `st-9af48da8` **`13/13 PASS`** (`2200 ms`) — [evidence](testing/evidence/0.5.2-m4-2026-12-26/README.md).
-- **Active branch:** `arena/412afb02-droidnux` — evidence/docs reconciliation for `0.5.2-m4` (no code change).
+- **`main` HEAD (merged baseline):** `4d4e9623e46f426579bded694fb9e61245a08834` (**PR #14 merged `2026-12-26`** — `0.5.2-m4`, `versionCode = 11`; previous merge `55def55` = PR #13).
+- **`0.5.2-m4` merged & owner-tested:** PR #14 → `main` `4d4e962` (`versionCode = 11`); CI [`51741542837`](https://github.com/soobujmiah/droidnux/actions/runs/51741542837) green (`9m2s`), post-merge `main` CI [`51742743771`](https://github.com/soobujmiah/droidnux/actions/runs/51742743771) green; on-device Self-Test `st-9af48da8` **`13/13 PASS`** (`2200 ms`) — [evidence](testing/evidence/0.5.2-m4-2026-12-26/README.md).
+- **`0.5.3-m4` (this increment, `versionCode = 12`):** fixes the two GPU defects found by reading the owner's second diagnostic export (kernel emitted `OpISub` instead of `OpIMul`; dispatcher treated elements as workgroups with `LocalSize = 1`), makes GPU benchmark rows report `UNSUPPORTED` with the backend's reason instead of an unexplained `FAILED`, and adds the `ai_answer_language_bangla` case so every benchmark run produces Bangla evidence for `QUAL-01` — [evidence](testing/evidence/0.5.3-m4-2026-12-23/README.md).
+- **Active branch:** `arena/8f926136-droidnux` — `0.5.3-m4` GPU correctness + capability-reporting increment.
 - **Canonical feature counts ([`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), 207 unique IDs, single table, 0 duplicates):**
   - **`VERIFIED`: `38`** (11 M1 + 7 M2 + 7 M3 + 13 M4)
   - **`IN_PROGRESS`: `2`** (`AND-06`, `QUAL-01`)
@@ -22,7 +23,7 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 | **M1 — Native platform foundation** | **COMPLETE** (API 36) | PR #2 `d8a17d1` / CI `51451434249`; `11/11 VERIFIED` on `25053RT47C` | Owner accepted `2026-12-24`; API 29–35 open under `QUAL-01` |
 | **M2 — Independent execution & terminal** | **COMPLETE** (L0 Bionic) | PR #3 `e19cf6a` + `0.4.1-m4` CI `51640774732` (`TERM-01a..e` 5/5 PASS); `7/7 VERIFIED` (`LNX-01` = store/contract scope) | L1 distro spike (`ADR-0002`) scheduled in M6 |
 | **M3 — Hardware runtime platform** | **7/8 `VERIFIED`** | PR #5 `15fdfd2` / CI `51550642406` + `0.4.1-m4` CI `51640774732` (`GPU-02` synthetic fallback drill PASS) | `NPU-01`/`02` require QNN/LiteRT SDK decision |
-| **M4 — Local AI, hygiene & self-test** | **IN_PROGRESS** | PR #11 (`0.5.0-m4`, `st-d4809349`) + PR #12 (`0.5.1-m4`, `st-c1ca782f` `13/13 PASS`) + **`0.5.2-m4`** (answer path + benchmark expansion) | Device acceptance of `0.5.2-m4` benchmarks and Bangla answers; disposition `AI-06..08` |
+| **M4 — Local AI, hygiene & self-test** | **IN_PROGRESS** | PR #11 (`0.5.0-m4`) + PR #12 (`0.5.1-m4`, `st-c1ca782f` `13/13 PASS`) + PR #14 (`0.5.2-m4`) + **`0.5.3-m4`** (GPU kernel/dispatch correctness + honest GPU rows + automated Bangla evidence) | One Standard benchmark run on `0.5.3-m4` to accept the GPU rows and the Bangla case; disposition `AI-06..08` |
 | **M4.x — Media & GPU compute runtimes** | `NOT_STARTED` | Design in [`HARDWARE_INTELLIGENCE_MATRIX.md`](hardware/HARDWARE_INTELLIGENCE_MATRIX.md) & [`AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md`](architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md) | `GPU-03/04`, `whisper.cpp v1.9.6`, `sd.cpp` CPU |
 | **M5 — Automation, services & sensor rules** | `NOT_STARTED` | — | SQLite+FTS5, typed FGS, cron scheduler, sensors |
 | **M6 — Linux distros, dev workspace & packages** | `NOT_STARTED` | [`M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md`](research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md) | `ADR-0002` device spike → multi-distro L1 |
@@ -49,11 +50,21 @@ Source: [`research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITOR
 
 ## Ordered Next-Step Queue
 
-1. **`0.5.2-m4` acceptance follow-up (owner)** — run the **expanded** benchmark (Quick, then Standard 60 s) and export it so `BENCH-01..12` can leave `IMPLEMENTED_UNVERIFIED`; ask one Bangla and one English question (and one with `llama-3.2-3b`) to confirm the answer-path fix, since `st-9af48da8` step 10 generated only one token.
-2. **Backend attribution fix (code, next PR)** — the `st-9af48da8` step 7 run shows `vec_transform_i32_4096` now resolving to `gpu-vulkan-spirv` at `0.75 MOps/s` (`10.97 ms`) versus `cpu-baseline` at ~`93 MOps/s`: show the backend on the M3 card, add a same-workload CPU-vs-GPU row, and amortise GPU dispatches (`BENCH-01`/`GPU-03`) before quoting GPU throughput for small tensors.
-3. **Unlock `BENCH-01/02`** — bundle `shaderc`/`glslc`, add FP32/FP16/INT8 SPIR-V kernels + GPU timestamps; enable `ggml-vulkan` only behind `GpuGuard` after a device smoke test.
-4. **M5** (`SQLite`+`FTS5` benchmark history + charts, service supervisor, cron scheduler, typed FGS, sensors) → **M6** (`ADR-0002` zproot vs PRoot spike).
-5. **Decide `AI-06`/`AI-07`/`AI-08` disposition** and close `QUAL-01` API 29–35 gaps when hardware is available.
+1. **`0.5.3-m4` device acceptance (owner)** — install the new debug APK, run the Standard benchmark once, then export the diagnostic ZIP. Expected: the integer GPU rows `VERIFIED` (no more "limits insufficient"), `gpu_supported_vector_cap` naming the largest size that dispatched, `ai_answer_language_bangla` `VERIFIED` with `quality_ok=true`, and no `FAILED` row without a logged reason. This is the run that can finally move `BENCH-01..12` and `QUAL-01`, so it should **not** be repeated before the next code change.
+2. **`GPU-03` persistent pipeline / buffer pool (next code slice, planned)** — reuse `VkInstance`/`VkBuffer`/`VkPipeline` across dispatches and add GPU timestamp queries; the dispatch grid is now correct (`vk_dispatch.c`), so remaining GPU latency is host round-trip. Acceptance: same-workload GPU-vs-CPU row and a repeated-dispatch soak.
+3. **Bundled `shaderc` + vectorised kernels (`BENCH-01/02`, `GPU-04` path)** — FP16/FP32/INT8 and GEMM kernels currently report `UNSUPPORTED` with a reason; this slice replaces the precompiled-only kernel story and enables `ggml-vulkan` behind `GpuGuard`.
+4. **M5 slice 5A (`CPU-04` SQLite + FTS5 benchmark/job history)** — the benchmark results are currently export-only; durable history with charts unblocks trend reporting across builds.
+5. **`AI-06/07/08` disposition and `QUAL-01` API 29–35 matrix** — decide vision/OCR and speech disposition; close the API-level gap when hardware is available.
+
+## `0.5.3-m4` scope (this PR)
+
+| Area | Change | Evidence |
+|---|---|---|
+| Kernel | `vec_transform_i32.spv` regenerated by `tools/spirv/patch_vec_transform_i32.py`: `LocalSize = 64` and `OpIMul` (was `OpISub`, i.e. `x + 4` instead of `x * 3 + 7`) | `test_vk_dispatch` scans the asset (`OpIMul=1`, `OpISub=0`) in CI |
+| Dispatch | New `vk_dispatch.{c,h}`: grid = `ceil(elements / LocalSize)`, limited by the device's real `maxComputeWorkGroupCount`/`maxComputeWorkGroupSize`; error text now carries elements, LocalSize and both limits | `test_vk_dispatch` grid cases incl. the old `LocalSize = 1` rejection as a regression |
+| Benchmark honesty | GPU cases preflight the dispatch; a rejection or CPU fallback becomes `UNSUPPORTED` + reason, new `gpu_supported_vector_cap` row, per-case `WARN` logs for every `FAILED`/`UNSUPPORTED` | `ExtendedBenchmarkSuiteTest` (GPU rejection, working GPU, cap row) |
+| Bangla evidence | `ai_answer_language_bangla` runs `AssistantPrompt` + `AnswerQualityGuard` + one strict retry and records `expected_language`/`quality_ok`/`issues`/`retried`/excerpt | `ExtendedBenchmarkSuiteTest` (pass, fail, no-model cases) |
+| Version | `versionCode = 12`, `versionName = 0.5.3-m4` | `app/build.gradle.kts` |
 
 ## `0.5.2-m4` scope (PR #13)
 

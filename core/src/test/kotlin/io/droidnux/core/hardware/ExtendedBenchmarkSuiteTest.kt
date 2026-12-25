@@ -1,5 +1,7 @@
 package io.droidnux.core.hardware
 
+import io.droidnux.core.model.AppResult
+import io.droidnux.core.model.ErrorCode
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Assert.assertEquals
@@ -16,6 +18,64 @@ class ExtendedBenchmarkSuiteTest {
         gpuBackend = null,
         npuAdapter = UnbundledNpuRuntimeAdapter(),
     )
+
+    /** GPU double that rejects every dispatch, as an over-large workload does on the Adreno 825. */
+    private class RejectingGpuBackend(private val message: String) : ComputeBackend {
+        override fun descriptor() = BackendDescriptor(
+            id = "gpu-fake-rejecting",
+            displayName = "Fake rejecting GPU",
+            kind = BackendKind.GPU,
+            supportedOperations = setOf(ComputeOperation.VEC_TRANSFORM_I32),
+            available = true,
+            evidenceTier = EvidenceTier.CORRECT_EXECUTION,
+            providerLabel = "fake",
+            detail = "test double",
+            limitation = "test double",
+        )
+
+        override fun initialize(): AppResult<Unit> = AppResult.Success(Unit)
+
+        override fun execute(request: ComputeExecutionRequest): AppResult<ComputeExecutionResult> =
+            computeFailure(ErrorCode.COMPUTE_DISPATCH_FAILED, "gpu-fake-rejecting", message)
+
+        override fun teardown() {}
+    }
+
+    /** GPU double that really executes the integer transform, so the happy path is covered too. */
+    private class WorkingGpuBackend : ComputeBackend {
+        override fun descriptor() = BackendDescriptor(
+            id = "gpu-fake-working",
+            displayName = "Fake working GPU",
+            kind = BackendKind.GPU,
+            supportedOperations = setOf(ComputeOperation.VEC_TRANSFORM_I32),
+            available = true,
+            evidenceTier = EvidenceTier.CORRECT_EXECUTION,
+            providerLabel = "fake",
+            detail = "test double",
+            limitation = "test double",
+        )
+
+        override fun initialize(): AppResult<Unit> = AppResult.Success(Unit)
+
+        override fun execute(request: ComputeExecutionRequest): AppResult<ComputeExecutionResult> {
+            val workload = request.workload as? ComputeWorkload.VecTransformI32
+                ?: return computeFailure(ErrorCode.COMPUTE_DISPATCH_FAILED, "gpu-fake-working", "unsupported workload")
+            val output = IntArray(workload.input.size) { ComputeReferenceKernels.vecTransformElement(workload.input[it]) }
+            return AppResult.Success(
+                ComputeExecutionResult(
+                    backendId = "gpu-fake-working",
+                    backendKind = BackendKind.GPU,
+                    providerUsed = "fake",
+                    evidenceTier = EvidenceTier.CORRECT_EXECUTION,
+                    output = ComputeOutput.IntVector(output),
+                    elapsedNanos = 1_000L,
+                    threadsUsed = 1,
+                ),
+            )
+        }
+
+        override fun teardown() {}
+    }
 
     private fun fastConfig(
         categories: Set<BenchmarkCategory> = setOf(
@@ -284,5 +344,126 @@ class ExtendedBenchmarkSuiteTest {
         assertEquals(BenchmarkStatus.NOT_TESTED, report.cases.first().status)
         assertTrue(report.cases.first().reason!!.contains("Adreno 825"))
         assertEquals(1, report.categories.size)
+    }
+
+    @Test
+    fun gpuRejectionIsReportedAsUnsupportedInsteadOfAFailedRow() {
+        val broker = RuntimeBroker(
+            cpuBackend = CpuComputeBackend(availableCores = 4),
+            gpuBackend = RejectingGpuBackend("Device Vulkan compute limits insufficient for workload"),
+            npuAdapter = null,
+        )
+        val suite = ExtendedBenchmarkSuite(broker = broker, thermalProvider = { ThermalPolicyLevel.NONE })
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.GPU_COMPUTE)),
+            environment = { environment() },
+        )
+
+        val gpuInt = report.caseById("gpu_int_vector_4096_ops")!!
+        assertEquals(BenchmarkStatus.UNSUPPORTED, gpuInt.status)
+        assertTrue(gpuInt.reason!!.contains("limits insufficient"))
+        assertEquals(0, gpuInt.statistics?.sampleCount ?: 0)
+        assertEquals(0, report.failedCount)
+        assertFalse(report.cases.any { it.status == BenchmarkStatus.FAILED })
+        assertEquals(BenchmarkStatus.NOT_TESTED, report.caseById("gpu_supported_vector_cap")!!.status)
+        assertEquals(BenchmarkStatus.UNSUPPORTED, report.caseById("gpu_dispatch_overhead_ms")!!.status)
+        assertEquals(BenchmarkStatus.UNSUPPORTED, report.caseById("gpu_host_roundtrip_1mib_ms")!!.status)
+    }
+
+    @Test
+    fun workingGpuProducesVerifiedNumbersAndACapRow() {
+        val broker = RuntimeBroker(
+            cpuBackend = CpuComputeBackend(availableCores = 4),
+            gpuBackend = WorkingGpuBackend(),
+            npuAdapter = null,
+        )
+        val suite = ExtendedBenchmarkSuite(broker = broker, thermalProvider = { ThermalPolicyLevel.NONE })
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.GPU_COMPUTE)),
+            environment = { environment() },
+        )
+
+        val gpuInt = report.caseById("gpu_int_vector_4096_ops")!!
+        assertEquals(BenchmarkStatus.VERIFIED, gpuInt.status)
+        assertEquals("gpu-fake-working", gpuInt.backendId)
+        val cap = report.caseById("gpu_supported_vector_cap")!!
+        assertEquals(BenchmarkStatus.PASSED, cap.status)
+        assertEquals(4_096.0, cap.value, 0.0)
+        assertEquals(BenchmarkStatus.VERIFIED, report.caseById("gpu_dispatch_overhead_ms")!!.status)
+        assertEquals(BenchmarkStatus.UNSUPPORTED, report.caseById("gpu_gemm_fp32_unsupported")!!.status)
+    }
+
+    @Test
+    fun banglaAnswerCaseRecordsVerificationWhenTheLanguageGuardPasses() {
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            llmLanguageProbe = {
+                LlmLanguageSample(
+                    expectedLanguage = "BANGLA",
+                    generatedTokens = 48,
+                    elapsedMs = 9_000,
+                    tokensPerSecond = 5.33,
+                    qualityOk = true,
+                    issues = emptyList(),
+                    retried = false,
+                    excerpt = "DroidNux ফোনে টার্মিনাল, লোকাল এআই আর বেঞ্চমার্ক চালাতে পারে।",
+                )
+            },
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.AI_INFERENCE)),
+            environment = { environment() },
+        )
+
+        val case = report.caseById("ai_answer_language_bangla")!!
+        assertEquals(BenchmarkStatus.VERIFIED, case.status)
+        assertTrue(case.verifiedExecution)
+        assertEquals("true", case.metadata["quality_ok"])
+        assertEquals("BANGLA", case.metadata["expected_language"])
+        assertEquals("false", case.metadata["retried"])
+    }
+
+    @Test
+    fun banglaAnswerCaseFailsLoudlyWhenTheGuardRejectsTheAnswer() {
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            llmLanguageProbe = {
+                LlmLanguageSample(
+                    expectedLanguage = "BANGLA",
+                    generatedTokens = 30,
+                    elapsedMs = 6_000,
+                    tokensPerSecond = 5.0,
+                    qualityOk = false,
+                    issues = listOf("LANGUAGE_MISMATCH"),
+                    retried = true,
+                    excerpt = "DroidNux is an offline workstation app.",
+                )
+            },
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.AI_INFERENCE)),
+            environment = { environment() },
+        )
+
+        val case = report.caseById("ai_answer_language_bangla")!!
+        assertEquals(BenchmarkStatus.FAILED, case.status)
+        assertFalse(case.correct)
+        assertTrue(case.reason!!.contains("LANGUAGE_MISMATCH"))
+        assertEquals("true", case.metadata["retried"])
+    }
+
+    @Test
+    fun banglaAnswerCaseIsNotTestedWhenNoModelIsLoaded() {
+        val report = ExtendedBenchmarkSuite(broker = newBroker(), thermalProvider = { ThermalPolicyLevel.NONE })
+            .run(
+                config = fastConfig(categories = setOf(BenchmarkCategory.AI_INFERENCE)),
+                environment = { environment() },
+            )
+
+        val case = report.caseById("ai_answer_language_bangla")!!
+        assertEquals(BenchmarkStatus.NOT_TESTED, case.status)
+        assertTrue(case.reason!!.contains("No GGUF model"))
     }
 }
