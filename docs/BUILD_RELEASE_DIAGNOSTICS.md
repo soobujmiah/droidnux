@@ -211,6 +211,14 @@ Schema v5 adds one top-level section. Nothing else changes; v4 files keep their 
 - `summary.txt` renders `--- Benchmarks (extended suite) ---`, one `Suite:` line, then one line per
   case: `[STATUS] case_id (CATEGORY) backend=... metric=... value=... med=... p95=... n=...` plus
   `reason=...` for anything not `VERIFIED`/`PASSED` and `excerpt=...` for the Bangla answer case.
+- `ai_platform` also carries four **optional** GPU-04 keys (absent in older `0.5.x` files, which stay
+  valid): `llm_backend` (`CPU` / `GPU(vulkan,gpuLayers=99,warmupMs=…)` / `IDLE` / `UNBUNDLED`),
+  `gpu_offload_bundled`, `gpu_latch_state` and `gpu_latch_reason`. `summary.txt` renders them as a
+  `LlmBackend:` line, and `text_gen_backend_status` reports `READY_GPU_LOADED` when the loaded handle
+  is running on ggml-vulkan (previously it said `READY_CPU_LOADED` even for a GPU-offloaded model).
+- Checklist statuses now have two provenance classes: owner-recorded, and **machine-verified**
+  (`Auto: …` suffix on the summary line, counted as `pass=N (auto=M)`). Manual-only checks
+  (`TERM-01a..e`, keyboard/IME judgement) can never auto-pass, and a persisted owner status wins.
 - `DiagnosticSchemaValidator` rejects a section whose status counts do not sum to `cases_total`, whose
   rows plus omitted count do not equal `cases_total`, that carries negative counts, or that has a blank
   preset/timestamp.

@@ -90,6 +90,60 @@ class GpuOffloadPolicyTest {
     }
 
     @Test
+    fun `E5 device crash is prevented by the ram gate - 3b model with 4191 MB free stays on cpu`() {
+        // Reference device 25053RT47C, 2026-12-25: llama-3.2-3b-q4_k_m (1918 MiB, 3212M params) was
+        // offloaded with 4191 MB free RAM and the process died ~20 s later. Vulkan needs a device
+        // copy plus a host staging copy: 2 x 1918 + 1024 = 4860 MB > 4191 MB free.
+        val plan = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 3851L,
+            modelSizeMb = 1_918L,
+            availableRamMb = 4_191L,
+        )
+        assertFalse(plan.offloads)
+        assertEquals(0, plan.gpuLayers)
+        assertTrue(plan.reason.contains("4860 MB"))
+        assertTrue(plan.reason.contains("4191 MB"))
+    }
+
+    @Test
+    fun `E5 device success is still allowed - 0_5b model with 4191 MB free offloads`() {
+        // qwen2.5-0.5b-q4_0 (403 MiB) loaded on Vulkan and stayed alive: 2 x 403 + 1024 = 1830 MB.
+        val plan = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 817L,
+            modelSizeMb = 403L,
+            availableRamMb = 4_191L,
+        )
+        assertTrue(plan.offloads)
+        assertEquals(GpuOffloadPolicy.FULL_OFFLOAD_LAYERS, plan.gpuLayers)
+    }
+
+    @Test
+    fun `ram requirement scales with model size and adds fixed headroom`() {
+        assertEquals(0L, GpuOffloadPolicy.requiredFreeRamMb(0L))
+        assertEquals(1_830L, GpuOffloadPolicy.requiredFreeRamMb(403L))
+        assertEquals(4_860L, GpuOffloadPolicy.requiredFreeRamMb(1_918L))
+    }
+
+    @Test
+    fun `unknown ram never blocks offload`() {
+        val plan = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 817L,
+            modelSizeMb = 403L,
+            availableRamMb = 0L,
+        )
+        assertTrue(plan.offloads)
+    }
+
+    @Test
     fun `gpu offload opt in defaults to off in settings`() {
         assertFalse(AppSettings().aiGpuOffloadEnabled)
     }

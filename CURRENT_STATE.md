@@ -3,11 +3,11 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m4-active-0.5.5-m4-gpu04-build-runtime
-strategic_priority: GPU-04 device acceptance (one Standard run with backend=GPU) — gpu debug APK artifact 17851027647
+status: m4-active-0.5.6-m4-gpu04-hardening
+strategic_priority: GPU-04 tok/s acceptance — one Standard run with backend=llama.cpp-vulkan on a <= 1 GB GGUF (E5 proved offload works; the 3B model crashed before the number)
 main_head: 41c06ed9 # PR #19 merged 2026-12-25T13:30:08Z (0.5.5-m4 GPU-04 ggml-vulkan build, code 14)
 active_branch: arena/c2858532-droidnux
-candidate_version: 0.5.5-m4 (versionCode 14, GPU-04 ggml-vulkan build + guarded runtime) — merged, CI green, device GPU run pending
+candidate_version: 0.5.6-m4 (versionCode 15) — GPU-04 hardening after owner run E5 (RAM gate, load-time Vulkan smoke, honest llm_backend, checklist auto-pass)
 maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4: `-DDROIDNUX_GPU_OFFLOAD=ON` ggml-vulkan + shaderc cross-build, `n_gpu_layers` JNI plumbing, `GpuOffloadPolicy` + crash latch + opt-in, CI `gpu-offload-apk` job; device GPU tok/s still pending)
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
