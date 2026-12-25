@@ -144,7 +144,7 @@ object QualificationChecklistCatalog {
         QualificationCheckDefinition(
             id = "AI-04",
             featureId = "AI-04",
-            title = "M4 local LLM inference (llama.cpp CPU)",
+            title = "M4 local LLM inference (llama.cpp CPU / ggml-vulkan GPU offload)",
             instructions = "Open AI Platform -> tap Load on your imported .gguf model -> enter a prompt -> tap Generate. Confirm real streaming text, tok/s stats, Stop cancellation, and zero crashes.",
         ),
         QualificationCheckDefinition(

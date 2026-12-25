@@ -534,7 +534,11 @@ class DroidNuxViewModel(
                 lastFallbackReason = state.lastComputeTrace?.fallbackReason,
                 lastGpuError = container.vulkanComputeBackend.lastError,
                 thermalLevel = snap.thermalLevel.name,
-                benchmarkSummary = formatBenchmarkSummary(state.lastBenchmarkReport),
+                benchmarkSummary = formatBenchmarkSummary(
+                    state.lastBenchmarkReport,
+                    state.lastExtendedBenchmark,
+                    state.extendedBenchmarkPresetLabel,
+                ),
             )
         }
         val hints = QualificationChecklistCatalog.evaluateHints(allLogs, hrHintSection)
@@ -1282,8 +1286,13 @@ class DroidNuxViewModel(
                     }
 
                     val startedNs = System.nanoTime()
+                    val capabilities = assistantCapabilities()
                     val first = generate(
-                        io.droidnux.core.ai.AssistantPrompt.compose(language = language, customPrompt = customPrompt),
+                        io.droidnux.core.ai.AssistantPrompt.compose(
+                            language = language,
+                            customPrompt = customPrompt,
+                            capabilities = capabilities,
+                        ),
                         temperature,
                     )
                     if (!first.second.ok || first.second.cancelled) return null
@@ -1298,6 +1307,7 @@ class DroidNuxViewModel(
                                 language = language,
                                 customPrompt = customPrompt,
                                 strictRetry = true,
+                                capabilities = capabilities,
                             ),
                             0.0f,
                         )
@@ -1319,6 +1329,125 @@ class DroidNuxViewModel(
                     )
                 }
             }
+            // E6 (0.5.6-m4) shipped an answer that was 96 tokens of near-uniform noise even with greedy
+            // sampling, which points at the logits rather than the sampler. This probe runs one greedy
+            // completion on the loaded backend and, when that text is not word-like, re-runs the exact
+            // same prompt with the model fully on the CPU. That A/B is the difference between "this
+            // checkpoint is weak" and "ggml-vulkan returns wrong logits on this driver".
+            val coherenceModelId = state.loadedLlamaModelId
+            val coherenceBlobPath = coherenceModelId?.let { id ->
+                runCatching { container.modelRegistryStore.getBlobPath(id) }.getOrNull()
+            }
+            val coherenceCtx = state.loadedLlamaContextSize
+            val coherenceThreads = state.loadedLlamaThreads
+            val coherenceProbe = object : io.droidnux.core.hardware.LlmCoherenceProbe {
+                override fun sample(): io.droidnux.core.hardware.LlmCoherenceSample? {
+                    val path = coherenceBlobPath ?: return null
+                    if (!container.llamaBridge.isModelLoaded()) return null
+                    fun generateOnce(): Pair<String, io.droidnux.app.platform.ai.LlamaGenerationResult> {
+                        val buffer = StringBuilder()
+                        val result = container.llamaBridge.generateChat(
+                            systemPrompt = "Answer in one short sentence.",
+                            turns = listOf(
+                                io.droidnux.app.platform.ai.LlamaChatTurn(
+                                    role = "user",
+                                    content = "What does DroidNux do on this device?",
+                                ),
+                            ),
+                            maxTokens = 48,
+                            temperature = 0.0f,
+                            onToken = { piece -> buffer.append(piece) },
+                        )
+                        return buffer.toString() to result
+                    }
+
+                    val gpuActive = container.llamaBridge.isGpuOffloadActive()
+                    val backendLabel = if (gpuActive) {
+                        val layers = _uiState.value.loadedLlamaSummary
+                            .substringAfter("gpuLayers=", "")
+                            .substringBefore(")")
+                        "GPU(vulkan,gpuLayers=${layers.ifBlank { "?" }})"
+                    } else {
+                        "CPU"
+                    }
+                    val startedNs = System.nanoTime()
+                    val first = generateOnce()
+                    if (!first.second.ok || first.second.cancelled) return null
+                    val currentText = first.first
+                    val currentVerdict = io.droidnux.core.ai.LlmCoherence.evaluate(currentText)
+                    var cpuLabel: String? = null
+                    var cpuText: String? = null
+                    var switched = false
+                    if (!currentVerdict.coherent) {
+                        llmCoherenceStatus = if (gpuActive) "GPU_NUMERICS_SUSPECTED" else "MODEL_NONWORD"
+                        container.logStore.append(
+                            LogLevel.WARN,
+                            "ai-llm",
+                            "LLM coherence: backend=$backendLabel non-word output (${currentVerdict.reason})",
+                        )
+                        if (gpuActive) {
+                            // Same model, same prompt, zero GPU layers: the only variable is the backend.
+                            val reload = container.llamaBridge.loadModel(
+                                modelPath = path,
+                                contextSize = coherenceCtx,
+                                threads = coherenceThreads,
+                                gpuLayers = 0,
+                            )
+                            if (reload.ok) {
+                                val cpuRun = generateOnce()
+                                if (cpuRun.second.ok && !cpuRun.second.cancelled) {
+                                    cpuLabel = "CPU(reference)"
+                                    cpuText = cpuRun.first
+                                    val cpuVerdict = io.droidnux.core.ai.LlmCoherence.evaluate(cpuRun.first)
+                                    if (cpuVerdict.coherent) {
+                                        // Keep the CPU backend for this session: a coherent answer beats noise.
+                                        switched = true
+                                        llmCoherenceStatus = "GPU_NUMERICS_SUSPECTED"
+                                        container.gpuOffloadGuard.onAttemptFailed(
+                                            "GPU output failed the LLM coherence guard; session switched to CPU",
+                                        )
+                                        container.logStore.append(
+                                            LogLevel.WARN,
+                                            "ai-llm",
+                                            "LLM coherence: CPU reference coherent, GPU output was not; " +
+                                                "switched the loaded model to CPU (gpuLayers=0) and latched offload " +
+                                                "(rows measured earlier in this suite were still on the GPU)",
+                                        )
+                                        _uiState.update { it.copy(loadedLlamaSummary = reload.summary) }
+                                        // Re-evaluates the latch so the UI/export show the offload as blocked.
+                                        refreshGpuOffloadState()
+                                    } else {
+                                        llmCoherenceStatus = "MODEL_NONWORD"
+                                        container.logStore.append(
+                                            LogLevel.WARN,
+                                            "ai-llm",
+                                            "LLM coherence: CPU reference is non-word too (${cpuVerdict.reason}); " +
+                                                "the checkpoint is at fault, not the backend",
+                                        )
+                                    }
+                                }
+                            } else {
+                                container.logStore.append(
+                                    LogLevel.WARN,
+                                    "ai-llm",
+                                    "LLM coherence: CPU reference reload failed (${reload.error})",
+                                )
+                            }
+                        }
+                    } else {
+                        llmCoherenceStatus = "OK"
+                    }
+                    return io.droidnux.core.hardware.LlmCoherenceSample(
+                        backendLabel = backendLabel,
+                        excerpt = currentText.replace(Regex("\\s+"), " ").trim(),
+                        generatedTokens = first.second.generatedTokens,
+                        elapsedMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L),
+                        cpuReferenceLabel = cpuLabel,
+                        cpuReferenceExcerpt = cpuText?.replace(Regex("\\s+"), " ")?.trim(),
+                        switchedToCpu = switched,
+                    )
+                }
+            }
             val report = withContext(Dispatchers.Default) {
                 val suite = io.droidnux.core.hardware.ExtendedBenchmarkSuite(
                     broker = container.runtimeBroker,
@@ -1335,6 +1464,7 @@ class DroidNuxViewModel(
                     },
                     llmProbe = llmProbe,
                     llmLanguageProbe = banglaProbe,
+                    llmCoherenceProbe = coherenceProbe,
                     graphicsProbe = { _uiState.value.hardwareSnapshot?.graphicsApi?.glesRenderer },
                     llmBackendLabelProvider = {
                         if (container.llamaBridge.isGpuOffloadActive()) {
@@ -1637,7 +1767,11 @@ class DroidNuxViewModel(
                     detail = b.detail,
                 )
             },
-            benchmarkSummary = formatBenchmarkSummary(bench),
+            benchmarkSummary = formatBenchmarkSummary(
+                bench,
+                state.lastExtendedBenchmark,
+                state.extendedBenchmarkPresetLabel,
+            ),
         )
     }
 
@@ -1730,7 +1864,11 @@ class DroidNuxViewModel(
                     inferenceAdapters = container.inferenceSessionManager.adapterDescriptors(
                         hasGgufInspected = hasGguf,
                         textRuntimeAvailable = llamaAvail,
-                        textRuntimeLabel = if (llamaAvail) "llama.cpp v1.2.0 (CPU)" else "unbundled (llama.cpp not included)",
+                        textRuntimeLabel = when {
+                            !llamaAvail -> "unbundled (llama.cpp not included)"
+                            llamaGpu -> "llama.cpp v1.2.0 (CPU + ggml-vulkan offload)"
+                            else -> "llama.cpp v1.2.0 (CPU only)"
+                        },
                         textGpuOffload = llamaGpu,
                     ),
                     inferenceSessions = container.inferenceSessionManager.listSessions(),
@@ -1983,6 +2121,7 @@ class DroidNuxViewModel(
         val systemPrompt = io.droidnux.core.ai.AssistantPrompt.compose(
             language = answerLanguage,
             customPrompt = customInstructions,
+            capabilities = assistantCapabilities(),
         )
         val effectiveTemperature = io.droidnux.core.ai.AssistantPrompt.effectiveTemperature(answerLanguage, temperature)
 
@@ -2060,6 +2199,7 @@ class DroidNuxViewModel(
                     language = answerLanguage,
                     customPrompt = customInstructions,
                     strictRetry = true,
+                    capabilities = assistantCapabilities(),
                 )
                 val retry = runGeneration(strictPrompt, 0.0f)
                 if (retry.ok && !retry.cancelled) {
@@ -2299,7 +2439,7 @@ class DroidNuxViewModel(
                     it.copy(
                         isRunningNeuralRerank = false,
                         lastRankedDocs = ranked,
-                        lastRankedModeLabel = "Neural $dim-dim (llama.cpp CPU) • ${elapsedMs} ms",
+                        lastRankedModeLabel = "Neural $dim-dim (llama.cpp ${if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}) • ${elapsedMs} ms",
                     )
                 }
                 showBanner("Neural rerank ($dim-dim) completed in $elapsedMs ms", isError = false)
@@ -2360,6 +2500,26 @@ class DroidNuxViewModel(
         refreshAiPlatformState()
     }
 
+    /**
+     * Verdict of the last LLM coherence check, exported as `ai_platform.llm_coherence`.
+     * `UNKNOWN` until a benchmark run performs the GPU-vs-CPU A/B.
+     */
+    private var llmCoherenceStatus: String = "UNKNOWN"
+
+    /** What this APK/session can actually do, so the assistant prompt never denies a shipped capability. */
+    private fun assistantCapabilities(): io.droidnux.core.ai.AssistantPrompt.AssistantCapabilities {
+        val gpuActive = container.llamaBridge.isModelLoaded() && container.llamaBridge.isGpuOffloadActive()
+        return io.droidnux.core.ai.AssistantPrompt.AssistantCapabilities(
+            gpuLlmOffloadBundled = container.llamaBridge.isGpuOffloadBundled,
+            gpuLlmOffloadActive = gpuActive,
+            // ADR-0004: NNAPI is excluded by policy and no QNN/LiteRT runtime is bundled.
+            npuAvailable = false,
+            visionOcrBundled = false,
+            speechBundled = false,
+            imageGenerationBundled = false,
+        )
+    }
+
     private fun buildAiPlatformSection(): DiagnosticAiPlatformSection {
         val models = container.modelRegistryStore.listModels()
         val hasGguf = models.any { it.ggufHeader != null }
@@ -2368,7 +2528,11 @@ class DroidNuxViewModel(
         val adapters = container.inferenceSessionManager.adapterDescriptors(
             hasGgufInspected = hasGguf,
             textRuntimeAvailable = llamaAvail,
-            textRuntimeLabel = if (llamaAvail) "llama.cpp v1.2.0 (CPU)" else "unbundled (llama.cpp not included)",
+            textRuntimeLabel = when {
+                !llamaAvail -> "unbundled (llama.cpp not included)"
+                llamaGpu -> "llama.cpp v1.2.0 (CPU + ggml-vulkan offload)"
+                else -> "llama.cpp v1.2.0 (CPU only)"
+            },
             textGpuOffload = llamaGpu,
         ).associateBy { it.modality }
         val lastGguf = models.lastOrNull { it.ggufHeader != null }?.ggufHeader?.let {
@@ -2409,6 +2573,7 @@ class DroidNuxViewModel(
             gpuOffloadBundled = container.llamaBridge.isGpuOffloadBundled,
             gpuLatchState = _uiState.value.gpuOffloadState,
             gpuLatchReason = container.gpuOffloadGuard.currentMarker(),
+            llmCoherence = llmCoherenceStatus,
         )
     }
 
@@ -2927,15 +3092,48 @@ class DroidNuxViewModel(
         return out.toByteArray()
     }
 
-    private fun formatBenchmarkSummary(bench: RuntimeBenchmarkReport?): String? = bench?.let { r ->
-        "stability=${r.stabilityPassed}; cancel=${r.cancellationLatencyOk}; thermal=${r.thermalBefore.name}->${r.thermalAfter.name}; " +
-            r.workloads.joinToString(" | ") { w ->
-                "${w.workloadId}:${w.backendId}=${w.throughputLabel} " +
-                    "(med=${String.format(java.util.Locale.US, "%.2f", w.medianMs)}ms," +
-                    "p95=${String.format(java.util.Locale.US, "%.2f", w.p95Ms)}ms," +
-                    "iters=${w.iterations},warmup=${w.warmupIterations}," +
-                    "fallback=${if (w.fallbackUsed) w.fallbackReason ?: "yes" else "none"})"
+    /**
+     * Hardware-runtime benchmark blurb.
+     *
+     * The broker micro-benchmark and the extended suite are two different runs; the E6 export only
+     * carried the first, so a reader saw `stability=true` next to a suite that said `stability=false`
+     * and no sign of the 17.79 tok/s LLM row. Both are now printed, each labelled with its source.
+     */
+    private fun formatBenchmarkSummary(
+        bench: RuntimeBenchmarkReport?,
+        extended: io.droidnux.core.hardware.ExtendedBenchmarkReport? = null,
+        extendedPreset: String = "",
+    ): String? {
+        val broker = bench?.let { r ->
+            "broker: stability=${r.stabilityPassed}; cancel=${r.cancellationLatencyOk}; " +
+                "thermal=${r.thermalBefore.name}->${r.thermalAfter.name}; " +
+                r.workloads.joinToString(" | ") { w ->
+                    "${w.workloadId}:${w.backendId}=${w.throughputLabel} " +
+                        "(med=${String.format(java.util.Locale.US, "%.2f", w.medianMs)}ms," +
+                        "p95=${String.format(java.util.Locale.US, "%.2f", w.p95Ms)}ms," +
+                        "iters=${w.iterations},warmup=${w.warmupIterations}," +
+                        "fallback=${if (w.fallbackUsed) w.fallbackReason ?: "yes" else "none"})"
+                }
+        }
+        val extendedPart = extended?.let { r ->
+            buildString {
+                append("extended[").append(extendedPreset.ifBlank { "preset" }).append("]: ")
+                append("verified=").append(r.verifiedCount)
+                append(" failed=").append(r.failedCount)
+                append(" cases=").append(r.cases.size)
+                append(" durationMs=").append(r.totalDurationMillis)
+                r.cases.firstOrNull { it.caseId == "ai_llm_tokens_per_second" }?.let {
+                    append("; llm=").append(it.formattedValue).append("@").append(it.backendId)
+                }
+                r.cases.firstOrNull { it.caseId == "ai_llm_backend_coherence" }?.let {
+                    append("; coherence=").append(it.formattedValue)
+                }
+                r.cases.firstOrNull { it.caseId == "ai_answer_language_bangla" }?.let {
+                    append("; bangla=").append(if (it.status == io.droidnux.core.hardware.BenchmarkStatus.FAILED) "FAILED" else "OK")
+                }
             }
+        }
+        return listOfNotNull(broker, extendedPart).joinToString(" | ").ifBlank { null }
     }
 
     override fun onCleared() {

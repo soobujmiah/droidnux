@@ -373,7 +373,22 @@ class DefaultAppContainer(context: Context) : AppContainer {
             isOptional = false,
             isUserGrantable = false,
             detail = "M4 offline platform: models=${models.size}, gguf=$ggufCount, llamaCpp=${if (llamaReady) "READY" else "UNAVAILABLE"}, gpuOffloadBundled=${llamaBridge.isGpuOffloadBundled}, gpuOffloadRuntime=${llamaBridge.supportsGpuOffload}, llmBackend=${if (!llamaReady) "UNBUNDLED" else if (llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}, embeddings=$embMode, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
-            limitations = "CPU llama.cpp v1.2.0 only (ggml-vulkan GPU offload, NPU vendor SDK, OCR/VLM, ASR, and Stable Diffusion image-gen are not yet bundled).",
+            // Honest, build-aware limitations: the previous text said GPU offload was "not yet bundled"
+            // even while the export's own log line read backend=GPU(vulkan,gpuLayers=99).
+            limitations = buildList {
+                add(
+                    when {
+                        !llamaReady -> "llama.cpp v1.2.0 is not bundled in this build."
+                        llamaBridge.isGpuOffloadActive() ->
+                            "llama.cpp v1.2.0 with ggml-vulkan GPU offload active (opt-in, free-RAM gated, crash-latched)."
+                        llamaBridge.isGpuOffloadBundled ->
+                            "llama.cpp v1.2.0 bundled; GPU (ggml-vulkan) offload available but not active for the current model."
+                        else -> "llama.cpp v1.2.0 CPU only in this build (no ggml-vulkan backend)."
+                    },
+                )
+                add("NPU vendor SDK (QNN/LiteRT), OCR/VLM, ASR/TTS and Stable Diffusion image generation are not bundled.")
+                add("Model weights are user-supplied; only app-private storage is read.")
+            }.joinToString(" "),
             evidenceLevel = evidence,
             lastCheckedEpochMillis = SystemClock.nowEpochMillis(),
         )

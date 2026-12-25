@@ -216,6 +216,18 @@ Schema v5 adds one top-level section. Nothing else changes; v4 files keep their 
   `gpu_offload_bundled`, `gpu_latch_state` and `gpu_latch_reason`. `summary.txt` renders them as a
   `LlmBackend:` line, and `text_gen_backend_status` reports `READY_GPU_LOADED` when the loaded handle
   is running on ggml-vulkan (previously it said `READY_CPU_LOADED` even for a GPU-offloaded model).
+- `ai_platform.llm_coherence` records the LLM output verdict: `OK`, `GPU_NUMERICS_SUSPECTED`
+  (device backend produced non-word text while the CPU reference was coherent) or `MODEL_NONWORD`.
+  The matching benchmark row is `ai_llm_backend_coherence`.
+- `benchmarks.stability_ok` describes the **stability probes only** (`thermal_sustained_burst_ratio`
+  and the three reliability cases). Before `0.5.7-m4` any `FAILED` row flipped it, so a Bangla answer
+  quality failure was published as device instability; per-case failures stay in `failed_count` and
+  in the `[FAILED]` rows.
+- Latency rows print sub-millisecond values in µs (`0.4 µs`, not `0.000 ms`), and a latency row whose
+  case loops N times states both the per-operation value and the total median.
+- `hardware_runtime.benchmark_summary` names its source: `broker: …` for the micro-benchmark and
+  `extended[<preset>]: …` for the active suite (with the LLM tok/s, coherence and Bangla verdicts
+  when present).
 - Checklist statuses now have two provenance classes: owner-recorded, and **machine-verified**
   (`Auto: …` suffix on the summary line, counted as `pass=N (auto=M)`). Manual-only checks
   (`TERM-01a..e`, keyboard/IME judgement) can never auto-pass, and a persisted owner status wins.

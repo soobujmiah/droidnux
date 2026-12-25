@@ -173,6 +173,13 @@ class LocalHashEmbeddingEngine(
  * Never pretends an unbundled model runtime or hardware NPU SDK is active.
  */
 object UnbundledAiAdapters {
+
+    /** Honest one-line runtime description used in adapter details. */
+    internal fun runtimeLabel(gpuOffloadBundled: Boolean): String = if (gpuOffloadBundled) {
+        "CPU + ggml-vulkan GPU offload bundled"
+    } else {
+        "CPU only, no GPU offload in this build"
+    }
     fun all(
         hasGgufInspected: Boolean,
         textRuntimeAvailable: Boolean = false,
@@ -192,9 +199,11 @@ object UnbundledAiAdapters {
             },
             detail = when {
                 textRuntimeAvailable && hasGgufInspected ->
-                    "Offline llama.cpp v1.2.0 CPU engine ready. Load an imported GGUF model to run real token generation."
+                    "Offline llama.cpp v1.2.0 engine ready (${runtimeLabel(textGpuOffload)}). " +
+                        "Load an imported GGUF model to run real token generation."
                 textRuntimeAvailable ->
-                    "Offline llama.cpp v1.2.0 CPU engine ready. Import a .gguf model via SAF to start local chat."
+                    "Offline llama.cpp v1.2.0 engine ready (${runtimeLabel(textGpuOffload)}). " +
+                        "Import a .gguf model via SAF to start local chat."
                 hasGgufInspected ->
                     "GGUF v2/v3 header inspection active; neural token generation engine not yet bundled."
                 else ->

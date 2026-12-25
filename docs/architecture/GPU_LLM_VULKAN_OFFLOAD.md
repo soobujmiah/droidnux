@@ -114,6 +114,33 @@ CI job `gpu-offload-apk` (push to `main` / `arena/**`, arm64-only artifact) buil
 * LOAD segments keep 16 KiB alignment;
 * **no** `libvulkan.so` is packaged inside the APK (the system loader must be used).
 
+### 3.2 Second device run (E6, `0.5.6-m4`): GPU tok/s works, answer quality did not
+
+`0.5.6-m4` produced the first complete Standard suite on the device:
+
+| Row | Value |
+| --- | --- |
+| `ai_llm_tokens_per_second` | **17.79 tok/s**, `backend=llama.cpp-vulkan` (CPU baseline 2.45 tok/s → **7.3×**) |
+| `ai_llm_ttft_ms` | 724 ms |
+| Model load | 11,989 ms, of which `gpuWarmupMs=11,344` (shaderc compiles ggml's shaders once per process) |
+| GPU embedding rerank | 3,426 ms (E5: 14,353 ms — the warmup moved the cost to load time) |
+| `ai_answer_language_bangla` | **FAILED** — 96 tokens of near-uniform noise, *after* a greedy strict retry |
+
+The last row matters: greedy sampling cannot produce
+`Kardashianbarabarachurchpreciengopreci沽 '\'قيقओebra脖琐أجر …`, so either the checkpoint is unusable
+or ggml-vulkan returns wrong logits on this driver. `0.5.7-m4` answers that in one run:
+
+1. The suite runs one greedy completion on the loaded backend.
+2. `LlmCoherence` classifies it: a token counts only when **every** letter is Latin or Bengali, and at
+   least 60 % of tokens must be such words. Corrupt logits give a soup of scripts with no word
+   boundaries, which the guard rejects.
+3. If the text is not word-like *and* the session is GPU-offloaded, the app reloads the same model
+   with `gpuLayers=0`, replays the identical prompt, and exports both excerpts.
+4. `ai_llm_backend_coherence` PASSES when the device backend is coherent; it reports
+   `GPU numerics suspected` when only the CPU reference is, and `checkpoint is at fault` when
+   neither is. In the GPU case the session switches to CPU and the offload latch is tripped, so the
+   user keeps a working assistant while `ai_platform.llm_coherence` records the truth.
+
 ## 4. Verification on device (owner, one run)
 
 1. Install `droidnux-gpu-debug.apk` (arm64), open **AI → Models**, confirm the GPU row says
@@ -122,7 +149,8 @@ CI job `gpu-offload-apk` (push to `main` / `arena/**`, arm64-only artifact) buil
    Expected log: `GPU offload plan: GPU offload requested: …M params → n_gpu_layers=99` and
    `backend=GPU(vulkan,gpuLayers=99)`.
 3. Use a **≤ 1 GB** GGUF (a larger model is refused on CPU with the RAM arithmetic), generate one
-   answer, then run the Standard benchmark once.
+   answer, then run the Standard benchmark once. The suite now also produces
+   `ai_llm_backend_coherence`, the GPU-vs-CPU A/B described in §3.2.
    Evidence required in the export: `ai_llm_tokens_per_second` with `tokens_per_second` **greater
    than the CPU baseline** (CPU baseline on `0.5.4-m4`: 2.45 tok/s at ctx 8192) and the same
    `backend=GPU(...)` string in the `ai_platform` section.
@@ -138,3 +166,9 @@ CI job `gpu-offload-apk` (push to `main` / `arena/**`, arm64-only artifact) buil
   reference for all benchmark rows unless `backend=GPU(...)` is printed for that run.
 * If the Adreno driver crashes reproducibly, the correct outcome is a documented deferral with the
   latch evidence in `docs/testing/`, not a "GPU is faster" claim.
+* Speed is not quality: E6 measured 17.79 tok/s on the GPU while the same session produced
+  non-word text, which is why `0.5.7-m4` gates the backend on a coherence check before any
+  "GPU is the better backend" claim is repeated.
+* The first model load in a process pays the shaderc shader compile (`gpuWarmupMs`, ~11 s on the
+  reference device). That cost is now visible in the export instead of appearing on the user's first
+  question.

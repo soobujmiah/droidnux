@@ -60,6 +60,12 @@ data class DiagnosticAiPlatformSection(
     @SerialName("gpu_offload_bundled") val gpuOffloadBundled: Boolean? = null,
     @SerialName("gpu_latch_state") val gpuLatchState: String? = null,
     @SerialName("gpu_latch_reason") val gpuLatchReason: String? = null,
+    /**
+     * Verdict of the LLM output coherence check: `OK`, `GPU_NUMERICS_SUSPECTED` (device backend
+     * produced non-word text while the CPU reference was coherent), `MODEL_NONWORD` (both
+     * backends produced non-word text) or `UNKNOWN` (no check ran yet).
+     */
+    @SerialName("llm_coherence") val llmCoherence: String? = null,
 )
 
 @Serializable
@@ -462,7 +468,8 @@ class DiagnosticBundleBuilder(
                         "text=${ai.textGenBackendStatus}; vision=${ai.visionOcrStatus}; speech=${ai.speechAudioStatus}; " +
                         "offlineOnly=${ai.offlineOnly}; paused=${ai.agentsPaused}; decisions=${ai.agentDecisionsRecorded}" +
                         (ai.llmBackend?.let { "; llmBackend=$it" } ?: "") +
-                        (ai.gpuLatchState?.let { "; gpuLatch=$it" } ?: ""),
+                        (ai.gpuLatchState?.let { "; gpuLatch=$it" } ?: "") +
+                        (ai.llmCoherence?.let { "; coherence=$it" } ?: ""),
                 )
             } else {
                 DiagnosticSubsystemStatus(
@@ -812,7 +819,8 @@ class DiagnosticBundleBuilder(
                     "text=${ai.textGenBackendStatus}; vision=${ai.visionOcrStatus}; speech=${ai.speechAudioStatus}; " +
                     "offlineOnly=${ai.offlineOnly}; paused=${ai.agentsPaused}; decisions=${ai.agentDecisionsRecorded}" +
                     (ai.llmBackend?.let { "; llmBackend=$it" } ?: "") +
-                    (ai.gpuLatchState?.let { "; gpuLatch=$it" } ?: ""),
+                    (ai.gpuLatchState?.let { "; gpuLatch=$it" } ?: "") +
+                    (ai.llmCoherence?.let { "; coherence=$it" } ?: ""),
             )
         } else {
             DiagnosticSubsystemStatus(
@@ -853,7 +861,8 @@ class DiagnosticBundleBuilder(
                 appendLine(
                     "LlmBackend: ${ai.llmBackend ?: "unknown"} | gpuOffloadBundled=${ai.gpuOffloadBundled ?: "unknown"} " +
                         "| latch=${ai.gpuLatchState ?: "unknown"}" +
-                        (ai.gpuLatchReason?.let { " ($it)" } ?: ""),
+                        (ai.gpuLatchReason?.let { " ($it)" } ?: "") +
+                        (ai.llmCoherence?.let { " | coherence=$it" } ?: ""),
                 )
             }
         }

@@ -1,5 +1,6 @@
 package io.droidnux.core.hardware
 
+import io.droidnux.core.ai.LlmCoherence
 import io.droidnux.core.model.AppResult
 import io.droidnux.core.model.ErrorCode
 import java.io.RandomAccessFile
@@ -42,6 +43,29 @@ data class LlmLanguageSample(
 
 fun interface LlmLanguageProbe {
     fun sample(): LlmLanguageSample?
+}
+
+/**
+ * Raw output of the backend coherence check.
+ *
+ * [excerpt] is the greedy completion produced by the **loaded** backend. When that completion is not
+ * word-like and the session is GPU-offloaded, the app reloads the same model with `gpuLayers=0` and
+ * fills [cpuReferenceLabel]/[cpuReferenceExcerpt] with the identical prompt on the CPU. That single
+ * A/B is what distinguishes a weak checkpoint from a backend that returns wrong logits — the open
+ * question behind the garbled answers in export E6.
+ */
+data class LlmCoherenceSample(
+    val backendLabel: String,
+    val excerpt: String,
+    val generatedTokens: Int,
+    val elapsedMs: Long,
+    val cpuReferenceLabel: String? = null,
+    val cpuReferenceExcerpt: String? = null,
+    val switchedToCpu: Boolean = false,
+)
+
+fun interface LlmCoherenceProbe {
+    fun sample(): LlmCoherenceSample?
 }
 
 /** Progress callback payload for the benchmark UI. */
@@ -106,6 +130,7 @@ class ExtendedBenchmarkSuite(
     private val workspaceDirProvider: () -> Path? = { null },
     private val llmProbe: LlmTimingProbe? = null,
     private val llmLanguageProbe: LlmLanguageProbe? = null,
+    private val llmCoherenceProbe: LlmCoherenceProbe? = null,
     private val graphicsProbe: () -> String? = { null },
     /**
      * GPU-04: label of the llama.cpp compute path for this run, e.g. `CPU` or
@@ -1052,6 +1077,67 @@ class ExtendedBenchmarkSuite(
             )
         }
 
+        val coherence = llmCoherenceProbe?.sample()
+        if (coherence == null) {
+            out += blockedCase(
+                caseId = "ai_llm_backend_coherence",
+                category = BenchmarkCategory.AI_INFERENCE,
+                title = "LLM output coherence (backend vs CPU reference)",
+                status = BenchmarkStatus.NOT_TESTED,
+                reason = "No GGUF model is loaded, so no backend coherence check ran.",
+                limitation = "Word-likeness guard over a greedy completion; a CPU reference pass runs only " +
+                    "when the GPU output fails the guard.",
+            )
+        } else {
+            val current = LlmCoherence.evaluate(coherence.excerpt)
+            val cpuReference = coherence.cpuReferenceExcerpt?.let { LlmCoherence.evaluate(it) }
+            val status = if (current.coherent) BenchmarkStatus.VERIFIED else BenchmarkStatus.FAILED
+            val reason = when {
+                current.coherent -> null
+                cpuReference == null -> "The loaded backend (${coherence.backendLabel}) produced non-word text: " +
+                    "${current.reason}."
+                !cpuReference.coherent -> "Both ${coherence.backendLabel} and the CPU reference produced non-word " +
+                    "text, so the checkpoint is at fault rather than the backend: ${cpuReference.reason}."
+                else -> "GPU numerics suspected: ${coherence.backendLabel} produced non-word text " +
+                    "(${current.reason}) while the identical prompt on the CPU reference was coherent" +
+                    (if (coherence.switchedToCpu) "; the session was switched to the CPU backend" else "") + "."
+            }
+            out += BenchmarkCaseResult(
+                caseId = "ai_llm_backend_coherence",
+                category = BenchmarkCategory.AI_INFERENCE,
+                title = "LLM output coherence (backend vs CPU reference)",
+                status = status,
+                backendId = llmBackendId,
+                provider = "llama.cpp v1.2.0 (${coherence.backendLabel})",
+                workload = "one greedy completion of a fixed prompt" +
+                    (coherence.cpuReferenceLabel?.let { "; CPU reference pass ($it)" } ?: ""),
+                metric = BenchmarkMetric.NONE,
+                value = if (current.coherent) 1.0 else 0.0,
+                formattedValue = when {
+                    current.coherent -> "coherent (${current.wordCount} words)"
+                    cpuReference != null && cpuReference.coherent -> "non-word on device backend • CPU reference coherent"
+                    cpuReference != null -> "non-word on both backends"
+                    else -> "non-word on device backend"
+                },
+                correct = current.coherent,
+                verifiedExecution = current.coherent,
+                reason = reason,
+                limitation = "The guard proves the backend emits real words, not that the answer is correct or " +
+                    "complete; it cannot see a plausible but wrong answer.",
+                metadata = buildMap {
+                    put("backend", coherence.backendLabel)
+                    put("tokens", coherence.generatedTokens.toString())
+                    put("elapsed_ms", coherence.elapsedMs.toString())
+                    put("word_like_ratio", String.format(java.util.Locale.US, "%.2f", current.wordLikeRatio))
+                    put("words", current.wordCount.toString())
+                    put("cpu_reference_ok", cpuReference?.coherent?.toString() ?: "none")
+                    put("switched_to_cpu", coherence.switchedToCpu.toString())
+                    put("excerpt", coherence.excerpt.take(120))
+                    coherence.cpuReferenceExcerpt?.let { put("cpu_excerpt", it.take(120)) }
+                },
+            )
+        }
+
         out += blockedCase(
             caseId = "ai_npu_unavailable",
             category = BenchmarkCategory.AI_INFERENCE,
@@ -1299,6 +1385,9 @@ class ExtendedBenchmarkSuite(
             }
             val formatted = when {
                 !allCorrect -> "validation failed"
+                valueFromLatency && operationsPerIteration > 1.0 -> BenchmarkFormat.latency(perUnitMs) +
+                    " per op (median " + BenchmarkFormat.latency(stats.medianMs) + " for " +
+                    operationsPerIteration.toLong() + " ops)"
                 valueFromLatency -> BenchmarkFormat.latency(perUnitMs)
                 else -> BenchmarkFormat.format(value, metric)
             }

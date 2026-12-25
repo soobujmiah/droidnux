@@ -3,11 +3,11 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m4-active-0.5.6-m4-gpu04-hardening
-strategic_priority: GPU-04 tok/s acceptance — one Standard run with backend=llama.cpp-vulkan on a <= 1 GB GGUF (E5 proved offload works; the 3B model crashed before the number)
+status: m4-active-0.5.7-m4-llm-coherence
+strategic_priority: GPU-05 answer quality — one Standard run on 0.5.7-m4 to let the coherence A/B decide whether the garbled answers come from the checkpoint or from ggml-vulkan on Adreno 825 (17.79 tok/s already measured)
 main_head: 41c06ed9 # PR #19 merged 2026-12-25T13:30:08Z (0.5.5-m4 GPU-04 ggml-vulkan build, code 14)
 active_branch: arena/c2858532-droidnux
-candidate_version: 0.5.6-m4 (versionCode 15) — GPU-04 hardening after owner run E5 (RAM gate, load-time Vulkan smoke, honest llm_backend, checklist auto-pass)
+candidate_version: 0.5.7-m4 (versionCode 16) — E6 fixes: GPU-vs-CPU LLM coherence A/B, honest stability_ok, capability-aware prompt, µs latency formatting
 maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4: `-DDROIDNUX_GPU_OFFLOAD=ON` ggml-vulkan + shaderc cross-build, `n_gpu_layers` JNI plumbing, `GpuOffloadPolicy` + crash latch + opt-in, CI `gpu-offload-apk` job; device GPU tok/s still pending)
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24

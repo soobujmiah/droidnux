@@ -30,6 +30,30 @@ class AssistantPromptTest {
     }
 
     @Test
+    fun capabilitiesDecideWhetherGpuOffloadIsDeniedOrDescribed() {
+        val cpuOnly = AssistantPrompt.compose(AnswerLanguage.ENGLISH)
+        assertTrue(cpuOnly.contains("does NOT currently provide"))
+        assertTrue(cpuOnly.contains("GPU LLM offload"))
+
+        val bundled = AssistantPrompt.compose(
+            AnswerLanguage.ENGLISH,
+            capabilities = AssistantPrompt.AssistantCapabilities(gpuLlmOffloadBundled = true),
+        )
+        assertFalse(bundled.contains("GPU LLM offload"))
+        assertTrue(bundled.contains("bundles ggml-vulkan GPU offload"))
+
+        val active = AssistantPrompt.compose(
+            AnswerLanguage.ENGLISH,
+            capabilities = AssistantPrompt.AssistantCapabilities(
+                gpuLlmOffloadBundled = true,
+                gpuLlmOffloadActive = true,
+            ),
+        )
+        assertTrue(active.contains("GPU offload active in this session"))
+        assertFalse(active.contains("on the CPU only"))
+    }
+
+    @Test
     fun customInstructionsAreAppendedAfterTheSafetyRules() {
         val prompt = AssistantPrompt.compose(
             language = AnswerLanguage.ENGLISH,
