@@ -970,8 +970,25 @@ private fun AiChatSettingsSheetContent(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (state.gpuOffloadReason.isNotBlank()) {
+                            Text(
+                                text = state.gpuOffloadReason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    StatusBadge("PLANNED", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                    StatusBadge(
+                        label = when (state.gpuOffloadState) {
+                            "ALLOWED" -> "OPT-IN"
+                            "DISABLED_BY_USER" -> "OFF"
+                            "TRIPPED_PREVIOUS_CRASH", "TRIPPED_PREVIOUS_FAILURE" -> "LATCHED"
+                            "BACKEND_NOT_BUNDLED" -> "NOT BUNDLED"
+                            else -> state.gpuOffloadState
+                        },
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             Surface(
@@ -1000,9 +1017,15 @@ private fun AiChatSettingsSheetContent(
             value = sysPrompt,
             onValueChange = { sysPrompt = it.take(AppSettings.MAX_AI_SYSTEM_PROMPT_CHARS) },
             label = { Text(stringResource(R.string.ai_system_prompt_label)) },
-            placeholder = { Text("Optional custom instructions…") },
-            maxLines = 4,
+            placeholder = { Text(stringResource(R.string.ai_prompt_placeholder)) },
+            supportingText = { Text(stringResource(R.string.ai_prompt_helper)) },
+            maxLines = 5,
             modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            text = stringResource(R.string.ai_answer_language_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Row(

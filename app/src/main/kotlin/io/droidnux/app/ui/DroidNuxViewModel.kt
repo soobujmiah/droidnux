@@ -183,6 +183,15 @@ data class MainUiState(
     val llamaOutputText: String = "",
     val llamaStatsSummary: String = "",
     val chatMessages: List<ChatMessage> = emptyList(),
+    val lastAnswerLanguage: String = "",
+    val lastAnswerQuality: String = "",
+    val gpuOffloadState: String = "UNKNOWN",
+    val gpuOffloadReason: String = "",
+    val extendedBenchmarkCases: List<io.droidnux.core.hardware.BenchmarkCaseResult> = emptyList(),
+    val extendedBenchmarkProgress: io.droidnux.core.hardware.BenchmarkProgress? = null,
+    val lastExtendedBenchmark: io.droidnux.core.hardware.ExtendedBenchmarkReport? = null,
+    val isRunningExtendedBenchmark: Boolean = false,
+    val extendedBenchmarkPresetLabel: String = "Quick",
     val isRunningSelfTest: Boolean = false,
     val selfTestProgressText: String = "",
     val selfTestCompletedSteps: Int = 0,
@@ -213,6 +222,7 @@ class DroidNuxViewModel(
     private val autoClosingSessionIds = mutableSetOf<String>()
     private var lastObservedExitCode: Int? = null
     private var llamaGenerationJob: Job? = null
+    private var extendedBenchmarkCancel: java.util.concurrent.atomic.AtomicBoolean? = null
     private var selfTestJob: Job? = null
 
     private fun resolveEffectiveQuotaBytes(settings: AppSettings = _uiState.value.settings): Long =
@@ -1170,6 +1180,181 @@ class DroidNuxViewModel(
         }
     }
 
+    /** Benchmark presets exposed to the UI. Each maps to a bounded BenchmarkSuiteConfig. */
+    enum class ExtendedBenchmarkPreset(val label: String, val sustainedSeconds: Int) {
+        QUICK("Quick (~1 min)", 0),
+        STANDARD("Standard (60 s sustained)", 60),
+        FIVE_MINUTE("Sustained 5 min", 300),
+        TEN_MINUTE("Sustained 10 min (endurance)", 600),
+    }
+
+    fun runExtendedBenchmarks(preset: ExtendedBenchmarkPreset) {
+        if (_uiState.value.isRunningExtendedBenchmark || _uiState.value.isRunningRuntimeTask) return
+        val cancelFlag = java.util.concurrent.atomic.AtomicBoolean(false)
+        extendedBenchmarkCancel = cancelFlag
+        _uiState.update {
+            it.copy(
+                isRunningExtendedBenchmark = true,
+                extendedBenchmarkCases = emptyList(),
+                extendedBenchmarkProgress = null,
+                extendedBenchmarkPresetLabel = preset.label,
+            )
+        }
+        viewModelScope.launch {
+            val state = _uiState.value
+            val availableRam = state.deviceProfile?.availableRamMb ?: 0L
+            val budget = when {
+                availableRam <= 0L -> 16L * 1024L * 1024L
+                availableRam < 1024L -> 8L * 1024L * 1024L
+                availableRam < 2048L -> 16L * 1024L * 1024L
+                else -> 32L * 1024L * 1024L
+            }
+            val baseConfig = when (preset) {
+                ExtendedBenchmarkPreset.QUICK -> io.droidnux.core.hardware.BenchmarkSuiteConfig.quick()
+                ExtendedBenchmarkPreset.STANDARD -> io.droidnux.core.hardware.BenchmarkSuiteConfig.full(60)
+                ExtendedBenchmarkPreset.FIVE_MINUTE -> io.droidnux.core.hardware.BenchmarkSuiteConfig.full(300)
+                ExtendedBenchmarkPreset.TEN_MINUTE -> io.droidnux.core.hardware.BenchmarkSuiteConfig.endurance()
+            }
+            val config = baseConfig.copy(
+                maxBufferBytes = budget,
+                storageBytes = (budget / 2).coerceAtLeast(2L * 1024L * 1024L),
+            )
+            val llmProbe = object : io.droidnux.core.hardware.LlmTimingProbe {
+                override fun sample(): io.droidnux.core.hardware.LlmTimingSample? {
+                    if (!container.llamaBridge.isModelLoaded()) return null
+                    val startedNs = System.nanoTime()
+                    var firstTokenNs = 0L
+                    val result = container.llamaBridge.generateChat(
+                        systemPrompt = "Answer in one short sentence.",
+                        turns = listOf(
+                            io.droidnux.app.platform.ai.LlamaChatTurn(
+                                role = "user",
+                                content = "What does DroidNux do on this device?",
+                            ),
+                        ),
+                        maxTokens = 24,
+                        temperature = 0.0f,
+                        onToken = { if (firstTokenNs == 0L) firstTokenNs = System.nanoTime() },
+                    )
+                    if (!result.ok || result.generatedTokens <= 0) return null
+                    val ttftMs = if (firstTokenNs > 0L) {
+                        (firstTokenNs - startedNs).coerceAtLeast(0L) / 1_000_000L
+                    } else {
+                        result.elapsedMs
+                    }
+                    return io.droidnux.core.hardware.LlmTimingSample(
+                        generatedTokens = result.generatedTokens,
+                        totalMs = result.elapsedMs.coerceAtLeast(1L),
+                        timeToFirstTokenMs = ttftMs.coerceAtLeast(1L),
+                        tokensPerSecond = result.tokensPerSecond,
+                    )
+                }
+            }
+            val report = withContext(Dispatchers.Default) {
+                val suite = io.droidnux.core.hardware.ExtendedBenchmarkSuite(
+                    broker = container.runtimeBroker,
+                    availableRamMbProvider = { _uiState.value.deviceProfile?.availableRamMb },
+                    thermalProvider = {
+                        ThermalPolicyLevel.fromPlatformLabel(
+                            _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
+                        )
+                    },
+                    workspaceDirProvider = {
+                        val dir = container.workspaceRootPath.resolve("benchmarks")
+                        runCatching { java.nio.file.Files.createDirectories(dir) }.getOrNull()
+                        if (java.nio.file.Files.isDirectory(dir)) dir else null
+                    },
+                    llmProbe = llmProbe,
+                    graphicsProbe = { _uiState.value.hardwareSnapshot?.graphicsApi?.glesRenderer },
+                )
+                suite.run(
+                    config = config,
+                    environment = { buildBenchmarkEnvironment() },
+                    cancelled = cancelFlag,
+                    onProgress = { progress -> _uiState.update { it.copy(extendedBenchmarkProgress = progress) } },
+                )
+            }
+            extendedBenchmarkCancel = null
+            _uiState.update {
+                it.copy(
+                    isRunningExtendedBenchmark = false,
+                    extendedBenchmarkCases = report.cases,
+                    extendedBenchmarkProgress = null,
+                    lastExtendedBenchmark = report,
+                )
+            }
+            container.logStore.append(
+                LogLevel.INFO,
+                "runtime",
+                "Extended benchmark: verified=${report.verifiedCount} failed=${report.failedCount} " +
+                    "unsupported=${report.unsupportedCount} unavailable=${report.unavailableCount} " +
+                    "notTested=${report.notTestedCount} cases=${report.cases.size} " +
+                    "durationMs=${report.totalDurationMillis} preset=${preset.label} " +
+                    "cancelled=${report.cancellationObserved}",
+            )
+            val cancelledRun = report.cancellationObserved || cancelFlag.get()
+            showBanner(
+                if (cancelledRun) {
+                    "Benchmark cancelled (${report.cases.size} case(s) recorded)"
+                } else {
+                    "Benchmark complete: ${report.verifiedCount} verified • ${report.failedCount} failed • " +
+                        "${report.unsupportedCount} unsupported"
+                },
+                isError = report.failedCount > 0,
+            )
+        }
+    }
+
+    fun cancelExtendedBenchmarks() {
+        val flag = extendedBenchmarkCancel
+        if (flag == null) {
+            showBanner("No benchmark is running.", isError = false)
+            return
+        }
+        flag.set(true)
+        container.logStore.append(LogLevel.INFO, "runtime", "Extended benchmark cancel requested")
+        showBanner("Cancelling benchmark after the current case…", isError = false)
+    }
+
+    private fun buildBenchmarkEnvironment(): io.droidnux.core.hardware.BenchmarkEnvironment {
+        val state = _uiState.value
+        val snapshot = state.hardwareSnapshot
+        val build = state.buildInfo ?: container.buildInfoProvider.getBuildInfo()
+        return io.droidnux.core.hardware.BenchmarkEnvironment(
+            capturedAtEpochMillis = System.currentTimeMillis(),
+            appVersion = "${build.versionName} (code ${build.versionCode}, ${build.buildVariant})",
+            sourceCommit = build.sourceCommit,
+            deviceModel = "${state.deviceProfile?.manufacturer.orEmpty()} ${state.deviceProfile?.model.orEmpty()}".trim(),
+            androidApi = state.deviceProfile?.androidApi ?: 0,
+            primaryAbi = state.deviceProfile?.primaryAbi ?: "",
+            cpuCores = snapshot?.cpu?.onlineCores ?: Runtime.getRuntime().availableProcessors(),
+            cpuSimd = snapshot?.cpu?.simdLabel ?: "",
+            gpuRenderer = snapshot?.graphicsApi?.glesRenderer ?: "",
+            vulkanApiVersion = snapshot?.vulkan?.apiVersion ?: "",
+            vulkanDevice = snapshot?.vulkan?.deviceName ?: "",
+            llmRuntime = if (state.llamaRuntimeAvailable) "llama.cpp v1.2.0 (CPU)" else "unbundled",
+            thermalBefore = snapshot?.thermalLevel?.name ?: "UNKNOWN",
+            thermalAfter = snapshot?.thermalLevel?.name ?: "UNKNOWN",
+            availableRamMb = state.deviceProfile?.availableRamMb ?: 0L,
+            totalRamMb = state.deviceProfile?.totalRamMb ?: 0L,
+        )
+    }
+
+    /** Re-evaluates the GPU offload crash latch so the UI never advertises an unavailable backend. */
+    fun refreshGpuOffloadState() {
+        val decision = container.gpuOffloadGuard.evaluate(
+            userOptIn = false,
+            backendBundled = container.llamaBridge.supportsGpuOffload,
+            runtimeSupportsGpuOffload = container.llamaBridge.supportsGpuOffload,
+        )
+        _uiState.update {
+            it.copy(
+                gpuOffloadState = decision.state.name,
+                gpuOffloadReason = decision.reason,
+            )
+        }
+    }
+
     private fun showBanner(message: String, isError: Boolean) {
         _uiState.update { it.copy(statusMessage = message, isErrorMessage = isError) }
     }
@@ -1359,6 +1544,7 @@ class DroidNuxViewModel(
                     agentDecisions = container.agentPolicyBroker.history(),
                 )
             }
+            refreshGpuOffloadState()
         }
     }
 
@@ -1578,8 +1764,16 @@ class DroidNuxViewModel(
                 )
             }
         val allTurns = priorTurns + io.droidnux.app.platform.ai.LlamaChatTurn(role = "user", content = cleanPrompt)
-        val systemPrompt = _uiState.value.settings.aiSystemPrompt
-            .ifBlank { NativeLlamaBridge.DEFAULT_SYSTEM_PROMPT }
+
+        // Language-aware, purpose-specific prompt. This is the fix for the reported defect where a
+        // Bangla question received an unrelated or garbled answer.
+        val answerLanguage = io.droidnux.core.ai.ScriptDetection.detectPromptLanguage(cleanPrompt).language
+        val customInstructions = _uiState.value.settings.aiSystemPrompt
+        val systemPrompt = io.droidnux.core.ai.AssistantPrompt.compose(
+            language = answerLanguage,
+            customPrompt = customInstructions,
+        )
+        val effectiveTemperature = io.droidnux.core.ai.AssistantPrompt.effectiveTemperature(answerLanguage, temperature)
 
         val userMsg = ChatMessage(id = "u-${System.nanoTime()}", isUser = true, text = cleanPrompt)
         val assistantMsgId = "a-${System.nanoTime()}"
@@ -1595,31 +1789,74 @@ class DroidNuxViewModel(
         llamaGenerationJob = viewModelScope.launch {
             val acc = StringBuilder()
             var lastPushMs = 0L
-            val res = withContext(Dispatchers.Default) {
-                container.llamaBridge.generateChat(
-                    systemPrompt = systemPrompt,
-                    turns = allTurns,
-                    maxTokens = maxTokens,
-                    temperature = temperature,
-                    onToken = { piece ->
-                        synchronized(acc) {
-                            acc.append(piece)
-                            val nowMs = System.nanoTime() / 1_000_000L
-                            if (nowMs - lastPushMs >= 45L || piece.contains('\n')) {
-                                lastPushMs = nowMs
-                                val snap = acc.toString()
-                                _uiState.update { state ->
-                                    state.copy(
-                                        llamaOutputText = snap,
-                                        chatMessages = state.chatMessages.map { m ->
-                                            if (m.id == assistantMsgId) m.copy(text = snap) else m
-                                        },
-                                    )
+
+            suspend fun runGeneration(promptText: String, temp: Float): io.droidnux.app.platform.ai.LlamaGenerationResult {
+                synchronized(acc) { acc.setLength(0) }
+                lastPushMs = 0L
+                return withContext(Dispatchers.Default) {
+                    container.llamaBridge.generateChat(
+                        systemPrompt = promptText,
+                        turns = allTurns,
+                        maxTokens = maxTokens,
+                        temperature = temp,
+                        onToken = { piece ->
+                            synchronized(acc) {
+                                acc.append(piece)
+                                val nowMs = System.nanoTime() / 1_000_000L
+                                if (nowMs - lastPushMs >= 45L || piece.contains('\n')) {
+                                    lastPushMs = nowMs
+                                    val snap = acc.toString()
+                                    _uiState.update { state ->
+                                        state.copy(
+                                            llamaOutputText = snap,
+                                            chatMessages = state.chatMessages.map { m ->
+                                                if (m.id == assistantMsgId) m.copy(text = snap) else m
+                                            },
+                                        )
+                                    }
                                 }
                             }
-                        }
-                    },
+                        },
+                    )
+                }
+            }
+
+            var res = runGeneration(systemPrompt, effectiveTemperature)
+            var quality = if (res.ok && !res.cancelled) {
+                io.droidnux.core.ai.AnswerQualityGuard.evaluate(
+                    answerLanguage,
+                    synchronized(acc) { acc.toString() },
                 )
+            } else {
+                io.droidnux.core.ai.AnswerQuality.PASS
+            }
+            var retried = false
+            if (res.ok && !res.cancelled && !quality.ok) {
+                retried = true
+                container.logStore.append(
+                    LogLevel.WARN,
+                    "ai-llm",
+                    "Answer quality retry language=${answerLanguage.name} issues=${quality.issues.joinToString(",")}",
+                )
+                val firstAttemptText = synchronized(acc) { acc.toString() }
+                val strictPrompt = io.droidnux.core.ai.AssistantPrompt.compose(
+                    language = answerLanguage,
+                    customPrompt = customInstructions,
+                    strictRetry = true,
+                )
+                val retry = runGeneration(strictPrompt, 0.0f)
+                if (retry.ok && !retry.cancelled) {
+                    res = retry
+                    quality = io.droidnux.core.ai.AnswerQualityGuard.evaluate(
+                        answerLanguage,
+                        synchronized(acc) { acc.toString() },
+                    )
+                } else {
+                    synchronized(acc) {
+                        acc.setLength(0)
+                        acc.append(firstAttemptText)
+                    }
+                }
             }
             val finalText = synchronized(acc) { acc.toString() }.ifEmpty { res.text }
             val thermalAfter = ThermalPolicyLevel.fromPlatformLabel(
@@ -1628,17 +1865,23 @@ class DroidNuxViewModel(
             if (res.ok) {
                 val tps = String.format(java.util.Locale.US, "%.2f", res.tokensPerSecond)
                 val statusPrefix = if (res.cancelled) "Cancelled" else "Generated"
+                val languageLabel = if (answerLanguage == io.droidnux.core.ai.AnswerLanguage.BANGLA) "বাংলা" else "EN"
                 val stats = buildString {
                     if (res.cancelled) append("Cancelled • ")
-                    append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • CPU")
+                    append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • CPU • $languageLabel")
                     if (res.promptTokens > 0) append(" • in=${res.promptTokens}")
                     if (res.droppedTurns > 0) append(" • trimmed ${res.droppedTurns}")
+                    if (retried) append(" • retried once")
+                    if (!quality.ok) append(" • quality: ${quality.issues.joinToString(",")}")
                 }
                 // Log metadata only — never persist raw user prompt text in diagnostic logs.
                 container.logStore.append(
                     LogLevel.INFO,
                     "ai-llm",
-                    "$statusPrefix tokens=${res.generatedTokens} promptTokens=${res.promptTokens} droppedTurns=${res.droppedTurns} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=CPU thermal=${thermalBefore.name}->${thermalAfter.name}",
+                    "$statusPrefix tokens=${res.generatedTokens} promptTokens=${res.promptTokens} " +
+                        "droppedTurns=${res.droppedTurns} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=CPU " +
+                        "language=${answerLanguage.name} qualityOk=${quality.ok} retried=$retried " +
+                        "thermal=${thermalBefore.name}->${thermalAfter.name}",
                 )
                 _uiState.update { state ->
                     state.copy(
@@ -1647,9 +1890,15 @@ class DroidNuxViewModel(
                         llamaStatsSummary = stats,
                         lastPromptTokens = res.promptTokens,
                         lastDroppedTurns = res.droppedTurns,
+                        lastAnswerLanguage = answerLanguage.name,
+                        lastAnswerQuality = if (quality.ok) "ok" else quality.detail,
                         chatMessages = state.chatMessages.map { m ->
                             if (m.id == assistantMsgId) {
-                                m.copy(text = finalText.ifEmpty { if (res.cancelled) "(Stopped)" else "(Empty response)" }, stats = stats, cancelled = res.cancelled)
+                                m.copy(
+                                    text = finalText.ifEmpty { if (res.cancelled) "(Stopped)" else "(Empty response)" },
+                                    stats = stats,
+                                    cancelled = res.cancelled,
+                                )
                             } else {
                                 m
                             }

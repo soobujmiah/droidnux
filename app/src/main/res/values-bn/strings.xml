@@ -338,4 +338,11 @@
     <string name="ai_apply_save_button">সেভ</string>
     <string name="ai_copy_code">কোড কপি</string>
     <string name="ai_copied_label">কপি হয়েছে</string>
+    <string name="bench_extended_title">বিস্তারিত হার্ডওয়্যার বেঞ্চমার্ক</string>
+    <string name="bench_extended_body">আলাদা বিভাগ: সিপিইউ, জিপিইউ কম্পিউট, জিপিইউ গ্রাফিক্স, মেমোরি, স্টোরেজ, এআই ইনফারেন্স, তাপীয় স্থায়িত্ব ও নির্ভরযোগ্যতা। এই বিল্ডে যেসব টেস্ট চালানো যায় না, সেগুলো বানানো সংখ্যার বদলে কারণসহ সৎভাবে জানানো হয়।</string>
+    <string name="bench_run_button">বেঞ্চমার্ক চালান</string>
+    <string name="bench_cancel_button">বাতিল</string>
+    <string name="ai_prompt_placeholder">ঐচ্ছিক অতিরিক্ত নির্দেশনা…</string>
+    <string name="ai_prompt_helper">এটি ড্রয়েডনাক্সের অন্তর্নির্মিত উদ্দেশ্য-প্রম্পটের সাথে যোগ হয়। ভাষা, সততা ও নিরাপত্তার নিয়ম সবসময় অপরিবর্তিত থাকে।</string>
+    <string name="ai_answer_language_note">উত্তর আপনার প্রশ্নের ভাষা অনুসরণ করে: বাংলায় প্রশ্ন করলে বাংলা লিপিতে, ইংরেজিতে করলে ইংরেজিতে উত্তর আসে।</string>
 </resources>

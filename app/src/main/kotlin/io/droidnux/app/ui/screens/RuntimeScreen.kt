@@ -1,6 +1,7 @@
 package io.droidnux.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -17,12 +19,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
+import io.droidnux.app.ui.DroidNuxViewModel
 import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
@@ -30,6 +38,9 @@ import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.core.hardware.BackendPreference
+import io.droidnux.core.hardware.BenchmarkCaseResult
+import io.droidnux.core.hardware.BenchmarkMetric
+import io.droidnux.core.hardware.BenchmarkStatus
 import io.droidnux.core.hardware.HardwareCapabilityIds
 import java.util.Locale
 
@@ -42,8 +53,11 @@ fun RuntimeScreen(
     onRunBenchmarks: () -> Unit,
     onOpenChecklist: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onRunSyntheticFallbackDrill: () -> Unit = {},
+    onRunExtendedBenchmarks: (DroidNuxViewModel.ExtendedBenchmarkPreset) -> Unit = {},
+    onCancelExtendedBenchmarks: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var selectedPreset by remember { mutableStateOf(DroidNuxViewModel.ExtendedBenchmarkPreset.QUICK) }
     val snap = state.hardwareSnapshot
     LazyColumn(
         modifier = modifier
@@ -208,6 +222,115 @@ fun RuntimeScreen(
         }
 
         item {
+            SectionHeader(stringResource(R.string.bench_extended_title))
+            DroidNuxCard {
+                Text(
+                    text = stringResource(R.string.bench_extended_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    DroidNuxViewModel.ExtendedBenchmarkPreset.entries.take(2).forEach { preset ->
+                        FilterChip(
+                            selected = selectedPreset == preset,
+                            enabled = !state.isRunningExtendedBenchmark,
+                            onClick = { selectedPreset = preset },
+                            label = { Text(preset.label) },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    DroidNuxViewModel.ExtendedBenchmarkPreset.entries.drop(2).forEach { preset ->
+                        FilterChip(
+                            selected = selectedPreset == preset,
+                            enabled = !state.isRunningExtendedBenchmark,
+                            onClick = { selectedPreset = preset },
+                            label = { Text(preset.label) },
+                        )
+                    }
+                }
+                if (state.isRunningExtendedBenchmark) {
+                    val progress = state.extendedBenchmarkProgress
+                    LinearProgressIndicator(
+                        progress = { progress?.fraction ?: 0f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = if (progress != null) {
+                            "${progress.completed}/${progress.planned} • ${progress.category.name} • ${progress.title}"
+                        } else {
+                            "Starting…"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = { onRunExtendedBenchmarks(selectedPreset) },
+                        enabled = !state.isRunningExtendedBenchmark && !state.isRunningRuntimeTask,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.bench_run_button))
+                    }
+                    OutlinedButton(
+                        onClick = onCancelExtendedBenchmarks,
+                        enabled = state.isRunningExtendedBenchmark,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.bench_cancel_button))
+                    }
+                }
+                state.lastExtendedBenchmark?.let { report ->
+                    HorizontalDivider()
+                    Text(
+                        text = "${report.verifiedCount} verified • ${report.failedCount} failed • " +
+                            "${report.unsupportedCount} unsupported • ${report.unavailableCount} unavailable • " +
+                            "${report.notTestedCount} not tested",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    report.categories.forEach { summary ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(summary.category.name, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = summary.formattedHeadline,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            val colors = benchmarkStatusColors(summary.status)
+                            StatusBadge(summary.status.name, colors.first, colors.second)
+                        }
+                    }
+                    Text(
+                        text = report.scoringPolicy,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        items(state.extendedBenchmarkCases, key = { it.caseId }) { case ->
+            BenchmarkCaseCard(case)
+        }
+
+        item {
             SectionHeader(stringResource(R.string.runtime_npu_title))
             DroidNuxCard {
                 KeyValueRow("Status", "UNAVAILABLE (NNAPI excluded)")
@@ -224,5 +347,74 @@ fun RuntimeScreen(
         }
 
         item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun benchmarkStatusColors(status: BenchmarkStatus): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    return when (status) {
+        BenchmarkStatus.VERIFIED, BenchmarkStatus.PASSED ->
+            scheme.primaryContainer to scheme.onPrimaryContainer
+        BenchmarkStatus.FAILED -> scheme.errorContainer to scheme.onErrorContainer
+        else -> scheme.surfaceVariant to scheme.onSurfaceVariant
+    }
+}
+
+@Composable
+private fun BenchmarkCaseCard(case: BenchmarkCaseResult) {
+    DroidNuxCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = case.title,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            val colors = benchmarkStatusColors(case.status)
+            StatusBadge(case.status.name, colors.first, colors.second)
+        }
+        Text(
+            text = case.workload,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        KeyValueRow("Result", case.formattedValue)
+        if (case.metric != BenchmarkMetric.NONE) {
+            KeyValueRow("Unit family", case.metric.name)
+        }
+        case.statistics?.let { stats ->
+            if (stats.sampleCount > 0) {
+                KeyValueRow(
+                    "Median / P95",
+                    "${String.format(Locale.US, "%.3f", stats.medianMs)} / " +
+                        "${String.format(Locale.US, "%.3f", stats.p95Ms)} ms",
+                )
+                KeyValueRow(
+                    "Min / Max / σ",
+                    "${String.format(Locale.US, "%.3f", stats.minMs)} / " +
+                        "${String.format(Locale.US, "%.3f", stats.maxMs)} / " +
+                        "${String.format(Locale.US, "%.3f", stats.stdDevMs)} ms",
+                )
+                KeyValueRow("CV", "${String.format(Locale.US, "%.1f", stats.coefficientOfVariationPercent)}%")
+            }
+        }
+        case.reason?.takeIf { it.isNotBlank() }?.let { reason ->
+            Text(
+                text = reason,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (case.limitation.isNotBlank()) {
+            Text(
+                text = case.limitation,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
