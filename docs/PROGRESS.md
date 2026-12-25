@@ -2,16 +2,16 @@
 
 Human-maintained live ledger of milestone, feature, audit, and build progress. Canonical IDs live in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), step-by-step plans in [`ROADMAP.md`](ROADMAP.md), and build/device proof in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
 
-## Overall State (`2026-12-25`)
+## Overall State (`2026-12-26`)
 
-- **`main` HEAD (merged baseline):** `9f9e6c0821be418cf6884d160a0aef01f883636f` (**PR #11 merged `2026-12-24T22:11:15Z`** — `0.5.0-m4`, `versionCode = 9`, CI `51676058302` `SUCCESS`; real-device Self-Test `st-d4809349`: `12 PASS / 1 WARN / 0 FAIL`).
-- **Active branch:** `arena/134ed647-droidnux` (**`0.5.1-m4`, `versionCode = 10`**, preparing **PR #12** — multi-turn chat, `2K..1M` context/output caps clamped to `n_ctx_train`/RAM, Markdown code block cards + copy/selection, non-blocking top status pill, bottom-nav `Home` fix, clean composer + settings sheet, honest runtime matrix, Self-Test Step 3 PTY race fix, and archived `0.5.0-m4` evidence).
-- **Canonical feature counts ([`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), 195 unique IDs, single table, 0 duplicates):**
-  - **`VERIFIED`: `38`** (11 M1 + 7 M2 + 7 M3 + **13 M4**, promoting **`AI-09`** on `0.5.0-m4` `9f9e6c0821be` / `st-d4809349`; optional real SD 1.5 GGUF import re-test pending; scope: CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK)
-  - **`IN_PROGRESS`: `2`** (`AND-06`, `QUAL-01` — API 36 covered; API 29–35 hardware matrix still open)
-  - **`IMPLEMENTED_UNVERIFIED`: `4`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`)
-  - **`NOT_STARTED`: `151`** (planned across `M4.x` – `M8`, incl. `M6.5`)
-- **Reference device:** Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`) · Android 16 (API 36), `arm64-v8a` only · Adreno 825 (Vulkan `1.3.284`).
+- **`main` HEAD (merged baseline):** `833b09f38f59f28b72874adabd244e994d3b5cd6` (**PR #12 merged `2026-12-25T04:14:20Z`** — `0.5.1-m4`, `versionCode = 10`, CI `51683132965` `SUCCESS`; device Self-Test `st-c1ca782f`: **`13/13 PASS`**).
+- **Active branch:** `arena/1ffeff70-droidnux` (**`0.5.2-m4`, `versionCode = 11`**, preparing **PR #13** — Bangla/English answer-path fix, advanced hardware & compute benchmark expansion, GPU offload crash-latch scaffolding, audit + evidence docs).
+- **Canonical feature counts ([`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), 207 unique IDs, single table, 0 duplicates):**
+  - **`VERIFIED`: `38`** (11 M1 + 7 M2 + 7 M3 + 13 M4)
+  - **`IN_PROGRESS`: `2`** (`AND-06`, `QUAL-01`)
+  - **`IMPLEMENTED_UNVERIFIED`: `17`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`, `GPU-04` latch scope, `BENCH-01..12`)
+  - **`NOT_STARTED`: `150`**
+- **Reference device:** Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`) · Android 16 (API 36), `arm64-v8a` · Adreno 825 (Vulkan `1.3.284`).
 
 ## Milestone Tracker
 
@@ -21,7 +21,7 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 | **M1 — Native platform foundation** | **COMPLETE** (API 36) | PR #2 `d8a17d1` / CI `51451434249`; `11/11 VERIFIED` on `25053RT47C` | Owner accepted `2026-12-24`; API 29–35 open under `QUAL-01` |
 | **M2 — Independent execution & terminal** | **COMPLETE** (L0 Bionic) | PR #3 `e19cf6a` + `0.4.1-m4` CI `51640774732` (`TERM-01a..e` 5/5 PASS); `7/7 VERIFIED` (`LNX-01` = store/contract scope) | L1 distro spike (`ADR-0002`) scheduled in M6 |
 | **M3 — Hardware runtime platform** | **7/8 `VERIFIED`** | PR #5 `15fdfd2` / CI `51550642406` + `0.4.1-m4` CI `51640774732` (`GPU-02` synthetic fallback drill PASS) | `NPU-01`/`02` require QNN/LiteRT SDK decision |
-| **M4 — Local AI, hygiene & self-test** | **IN_PROGRESS** | PR #9 `dde7d8f` (`0.4.2-m4` `AI-04` CPU `30.24–63.38 tok/s`) + PR #10 `bff76e2` (`0.4.3-m4` `AI-05` `dim=896` neural embeddings, `52.13 tok/s`) + **`0.5.0-m4` (PR #11)** | Owner runs `0.5.0-m4` 13-step Self-Test + verifies `AI-09` & `Stop` cancel; disposition `AI-06..08` |
+| **M4 — Local AI, hygiene & self-test** | **IN_PROGRESS** | PR #11 (`0.5.0-m4`, `st-d4809349`) + PR #12 (`0.5.1-m4`, `st-c1ca782f` `13/13 PASS`) + **`0.5.2-m4`** (answer path + benchmark expansion) | Device acceptance of `0.5.2-m4` benchmarks and Bangla answers; disposition `AI-06..08` |
 | **M4.x — Media & GPU compute runtimes** | `NOT_STARTED` | Design in [`HARDWARE_INTELLIGENCE_MATRIX.md`](hardware/HARDWARE_INTELLIGENCE_MATRIX.md) & [`AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md`](architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md) | `GPU-03/04`, `whisper.cpp v1.9.6`, `sd.cpp` CPU |
 | **M5 — Automation, services & sensor rules** | `NOT_STARTED` | — | SQLite+FTS5, typed FGS, cron scheduler, sensors |
 | **M6 — Linux distros, dev workspace & packages** | `NOT_STARTED` | [`M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md`](research/M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md) | `ADR-0002` device spike → multi-distro L1 |
@@ -48,11 +48,21 @@ Source: [`research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITOR
 
 ## Ordered Next-Step Queue
 
-1. **PR #11 (`0.5.0-m4`, code `9`)** — Push `arena/af9c6d40-droidnux`, verify `DroidNux CI` green, merge into `main`, deliver `main` `droidnux-debug-apk` link.
-2. **Owner physical-device acceptance of `0.5.0-m4`** — Run Settings → **One-Click Full Self-Test** (export `.txt` + `.json`), verify `AI-09` (`qwen2.5` loads, `SD 1.5 Q8_0` blocked safely), verify mid-stream `Stop` cancel telemetry; archive verbatim under `docs/testing/evidence/0.5.0-m4-<date>/`.
-3. **Close M4 hygiene (`AI-09` → `VERIFIED`)** and decide `AI-06` (OCR/VLM) disposition.
-4. **Start M4.x vertical slices** (`GPU-03` persistent Vulkan pool → `whisper.cpp v1.9.6` isolated CMake → `stable-diffusion.cpp` CPU baseline → `GPU-04` opt-in `ggml-vulkan` + `GpuGuard`).
-5. **Then M5** (`SQLite`+`FTS5`, service supervisor, cron scheduler, typed FGS, sensors) → **M6** (`ADR-0002` `zproot` vs `PRoot` spike + multi-distro L1).
+1. **PR #13 (`0.5.2-m4`, code `11`)** — CI green, merge into `main`, publish the `main` `droidnux-debug-apk` artifact link.
+2. **Owner acceptance of `0.5.2-m4`** — (a) run the expanded benchmark (Quick, then 60 s) and capture per-category summaries; (b) ask one Bangla and one English question with `qwen2.5-0.5b` and once with `qwen2.5-1.5b`, confirm script correctness and the `• বাংলা/EN` + `quality:` marker; (c) export diagnostics and archive under `docs/testing/evidence/0.5.2-m4-<date>/`.
+3. **Unlock `BENCH-01/02`** — bundle `shaderc`/`glslc`, add FP32/FP16/INT8 SPIR-V kernels + GPU timestamps; enable `ggml-vulkan` only behind `GpuGuard` after a device smoke test.
+4. **M5** (`SQLite`+`FTS5` benchmark history + charts, service supervisor, cron scheduler, typed FGS, sensors) → **M6** (`ADR-0002` zproot vs PRoot spike).
+5. **Decide `AI-06`/`AI-07`/`AI-08` disposition** and close `QUAL-01` API 29–35 gaps when hardware is available.
+
+## `0.5.2-m4` scope (PR #13)
+
+| Area | Change | Evidence |
+|---|---|---|
+| Answer path | Purpose prompt + language detection + Bangla sampling clamp + quality guard + single strict retry | `core/ai/AssistantPrompt.kt`, 21 unit tests |
+| Benchmark core | `BenchmarkStatistics`, `BenchmarkModels`, `ExtendedBenchmarkSuite` (~30 cases, 8 categories, honest `UNSUPPORTED`/`UNAVAILABLE`) | 25 unit tests |
+| Benchmark UI | Preset chips, live progress, per-category summaries, per-case cards, scoring policy | `RuntimeScreen.kt` |
+| GPU offload safety | `GpuGuard` crash latch persisted in `noBackupFilesDir`; UI reflects real state; backend stays NOT BUNDLED | 7 unit tests |
+| Audit/docs | [`BENCHMARK_ARCHITECTURE_AUDIT`](research/BENCHMARK_ARCHITECTURE_AUDIT_2026-12-26.md), [`BENCHMARK_EXPANSION_IMPLEMENTATION_REPORT`](testing/BENCHMARK_EXPANSION_IMPLEMENTATION_REPORT.md), `0.5.1-m4` evidence archive | PR #13 |
 
 ## Status Vocabulary & Update Rules
 

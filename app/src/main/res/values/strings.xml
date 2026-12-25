@@ -338,4 +338,11 @@
     <string name="ai_apply_save_button">Save</string>
     <string name="ai_copy_code">Copy code</string>
     <string name="ai_copied_label">Copied</string>
+    <string name="bench_extended_title">Expanded Hardware Benchmarks</string>
+    <string name="bench_extended_body">Separate categories: CPU, GPU compute, GPU graphics, memory, storage, AI inference, thermal sustainability and reliability. Cases this build cannot run are reported honestly with a reason instead of an invented number.</string>
+    <string name="bench_run_button">Run benchmark</string>
+    <string name="bench_cancel_button">Cancel</string>
+    <string name="ai_prompt_placeholder">Optional extra instructions…</string>
+    <string name="ai_prompt_helper">Appended to the built-in DroidNux purpose prompt. Language, honesty and safety rules are always kept.</string>
+    <string name="ai_answer_language_note">Answers follow the language of your message: a Bangla question is answered in Bangla script, an English question in English.</string>
 </resources>

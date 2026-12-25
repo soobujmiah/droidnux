@@ -325,6 +325,8 @@ fun DroidNuxApp(
                             onRunBenchmarks = viewModel::runRuntimeBenchmarks,
                             onOpenChecklist = { navigateTo(DroidNuxDestination.DIAGNOSTICS) },
                             onRunSyntheticFallbackDrill = viewModel::runSyntheticGpuFallbackDrill,
+                            onRunExtendedBenchmarks = viewModel::runExtendedBenchmarks,
+                            onCancelExtendedBenchmarks = viewModel::cancelExtendedBenchmarks,
                         )
                     }
                     composable(DroidNuxDestination.AI.route) {

@@ -37,6 +37,8 @@ import io.droidnux.core.capability.StaticCapabilityProbe
 import io.droidnux.core.capability.buildFutureWorkstationProbes
 import io.droidnux.core.diagnostics.QualificationCheckEntry
 import io.droidnux.core.agent.AgentPolicyBroker
+import io.droidnux.core.ai.GpuLatchStore
+import io.droidnux.core.ai.GpuOffloadGuard
 import io.droidnux.core.ai.InferenceSessionManager
 import io.droidnux.core.ai.LocalHashEmbeddingEngine
 import io.droidnux.core.ai.ModelRegistryStore
@@ -100,6 +102,8 @@ interface AppContainer {
     val agentPolicyBroker: AgentPolicyBroker
     val llamaBridge: NativeLlamaBridge
         get() = NativeLlamaBridge()
+    val gpuOffloadGuard: GpuOffloadGuard
+        get() = GpuOffloadGuard(InMemoryGpuLatchStoreAdapter())
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
     fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {}
     fun inspectManifestPermissions(): List<String> = emptyList()
@@ -314,6 +318,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val llamaBridge: NativeLlamaBridge = NativeLlamaBridge()
 
+    override val gpuOffloadGuard: GpuOffloadGuard = GpuOffloadGuard(
+        store = FileGpuLatchStore(java.io.File(appContext.noBackupFilesDir, "gpu_offload_latch.txt")),
+    )
+
     private val m3ComputeBrokerProbe = StaticCapabilityProbe {
         val cpuDesc = cpuComputeBackend.descriptor()
         val gpuDesc = vulkanComputeBackend.descriptor()
@@ -391,4 +399,42 @@ class DefaultAppContainer(context: Context) : AppContainer {
     )
 
     override val diagnosticExporter: AndroidDiagnosticExporter = AndroidDiagnosticExporter(appContext)
+}
+
+/**
+ * File-backed [GpuLatchStore] living in `noBackupFilesDir`: never backed up, never synced, removed
+ * on uninstall, and always writable inside the app sandbox.
+ */
+class FileGpuLatchStore(private val file: java.io.File) : GpuLatchStore {
+    override fun readMarker(): String? = runCatching {
+        if (file.isFile) file.readText().trim().ifBlank { null } else null
+    }.getOrNull()
+
+    override fun writeMarker(value: String) {
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(value)
+        }
+    }
+
+    override fun clearMarker() {
+        runCatching {
+            if (file.exists()) file.delete()
+        }
+    }
+}
+
+/** In-memory fallback used by the default interface implementation (tests, previews). */
+class InMemoryGpuLatchStoreAdapter : GpuLatchStore {
+    private var marker: String? = null
+
+    override fun readMarker(): String? = marker
+
+    override fun writeMarker(value: String) {
+        marker = value
+    }
+
+    override fun clearMarker() {
+        marker = null
+    }
 }
