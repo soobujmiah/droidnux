@@ -556,7 +556,8 @@ jobs:
             exit 1
           fi
           header_version="$(grep -m1 '#define VK_HEADER_VERSION ' "$header" | awk '{print $3}' || echo unknown)"
-          echo "::notice title=NDK Vulkan Toolchain::VK_HEADER_VERSION=$header_version header=$header stub=$stub"
+          hpp="$(find "$ndk" -path '*/vulkan/vulkan.hpp' 2>/dev/null | head -n 1)"
+          echo "::notice title=NDK Vulkan Toolchain::VK_HEADER_VERSION=$header_version header=$header stub=$stub hpp=${hpp:-ABSENT-Vulkan-Hpp-is-fetched-by-CMake}"
           echo "DROIDNUX_NDK_VULKAN_HEADER=$header" >> "$GITHUB_ENV"
           echo "DROIDNUX_NDK_LIBVULKAN=$stub" >> "$GITHUB_ENV"
 

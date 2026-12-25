@@ -101,6 +101,28 @@ find_package_handle_standard_args(Vulkan
         "Android NDK sysroot is missing Vulkan headers/libvulkan.so (NDK=${_dn_vulkan_ndk}, ABI=${ANDROID_ABI}, api=${_dn_vulkan_api})."
 )
 
+# ggml-vulkan is written against Vulkan-Hpp (`vulkan/vulkan.hpp`), which the NDK sysroot does not
+# ship (it only carries the C headers). Fetch the official header-only package, sha256-pinned, and
+# prefer it for includes; the loader library still comes from the NDK stub so nothing is packaged.
+if(NOT Vulkan_INCLUDE_DIR OR NOT EXISTS "${Vulkan_INCLUDE_DIR}/vulkan/vulkan.hpp")
+    include(FetchContent)
+    set(DROIDNUX_VULKAN_HEADERS_URL
+        "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/refs/tags/v1.3.296")
+    set(DROIDNUX_VULKAN_HEADERS_SHA256
+        "e204e0b3c19f622d197df945737f5db913d6621830999b8578d34e80a7c90585")
+    message(STATUS "FindVulkan(Android): fetching Vulkan-Headers 1.3.296 for vulkan/vulkan.hpp")
+    FetchContent_Declare(droidnux_vulkan_headers
+        URL "${DROIDNUX_VULKAN_HEADERS_URL}"
+        URL_HASH "SHA256=${DROIDNUX_VULKAN_HEADERS_SHA256}"
+        SOURCE_SUBDIR "unused")
+    FetchContent_MakeAvailable(droidnux_vulkan_headers)
+    if(EXISTS "${droidnux_vulkan_headers_SOURCE_DIR}/include/vulkan/vulkan.hpp")
+        set(Vulkan_INCLUDE_DIR "${droidnux_vulkan_headers_SOURCE_DIR}/include")
+    else()
+        message(WARNING "Vulkan-Headers download did not provide vulkan/vulkan.hpp")
+    endif()
+endif()
+
 # GLOBAL: ggml calls find_package(Vulkan) from ggml/src/ggml-vulkan, and the imported target must
 # stay visible to this top-level CMakeLists (which links it into libdroidnux_llama.so).
 if(Vulkan_FOUND AND NOT TARGET Vulkan::Vulkan)
