@@ -101,8 +101,10 @@ find_package_handle_standard_args(Vulkan
         "Android NDK sysroot is missing Vulkan headers/libvulkan.so (NDK=${_dn_vulkan_ndk}, ABI=${ANDROID_ABI}, api=${_dn_vulkan_api})."
 )
 
+# GLOBAL: ggml calls find_package(Vulkan) from ggml/src/ggml-vulkan, and the imported target must
+# stay visible to this top-level CMakeLists (which links it into libdroidnux_llama.so).
 if(Vulkan_FOUND AND NOT TARGET Vulkan::Vulkan)
-    add_library(Vulkan::Vulkan UNKNOWN IMPORTED)
+    add_library(Vulkan::Vulkan UNKNOWN IMPORTED GLOBAL)
     set_target_properties(Vulkan::Vulkan PROPERTIES
         IMPORTED_LOCATION "${Vulkan_LIBRARY}"
         INTERFACE_INCLUDE_DIRECTORIES "${Vulkan_INCLUDE_DIR}"

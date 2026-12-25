@@ -572,7 +572,11 @@ jobs:
         run: |
           set -o pipefail
           if ! ./gradlew :app:assembleDebug -PdroidnuxGpuOffload=true --no-daemon --stacktrace 2>&1 | tee /tmp/assemble-gpu.log; then
-            grep -E "e: |FAILURE:|Execution failed|ERROR:|CMake Error|error:" /tmp/assemble-gpu.log | tail -n 25 | while IFS= read -r line; do
+            # CMake error bodies live on the lines *after* "CMake Error at", so keep context.
+            grep -A4 -E "CMake Error|CMake Failure" /tmp/assemble-gpu.log | tail -n 30 | while IFS= read -r line; do
+              echo "::error title=GPU Offload CMake::${line:0:400}"
+            done
+            grep -E "e: |FAILURE:|Execution failed|error:" /tmp/assemble-gpu.log | tail -n 20 | while IFS= read -r line; do
               echo "::error title=GPU Offload Build::${line:0:400}"
             done
             exit 1
