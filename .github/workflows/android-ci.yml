@@ -111,6 +111,20 @@ jobs:
           log-accepted-android-sdk-licenses: false
           packages: "platform-tools platforms;android-37.2 build-tools;37.0.0 ndk;29.0.14206865 cmake;3.31.6"
 
+      - name: Diagnose spirv-val across kernel variants (temporary)
+        continue-on-error: true
+        run: |
+          spirv_val="$ANDROID_HOME/ndk/${NDK_VERSION}/shader-tools/linux-x86_64/spirv-val"
+          echo "spirv-val --version: $("$spirv_val" --version 2>&1 | head -2 | tr '\n' ' ')"
+          git show HEAD~1:app/src/main/assets/kernels/vec_transform_i32.spv > /tmp/prev.spv 2>/dev/null || true
+          for f in app/src/main/assets/kernels/vec_transform_i32.spv /tmp/prev.spv; do
+            [[ -s "$f" ]] || continue
+            out=$("$spirv_val" --target-env vulkan1.0 "$f" 2>&1 || true)
+            rc=0
+            "$spirv_val" --target-env vulkan1.0 "$f" >/dev/null 2>&1 || rc=$?
+            msg=$(echo "$out" | head -6 | tr '\n' '|')
+            echo "::warning title=spirv-val $(basename "$f") rc=$rc::${msg:0:900}"
+          done
       - name: Validate precompiled SPIR-V 1.0 kernel with Khronos spirv-val (NDK shader-tools)
         run: |
           spirv_val="$ANDROID_HOME/ndk/${NDK_VERSION}/shader-tools/linux-x86_64/spirv-val"
