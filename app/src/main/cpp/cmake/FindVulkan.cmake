@@ -55,7 +55,24 @@ if(NOT _dn_vulkan_api AND ANDROID_PLATFORM MATCHES "android-([0-9]+)")
     set(_dn_vulkan_api "${CMAKE_MATCH_1}")
 endif()
 
+# Include locations, most specific first: explicit env override (set by CI after probing the NDK),
+# then the NDK sysroot, then the legacy NDK `sources/third_party/vulkan/include` tree.
+set(_dn_vulkan_include_hints "")
+if(DEFINED ENV{DROIDNUX_NDK_VULKAN_HEADER} AND EXISTS "$ENV{DROIDNUX_NDK_VULKAN_HEADER}")
+    get_filename_component(_dn_vulkan_header_dir "$ENV{DROIDNUX_NDK_VULKAN_HEADER}" DIRECTORY)
+    get_filename_component(_dn_vulkan_header_dir "${_dn_vulkan_header_dir}" DIRECTORY)
+    list(APPEND _dn_vulkan_include_hints "${_dn_vulkan_header_dir}")
+endif()
+list(APPEND _dn_vulkan_include_hints
+    "${_dn_vulkan_sysroot}/usr/include"
+    "${_dn_vulkan_ndk}/sources/third_party/vulkan/include"
+)
+
 set(_dn_vulkan_lib_hints "")
+if(DEFINED ENV{DROIDNUX_NDK_LIBVULKAN} AND EXISTS "$ENV{DROIDNUX_NDK_LIBVULKAN}")
+    get_filename_component(_dn_vulkan_lib_dir "$ENV{DROIDNUX_NDK_LIBVULKAN}" DIRECTORY)
+    list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_lib_dir}")
+endif()
 if(_dn_vulkan_triple)
     if(_dn_vulkan_api)
         list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib/${_dn_vulkan_triple}/${_dn_vulkan_api}")
@@ -66,7 +83,7 @@ list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib")
 
 find_path(Vulkan_INCLUDE_DIR
     NAMES vulkan/vulkan.h
-    HINTS "${_dn_vulkan_sysroot}/usr/include"
+    HINTS ${_dn_vulkan_include_hints}
 )
 find_library(Vulkan_LIBRARY
     NAMES vulkan

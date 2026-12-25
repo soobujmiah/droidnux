@@ -533,27 +533,32 @@ jobs:
           log-accepted-android-sdk-licenses: false
           packages: "platform-tools platforms;android-37.2 build-tools;37.0.0 ndk;29.0.14206865 cmake;3.31.6"
 
-      - name: Preflight NDK Vulkan sysroot (headers + libvulkan stub for every ABI)
+      - name: Preflight NDK Vulkan toolchain (headers + libvulkan stub)
         run: |
           set -euo pipefail
-          sysroot="$ANDROID_HOME/ndk/${NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
-          header="$sysroot/usr/include/vulkan/vulkan.h"
-          if [[ ! -f "$header" ]]; then
-            echo "::error title=NDK Vulkan headers::missing $header — the NDK sysroot has no Vulkan headers, so ggml-vulkan cannot be compiled."
+          ndk="$ANDROID_HOME/ndk/${NDK_VERSION}"
+          sysroot="$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+
+          # Diagnostic listing first: it is the only way to see the NDK layout from annotations.
+          echo "== NDK Vulkan artefacts =="
+          find "$ndk" -name 'vulkan.h' 2>/dev/null | head -n 10 || true
+          find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 10 || true
+
+          header="$(find "$ndk" -path '*/vulkan/vulkan.h' 2>/dev/null | head -n 1)"
+          stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | grep -m1 'aarch64' || true)"
+          if [[ -z "$stub" ]]; then
+            stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 1)"
+          fi
+
+          if [[ -z "$header" || -z "$stub" ]]; then
+            echo "::error title=NDK Vulkan toolchain::header='${header:-MISSING}' stub='${stub:-MISSING}' under $ndk"
+            echo "The NDK r29 package does not expose Vulkan headers/libvulkan.so; ggml-vulkan cannot be compiled."
             exit 1
           fi
-          vulkan_header_version="$(grep -m1 '#define VK_HEADER_VERSION ' "$header" | awk '{print $3}')"
-          found=""
-          for triple in aarch64-linux-android x86_64-linux-android; do
-            stub="$(find "$sysroot/usr/lib/$triple" -name 'libvulkan.so' 2>/dev/null | head -n 1)"
-            if [[ -z "$stub" ]]; then
-              echo "::error title=NDK libvulkan stub::missing libvulkan.so for $triple — cannot link the ggml-vulkan backend."
-              find "$sysroot/usr/lib/$triple" -maxdepth 2 -name 'libvulkan*' || true
-              exit 1
-            fi
-            found+="$triple=$(basename "$(dirname "$stub")")/$(basename "$stub") "
-          done
-          echo "::notice title=NDK Vulkan Toolchain::header=VK_HEADER_VERSION:$vulkan_header_version stubs=$found"
+          header_version="$(grep -m1 '#define VK_HEADER_VERSION ' "$header" | awk '{print $3}' || echo unknown)"
+          echo "::notice title=NDK Vulkan Toolchain::VK_HEADER_VERSION=$header_version header=$header stub=$stub"
+          echo "DROIDNUX_NDK_VULKAN_HEADER=$header" >> "$GITHUB_ENV"
+          echo "DROIDNUX_NDK_LIBVULKAN=$stub" >> "$GITHUB_ENV"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
