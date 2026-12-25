@@ -987,26 +987,15 @@ private fun AiChatSettingsSheetContent(
                             )
                         }
                         if (state.llamaGpuOffloadBundled) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Switch(
-                                    checked = state.aiGpuOffloadEnabled,
-                                    onCheckedChange = onToggleGpuOffload,
-                                    enabled = state.gpuOffloadState == "ALLOWED" ||
-                                        state.gpuOffloadState == "DISABLED_BY_USER",
-                                )
-                                Text(
-                                    if (state.aiGpuOffloadEnabled) "Offload layers to GPU" else "GPU offload off (CPU)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(start = 8.dp),
-                                )
-                            }
-                            if (state.gpuOffloadState == "TRIPPED_PREVIOUS_CRASH" ||
-                                state.gpuOffloadState == "TRIPPED_PREVIOUS_FAILURE"
-                            ) {
-                                TextButton(onClick = onResetGpuLatch) {
-                                    Text("Reset GPU crash latch")
-                                }
-                            }
+                            Text(
+                                if (state.aiGpuOffloadEnabled) {
+                                    "Offload opt-in is ON (AI → Models)."
+                                } else {
+                                    "Offload opt-in is OFF — generation runs on CPU."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                     StatusBadge(
@@ -1315,6 +1304,43 @@ private fun AiModelsTab(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+                if (state.llamaGpuOffloadBundled) {
+                    if (state.gpuOffloadReason.isNotBlank()) {
+                        Text(
+                            text = state.gpuOffloadReason,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (state.aiGpuOffloadEnabled) {
+                                "Offload layers to GPU (experimental)"
+                            } else {
+                                "GPU offload off — generation runs on CPU"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = state.aiGpuOffloadEnabled,
+                            onCheckedChange = onToggleGpuOffload,
+                            enabled = state.gpuOffloadState == "ALLOWED" ||
+                                state.gpuOffloadState == "DISABLED_BY_USER",
+                        )
+                    }
+                    if (state.gpuOffloadState == "TRIPPED_PREVIOUS_CRASH" ||
+                        state.gpuOffloadState == "TRIPPED_PREVIOUS_FAILURE"
+                    ) {
+                        TextButton(onClick = onResetGpuLatch) {
+                            Text("Reset GPU crash latch")
+                        }
+                    }
                 }
                 HorizontalDivider()
                 Row(
