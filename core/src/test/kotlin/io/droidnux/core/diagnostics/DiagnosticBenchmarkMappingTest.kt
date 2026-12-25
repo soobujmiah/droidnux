@@ -122,7 +122,7 @@ class DiagnosticBenchmarkMappingTest {
         assertTrue(section.stabilityOk)
         val row = DiagnosticBenchmarkMapping.formatRow(section.cases.first { it.caseId == "ai_answer_language_bangla" })
         assertTrue(row.startsWith("[FAILED] ai_answer_language_bangla"))
-        assertTrue(row.contains("reason=validation failed"))
+        assertTrue(row.contains("reason=LANGUAGE_MISMATCH"))
     }
 
     @Test
