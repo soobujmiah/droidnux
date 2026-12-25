@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -880,7 +881,6 @@ private fun AnimatedStatValue(
     }
 }
 
-@Composable
 /** One-tap combination of the four sampling knobs shown in the sheet. */
 private data class SamplingPreset(
     val labelRes: Int,
