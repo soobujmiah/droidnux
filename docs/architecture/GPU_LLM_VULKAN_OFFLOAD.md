@@ -68,8 +68,17 @@ the mitigation, not a guarantee.
 # or: DROIDNUX_GPU_OFFLOAD=true ./gradlew :app:assembleDebug
 ```
 
-CI job `gpu-offload-apk` (push to `main` / `arena/**`) builds it and uploads
-`droidnux-gpu-debug-apk` with `vulkan-backend.txt`. The job fails unless all of:
+CI job `gpu-offload-apk` (push to `main` / `arena/**`, arm64-only artifact) builds it and uploads
+`droidnux-gpu-debug-apk` with `vulkan-backend.txt`.
+
+**Proven on CI (`0.5.5-m4`, run `51791009610`):**
+
+| Fact | Value |
+| --- | --- |
+| GPU debug APK | `23,271,918 B` (artifact `17851027647`) |
+| `lib/arm64-v8a/libdroidnux_llama.so` | `24,604,488 B`, `align=0x4000`, `vulkan=linked`, markers `ggml_vk_`, `ggml_vulkan`, `glslang` |
+| NDK Vulkan toolchain | `sysroot/usr/include/vulkan/vulkan.h` + `sysroot/usr/lib/aarch64-linux-android/33/libvulkan.so`; **no** `vulkan.hpp` in the NDK → CMake fetches sha256-pinned Vulkan-Headers `1.3.296` |
+| CPU-only artifacts | unchanged path: debug `21,377,574 B` (`17851461126`), unsigned release `8,118,063 B` (`17850812456`) | The job fails unless all of:
 
 * `readelf -dW libdroidnux_llama.so` shows a `libvulkan.so` `DT_NEEDED` entry;
 * the `.so` string table contains at least two of `ggml_vk_`, `ggml_vulkan`, `glslang`;

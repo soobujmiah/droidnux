@@ -4,14 +4,14 @@
 project: droidnux
 repo: soobujmiah/droidnux
 status: m4-active-0.5.5-m4-gpu04-build-runtime
-strategic_priority: GPU-04 device acceptance (one Standard run with backend=GPU)
-main_head: cf10a81ccefe55cf7790fd617d5834d4ce83db40 # PR #18 merged (0.5.4-m4 Schema v5 docs, code 13)
+strategic_priority: GPU-04 device acceptance (one Standard run with backend=GPU) — gpu debug APK artifact 17851027647
+main_head: 41c06ed9 # PR #19 merged 2026-12-25T13:30:08Z (0.5.5-m4 GPU-04 ggml-vulkan build, code 14)
 active_branch: arena/c2858532-droidnux
-candidate_version: 0.5.5-m4 (versionCode 14, GPU-04 ggml-vulkan build + guarded runtime, CI pending)
+candidate_version: 0.5.5-m4 (versionCode 14, GPU-04 ggml-vulkan build + guarded runtime) — merged, CI green, device GPU run pending
 maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4: `-DDROIDNUX_GPU_OFFLOAD=ON` ggml-vulkan + shaderc cross-build, `n_gpu_layers` JNI plumbing, `GpuOffloadPolicy` + crash latch + opt-in, CI `gpu-offload-apk` job; device GPU tok/s still pending)
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-24
-evidence_level: 0.5.4-m4 CI 51767333873 PASS + post-merge 51773658739 PASS; owner export E4 (2026-12-25T11:54:39.350Z, code 13) proves Schema v5 `benchmarks` section (35 cases, omitted_case_count=0) — archived under docs/testing/evidence/0.5.3-m4-device-2026-12-25/; 0.5.5-m4 GPU build pending CI
+evidence_level: 0.5.4-m4 CI 51767333873 PASS + post-merge 51773658739 PASS; owner export E4 (2026-12-25T11:54:39.350Z, code 13) proves Schema v5 `benchmarks` section (35 cases, omitted_case_count=0) — archived under docs/testing/evidence/0.5.3-m4-device-2026-12-25/; 0.5.5-m4 CI 51791009610 green on both jobs including the new GPU-offload-apk (backend verified inside the .so)
 active_blockers:
   - Production release signing secrets not configured in GitHub Actions (AUD-09, unsigned-release-not-installable)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; AND-06 IN_PROGRESS; AUD-10)
