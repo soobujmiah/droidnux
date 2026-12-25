@@ -145,6 +145,12 @@ fun TerminalScreen(
     // whole viewport behaves like one input surface instead of a read-only log.
     val commandFocus = remember(activeSession?.sessionId) { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    // requestFocus() throws when the composer is momentarily not attached (mode switch, session
+    // teardown). Typing must never crash because of that, so every request goes through this helper.
+    val focusComposer: () -> Unit = {
+        runCatching { commandFocus.requestFocus() }
+        keyboardController?.show()
+    }
 
     // Debounce PTY resize during IME open/close animations to avoid per-frame SIGWINCH & full viewport rebuilds.
     LaunchedEffect(activeSession?.sessionId, pendingDims) {
@@ -236,8 +242,7 @@ fun TerminalScreen(
                     historyCursor = nextIdx
                     val picked = hist[nextIdx]
                     commandInput = TextFieldValue(picked, TextRange(picked.length))
-                    commandFocus.requestFocus()
-                    keyboardController?.show()
+                    focusComposer()
                 }
             }
         }
@@ -260,7 +265,7 @@ fun TerminalScreen(
                         historyCursor = nextIdx
                         val picked = hist[nextIdx]
                         commandInput = TextFieldValue(picked, TextRange(picked.length))
-                        commandFocus.requestFocus()
+                        focusComposer()
                     }
                 }
             }
@@ -419,10 +424,7 @@ fun TerminalScreen(
                     .semantics { contentDescription = viewportDesc }
                     .pointerInput(activeSession.sessionId) {
                         detectTapGestures(
-                            onTap = {
-                                commandFocus.requestFocus()
-                                keyboardController?.show()
-                            },
+                            onTap = { focusComposer() },
                         )
                     }
                     .onSizeChanged { size ->

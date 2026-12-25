@@ -851,8 +851,14 @@ class ExtendedBenchmarkSuite(
             category = BenchmarkCategory.GPU_COMPUTE,
             title = "GPU FP32 GEMM",
             status = BenchmarkStatus.UNSUPPORTED,
-            reason = "No shaderc/glslc toolchain is bundled, so only the precompiled integer SPIR-V kernel exists.",
-            limitation = "FP16/FP32/INT8 and vectorised (LocalSize>1) kernels are planned with the shaderc build (GPU-03).",
+            // GPU-04 proved shaderc *is* bundled in the GPU APK (ggml-vulkan compiles its own shaders at
+            // load time), so the old "no shaderc toolchain" wording was wrong. What is missing is a
+            // DroidNux-owned FP32 GEMM SPIR-V module: the compute broker ships one precompiled integer
+            // kernel only.
+            reason = "Only a precompiled integer SPIR-V kernel is shipped for the compute broker; " +
+                "an FP32 GEMM shader module is not built yet (ggml-vulkan's own shaderc toolchain is " +
+                "not exposed to the broker).",
+            limitation = "FP16/FP32/INT8 and vectorised (LocalSize>1) broker kernels are planned with GPU-03.",
         )
         return out
     }
