@@ -39,7 +39,11 @@ import io.droidnux.core.diagnostics.DiagnosticHardwareRuntimeSection
 import io.droidnux.core.diagnostics.QualificationCheckEntry
 import io.droidnux.core.diagnostics.QualificationCheckItem
 import io.droidnux.core.diagnostics.QualificationCheckStatus
+import io.droidnux.core.ai.AnswerIssue
+import io.droidnux.core.ai.AnswerQualityGuard
+import io.droidnux.core.ai.AnswerLanguage
 import io.droidnux.core.diagnostics.QualificationChecklistCatalog
+import io.droidnux.core.diagnostics.SelfTestCoverage
 import io.droidnux.core.diagnostics.SelfTestReport
 import io.droidnux.core.diagnostics.SelfTestReportFormat
 import io.droidnux.core.diagnostics.SelfTestReportFormatter
@@ -62,6 +66,8 @@ import io.droidnux.core.execution.ExecutionEngineDescriptor
 import io.droidnux.core.execution.ManagedSessionSnapshot
 import io.droidnux.core.execution.ProcessSignal
 import io.droidnux.core.execution.ProcessSpec
+import io.droidnux.core.terminal.TerminalExtraKeys
+import io.droidnux.core.terminal.TerminalZoom
 import io.droidnux.core.execution.ProcessState
 import io.droidnux.core.execution.PtyDimensions
 import io.droidnux.core.execution.RootfsManifest
@@ -69,6 +75,7 @@ import io.droidnux.core.lifecycle.TaskConstraintsSpec
 import io.droidnux.core.lifecycle.TaskSnapshot
 import io.droidnux.core.logging.LogEntry
 import io.droidnux.core.logging.LogLevel
+import io.droidnux.core.logging.LogRedactor
 import io.droidnux.core.model.AppLanguage
 import io.droidnux.core.model.AppResult
 import io.droidnux.core.model.AppSettings
@@ -419,6 +426,29 @@ class DroidNuxViewModel(
         }
     }
 
+    /** Drag-and-drop reorder: the tab lands on the index the drag ended over. */
+    fun reorderTerminalSession(sessionId: String, targetIndex: Int) {
+        viewModelScope.launch {
+            container.processSupervisor.reorderSessionTo(sessionId, targetIndex)
+            refreshDiagnosticsAndAudit()
+        }
+    }
+
+    /**
+     * Lock / unlock a tab. A locked tab survives "Close All" — the owner asked for Close All to really
+     * close everything *except* the tabs they pinned.
+     */
+    fun toggleTerminalSessionLock(sessionId: String) {
+        viewModelScope.launch {
+            val current = container.processSupervisor.sessions.value.firstOrNull { it.sessionId == sessionId }
+            val next = !(current?.locked ?: false)
+            if (container.processSupervisor.setSessionLocked(sessionId, next)) {
+                showBanner(if (next) "Tab locked — Close All will keep it" else "Tab unlocked", isError = false)
+            }
+            refreshDiagnosticsAndAudit()
+        }
+    }
+
     fun closeTerminalSession(sessionId: String) {
         viewModelScope.launch {
             container.processSupervisor.closeSession(sessionId)
@@ -433,13 +463,28 @@ class DroidNuxViewModel(
     fun stopAllTerminalSessions() {
         viewModelScope.launch {
             val before = container.processSupervisor.sessions.value.size
+            val locked = container.processSupervisor.lockedSessionIds()
             container.processSupervisor.closeAll(
                 reason = ProcessState.TERMINATED_BY_LIFECYCLE,
                 trigger = "user_stop_all",
+                keepLocked = true,
             )
-            _uiState.update { it.copy(activeTerminalSessionId = null, terminalSessions = emptyList()) }
+            // Locked tabs survive, so the strip is NOT emptied blindly: it mirrors what the supervisor
+            // still holds, and a survivor stays selected instead of leaving the pane on an empty state.
+            val survivors = container.processSupervisor.sessions.value
+            _uiState.update {
+                it.copy(
+                    activeTerminalSessionId = survivors.lastOrNull()?.sessionId,
+                    terminalSessions = survivors,
+                )
+            }
+            val closed = (before - survivors.size).coerceAtLeast(0)
             showBanner(
-                if (before == 0) "No terminal sessions to close" else "Closed $before terminal session(s)",
+                when {
+                    before == 0 -> "No terminal sessions to close"
+                    locked.isEmpty() -> "Closed $closed terminal session(s)"
+                    else -> "Closed $closed session(s) — kept ${locked.size} locked tab(s)"
+                },
                 isError = false,
             )
             refreshDiagnosticsAndAudit()
@@ -1939,6 +1984,43 @@ class DroidNuxViewModel(
         }
     }
 
+    /**
+     * E15 GPU acceptance probe.
+     *
+     * E14 loaded Qwen2.5-0.5B on ggml-vulkan successfully (12.0 s, 11.3 s warmup) and then answered
+     * `-dem`, `享`, `들은` at 0.60/0.89 top-1 probability: a Vulkan load returning `ok` says nothing
+     * about numerics. So a GPU load is only accepted once the model answers a trivial prompt with
+     * word-like text. Returns `null` on success, otherwise a short failure reason.
+     */
+    private suspend fun runGpuCoherenceProbe(): String? {
+        val probe = withContext(Dispatchers.Default) {
+            container.llamaBridge.generate(
+                userPrompt = "Reply with one word: OK",
+                maxTokens = 12,
+                temperature = 0.0f,
+            ) {}
+        }
+        if (!probe.ok) return "generation failed (${probe.error.ifBlank { "no detail" }})"
+        if (probe.generatedTokens <= 0) return "no tokens generated"
+        val quality = io.droidnux.core.ai.AnswerQualityGuard.evaluate(
+            io.droidnux.core.ai.AnswerLanguage.ENGLISH,
+            probe.text,
+        )
+        // The probe is a numeric test, not a language test: an answer in the "wrong" language still
+        // proves the matmuls work, so only the corruption classes reject the GPU.
+        val fatal = quality.issues.filter { issue ->
+            issue == AnswerIssue.EMPTY_RESPONSE ||
+                issue == AnswerIssue.FOREIGN_SCRIPT_CONTAMINATION ||
+                issue == AnswerIssue.MIXED_SCRIPT_SALAD ||
+                issue == AnswerIssue.DEGENERATE_REPETITION
+        }
+        if (fatal.isNotEmpty()) {
+            return fatal.joinToString("+") + " (" + quality.detail + ")"
+        }
+        if (probe.diagnostics.contains("nearUniform=yes")) return "near-uniform logits"
+        return null
+    }
+
     fun loadModelIntoLlama(modelId: String) {
         if (_uiState.value.isLoadingLlama || _uiState.value.isGeneratingText) return
         viewModelScope.launch {
@@ -2008,13 +2090,49 @@ class DroidNuxViewModel(
                 },
             )
             val startMs = System.nanoTime() / 1_000_000L
-            val res = withContext(Dispatchers.IO) {
+            var res = withContext(Dispatchers.IO) {
                 container.llamaBridge.loadModel(
                     modelPath = blobPath,
                     contextSize = ramSafeCtx,
                     threads = threads,
                     gpuLayers = gpuPlan.gpuLayers,
                 )
+            }
+            // E15: a Vulkan load is accepted only if it can answer. On failure the model is reloaded
+            // without GPU layers, so the user still gets a working chat instead of gibberish.
+            if (res.ok && gpuPlan.offloads) {
+                val probeFailure = runGpuCoherenceProbe()
+                if (probeFailure == null) {
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "ai-llm",
+                        "gpuProbe=PASS word-like answer on ggml-vulkan (gpuLayers=${gpuPlan.gpuLayers})",
+                    )
+                    container.gpuOffloadGuard.onSessionHealthy()
+                } else {
+                    container.gpuOffloadGuard.onAttemptFailed("GPU coherence probe failed: $probeFailure")
+                    container.logStore.append(
+                        LogLevel.ERROR,
+                        "ai-llm",
+                        "gpuProbe=FAILED reason=$probeFailure → unloading Vulkan and reloading on CPU",
+                    )
+                    withContext(Dispatchers.IO) { container.llamaBridge.unloadModel() }
+                    container.llamaBridge.setVulkanPrecisionSafe(false)
+                    res = withContext(Dispatchers.IO) {
+                        container.llamaBridge.loadModel(
+                            modelPath = blobPath,
+                            contextSize = ramSafeCtx,
+                            threads = threads,
+                            gpuLayers = 0,
+                        )
+                    }
+                    if (res.ok) {
+                        showBanner(
+                            "GPU output failed the coherence probe ($probeFailure). Answering on CPU.",
+                            isError = true,
+                        )
+                    }
+                }
             }
             val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
             if (!res.ok && gpuPlan.offloads) {
@@ -2840,7 +2958,9 @@ class DroidNuxViewModel(
 
     fun runFullSelfTest() {
         if (_uiState.value.isRunningSelfTest || _uiState.value.isGeneratingText || _uiState.value.isLoadingLlama) return
-        val totalSteps = 13
+        // The suite length is declared in SelfTestCoverage so the progress bar, the coverage step and
+        // the report cannot disagree about how many checks this build is supposed to run.
+        val totalSteps = SelfTestCoverage.selfTestStepIds.size
         _uiState.update {
             it.copy(
                 isRunningSelfTest = true,
@@ -3156,12 +3276,21 @@ class DroidNuxViewModel(
                                 }
                                 cancelJob.join()
                                 val tps = String.format(java.util.Locale.US, "%.2f", genRes.tokensPerSecond)
-                                val status = if (cancelRes.ok && cancelRes.cancelled) SelfTestStatus.PASS else SelfTestStatus.WARN
+                                // The answer itself is judged, not just "a token came out": E14 produced
+                                // 5 tokens/s of confident gibberish and the old suite called that a pass.
+                                val answerQuality = AnswerQualityGuard.evaluate((if (genRes.text.any { it.code in 0x0980..0x09FF }) AnswerLanguage.BANGLA else AnswerLanguage.ENGLISH), genRes.text)
+                                val status = when {
+                                    !(cancelRes.ok && cancelRes.cancelled) -> SelfTestStatus.WARN
+                                    !answerQuality.ok -> SelfTestStatus.WARN
+                                    else -> SelfTestStatus.PASS
+                                }
                                 Triple(
                                     status,
-                                    "Gen ${genRes.generatedTokens} tok @ $tps tok/s | cancel=${cancelRes.cancelled} (${cancelRes.generatedTokens} tok, ${cancelRes.elapsedMs} ms)",
+                                    "Gen ${genRes.generatedTokens} tok @ $tps tok/s | quality=${if (answerQuality.ok) "ok" else answerQuality.issues.joinToString("+")} | cancel=${cancelRes.cancelled} (${cancelRes.generatedTokens} tok, ${cancelRes.elapsedMs} ms)",
                                     "loadedBySelfTest=$loadedBySelfTest " +
-                                        "backend=${if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}",
+                                        "backend=${if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"} " +
+                                        "answer=\"${genRes.text.trim().take(60).replace('\n', ' ')}\"" +
+                                        if (answerQuality.ok) "" else " issues=${answerQuality.detail}",
                                 )
                             }
                         }
@@ -3236,6 +3365,208 @@ class DroidNuxViewModel(
                         if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
                         if (ok) "Zero INTERNET / SAW / Accessibility permissions" else "Unexpected privileged permission found!",
                         "declared=${perms.size} internet=$hasInternet overlay=$hasSaw accessibility=$hasA11y",
+                    )
+                }
+
+                // 14. Shortcut key bar contract (owner order + reorder + legacy migration)
+                runStep("terminal_keys_order", "Shortcut Key Bar Order & Reorder", "terminal") {
+                    val defaults = TerminalExtraKeys.DEFAULT_KEY_IDS
+                    val distinct = defaults.size == defaults.distinct().size
+                    val resolvable = defaults.all { TerminalExtraKeys.byId.containsKey(it) }
+                    val ownerOrder = TerminalExtraKeys.startsWithOwnerOrder(defaults)
+                    val navBlock = TerminalExtraKeys.navBlockAfterModifiers(defaults)
+                    val moved = TerminalExtraKeys.moveId(listOf("ESC", "CTRL", "ALT", "TAB", "UP"), "TAB", 0)
+                    val moveOk = moved == listOf("TAB", "ESC", "CTRL", "ALT", "UP")
+                    val legacy = "ESC,CTRL,ALT,TAB,LEFT,DOWN,UP,RIGHT,CTRL_C,CTRL_D,CTRL_L,PIPE," +
+                        "AMP,SEMI,SLASH,DASH,TILDE,BACKTICK,QUOTE,APOS,LPAREN,RPAREN,LBRACE,RBRACE," +
+                        "LT,GT,EQ,DOLLAR,STAR,QUEST,HASH"
+                    val migrated = TerminalExtraKeys.decodeIds(legacy) == defaults
+                    val ok = distinct && resolvable && ownerOrder && navBlock && moveOk && migrated
+                    val persisted = _uiState.value.settings.terminalExtraKeys
+                    Triple(
+                        if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (ok) {
+                            "Key row order ESC>CTRL>ALT>TAB>${TerminalExtraKeys.NAV_KEY_IDS.size} nav keys>rest; reorder & migration OK"
+                        } else {
+                            "Key row contract broken"
+                        },
+                        "distinct=$distinct resolvable=$resolvable ownerOrder=$ownerOrder navBlock=$navBlock " +
+                            "move=$moveOk legacyMigrated=$migrated keys=${defaults.size} " +
+                            "persisted=${persisted.size}",
+                    )
+                }
+
+                // 15. Pinch-zoom contract
+                runStep("terminal_zoom", "Terminal Pinch-Zoom Contract", "terminal") {
+                    val low = TerminalZoom.clamp(0.01f)
+                    val high = TerminalZoom.clamp(99f)
+                    val pinchIn = TerminalZoom.apply(1f, 1.25f)
+                    val roundTrip = TerminalZoom.apply(pinchIn, 0.8f)
+                    val nanSafe = TerminalZoom.apply(1f, Float.NaN) == 1f && TerminalZoom.clamp(Float.NaN) == 1f
+                    val zeroSafe = TerminalZoom.apply(1f, 0f) == 1f
+                    val ok = low == TerminalZoom.MIN && high == TerminalZoom.MAX &&
+                        pinchIn > 1f && abs(roundTrip - 1f) < 0.01f && nanSafe && zeroSafe
+                    Triple(
+                        if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (ok) "Zoom clamps to ${TerminalZoom.MIN}..${TerminalZoom.MAX} and survives cancelled pinches" else "Zoom clamp broken",
+                        "low=$low high=$high pinchIn=$pinchIn roundTrip=$roundTrip nanSafe=$nanSafe zeroSafe=$zeroSafe",
+                    )
+                }
+
+                // 16. Terminal tabs: rename, drag reorder, lock, and a Close All that keeps the lock.
+                // Destructive by nature, so it only runs when the owner has no tabs of their own open.
+                runStep("terminal_tabs_lock", "Terminal Tabs: Rename / Reorder / Lock / Close All", "terminal") {
+                    val supervisor = container.processSupervisor
+                    val existing = supervisor.sessions.value
+                    if (existing.isNotEmpty()) {
+                        Triple(
+                            SelfTestStatus.SKIPPED,
+                            "Skipped: ${existing.size} terminal tab(s) already open",
+                            "The tab drill calls Close All, so it refuses to run over the owner's own shells",
+                        )
+                    } else {
+                        val cwd = container.workspaceRootPath.resolve("projects")
+                        withContext(Dispatchers.IO) { Files.createDirectories(cwd) }
+                        val started = mutableListOf<String>()
+                        val failures = mutableListOf<String>()
+                        try {
+                            repeat(3) { i ->
+                                val res = supervisor.startSession(
+                                    title = "SelfTest-${i + 1}",
+                                    executable = "/system/bin/sh",
+                                    args = listOf("-i"),
+                                    workingDirectory = cwd,
+                                    environment = mapOf("PS1" to "$ "),
+                                    engineId = ProcessSpec.DEFAULT_L0_ENGINE_ID,
+                                )
+                                when (res) {
+                                    is AppResult.Success -> started += res.value
+                                    is AppResult.Failure -> failures += "start${i + 1}:${res.error.message}"
+                                }
+                            }
+                            if (started.size < 3) {
+                                Triple(SelfTestStatus.FAIL, "Could not open 3 test tabs", failures.joinToString("; "))
+                            } else {
+                                val first = started[0]
+                                val second = started[1]
+                                if (!supervisor.renameSession(first, "SelfTest-renamed")) failures += "rename"
+                                if (!supervisor.reorderSessionTo(first, 2)) failures += "reorder"
+                                val orderAfter = supervisor.sessions.value.map { it.sessionId }
+                                if (orderAfter.lastOrNull() != first) failures += "reorder-order"
+                                if (!supervisor.setSessionLocked(second, true)) failures += "lock"
+                                val lockedFlag = supervisor.sessions.value.firstOrNull { it.sessionId == second }?.locked == true
+                                if (!lockedFlag) failures += "lock-flag"
+                                supervisor.closeAll(trigger = "selftest_close_all", keepLocked = true)
+                                val survivors = supervisor.sessions.value.map { it.sessionId }
+                                if (survivors != listOf(second)) failures += "close-all-kept=${survivors}"
+                                supervisor.setSessionLocked(second, false)
+                                supervisor.closeSession(second)
+                                val left = supervisor.sessions.value
+                                if (left.isNotEmpty()) failures += "cleanup=${left.size}"
+                                if (failures.isEmpty()) {
+                                    Triple(
+                                        SelfTestStatus.PASS,
+                                        "Rename, drag-reorder, lock and lock-aware Close All all behaved",
+                                        "3 tabs -> renamed#1, moved#1 to index 2, locked#2, Close All kept 1 (locked) and closed 2",
+                                    )
+                                } else {
+                                    Triple(SelfTestStatus.FAIL, "Tab drill failed", failures.joinToString("; "))
+                                }
+                            }
+                        } finally {
+                            // Never leak a self-test shell, whatever happened above.
+                            supervisor.sessions.value
+                                .filter { it.sessionId in started }
+                                .forEach { supervisor.closeSession(it.sessionId) }
+                        }
+                    }
+                }
+
+                // 17. GPU backend availability, build-aware (CPU builds must not claim GPU coverage)
+                runStep("gpu_backend_status", "GPU Offload Backend Status (build aware)", "ai") {
+                    val bundled = container.llamaBridge.isGpuOffloadBundled
+                    val available = container.llamaBridge.isAvailable
+                    val supports = container.llamaBridge.supportsGpuOffload
+                    val latchState = _uiState.value.gpuOffloadState
+                    val latchReason = container.gpuOffloadGuard.currentMarker()?.take(80).orEmpty()
+                    when {
+                        !bundled -> Triple(
+                            SelfTestStatus.SKIPPED,
+                            "CPU build: ggml-vulkan is not bundled, GPU offload cannot be tested here",
+                            "backendBundled=false llamaAvailable=$available latch=$latchState",
+                        )
+                        !available || !supports -> Triple(
+                            SelfTestStatus.WARN,
+                            "GPU build but the Vulkan backend is not usable at runtime",
+                            "llamaAvailable=$available runtimeSupportsGpuOffload=$supports latch=$latchState",
+                        )
+                        latchState.contains("LATCH", ignoreCase = true) -> Triple(
+                            SelfTestStatus.WARN,
+                            "GPU offload is latched off after a failed attempt",
+                            "latch=$latchState reason=$latchReason",
+                        )
+                        else -> Triple(
+                            SelfTestStatus.PASS,
+                            "GPU build: Vulkan offload available, latch clear, coherence probe armed at load",
+                            "latch=$latchState safeMode=on ubatchCap=32",
+                        )
+                    }
+                }
+
+                // 18. Answer quality guard against the real E14 gibberish
+                runStep("chat_answer_guard", "Chat Answer Guard vs E14 Gibberish", "ai") {
+                    val good = AnswerQualityGuard.evaluate(
+                        AnswerLanguage.ENGLISH,
+                        "The terminal runs a local shell inside the app sandbox.",
+                    )
+                    val gpuSalad = AnswerQualityGuard.evaluate(AnswerLanguage.ENGLISH, "-dem \u4EAB sclerosis d\u1EA1ng")
+                    val koreanSalad = AnswerQualityGuard.evaluate(AnswerLanguage.BANGLA, "\uB4E4\uC740 \u3055\u3044")
+                    val empty = AnswerQualityGuard.evaluate(AnswerLanguage.ENGLISH, "   ")
+                    val ok = good.ok && !gpuSalad.ok && !koreanSalad.ok && !empty.ok
+                    Triple(
+                        if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (ok) "Guard accepts a real sentence and rejects both E14 gibberish samples" else "Guard mis-classified a sample",
+                        "good=${good.ok} gpuSalad=${gpuSalad.issues.joinToString("+")} " +
+                            "koreanSalad=${koreanSalad.issues.joinToString("+")} empty=${empty.issues.joinToString("+")}",
+                    )
+                }
+
+                // 19. Log redaction (secrets never reach an exported bundle)
+                runStep("log_redaction", "Log Redaction Rules", "security") {
+                    val kv = LogRedactor.redact("password=hunter2 and token=abc123")
+                    val bearer = LogRedactor.redact("Authorization: Bearer abcdefghijklmnop")
+                    val email = LogRedactor.redact("mail me at owner@example.com")
+                    val ok = "hunter2" !in kv.sanitized &&
+                        "abc123" !in kv.sanitized &&
+                        "abcdefghijklmnop" !in bearer.sanitized &&
+                        "owner@example.com" !in email.sanitized &&
+                        kv.appliedRules.contains("sensitive_kv")
+                    Triple(
+                        if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (ok) "Key=value secrets, bearer tokens and e-mails are redacted" else "A secret survived redaction",
+                        "rules=${kv.appliedRules.joinToString(",")}",
+                    )
+                }
+
+                // 20. Coverage: every checklist item has a self-test step, and every declared step ran.
+                runStep("checklist_coverage", "Self-Test Coverage vs Qualification Checklist", "meta") {
+                    val definitionIds = QualificationChecklistCatalog.definitions.map { it.id }
+                    val ranSoFar = results.map { it.id } + "checklist_coverage"
+                    val uncovered = SelfTestCoverage.uncoveredIds(definitionIds)
+                    val notRun = SelfTestCoverage.declaredStepsNotRun(ranSoFar)
+                    val dangling = SelfTestCoverage.stepsMissingFromRunner(ranSoFar)
+                    val covered = definitionIds.size - uncovered.size
+                    val ok = uncovered.isEmpty() && notRun.isEmpty() && dangling.isEmpty()
+                    Triple(
+                        if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (ok) {
+                            "All ${definitionIds.size} checklist items are exercised by ${SelfTestCoverage.selfTestStepIds.size} self-test steps"
+                        } else {
+                            "Coverage gap: ${uncovered.size} item(s) unmapped, ${notRun.size} step(s) not run"
+                        },
+                        "checklist=${definitionIds.size} covered=$covered unmapped=${uncovered.joinToString(",").ifBlank { "none" }} " +
+                            "notRun=${notRun.joinToString(",").ifBlank { "none" }} " +
+                            "danglingRefs=${dangling.joinToString(",").ifBlank { "none" }}",
                     )
                 }
 

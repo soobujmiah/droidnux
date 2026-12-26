@@ -218,6 +218,7 @@
     <string name="terminal_keys_size_compact">ছোট</string>
     <string name="terminal_keys_size_medium">মাঝারি</string>
     <string name="terminal_keys_size_large">বড়</string>
+    <string name="terminal_keys_order_label">কী-এর ক্রম (উপরে থাকা কী বার-এ বাঁ দিকে থাকবে)</string>
     <string name="terminal_keys_select_label">যোগ বা বাদ দিতে কী-তে ট্যাপ করুন</string>
     <string name="terminal_keys_reset">রিসেট</string>
     <string name="terminal_keys_save">সংরক্ষণ</string>
@@ -382,4 +383,7 @@
     <string name="terminal_tab_name_label">ট্যাবের নাম</string>
     <string name="terminal_tab_move_left">বাঁয়ে সরান</string>
     <string name="terminal_tab_move_right">ডানে সরান</string>
+    <string name="terminal_tab_lock">ট্যাব লক (Close All-এও থাকবে)</string>
+    <string name="terminal_tab_unlock">ট্যাব আনলক</string>
+    <string name="terminal_tab_gesture_hint">ট্যাবে চাপ ধরে রাখলে অপশন আসবে; চেপে ধরে ডানে-বাঁয়ে টানলে ট্যাব সাজানো যাবে; লগে পিঞ্চ করলে জুম হবে</string>
 </resources>

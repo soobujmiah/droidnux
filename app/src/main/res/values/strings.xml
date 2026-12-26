@@ -218,6 +218,7 @@
     <string name="terminal_keys_size_compact">Compact</string>
     <string name="terminal_keys_size_medium">Medium</string>
     <string name="terminal_keys_size_large">Large</string>
+    <string name="terminal_keys_order_label">Key order (top = leftmost on the bar)</string>
     <string name="terminal_keys_select_label">Tap keys to add or remove</string>
     <string name="terminal_keys_reset">Reset</string>
     <string name="terminal_keys_save">Save</string>
@@ -382,4 +383,7 @@
     <string name="terminal_tab_name_label">Tab name</string>
     <string name="terminal_tab_move_left">Move left</string>
     <string name="terminal_tab_move_right">Move right</string>
+    <string name="terminal_tab_lock">Lock tab (survives Close All)</string>
+    <string name="terminal_tab_unlock">Unlock tab</string>
+    <string name="terminal_tab_gesture_hint">Press and hold a tab for options; hold and drag to reorder; pinch the log to zoom</string>
 </resources>

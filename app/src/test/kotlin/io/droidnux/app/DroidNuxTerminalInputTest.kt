@@ -2,6 +2,7 @@ package io.droidnux.app
 
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -162,14 +163,21 @@ class DroidNuxTerminalInputTest {
         val rawChunks = mutableListOf<String>()
         setContent(submitted, rawChunks)
 
-        composeRule.onNodeWithTag("terminal_key_history_up").performClick()
+        // E15: the two non-customizable "history up / history down" chips were removed from the key
+        // bar because they led a row the owner could not reorder. Recall now goes through the normal
+        // UP/DOWN keys, which send the same escape sequences and *are* user-orderable.
+        composeRule.onNodeWithTag("terminal_key_UP").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals("\u001B[A", rawChunks.last())
 
-        composeRule.onNodeWithTag("terminal_key_history_down").performClick()
+        composeRule.onNodeWithTag("terminal_key_DOWN").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals("\u001B[B", rawChunks.last())
         assertTrue(submitted.isEmpty())
+        assertTrue(
+            "the fixed history chips must be gone from the bar",
+            composeRule.onAllNodesWithTag("terminal_key_history_up").fetchSemanticsNodes().isEmpty(),
+        )
     }
 
     @Test
