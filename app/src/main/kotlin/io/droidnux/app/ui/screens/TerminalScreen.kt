@@ -41,7 +41,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -378,9 +377,20 @@ fun TerminalScreen(
                                         .width(24.dp)
                                         .testTag("terminal_tab_lock_${session.sessionId}"),
                                 ) {
+                                    // Only `Lock` exists in material-icons-core (no extended icon pack), so
+                                    // the state is carried by tint + label: solid = locked, dim = unlocked.
                                     Icon(
-                                        imageVector = if (session.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                                        contentDescription = stringResource(R.string.terminal_tab_lock),
+                                        imageVector = Icons.Filled.Lock,
+                                        contentDescription = if (session.locked) {
+                                            stringResource(R.string.terminal_tab_unlock)
+                                        } else {
+                                            stringResource(R.string.terminal_tab_lock)
+                                        },
+                                        tint = if (session.locked) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                        },
                                         modifier = Modifier.height(16.dp).width(16.dp),
                                     )
                                 }
