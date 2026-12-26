@@ -1,6 +1,7 @@
 package io.droidnux.app.di
 
 import android.content.Context
+import io.droidnux.app.BuildConfig
 import io.droidnux.app.data.AndroidDiagnosticExporter
 import io.droidnux.app.data.AppDiagnosticsPersistence
 import io.droidnux.app.data.DataStoreSettingsRepository
@@ -148,7 +149,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val deviceInfoProvider: DeviceInfoProvider = AndroidDeviceInfoProvider(appContext)
 
-    override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(appContext)
+    override val settingsRepository: SettingsRepository = DataStoreSettingsRepository(
+        appContext,
+        defaultGpuOffloadEnabled = BuildConfig.GPU_LLM_OFFLOAD_BUILD,
+    )
 
     override val logStore: LogStore = BoundedLogStore(
         initialMaxEntries = 500,

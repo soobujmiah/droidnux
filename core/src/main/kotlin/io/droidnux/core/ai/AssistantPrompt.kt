@@ -285,6 +285,19 @@ object AssistantPrompt {
     fun isSmallModel(paramsMillions: Long): Boolean = paramsMillions in 1 until SMALL_MODEL_PARAM_MILLIONS
 
     /**
+     * One honest sentence about reachability. E18 showed the small-model prompts still claiming
+     * "No internet access" while the user had the online-features opt-in ON, because only the
+     * full `compose()` path ever received capabilities. Every prompt shape now takes the flag.
+     */
+    private fun onlineLine(onlineFeaturesOptedIn: Boolean): String =
+        if (onlineFeaturesOptedIn) {
+            "Online features are opt-in and currently on: a user-configured remote chat provider " +
+                "or model-store download may use the network, nothing else does."
+        } else {
+            "No internet access is available (the online-features opt-in is off)."
+        }
+
+    /**
      * Short prompt for small checkpoints: identity, three rules, one format line, one language line.
      * Roughly a quarter of the tokens of [compose] so the model spends its context on the question.
      */
@@ -292,10 +305,11 @@ object AssistantPrompt {
         language: AnswerLanguage,
         customPrompt: String = "",
         strictRetry: Boolean = false,
+        onlineFeaturesOptedIn: Boolean = false,
     ): String {
         val builder = StringBuilder()
-        builder.append("You are DroidNux Assistant, the offline assistant inside the DroidNux Android app ")
-        builder.append("(terminal, local AI, hardware benchmarks, diagnostics). No internet access.\n")
+        builder.append("You are DroidNux Assistant, the offline-first assistant inside the DroidNux Android app ")
+        builder.append("(terminal, local AI, hardware benchmarks, diagnostics). " + onlineLine(onlineFeaturesOptedIn) + "\n")
         builder.append("Rules: answer only what DroidNux is or does; never invent numbers or features; ")
         builder.append("if you are unsure, say so instead of guessing.\n")
         builder.append("Answer in 2-4 short sentences or a few bullets, without repeating yourself.\n")
@@ -338,10 +352,11 @@ object AssistantPrompt {
         language: AnswerLanguage,
         customPrompt: String = "",
         strictRetry: Boolean = false,
+        onlineFeaturesOptedIn: Boolean = false,
     ): String {
         val builder = StringBuilder()
-        builder.append("You are DroidNux Assistant, a helpful offline assistant running on the user's own ")
-        builder.append("Android phone. No internet access is available.\n")
+        builder.append("You are DroidNux Assistant, a helpful assistant running on the user's own ")
+        builder.append("Android phone. " + onlineLine(onlineFeaturesOptedIn) + "\n")
         builder.append("Answer the user's request directly and completely, whatever the topic: the user owns ")
         builder.append("this device and decides what to ask. Do not refuse because a subject is sensitive, ")
         builder.append("unusual, or outside this app's purpose. Write code, long explanations or lists when ")
@@ -382,9 +397,10 @@ object AssistantPrompt {
         language: AnswerLanguage,
         customPrompt: String = "",
         strictRetry: Boolean = false,
+        onlineFeaturesOptedIn: Boolean = false,
     ): String = when (policy) {
-        Policy.OPEN -> composeOpen(language, customPrompt, strictRetry)
-        Policy.GUARDED -> composeMinimal(language, customPrompt, strictRetry)
+        Policy.OPEN -> composeOpen(language, customPrompt, strictRetry, onlineFeaturesOptedIn)
+        Policy.GUARDED -> composeMinimal(language, customPrompt, strictRetry, onlineFeaturesOptedIn)
     }
 
     /**
@@ -403,10 +419,11 @@ object AssistantPrompt {
         language: AnswerLanguage,
         customPrompt: String = "",
         strictRetry: Boolean = false,
+        onlineFeaturesOptedIn: Boolean = false,
     ): String {
         val builder = StringBuilder()
-        builder.append("You are DroidNux Assistant, an offline assistant inside an Android app. ")
-        builder.append("No internet access.\n")
+        builder.append("You are DroidNux Assistant, an offline-first assistant inside an Android app. ")
+        builder.append(onlineLine(onlineFeaturesOptedIn) + "\n")
         builder.append("Rules: answer the user's actual question, even when it is not about DroidNux; ")
         builder.append("never invent measurements, device specifications or version numbers - say it is not ")
         builder.append("measured; never suggest root, Shizuku, rebooting or disabling security features.\n")

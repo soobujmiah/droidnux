@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -64,8 +65,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,6 +90,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -685,7 +689,9 @@ fun TerminalScreen(
                         chips.forEach { chip ->
                             ExtraKeyChip(
                                 label = chip.label,
-                                selected = false,
+                                // E19: sticky Ctrl/Alt finally LOOK held — the chip fills with the
+                                // primary container while its modifier is armed (was always false).
+                                selected = (chip.id == "CTRL" && ctrlSticky) || (chip.id == "ALT" && altSticky),
                                 height = keyHeight,
                                 fontSize = keyFontSize,
                                 modifier = Modifier
@@ -705,7 +711,7 @@ fun TerminalScreen(
                             rowChips.forEach { chip ->
                                 ExtraKeyChip(
                                     label = chip.label,
-                                    selected = false,
+                                    selected = (chip.id == "CTRL" && ctrlSticky) || (chip.id == "ALT" && altSticky),
                                     height = keyHeight,
                                     fontSize = keyFontSize,
                                     modifier = Modifier
@@ -966,7 +972,12 @@ fun TerminalScreen(
             mutableIntStateOf(state.settings.terminalKeySize.coerceIn(0, 2))
         }
         var draftKeys by remember(state.settings.terminalExtraKeys) {
-            mutableStateOf(TerminalExtraKeys.resolve(state.settings.terminalExtraKeys).map { it.id })
+            // E19: this dialog edits catalog ids only; custom buttons stay in their own section
+            // below and always trail the catalog keys on the bar.
+            mutableStateOf(
+                TerminalExtraKeys.cleanIds(state.settings.terminalExtraKeys)
+                    .ifEmpty { TerminalExtraKeys.DEFAULT_KEY_IDS },
+            )
         }
         var draftCustoms by remember(state.settings.terminalCustomKeys) {
             mutableStateOf(state.settings.terminalCustomKeys)
@@ -1032,33 +1043,131 @@ fun TerminalScreen(
                         )
                     }
 
+                    // E19 Keys dialog, rebuilt around the owner's three rules: (1) what is on the
+                    // bar is listed here and can be removed/reordered in place, (2) the add
+                    // palette contains only preconfigured keys that are NOT on the bar yet,
+                    // (3) reordering is press-and-hold + drag (the same gesture as the tab strip),
+                    // not per-key arrow buttons. Custom payload buttons remain as an advanced extra.
                     Text(
-                        text = stringResource(R.string.terminal_keys_select_label),
+                        text = stringResource(R.string.terminal_keys_onbar_label, draftKeys.size),
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        TerminalExtraKeys.catalog.forEach { spec ->
-                            val isIncluded = spec.id in draftKeys
-                            FilterChip(
-                                selected = isIncluded,
-                                onClick = {
-                                    draftKeys = if (isIncluded) {
-                                        if (draftKeys.size > 1) draftKeys.filterNot { it == spec.id } else draftKeys
-                                    } else {
-                                        draftKeys + spec.id
+                    Text(
+                        text = stringResource(R.string.terminal_keys_drag_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val currentDraftKeys by rememberUpdatedState(draftKeys)
+                    var draggingKeyId by remember { mutableStateOf<String?>(null) }
+                    var dragKeyOffsetY by remember { mutableStateOf(0f) }
+                    var dragKeyStartIndex by remember { mutableIntStateOf(0) }
+                    val keyRowPitchPx = with(LocalDensity.current) { 52.dp.toPx() }
+                    draftKeys.forEach { keyId ->
+                        val spec = TerminalExtraKeys.byId[keyId]
+                        if (spec != null) {
+                            key(keyId) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(44.dp)
+                                        .testTag("terminal_key_onbar_$keyId")
+                                        .graphicsLayer { translationY = if (draggingKeyId == keyId) dragKeyOffsetY else 0f }
+                                        .zIndex(if (draggingKeyId == keyId) 1f else 0f)
+                                        .pointerInput(Unit) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = {
+                                                    dragKeyStartIndex = currentDraftKeys.indexOf(keyId).coerceAtLeast(0)
+                                                    draggingKeyId = keyId
+                                                    dragKeyOffsetY = 0f
+                                                },
+                                                onDragEnd = {
+                                                    draggingKeyId = null
+                                                    dragKeyOffsetY = 0f
+                                                },
+                                                onDragCancel = {
+                                                    draggingKeyId = null
+                                                    dragKeyOffsetY = 0f
+                                                },
+                                                onDrag = { change, amount ->
+                                                    change.consume()
+                                                    dragKeyOffsetY += amount.y
+                                                    val idsNow = currentDraftKeys
+                                                    val currentIndex = idsNow.indexOf(keyId)
+                                                    if (currentIndex >= 0) {
+                                                        val target = (dragKeyStartIndex +
+                                                            (dragKeyOffsetY / keyRowPitchPx).roundToInt())
+                                                            .coerceIn(0, idsNow.lastIndex)
+                                                        if (target != currentIndex) {
+                                                            draftKeys = TerminalExtraKeys.moveId(idsNow, keyId, target)
+                                                            dragKeyOffsetY -= (target - currentIndex) * keyRowPitchPx
+                                                            dragKeyStartIndex = target
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Menu,
+                                        contentDescription = stringResource(R.string.terminal_keys_drag_hint),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.height(18.dp).width(18.dp),
+                                    )
+                                    Text(
+                                        text = spec.label,
+                                        fontFamily = FontFamily.Monospace,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    IconButton(
+                                        onClick = { draftKeys = TerminalExtraKeys.removeId(draftKeys, keyId) },
+                                        modifier = Modifier.testTag("terminal_key_remove_$keyId"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.terminal_keys_remove),
+                                            modifier = Modifier.height(18.dp).width(18.dp),
+                                        )
                                     }
-                                },
-                                label = { Text(spec.label, fontFamily = FontFamily.Monospace) },
-                            )
+                                }
+                            }
                         }
                     }
 
-                    // E17: the old order list (tap ↑/↓ arrows per key) is gone — the owner found it
-                    // pointless. The bar keeps its sensible default order, newly added catalog keys
-                    // append at the end, and this section now creates the owner's own buttons.
+                    Text(
+                        text = stringResource(R.string.terminal_keys_add_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    val palette = TerminalExtraKeys.paletteGroups(draftKeys)
+                    if (palette.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.terminal_keys_all_added),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    palette.forEach { (group, specs) ->
+                        Text(
+                            text = terminalKeyGroupLabel(group),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            specs.forEach { spec ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { draftKeys = TerminalExtraKeys.addId(draftKeys, spec.id) },
+                                    label = { Text(spec.label, fontFamily = FontFamily.Monospace) },
+                                    modifier = Modifier.testTag("terminal_key_add_${spec.id}"),
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = stringResource(R.string.terminal_keys_custom_label),
                         style = MaterialTheme.typography.labelLarge,
@@ -1169,6 +1278,20 @@ fun TerminalScreen(
 }
 
 private val CLEAR_DRAFT_KEY_IDS = setOf("CTRL_C", "CTRL_D", "CTRL_L", "CTRL_U", "CTRL_Z")
+
+@Composable
+private fun terminalKeyGroupLabel(group: io.droidnux.core.terminal.TerminalKeyGroup): String =
+    stringResource(
+        when (group) {
+            io.droidnux.core.terminal.TerminalKeyGroup.CONTROL -> R.string.terminal_keys_group_control
+            io.droidnux.core.terminal.TerminalKeyGroup.FUNCTION -> R.string.terminal_keys_group_function
+            io.droidnux.core.terminal.TerminalKeyGroup.NAVIGATION -> R.string.terminal_keys_group_navigation
+            io.droidnux.core.terminal.TerminalKeyGroup.NUMPAD -> R.string.terminal_keys_group_numpad
+            io.droidnux.core.terminal.TerminalKeyGroup.ALT_COMBOS -> R.string.terminal_keys_group_alt
+            io.droidnux.core.terminal.TerminalKeyGroup.SYMBOLS -> R.string.terminal_keys_group_symbols
+            io.droidnux.core.terminal.TerminalKeyGroup.MODIFIERS -> R.string.terminal_keys_group_modifiers
+        },
+    )
 
 @Composable
 private fun ExtraKeyChip(

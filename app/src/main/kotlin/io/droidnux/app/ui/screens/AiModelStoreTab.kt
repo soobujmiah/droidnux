@@ -54,15 +54,20 @@ fun AiModelStoreTab(
     onDownloadCustomUrl: (String) -> Unit,
     onCancelDownload: () -> Unit,
 ) {
-    var selectedCategory by remember { mutableStateOf<StoreCategory?>(null) }
+    // E19 filters: ALL / RECOMMENDED (computed for this device) / NPU / a StoreCategory name.
+    var selectedFilter by remember { mutableStateOf("ALL") }
     var customUrl by remember { mutableStateOf("") }
     val optIn = state.settings.networkOptIn
     val download = state.storeDownload
     val usedBytes = state.registeredModels.sumOf { it.sizeBytes }
-    val visibleEntries = if (selectedCategory == null) {
-        ModelStoreCatalog.entries
-    } else {
-        ModelStoreCatalog.entriesFor(selectedCategory!!)
+    val deviceTotalRamMb = state.deviceProfile?.totalRamMb ?: 0L
+    val visibleEntries = when (selectedFilter) {
+        "ALL" -> ModelStoreCatalog.entries
+        "RECOMMENDED" -> ModelStoreCatalog.entries.filter {
+            ModelStoreCatalog.recommendation(it, deviceTotalRamMb) != null
+        }
+        "NPU" -> ModelStoreCatalog.npuSupportedEntries()
+        else -> ModelStoreCatalog.entriesFor(StoreCategory.valueOf(selectedFilter))
     }
 
     LazyColumn(
@@ -139,19 +144,31 @@ fun AiModelStoreTab(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 FilterChip(
-                    selected = selectedCategory == null,
-                    onClick = { selectedCategory = null },
+                    selected = selectedFilter == "ALL",
+                    onClick = { selectedFilter = "ALL" },
                     label = { Text(stringResource(R.string.ai_store_cat_all)) },
                     modifier = Modifier.testTag("ai_store_cat_all"),
                 )
+                FilterChip(
+                    selected = selectedFilter == "RECOMMENDED",
+                    onClick = { selectedFilter = "RECOMMENDED" },
+                    label = { Text(stringResource(R.string.ai_store_cat_recommended)) },
+                    modifier = Modifier.testTag("ai_store_cat_recommended"),
+                )
                 StoreCategory.entries.forEach { category ->
                     FilterChip(
-                        selected = selectedCategory == category,
-                        onClick = { selectedCategory = category },
+                        selected = selectedFilter == category.name,
+                        onClick = { selectedFilter = category.name },
                         label = { Text(storeCategoryLabel(category)) },
                         modifier = Modifier.testTag("ai_store_cat_${category.name.lowercase()}"),
                     )
                 }
+                FilterChip(
+                    selected = selectedFilter == "NPU",
+                    onClick = { selectedFilter = "NPU" },
+                    label = { Text(stringResource(R.string.ai_store_cat_npu)) },
+                    modifier = Modifier.testTag("ai_store_cat_npu"),
+                )
             }
         }
 
@@ -170,6 +187,7 @@ fun AiModelStoreTab(
             val isThisDownload = download?.entryId == entry.id
             StoreEntryCard(
                 entry = entry,
+                recommendation = ModelStoreCatalog.recommendation(entry, deviceTotalRamMb),
                 isDownloaded = isDownloaded,
                 isThisDownload = isThisDownload,
                 downloadEnabled = optIn && download == null && !isDownloaded,
@@ -180,8 +198,8 @@ fun AiModelStoreTab(
             )
         }
 
-        // Categories without curated entries (diffusion / ONNX / TFLite today) still work
-        // through a direct URL — the registry infers format/modality from the file name.
+        // Categories without curated entries (diffusion / TFLite today) still work through a
+        // direct URL — the registry infers format/modality from the file name.
         item {
             HorizontalDivider()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -227,6 +245,7 @@ fun AiModelStoreTab(
 @Composable
 private fun StoreEntryCard(
     entry: StoreEntry,
+    recommendation: ModelStoreCatalog.Recommendation?,
     isDownloaded: Boolean,
     isThisDownload: Boolean,
     downloadEnabled: Boolean,
@@ -276,6 +295,41 @@ private fun StoreEntryCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (recommendation != null || entry.npuSupported || entry.variant.isNotEmpty()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (recommendation == ModelStoreCatalog.Recommendation.RECOMMENDED) {
+                        StoreBadge(
+                            text = stringResource(R.string.ai_store_recommended),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    if (recommendation == ModelStoreCatalog.Recommendation.GOOD_FIT) {
+                        StoreBadge(
+                            text = stringResource(R.string.ai_store_good_fit),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                    if (entry.npuSupported) {
+                        StoreBadge(
+                            text = stringResource(R.string.ai_store_npu_supported),
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (entry.variant.isNotEmpty()) {
+                        Text(
+                            text = entry.variant,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             when {
                 isDownloaded -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -335,6 +389,22 @@ private fun StoreEntryCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StoreBadge(text: String, containerColor: androidx.compose.ui.graphics.Color, contentColor: androidx.compose.ui.graphics.Color) {
+    Surface(
+        color = containerColor,
+        contentColor = contentColor,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+        )
     }
 }
 
