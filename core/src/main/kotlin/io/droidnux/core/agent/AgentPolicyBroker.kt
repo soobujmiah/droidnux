@@ -138,6 +138,13 @@ object AgentToolRegistry {
 /**
  * Central Local Agent Permission & Safety Broker (ADR-0005, AGT-01..AGT-07).
  * Model output is untrusted; authority lives strictly inside this broker.
+ *
+ * Scope: this broker gates **actions** (which tool may run, with which confirmation), never the **content**
+ * of what the user is allowed to ask or what the model is allowed to say. Nothing here can make the
+ * assistant refuse a question — that is decided by the checkpoint's own policy, plus the app prompt policy
+ * in [io.droidnux.core.ai.AssistantPrompt.Policy]. [PromptInjectionGuard] only inspects untrusted context
+ * (file/tool/web text) so injected text cannot silently escalate permissions; the user's own instruction is
+ * never filtered by it.
  */
 class AgentPolicyBroker(
     private val clock: Clock = SystemClock,

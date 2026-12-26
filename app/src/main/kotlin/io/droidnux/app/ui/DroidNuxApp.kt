@@ -344,6 +344,7 @@ fun DroidNuxApp(
                             onClearChat = viewModel::clearChatMessages,
                             onUpdateChatConfig = viewModel::updateAiChatConfig,
                             onUpdateAiSampling = viewModel::updateAiSampling,
+                            onUpdateAiPromptPolicy = viewModel::updateAiPromptPolicy,
                             onCopyText = copyToClipboard,
                             onRunEmbeddingRerank = viewModel::runEmbeddingRerank,
                             onRunNeuralRerank = viewModel::runNeuralEmbeddingRerank,

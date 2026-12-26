@@ -37,6 +37,11 @@ interface SettingsRepository {
      * the model or rewrites the context window.
      */
     suspend fun updateAiSampling(topK: Int, topP: Float, repeatPenalty: Float): AppResult<Unit>
+
+    /** Switches the assistant between the open prompt (default) and the guarded rule set. */
+    suspend fun updateAiPromptPolicy(
+        policy: io.droidnux.core.ai.AssistantPrompt.Policy,
+    ): AppResult<Unit>
 }
 
 object DefaultSettingsValidator {

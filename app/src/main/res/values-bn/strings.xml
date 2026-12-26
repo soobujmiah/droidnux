@@ -354,7 +354,7 @@
     <string name="bench_run_button">বেঞ্চমার্ক চালান</string>
     <string name="bench_cancel_button">বাতিল</string>
     <string name="ai_prompt_placeholder">ঐচ্ছিক অতিরিক্ত নির্দেশনা…</string>
-    <string name="ai_prompt_helper">এটি ড্রয়েডনাক্সের অন্তর্নির্মিত উদ্দেশ্য-প্রম্পটের সাথে যোগ হয়। ভাষা, সততা ও নিরাপত্তার নিয়ম সবসময় অপরিবর্তিত থাকে।</string>
+    <string name="ai_prompt_helper">অন্তর্নির্মিত নির্দেশনার পরে যোগ হয়। আউটপুট ভাষা ও বানানো সংখ্যা নয় — এই নিয়মগুলো সবসময় থাকে; খোলা মোডে অ্যাপ কোনো বিষয়ভিত্তিক বাধা দেয় না।</string>
     <string name="ai_answer_language_note">উত্তর আপনার প্রশ্নের ভাষা অনুসরণ করে: বাংলায় প্রশ্ন করলে বাংলা লিপিতে, ইংরেজিতে করলে ইংরেজিতে উত্তর আসে।</string>
     <string name="ai_sampling_section">ডিকোডিং (স্যাম্পলিং)</string>
     <string name="ai_sampling_section_note">মডেল প্রতিটি পরের টোকেন কীভাবে বেছে নেবে। Temperature কমালে উত্তর বেশি নিরাপদ ও পুনরাবৃত্তিমূলক হয়; বাড়ালে বৈচিত্র্য বাড়ে, কিন্তু আউটপুট এলোমেলো হওয়ার ঝুঁকিও বাড়ে।</string>
@@ -372,4 +372,9 @@
     <string name="ai_preset_balanced">ভারসাম্য</string>
     <string name="ai_preset_creative">সৃজনশীল</string>
     <string name="ai_pipeline_diagnostics_label">শেষ জেনারেশন (প্রম্পট ও প্রথম টোকেনের লগিট)</string>
+    <string name="ai_prompt_policy_label">অ্যাসিস্ট্যান্টের নির্দেশনা</string>
+    <string name="ai_prompt_policy_open">খোলা (ডিফল্ট)</string>
+    <string name="ai_prompt_policy_guarded">সীমিত</string>
+    <string name="ai_prompt_policy_open_helper">অ্যাপ নিজের কোনো নিয়ম চাপায় না: মডেল যে কাজ করতে পারে, সেটার উত্তর দেয় — কোড ও লম্বা ব্যাখ্যাসহ। মডেল নিজে না করলে সেটা মডেলের নিজস্ব নীতি, এই অ্যাপের নয়।</string>
+    <string name="ai_prompt_policy_guarded_helper">DroidNux-এর নিজস্ব নিয়ম যোগ করে (বানানো মাপ নয়, root/reboot পরামর্শ নয়)। অ্যাসিস্ট্যান্টকে অ্যাপের সীমার ভেতরে রাখতে চাইলে এটি বেছে নিন।</string>
 </resources>

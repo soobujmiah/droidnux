@@ -354,7 +354,7 @@
     <string name="bench_run_button">Run benchmark</string>
     <string name="bench_cancel_button">Cancel</string>
     <string name="ai_prompt_placeholder">Optional extra instructions…</string>
-    <string name="ai_prompt_helper">Appended to the built-in DroidNux purpose prompt. Language, honesty and safety rules are always kept.</string>
+    <string name="ai_prompt_helper">Appended after the built-in instructions. Output language and no-invented-numbers rules are always kept; in Open mode the app adds no topic restriction.</string>
     <string name="ai_answer_language_note">Answers follow the language of your message: a Bangla question is answered in Bangla script, an English question in English.</string>
     <string name="ai_sampling_section">Decoding (sampling)</string>
     <string name="ai_sampling_section_note">How the model picks each next token. Lower temperature makes answers safer and more repetitive; higher values make them more varied and more likely to ramble.</string>
@@ -372,4 +372,9 @@
     <string name="ai_preset_balanced">Balanced</string>
     <string name="ai_preset_creative">Creative</string>
     <string name="ai_pipeline_diagnostics_label">Last generation (prompt + first-token logits)</string>
+    <string name="ai_prompt_policy_label">Assistant instructions</string>
+    <string name="ai_prompt_policy_open">Open (default)</string>
+    <string name="ai_prompt_policy_guarded">Guarded</string>
+    <string name="ai_prompt_policy_open_helper">The app adds no rules of its own: any request the model can handle is answered, including code and long explanations. If the model itself declines, that is the model's own policy, not this app's.</string>
+    <string name="ai_prompt_policy_guarded_helper">Adds DroidNux's own rules on top (no invented measurements, no root/reboot advice). Choose this only if you want the assistant held inside the app's product boundaries.</string>
 </resources>
