@@ -388,6 +388,32 @@ class ProcessSupervisor(
         onEvent("INFO", "supervisor", "Stopped ${entries.size} active session(s) reason=$reason trigger=$trigger", null)
     }
 
+    /**
+     * Stop every session **and** remove it from the tab list.
+     *
+     * `stopAll()` only terminates the processes: the finished snapshots stay in [sessions], so the
+     * terminal screen kept showing one tab per killed shell. The owner pressed "close all", the
+     * terminal pane went away and the tabs stayed behind, which is what this method fixes.
+     */
+    suspend fun closeAll(
+        reason: ProcessState = ProcessState.TERMINATED_BY_LIFECYCLE,
+        trigger: String = "user_close_all",
+    ) {
+        stopAll(reason = reason, trigger = trigger)
+        val remaining = stateMutex.withLock { sessionsMap.keys.toList() }
+        for (id in remaining) {
+            closeSession(id)
+        }
+        // Nothing is left to be "active"; the terminal shows its empty state instead of a dead tab.
+        _activeSessionId.value = null
+        onEvent(
+            "INFO",
+            "supervisor",
+            "Closed ${remaining.size} session tab(s) trigger=$trigger",
+            null,
+        )
+    }
+
     private suspend fun finishSessionLocked(sessionId: String, result: ExecutionResult) {
         val handle = activeHandles.remove(sessionId)
         stateMutex.withLock {
