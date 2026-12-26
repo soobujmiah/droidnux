@@ -16,7 +16,8 @@ class AssistantPromptTest {
         assertTrue(prompt.contains("Never output Chinese"))
         assertTrue(prompt.contains("romanize"))
         assertTrue(prompt.contains("DroidNux"))
-        assertTrue(prompt.contains("no INTERNET permission"))
+        // E17: default capabilities = online opt-in OFF, and the prompt must say so honestly.
+        assertTrue(prompt.contains("online-features opt-in is off"))
     }
 
     @Test

@@ -111,7 +111,9 @@ class RemoteChatAndStoreTest {
         assertEquals("https://example.com/v1", RemoteChatProviders.effectiveBaseUrl(preset, " https://example.com/v1/ "))
         assertEquals(preset.baseUrl, RemoteChatProviders.effectiveBaseUrl(preset, "  "))
         assertEquals("my-model", RemoteChatProviders.effectiveModel(preset, " my-model "))
-        assertEquals(preset.defaultModel, RemoteChatProviders.effectiveModel(RemoteChatProviders.byId("groq"), ""))
+        val groq = RemoteChatProviders.byId("groq")
+        assertEquals("llama-3.3-70b-versatile", groq.defaultModel)
+        assertEquals(groq.defaultModel, RemoteChatProviders.effectiveModel(groq, ""))
     }
 
     @Test
