@@ -375,6 +375,6 @@
     <string name="ai_prompt_policy_label">Assistant instructions</string>
     <string name="ai_prompt_policy_open">Open (default)</string>
     <string name="ai_prompt_policy_guarded">Guarded</string>
-    <string name="ai_prompt_policy_open_helper">The app adds no rules of its own: any request the model can handle is answered, including code and long explanations. If the model itself declines, that is the model's own policy, not this app's.</string>
-    <string name="ai_prompt_policy_guarded_helper">Adds DroidNux's own rules on top (no invented measurements, no root/reboot advice). Choose this only if you want the assistant held inside the app's product boundaries.</string>
+    <string name="ai_prompt_policy_open_helper">The app adds no rules of its own: any request the model can handle is answered, including code and long explanations. If the model itself declines, that is the model\'s own policy, not this app\'s.</string>
+    <string name="ai_prompt_policy_guarded_helper">Adds DroidNux\'s own rules on top (no invented measurements, no root/reboot advice). Choose this only if you want the assistant held inside the app\'s product boundaries.</string>
 </resources>
