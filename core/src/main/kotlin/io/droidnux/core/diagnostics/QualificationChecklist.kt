@@ -127,7 +127,7 @@ object QualificationChecklistCatalog {
             id = "SYS-01",
             featureId = "TERM-02",
             title = "Stop All confirmation & tab close logging",
-            instructions = "Start 2 shell tabs -> tap Stop All -> confirm dialog -> close 1 tab. Verify logs record trigger=user_stop_all and Closed session=...",
+            instructions = "Start 3 shell tabs -> lock one -> tap Stop All -> confirm. The two unlocked tabs must close (logs: trigger=user_stop_all, Closed session=...) and the locked tab must still be there and still running.",
         ),
         QualificationCheckDefinition(
             id = "GPU-02-DRILL",
@@ -152,6 +152,39 @@ object QualificationChecklistCatalog {
             featureId = "AI-05",
             title = "M4 offline embeddings & rerank workbench",
             instructions = "Open AI Platform -> enter a query (e.g. 'vulkan gpu fallback' or Bangla text) -> tap Run Rerank. Confirm ranked cosine scores & session history.",
+        ),
+        QualificationCheckDefinition(
+            id = "TERM-03",
+            featureId = "TERM-03",
+            title = "Tab strip gestures: long-press options, drag reorder",
+            instructions = "There is no vertical-dots menu on a tab. Press and hold a tab, then release: the options (rename / move / lock / close) appear. Press and hold again and drag left or right: the tab changes position.",
+            manualOnly = true,
+        ),
+        QualificationCheckDefinition(
+            id = "TERM-04",
+            featureId = "TERM-04",
+            title = "Pinch zoom on the terminal log",
+            instructions = "On the terminal log area, pinch out to enlarge and pinch in to shrink the text. The column/row count in the header must change with the zoom; double-tap resets to 100%.",
+            manualOnly = true,
+        ),
+        QualificationCheckDefinition(
+            id = "TERM-05",
+            featureId = "TERM-05",
+            title = "Reorderable shortcut keys",
+            instructions = "Open the Keys dialog (header gear). The default order starts ESC -> CTRL -> ALT -> TAB -> arrows/Home/End/PgUp/PgDn/Ins/Del. Move a key with the arrows, save, and confirm the bar matches the new order after a restart.",
+            manualOnly = true,
+        ),
+        QualificationCheckDefinition(
+            id = "TERM-06",
+            featureId = "TERM-06",
+            title = "Tab lock survives Close All",
+            instructions = "Lock one tab with the padlock in the tab strip, then tap Stop All and confirm. The locked tab must remain open; the rest must be gone. Logs record session.lock and 'kept N locked'.",
+        ),
+        QualificationCheckDefinition(
+            id = "AI-06",
+            featureId = "AI-06",
+            title = "GPU chat coherence probe & automatic CPU fallback",
+            instructions = "On a GPU build with offload enabled, load a model: the app answers a probe prompt before the chat is usable. If the GPU output is not word-like the app reloads on CPU and says so (logs: gpuProbe=PASS or gpuProbe=FAILED ... reloading on CPU).",
         ),
         QualificationCheckDefinition(
             id = "AGT-05",
@@ -205,6 +238,12 @@ object QualificationChecklistCatalog {
         }
         if (logs.any { it.tag == "ai-inference" && it.message.contains("Embedding session=") }) {
             hints["AI-05"] = "Observed offline embedding/rerank session in logs"
+        }
+        if (logs.any { it.tag == "supervisor" && it.message.contains("locked=") }) {
+            hints["TERM-06"] = "Observed a tab lock event in the log"
+        }
+        if (logs.any { it.tag == "ai-llm" && it.message.contains("gpuProbe=") }) {
+            hints["AI-06"] = "Observed a GPU coherence probe in the log"
         }
         val agentLogs = logs.filter { it.tag == "agent-broker" && it.message.contains("outcome=") }
         if (agentLogs.any { it.message.contains("BLOCKED_PROMPT_INJECTION") }) {
@@ -266,6 +305,22 @@ object QualificationChecklistCatalog {
         val hasClose = logs.any { it.tag == "supervisor" && it.message.contains("Closed session=") }
         if (hasStopAll && hasClose) {
             out["SYS-01"] = "auto: user_stop_all and session close both logged"
+        }
+        val lockEvents = logs.count { it.tag == "supervisor" && it.message.contains("locked=") }
+        val keptLocked = logs.filter { it.tag == "supervisor" && it.message.contains("kept") && it.message.contains("locked") }
+        if (lockEvents > 0 && keptLocked.isNotEmpty()) {
+            out["TERM-06"] = "auto: $lockEvents lock event(s) and a Close All that kept locked tab(s)"
+        } else if (lockEvents > 0) {
+            out["TERM-06"] = "auto: $lockEvents lock event(s) logged; Close All with a locked tab not exercised yet"
+        }
+        val probePass = logs.filter { it.tag == "ai-llm" && it.message.contains("gpuProbe=PASS") }
+        val probeFail = logs.filter { it.tag == "ai-llm" && it.message.contains("gpuProbe=FAILED") }
+        if (probePass.isNotEmpty()) {
+            out["AI-06"] = "auto: GPU coherence probe PASS on ${probePass.size} load(s)"
+        } else if (probeFail.isNotEmpty()) {
+            // A rejected GPU load is the feature working, not a failure: the point is that the app
+            // detected the bad backend and fell back instead of answering with gibberish.
+            out["AI-06"] = "auto: GPU probe rejected the Vulkan output on ${probeFail.size} load(s) and answered on CPU"
         }
         return out
     }

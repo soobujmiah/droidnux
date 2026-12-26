@@ -592,15 +592,21 @@ void apply_vulkan_tuning_env(bool precision_safe) {
         unsetenv("GGML_VK_DISABLE_F16");
         unsetenv("GGML_VK_DISABLE_COOPMAT");
         unsetenv("GGML_VK_DISABLE_COOPMAT2");
+        unsetenv("GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR");
         unsetenv("GGML_VK_DISABLE_MMVQ");
         unsetenv("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT");
         unsetenv("GGML_VK_DISABLE_GRAPH_OPTIMIZE");
         return;
     }
+    // E14: this list already disabled coopmat/int-dot/fp16 and the Adreno 825 still produced
+    // confident gibberish, so the remaining mobile Vulkan defects are NOT all precision knobs.
+    // GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR closes the last decode-side cooperative-matrix path
+    // (llama.cpp #28502 needed it on mobile along with the four above).
     const char * const vars[] = {
         "GGML_VK_DISABLE_F16",
         "GGML_VK_DISABLE_COOPMAT",
         "GGML_VK_DISABLE_COOPMAT2",
+        "GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR",
         "GGML_VK_DISABLE_MMVQ",
         "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT",
         "GGML_VK_DISABLE_GRAPH_OPTIMIZE",
@@ -703,6 +709,43 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetLastError(JNIEnv * e
     return utf8_to_jstring_safe(env, g_last_error);
 }
 
+/**
+ * E15: keeps a CPU-only model off the Vulkan device entirely.
+ *
+ * llama.cpp registers every compiled backend and, when `model_params.devices` is null, builds the
+ * model's host buffers and graph on *any* registered device - so `n_gpu_layers = 0` still routed the
+ * "CPU" turn through ggml-vulkan. That is the best explanation for E14, where the CPU 3B produced
+ * `nearUniform=yes` inside the GPU build but decoded sharply in the CPU build. Passing an explicit
+ * CPU-only device list removes the Vulkan device from the model's scheduler.
+ */
+void apply_cpu_only_device_policy(llama_model_params & mparams) {
+    // `llama_model_params::devices` is a NULL-terminated array of ggml_backend_dev_t (llama.h), not of
+    // names. Resolved once; the array outlives every model because it is static.
+    static ggml_backend_dev_t cpu_only_devices[2] = {nullptr, nullptr};
+    if (cpu_only_devices[0] == nullptr) {
+        cpu_only_devices[0] = ggml_backend_dev_by_name("CPU");
+        if (cpu_only_devices[0] == nullptr) {
+            LOGW("CPU backend device not found by name; leaving device list unset");
+            return;
+        }
+    }
+    mparams.devices = cpu_only_devices;
+}
+
+/**
+ * E15: caps the micro-batch so ggml-vulkan's small matmul tile is never fed a >32-token batch.
+ *
+ * The ggml-vulkan Vulkan shaders choose a tile shape from the GPU's subgroup size; on Adreno
+ * (subgroup 16) a prefill micro-batch above 32 tokens is mis-tiled and silently corrupts the KV cache
+ * for the whole prompt (llamadart PR #957 / llama.cpp #30106, unmerged). Decode then continues from a
+ * corrupted context and emits confident gibberish - exactly the E14 shape (`-dem`@0.60, `들은`@0.89,
+ * sharp prefill logits, coherent template, garbage first sample). Prefill is chunked instead of
+ * refused, so prompt length is unaffected.
+ */
+uint32_t gpu_micro_batch_cap() {
+    return 32u;
+}
+
 JNIEXPORT jlong JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     JNIEnv * env,
@@ -733,6 +776,10 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
 
     auto mparams = llama_model_default_params();
     mparams.n_gpu_layers = requested_gpu_layers;
+    if (requested_gpu_layers == 0) {
+        // Never leave the Vulkan device reachable for a CPU turn (see apply_cpu_only_device_policy).
+        apply_cpu_only_device_policy(mparams);
+    }
     llama_model * model = llama_model_load_from_file(model_path.c_str(), mparams);
     if (!model) {
         set_last_error("llama_model_load_from_file failed (unsupported architecture, corrupt GGUF, or low RAM).");
@@ -749,11 +796,21 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     auto cparams = llama_context_default_params();
     cparams.n_ctx = n_ctx;
     cparams.n_batch = std::min<uint32_t>(512, n_ctx);
-    cparams.n_ubatch = std::min<uint32_t>(256, cparams.n_batch);
+    // Vulkan needs the small micro-batch; the CPU backend is faster with the wide one.
+    const uint32_t ubatch_cap = requested_gpu_layers > 0 ? gpu_micro_batch_cap() : 256u;
+    cparams.n_ubatch = std::min<uint32_t>(ubatch_cap, cparams.n_batch);
     cparams.n_threads = n_threads;
     cparams.n_threads_batch = n_threads;
     cparams.abort_callback = abort_callback;
     cparams.abort_callback_data = nullptr;
+
+    LOGI(
+        "Load tuning: gpuLayers=%d devices=%s n_batch=%u n_ubatch=%u precisionSafe=%s",
+        requested_gpu_layers,
+        requested_gpu_layers > 0 ? "auto(vulkan+cpu)" : "CPU-only",
+        cparams.n_batch,
+        cparams.n_ubatch,
+        g_vulkan_precision_safe.load() ? "on" : "off");
 
     llama_context * ctx = llama_init_from_model(model, cparams);
     if (!ctx) {

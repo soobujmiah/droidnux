@@ -291,4 +291,72 @@ class ProcessSupervisorTest {
         assertEquals(listOf(c, a, b), supervisor.sessions.value.map { it.sessionId })
     }
 
+    /**
+     * Owner request: "Close All must really close everything, except the tabs I locked", and the drag
+     * gesture needs an absolute reorder (the old ±1 move cannot express a three-tab jump).
+     */
+    @Test
+    fun supervisor_locksTabsAndCloseAllKeepsThem() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = FakeEngine(l0Descriptor())
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(engine),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            maxConcurrentSessions = 4,
+            scope = backgroundScope,
+        )
+
+        val a = supervisor.startSession("Shell 1", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        val b = supervisor.startSession("Shell 2", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        val c = supervisor.startSession("Shell 3", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        runCurrent()
+
+        // Absolute reorder: drag the first tab onto the last slot, and clamp an out-of-range target.
+        assertTrue(supervisor.reorderSessionTo(a, 2))
+        runCurrent()
+        assertEquals(listOf(b, c, a), supervisor.sessions.value.map { it.sessionId })
+        assertTrue(supervisor.reorderSessionTo(c, 99))
+        runCurrent()
+        assertEquals(listOf(b, a, c), supervisor.sessions.value.map { it.sessionId })
+
+        // Lock b, then Close All: only the locked tab may survive, still marked locked.
+        assertTrue(supervisor.setSessionLocked(b, true))
+        runCurrent()
+        assertEquals(listOf(b), supervisor.lockedSessionIds())
+        assertFalse(supervisor.setSessionLocked(b, true))
+        assertFalse(supervisor.setSessionLocked("missing", true))
+
+        supervisor.closeAll(trigger = "user_stop_all", keepLocked = true)
+        runCurrent()
+        assertEquals(listOf(b), supervisor.sessions.value.map { it.sessionId })
+        assertTrue(supervisor.sessions.value.single().locked)
+        assertEquals(ProcessState.RUNNING, supervisor.sessions.value.single().state)
+
+        // Unlocking is what makes it closeable again.
+        assertTrue(supervisor.setSessionLocked(b, false))
+        supervisor.closeAll(trigger = "user_stop_all", keepLocked = true)
+        runCurrent()
+        assertTrue(supervisor.sessions.value.isEmpty())
+    }
+
+    /** Close All with keepLocked = false is the explicit "yes, kill everything" path. */
+    @Test
+    fun supervisor_closeAllWithoutKeepLockedRemovesLockedTabs() = runTest {
+        val (root, projects) = workspaceDirs()
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(FakeEngine(l0Descriptor())),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            maxConcurrentSessions = 4,
+            scope = backgroundScope,
+        )
+        val a = supervisor.startSession("Shell 1", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        runCurrent()
+        supervisor.setSessionLocked(a, true)
+        supervisor.closeAll(trigger = "user_stop_all", keepLocked = false)
+        runCurrent()
+        assertTrue(supervisor.sessions.value.isEmpty())
+    }
+
 }

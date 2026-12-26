@@ -42,6 +42,11 @@ data class ManagedSessionSnapshot(
     val terminalText: String = "",
     val commandHistory: List<String> = emptyList(),
     val bufferRevision: Long = 0L,
+    /**
+     * Owner request: "Close All must really close everything, except the tabs I locked."
+     * A locked tab survives [ProcessSupervisor.closeAll] and is skipped by the stop-all path.
+     */
+    val locked: Boolean = false,
 )
 
 /**
@@ -96,6 +101,7 @@ class ProcessSupervisor(
         var outputJob: Job? = null,
         var completionJob: Job? = null,
         var timeoutJob: Job? = null,
+        var locked: Boolean = false,
     )
 
     fun listEngines(): List<ExecutionEngineDescriptor> =
@@ -390,6 +396,64 @@ class ProcessSupervisor(
         return moved
     }
 
+    /**
+     * Moves a tab to an absolute [targetIndex] (drag-and-drop reorder).
+     *
+     * [moveSession] only steps one position at a time, which cannot express a drag that crosses three
+     * tabs. Index is clamped, so a drag past the ends is a no-op instead of an exception.
+     */
+    suspend fun reorderSessionTo(sessionId: String, targetIndex: Int): Boolean {
+        var moved = false
+        var appliedTo = -1
+        stateMutex.withLock {
+            val order = sessionsMap.keys.toMutableList()
+            val from = order.indexOf(sessionId)
+            if (from < 0) return@withLock
+            val to = targetIndex.coerceIn(0, order.size - 1)
+            if (to == from) return@withLock
+            order.removeAt(from)
+            order.add(to, sessionId)
+            val reordered = order.mapNotNull { id -> sessionsMap[id]?.let { id to it } }
+            sessionsMap.clear()
+            reordered.forEach { (id, rt) -> sessionsMap[id] = rt }
+            moved = true
+            appliedTo = to
+            publishLocked()
+        }
+        if (moved) {
+            onEvent("INFO", "supervisor", "Reordered session=$sessionId to index=$appliedTo", null)
+            onAudit("session.reorder", "ALLOWED", "session=$sessionId; index=$appliedTo")
+        }
+        return moved
+    }
+
+    /**
+     * Locks or unlocks a tab. A locked tab survives Close All / Stop All; unlocking is the only way to
+     * make it closeable again.
+     *
+     * @return true when the session existed and the flag changed.
+     */
+    suspend fun setSessionLocked(sessionId: String, locked: Boolean): Boolean {
+        var changed = false
+        stateMutex.withLock {
+            val rt = sessionsMap[sessionId] ?: return@withLock
+            if (rt.locked == locked) return@withLock
+            rt.locked = locked
+            changed = true
+            publishLocked()
+        }
+        if (changed) {
+            onEvent("INFO", "supervisor", "Session=$sessionId locked=$locked", null)
+            onAudit("session.lock", "ALLOWED", "session=$sessionId; locked=$locked")
+        }
+        return changed
+    }
+
+    /** IDs currently locked, so a caller can warn before a destructive action. */
+    suspend fun lockedSessionIds(): List<String> = stateMutex.withLock {
+        sessionsMap.values.filter { it.locked }.map { it.sessionId }
+    }
+
     suspend fun closeSession(sessionId: String) {
         val handle = activeHandles.remove(sessionId)
         buffersMap.remove(sessionId)
@@ -413,6 +477,47 @@ class ProcessSupervisor(
             onEvent("INFO", "supervisor", "Closed session=$sessionId priorState=${prior.name}", null)
         }
         onAudit("session.close", "ALLOWED", "session=$sessionId")
+    }
+
+    /**
+     * [stopAll] that leaves [keep] sessions running. Close All uses it for locked tabs; the plain
+     * stop-all path still stops everything, so the "Stop All" button keeps its old meaning.
+     */
+    suspend fun stopAllExcept(
+        keep: Set<String>,
+        reason: ProcessState = ProcessState.TERMINATED_BY_LIFECYCLE,
+        trigger: String = "lifecycle",
+    ) {
+        if (keep.isEmpty()) {
+            stopAll(reason = reason, trigger = trigger)
+            return
+        }
+        val entries = activeHandles.entries.filter { it.key !in keep }.toList()
+        for ((id, handle) in entries) {
+            activeHandles.remove(id)
+            runCatching { handle.sendSignal(ProcessSignal.SIGKILL) }
+            runCatching { handle.close() }
+            val started = stateMutex.withLock { sessionsMap[id]?.startedAtEpochMillis } ?: clock.nowEpochMillis()
+            val finished = clock.nowEpochMillis()
+            finishSessionLocked(
+                id,
+                ExecutionResult(
+                    sessionId = id,
+                    state = reason,
+                    signal = ProcessSignal.SIGKILL.posixNumber,
+                    startedAtEpochMillis = started,
+                    finishedAtEpochMillis = finished,
+                    elapsedMillis = (finished - started).coerceAtLeast(0L),
+                    errorMessage = "Stopped: ${reason.name} (trigger=$trigger)",
+                ),
+            )
+        }
+        onEvent(
+            "INFO",
+            "supervisor",
+            "Stopped ${entries.size} session(s), kept ${keep.size} locked reason=$reason trigger=$trigger",
+            null,
+        )
     }
 
     suspend fun stopAll(
@@ -452,14 +557,24 @@ class ProcessSupervisor(
     suspend fun closeAll(
         reason: ProcessState = ProcessState.TERMINATED_BY_LIFECYCLE,
         trigger: String = "user_close_all",
+        keepLocked: Boolean = true,
     ) {
-        stopAll(reason = reason, trigger = trigger)
-        val remaining = stateMutex.withLock { sessionsMap.keys.toList() }
+        // Locked tabs are never signalled and never removed: "Close All" that leaves a locked shell
+        // running is the behaviour the owner asked for, and a locked tab is the only exception.
+        val lockedIds = if (keepLocked) {
+            stateMutex.withLock { sessionsMap.values.filter { it.locked }.map { it.sessionId }.toSet() }
+        } else {
+            emptySet()
+        }
+        stopAllExcept(lockedIds, reason = reason, trigger = trigger)
+        val remaining = stateMutex.withLock { sessionsMap.keys.filter { it !in lockedIds } }
         for (id in remaining) {
             closeSession(id)
         }
-        // Nothing is left to be "active"; the terminal shows its empty state instead of a dead tab.
-        _activeSessionId.value = null
+        // Nothing is left to be "active" unless a locked tab survived; then it stays selected.
+        _activeSessionId.value = stateMutex.withLock {
+            sessionsMap.keys.lastOrNull()
+        }
         onEvent(
             "INFO",
             "supervisor",
@@ -510,6 +625,7 @@ class ProcessSupervisor(
                 terminalText = rt.buffer.toPlainText(),
                 commandHistory = rt.history.toList(),
                 bufferRevision = rt.bufferRevision,
+                locked = rt.locked,
             )
         }
     }

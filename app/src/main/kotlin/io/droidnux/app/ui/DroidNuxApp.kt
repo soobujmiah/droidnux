@@ -293,6 +293,8 @@ fun DroidNuxApp(
                             onUpdateKeyLayout = viewModel::updateTerminalKeyLayout,
                             onRenameSession = viewModel::renameTerminalSession,
                             onMoveSession = viewModel::moveTerminalSession,
+                            onReorderSession = viewModel::reorderTerminalSession,
+                            onToggleSessionLock = viewModel::toggleTerminalSessionLock,
                         )
                     }
                     composable(DroidNuxDestination.WORKSPACE.route) {

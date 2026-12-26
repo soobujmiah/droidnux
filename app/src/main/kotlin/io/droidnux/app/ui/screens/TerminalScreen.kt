@@ -2,7 +2,9 @@ package io.droidnux.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +40,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -71,6 +74,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -94,6 +98,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,7 +119,10 @@ import io.droidnux.core.terminal.TerminalInputController
 import io.droidnux.core.terminal.TerminalInputMode
 import io.droidnux.core.terminal.TerminalKeyKind
 import io.droidnux.core.terminal.TerminalRenderedLine
+import io.droidnux.core.terminal.TerminalZoom
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -137,6 +145,8 @@ fun TerminalScreen(
     onUpdateKeyLayout: (rowCount: Int, sizeLevel: Int, extraKeys: List<String>) -> Unit = { _, _, _ -> },
     onRenameSession: (String, String) -> Unit = { _, _ -> },
     onMoveSession: (String, Int) -> Unit = { _, _ -> },
+    onReorderSession: (String, Int) -> Unit = { _, _ -> },
+    onToggleSessionLock: (String) -> Unit = { _ -> },
     modifier: Modifier = Modifier,
 ) {
     val activeSession = state.terminalSessions.firstOrNull { it.sessionId == state.activeTerminalSessionId }
@@ -283,8 +293,17 @@ fun TerminalScreen(
             }
         }
 
-        // Session tabs strip
+        // Session tabs strip.
+        //
+        // Owner's E15 rules for this row:
+        //  * no `⋮` button anywhere - the options appear on a long press (hold, then release);
+        //  * press-and-hold and *drag* reorders the tab left/right;
+        //  * the slot the `⋮` used to occupy is now the lock button, and a locked tab survives Close All.
+        // One pointer handler serves both gestures: a long press that ends without movement opens the
+        // options, a long press that moves becomes a drag, and a plain tap selects the tab.
         if (state.terminalSessions.isNotEmpty()) {
+            val tabSlotPx = with(density) { 132.dp.toPx() }
+            val lastIndex = state.terminalSessions.lastIndex
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -294,42 +313,91 @@ fun TerminalScreen(
             ) {
                 state.terminalSessions.forEachIndexed { index, session ->
                     var menuOpen by remember(session.sessionId, session.title) { mutableStateOf(false) }
+                    var dragOffsetPx by remember(session.sessionId) { mutableStateOf(0f) }
                     Box {
-                        InputChip(
-                            selected = session.sessionId == activeSession?.sessionId,
-                            onClick = { onSelectSession(session.sessionId) },
-                            label = {
-                                val tag = if (session.state == ProcessState.RUNNING) "●" else "○"
-                                Text("$tag ${session.title}", maxLines = 1)
+                        Surface(
+                            color = if (session.sessionId == activeSession?.sessionId) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
                             },
-                            trailingIcon = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = { menuOpen = true },
-                                        modifier = Modifier
-                                            .height(20.dp)
-                                            .width(20.dp)
-                                            .testTag("terminal_tab_menu_${session.sessionId}"),
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.MoreVert,
-                                            contentDescription = stringResource(R.string.terminal_tab_menu),
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { onCloseSession(session.sessionId) },
-                                        modifier = Modifier
-                                            .height(20.dp)
-                                            .width(20.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Close,
-                                            contentDescription = stringResource(R.string.terminal_close_session),
-                                        )
-                                    }
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .testTag("terminal_tab_${session.sessionId}")
+                                .graphicsLayer { translationX = dragOffsetPx }
+                                .pointerInput(session.sessionId) {
+                                    detectTapGestures(onTap = { onSelectSession(session.sessionId) })
                                 }
-                            },
-                        )
+                                .pointerInput(session.sessionId, index, lastIndex) {
+                                    var dragged = false
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            dragged = false
+                                            dragOffsetPx = 0f
+                                        },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            dragOffsetPx += amount.x
+                                            if (abs(dragOffsetPx) > 16f) dragged = true
+                                        },
+                                        onDragEnd = {
+                                            val shift = (dragOffsetPx / tabSlotPx).roundToInt()
+                                            dragOffsetPx = 0f
+                                            if (dragged && shift != 0) {
+                                                onReorderSession(
+                                                    session.sessionId,
+                                                    (index + shift).coerceIn(0, lastIndex),
+                                                )
+                                            } else if (!dragged) {
+                                                // Long press, then release: show the tab options.
+                                                menuOpen = true
+                                            }
+                                        },
+                                        onDragCancel = { dragOffsetPx = 0f },
+                                    )
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 10.dp, top = 2.dp, bottom = 2.dp, end = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                val tag = if (session.state == ProcessState.RUNNING) "●" else "○"
+                                val lockMark = if (session.locked) " \uD83D\uDD12" else ""
+                                Text(
+                                    text = "$tag ${session.title}$lockMark",
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    // A long tab name must not stretch the strip: the drag maths assumes
+                                    // roughly one tab slot per 132 dp.
+                                    modifier = Modifier.widthIn(max = 120.dp),
+                                )
+                                IconButton(
+                                    onClick = { onToggleSessionLock(session.sessionId) },
+                                    modifier = Modifier
+                                        .height(24.dp)
+                                        .width(24.dp)
+                                        .testTag("terminal_tab_lock_${session.sessionId}"),
+                                ) {
+                                    Icon(
+                                        imageVector = if (session.locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                                        contentDescription = stringResource(R.string.terminal_tab_lock),
+                                        modifier = Modifier.height(16.dp).width(16.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onCloseSession(session.sessionId) },
+                                    modifier = Modifier
+                                        .height(24.dp)
+                                        .width(24.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = stringResource(R.string.terminal_close_session),
+                                        modifier = Modifier.height(16.dp).width(16.dp),
+                                    )
+                                }
+                            }
+                        }
                         DropdownMenu(
                             expanded = menuOpen,
                             onDismissRequest = { menuOpen = false },
@@ -352,10 +420,25 @@ fun TerminalScreen(
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.terminal_tab_move_right)) },
-                                enabled = index < state.terminalSessions.lastIndex,
+                                enabled = index < lastIndex,
                                 onClick = {
                                     menuOpen = false
                                     onMoveSession(session.sessionId, 1)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (session.locked) {
+                                            stringResource(R.string.terminal_tab_unlock)
+                                        } else {
+                                            stringResource(R.string.terminal_tab_lock)
+                                        },
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    onToggleSessionLock(session.sessionId)
                                 },
                             )
                             DropdownMenuItem(
@@ -428,7 +511,27 @@ fun TerminalScreen(
                 )
             }
 
-            // ANSI-rendered dark terminal surface
+            // ANSI-rendered dark terminal surface.
+            //
+            // Owner request (E15): pinch to zoom the log. The zoom scales the text *and* the column/row
+            // maths, so the PTY is resized to what is actually visible instead of the glyphs overflowing
+            // a grid that pretends nothing changed. Double-tap resets to 100%.
+            var viewportZoom by remember(activeSession.sessionId) { mutableStateOf(TerminalZoom.DEFAULT) }
+            var viewportSize by remember(activeSession.sessionId) { mutableStateOf(IntSize.Zero) }
+            LaunchedEffect(viewportZoom, viewportSize, activeSession.sessionId) {
+                if (viewportSize.width > 0 && viewportSize.height > 0) {
+                    val charWidthPx = with(density) { (7.6.dp * viewportZoom).toPx() }
+                    val lineHeightPx = with(density) { (16.dp * viewportZoom).toPx() }
+                    val cols = (viewportSize.width / charWidthPx).toInt()
+                        .coerceIn(PtyDimensions.MIN_COLS, PtyDimensions.MAX_COLS)
+                    val rows = (viewportSize.height / lineHeightPx).toInt()
+                        .coerceIn(PtyDimensions.MIN_ROWS, PtyDimensions.MAX_ROWS)
+                    val nextDims = PtyDimensions(rows = rows, cols = cols)
+                    if (nextDims != pendingDims) {
+                        pendingDims = nextDims
+                    }
+                }
+            }
             val viewportDesc = stringResource(R.string.terminal_viewport_desc)
             Surface(
                 modifier = Modifier
@@ -438,22 +541,15 @@ fun TerminalScreen(
                     .pointerInput(activeSession.sessionId) {
                         detectTapGestures(
                             onTap = { focusComposer() },
+                            onDoubleTap = { viewportZoom = TerminalZoom.DEFAULT },
                         )
                     }
-                    .onSizeChanged { size ->
-                        if (size.width > 0 && size.height > 0) {
-                            val charWidthPx = with(density) { 7.6.dp.toPx() }
-                            val lineHeightPx = with(density) { 16.dp.toPx() }
-                            val cols = (size.width / charWidthPx).toInt()
-                                .coerceIn(PtyDimensions.MIN_COLS, PtyDimensions.MAX_COLS)
-                            val rows = (size.height / lineHeightPx).toInt()
-                                .coerceIn(PtyDimensions.MIN_ROWS, PtyDimensions.MAX_ROWS)
-                            val nextDims = PtyDimensions(rows = rows, cols = cols)
-                            if (nextDims != pendingDims) {
-                                pendingDims = nextDims
-                            }
+                    .pointerInput(activeSession.sessionId, viewportZoom) {
+                        detectTransformGestures { _, _, zoomChange, _ ->
+                            viewportZoom = TerminalZoom.apply(viewportZoom, zoomChange)
                         }
-                    },
+                    }
+                    .onSizeChanged { size -> viewportSize = size },
                 color = Color(0xFF0E1418),
                 shape = RoundedCornerShape(10.dp),
             ) {
@@ -473,8 +569,8 @@ fun TerminalScreen(
                                     showCursor = cursorBlinkOn,
                                 ),
                                 fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
+                                fontSize = (12f * viewportZoom).sp,
+                                lineHeight = (16f * viewportZoom).sp,
                                 color = Color(0xFFE2E8F0),
                             )
                         }
@@ -520,13 +616,15 @@ fun TerminalScreen(
             // is evenly divided so all buttons come out the same width and nothing looks scattered.
             data class TerminalChip(val id: String, val label: String, val action: () -> Unit)
 
-            // The utility chips sit AFTER the user's own keys, and the old fixed "Tab"/"Esc" chips are
-            // gone: they duplicated the extra-key bar (Esc and Tab appeared twice) and pushed the owner's
-            // symbol keys off the visible part of the scroll row, which read as "my keys disappeared".
-            // Esc/Tab now come from the extra-key set itself; the Keys dialog moved to the header.
+            // E15 bar composition, per the owner's list:
+            //  * the user's own keys come FIRST, in the order they set in the Keys dialog
+            //    (default ESC, CTRL, ALT, TAB, arrows + Home/End/PgUp/PgDn/Ins/Del, then the rest);
+            //  * the buttons the owner cannot reorder are NOT allowed to lead the row any more - the
+            //    "history up / history down" chips that used to sit at the head are gone (the ↑ and ↓
+            //    keys do the same thing and they *are* editable);
+            //  * Copy / Paste / Clear stay, but at the tail, because making them customizable is still
+            //    an open decision with the owner.
             val utilityChips = listOf(
-                TerminalChip("history_up", stringResource(R.string.terminal_key_history_up)) { historyUp() },
-                TerminalChip("history_down", stringResource(R.string.terminal_key_history_down)) { historyDown() },
                 TerminalChip("copy", stringResource(R.string.terminal_copy)) {
                     onCopyText(activeSession.terminalText)
                 },
@@ -540,11 +638,9 @@ fun TerminalScreen(
                     onClearBuffer(activeSession.sessionId)
                 },
             )
-            // Utilities stay at the head of the row: they are reachable one tap away, and the user's own
-            // keys start right after them (five chips in, not the eight that used to hide them).
-            val chips = utilityChips + activeExtraKeys.map { spec ->
+            val chips = activeExtraKeys.map { spec ->
                 TerminalChip(spec.id, spec.label) { onPressExtraKey(spec) }
-            }
+            } + utilityChips
             val rowsToDraw = keyRowCount.coerceIn(1, 3)
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -922,6 +1018,39 @@ fun TerminalScreen(
                                 },
                                 label = { Text(spec.label, fontFamily = FontFamily.Monospace) },
                             )
+                        }
+                    }
+
+                    // Reorderable bar (owner request): the selected keys are listed in bar order and each
+                    // one can be moved one slot with the arrows. The default order is
+                    // ESC -> CTRL -> ALT -> TAB -> arrows/Home/End/PgUp/PgDn/Ins/Del -> the rest.
+                    Text(
+                        text = stringResource(R.string.terminal_keys_order_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    draftKeys.forEachIndexed { order, id ->
+                        val spec = TerminalExtraKeys.byId[id] ?: return@forEachIndexed
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("terminal_key_order_$id"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "${order + 1}. ${spec.label}",
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = { draftKeys = TerminalExtraKeys.moveId(draftKeys, id, order - 1) },
+                                enabled = order > 0,
+                            ) { Text("←") }
+                            TextButton(
+                                onClick = { draftKeys = TerminalExtraKeys.moveId(draftKeys, id, order + 1) },
+                                enabled = order < draftKeys.lastIndex,
+                            ) { Text("→") }
                         }
                     }
                 }

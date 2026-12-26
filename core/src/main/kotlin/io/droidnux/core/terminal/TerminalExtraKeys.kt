@@ -105,8 +105,15 @@ object TerminalExtraKeys {
      * through the Keys dialog, which read as "my symbol keys disappeared". Every entry resolves to a real
      * key in [catalog] and the list is distinct.
      */
+    ///
+    /// Owner-defined default order (E15): `ESC -> CTRL -> ALT -> TAB -> nav keys -> everything else`.
+    /// The nav block is the full `↑ ↓ ← → Home End PgUp PgDn Ins Del` row the owner listed, not the
+    /// four bare arrows this bar used to show.
+    val NAV_KEY_IDS: List<String> = listOf("UP", "DOWN", "LEFT", "RIGHT", "HOME", "END", "PGUP", "PGDN", "INS", "DEL")
+
     val DEFAULT_KEY_IDS: List<String> = listOf(
-        "ESC", "CTRL", "ALT", "TAB", "LEFT", "DOWN", "UP", "RIGHT",
+        "ESC", "CTRL", "ALT", "TAB",
+    ) + NAV_KEY_IDS + listOf(
         "CTRL_C", "CTRL_D", "CTRL_L",
         "PIPE", "AMP", "SEMI", "SLASH", "DASH", "TILDE", "BACKTICK",
         "QUOTE", "APOS", "LPAREN", "RPAREN", "LBRACE", "RBRACE",
@@ -118,12 +125,54 @@ object TerminalExtraKeys {
         return if (valid.isEmpty()) DEFAULT_KEY_IDS.mapNotNull { byId[it] } else valid
     }
 
+    /**
+     * Reorder helper for the Keys dialog and the drag gesture: moves [id] to [targetIndex] and drops
+     * unknown/duplicate ids. Pure function so it can be unit-tested and re-used by the self-test.
+     */
+    fun moveId(ids: List<String>, id: String, targetIndex: Int): List<String> {
+        val clean = ids.filter { it in byId }.distinct()
+        val from = clean.indexOf(id)
+        if (from < 0) return clean
+        val to = targetIndex.coerceIn(0, clean.lastIndex)
+        if (to == from) return clean
+        val out = clean.toMutableList()
+        out.removeAt(from)
+        out.add(to, id)
+        return out
+    }
+
+    /** True when the first `ESC, CTRL, ALT, TAB` block is in the owner-specified order. */
+    fun startsWithOwnerOrder(ids: List<String>): Boolean =
+        ids.take(4) == listOf("ESC", "CTRL", "ALT", "TAB")
+
+    /** True when the nav block follows the modifier block in the owner-specified order. */
+    fun navBlockAfterModifiers(ids: List<String>): Boolean {
+        val mods = listOf("ESC", "CTRL", "ALT", "TAB")
+        if (ids.size < mods.size + NAV_KEY_IDS.size) return false
+        if (ids.take(mods.size) != mods) return false
+        return ids.subList(mods.size, mods.size + NAV_KEY_IDS.size) == NAV_KEY_IDS
+    }
+
+    /**
+     * The E14 default row, kept only to detect a persisted copy of it. Anyone who never customised the
+     * bar gets the new owner order (with the full nav block) instead of a stale stored list.
+     */
+    private val LEGACY_DEFAULT_KEY_IDS: List<String> = listOf(
+        "ESC", "CTRL", "ALT", "TAB", "LEFT", "DOWN", "UP", "RIGHT",
+        "CTRL_C", "CTRL_D", "CTRL_L",
+        "PIPE", "AMP", "SEMI", "SLASH", "DASH", "TILDE", "BACKTICK",
+        "QUOTE", "APOS", "LPAREN", "RPAREN", "LBRACE", "RBRACE",
+        "LT", "GT", "EQ", "DOLLAR", "STAR", "QUEST", "HASH",
+    )
+
     fun encodeIds(ids: List<String>): String =
         ids.filter { it in byId }.distinct().joinToString(",")
 
     fun decodeIds(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return DEFAULT_KEY_IDS
         val parsed = raw.split(',').map { it.trim() }.filter { it in byId }.distinct()
-        return if (parsed.isEmpty()) DEFAULT_KEY_IDS else parsed
+        if (parsed.isEmpty()) return DEFAULT_KEY_IDS
+        // A stored copy of the old default is not a user choice; migrate it to the owner order.
+        return if (parsed == LEGACY_DEFAULT_KEY_IDS) DEFAULT_KEY_IDS else parsed
     }
 }
