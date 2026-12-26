@@ -215,6 +215,13 @@ data class MainUiState(
     val pendingModelSwitchName: String = "",
     /** Live model-store download progress (null = idle). */
     val storeDownload: StoreDownloadUi? = null,
+    /** E19: model ids exactly as the selected provider reported them (empty = not fetched). */
+    val remoteModels: List<String> = emptyList(),
+    val remoteModelsLoading: Boolean = false,
+    /** Key-free failure text of the last model-list fetch (HTTP code + provider message). */
+    val remoteModelsError: String = "",
+    /** Provider [remoteModels] was fetched for; the UI ignores lists from other providers. */
+    val remoteModelsProviderId: String = "",
     val loadedLlamaContextSize: Int = 0,
     val loadedLlamaTrainContext: Int = 0,
     val loadedLlamaThreads: Int = 0,
@@ -277,6 +284,9 @@ class DroidNuxViewModel(
     /** E17: cooperative cancel for the in-flight store download. */
     private val storeDownloadCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
     private var storeDownloadJob: Job? = null
+    /** E19: cancel/state for the provider model-list fetch. */
+    private val remoteModelsCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var remoteModelsJob: Job? = null
 
     private fun resolveEffectiveQuotaBytes(settings: AppSettings = _uiState.value.settings): Long =
         AppSettings.resolveQuotaBytes(
@@ -1434,6 +1444,7 @@ class DroidNuxViewModel(
                             language = language,
                             customPrompt = customPrompt,
                             strictRetry = strict,
+                            onlineFeaturesOptedIn = _uiState.value.settings.networkOptIn,
                         )
                     val first = generate(composeForBenchmark(false), temperature)
                     if (!first.second.ok || first.second.cancelled) return null
@@ -2038,15 +2049,25 @@ class DroidNuxViewModel(
      * word-like text. Returns `null` on success, otherwise a short failure reason.
      */
     private suspend fun runGpuCoherenceProbe(): String? {
+        // E19: the pre-E19 probe asked for ONE word (maxTokens=12) and E18 showed it PASSING on
+        // ggml-vulkan while every real chat prompt on the same handle produced salad — a single
+        // word can come out word-like from a corrupted distribution. The probe now asks the same
+        // kind of question the benchmark coherence case uses (48 greedy tokens, one short
+        // sentence) and requires BOTH the word-likeness guard and the script-quality guard to
+        // pass, which is exactly the combination E18's GPU output failed.
         val probe = withContext(Dispatchers.Default) {
             container.llamaBridge.generate(
-                userPrompt = "Reply with one word: OK",
-                maxTokens = 12,
+                userPrompt = "What is DroidNux? Answer in one short sentence.",
+                maxTokens = 48,
                 temperature = 0.0f,
             ) {}
         }
         if (!probe.ok) return "generation failed (${probe.error.ifBlank { "no detail" }})"
         if (probe.generatedTokens <= 0) return "no tokens generated"
+        val coherence = io.droidnux.core.ai.LlmCoherence.evaluate(probe.text.trim())
+        if (!coherence.coherent) {
+            return "non-word output (${coherence.reason})"
+        }
         val quality = io.droidnux.core.ai.AnswerQualityGuard.evaluate(
             io.droidnux.core.ai.AnswerLanguage.ENGLISH,
             probe.text,
@@ -2444,6 +2465,7 @@ class DroidNuxViewModel(
             policy = promptPolicy,
             language = answerLanguage,
             customPrompt = customInstructions,
+            onlineFeaturesOptedIn = _uiState.value.settings.networkOptIn,
         )
         val tokenBudget = io.droidnux.core.ai.AssistantPrompt.effectiveMaxTokens(
             paramsMillions,
@@ -2558,6 +2580,7 @@ class DroidNuxViewModel(
                     language = answerLanguage,
                     customPrompt = customInstructions,
                     strictRetry = true,
+                    onlineFeaturesOptedIn = samplingSettings.networkOptIn,
                 )
                 val retry = runGeneration(strictPrompt, 0.0f)
                 if (retry.ok && !retry.cancelled) {
@@ -2746,6 +2769,65 @@ class DroidNuxViewModel(
     }
 
     /**
+     * E19 provider model discovery: verifies the (draft) API key against the provider's
+     * model-list endpoint and publishes every model id it returns, so picking a model never
+     * depends on typing an exact name from memory. Uses the settings-screen drafts, not only
+     * the saved config, so the flow is: paste key -> fetch -> pick -> Save. The key is never
+     * logged; failures land in [MainUiState.remoteModelsError] with the HTTP code.
+     */
+    fun refreshRemoteModels(providerId: String, baseUrl: String, apiKey: String) {
+        val preset = io.droidnux.core.ai.RemoteChatProviders.byId(providerId)
+        if (!_uiState.value.settings.networkOptIn) {
+            _uiState.update { it.copy(remoteModelsError = "Turn on Online features first (AI chat settings).") }
+            return
+        }
+        val trimmedKey = apiKey.trim()
+        if (preset.requiresApiKey && trimmedKey.isBlank()) {
+            _uiState.update { it.copy(remoteModelsError = "Add your ${preset.displayName} API key first.") }
+            return
+        }
+        val effectiveBase = io.droidnux.core.ai.RemoteChatProviders.effectiveBaseUrl(preset, baseUrl)
+        remoteModelsJob?.cancel()
+        remoteModelsCancelled.set(false)
+        _uiState.update { it.copy(remoteModelsLoading = true, remoteModelsError = "") }
+        remoteModelsJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                container.remoteChatHttpClient.listModels(preset, effectiveBase, trimmedKey) {
+                    remoteModelsCancelled.get()
+                }
+            }
+            if (result.cancelled || remoteModelsCancelled.get()) {
+                _uiState.update { it.copy(remoteModelsLoading = false) }
+                return@launch
+            }
+            if (result.ok) {
+                val ids = result.models.map { it.id }
+                _uiState.update {
+                    it.copy(
+                        remoteModelsLoading = false,
+                        remoteModels = ids,
+                        remoteModelsProviderId = preset.id,
+                        remoteModelsError = "",
+                    )
+                }
+                container.logStore.append(
+                    LogLevel.INFO,
+                    "ai-network",
+                    "Remote models fetched provider=${preset.id} count=${ids.size} keyVerified=true",
+                )
+                showBanner("${preset.displayName}: ${ids.size} models available", isError = false)
+            } else {
+                _uiState.update { it.copy(remoteModelsLoading = false, remoteModelsError = result.error) }
+                container.logStore.append(
+                    LogLevel.WARN,
+                    "ai-network",
+                    "Remote model list failed provider=${preset.id} http=${result.httpCode} error=${result.error}",
+                )
+            }
+        }
+    }
+
+    /**
      * E17 remote generation path: sends the same conversation snapshot the local path uses to the
      * configured provider. No on-device model needs to be loaded; the master network opt-in and
      * the per-provider enable flag both gate this. Errors land on the assistant bubble (stats +
@@ -2776,6 +2858,7 @@ class DroidNuxViewModel(
             policy = settings.aiPromptPolicy,
             language = answerLanguage,
             customPrompt = settings.aiSystemPrompt,
+            onlineFeaturesOptedIn = settings.networkOptIn,
         )
         val stream = io.droidnux.core.ai.RemoteChatCodec.supportsStreaming(preset.shape)
         val requestBody = io.droidnux.core.ai.RemoteChatCodec.buildRequestBody(
@@ -3811,8 +3894,15 @@ class DroidNuxViewModel(
                         byteArrayOf(0x1B, 'O'.code.toByte(), 'A'.code.toByte(), 0x03),
                     )
                     val customOnBar = TerminalExtraKeys.resolve(defaults, sampleCustoms).count { it.id.startsWith("CUSTOM_") } == sampleCustoms.size
+                    // E19 palette contract: only missing keys are offered, add is idempotent,
+                    // and the PC-keyboard additions (numpad/Alt/F-keys beyond the default bar) exist.
+                    val paletteClean = TerminalExtraKeys.availableToAdd(defaults).none { it.id in defaults }
+                    val paletteAdd = TerminalExtraKeys.addId(defaults, "KP_5") == defaults + "KP_5" &&
+                        TerminalExtraKeys.addId(defaults + "KP_5", "KP_5") == defaults + "KP_5"
+                    val pcKeys = listOf("BACKSPACE", "ENTER", "ALT_B", "ALT_LEFT", "KP_ENTER", "CTRL_T", "CTRL_Y")
+                        .all { TerminalExtraKeys.byId.containsKey(it) }
                     val ok = distinct && resolvable && ownerOrder && navBlock && moveOk && migrated &&
-                        customRoundTrip && payloadOk && customOnBar
+                        customRoundTrip && payloadOk && customOnBar && paletteClean && paletteAdd && pcKeys
                     val persisted = _uiState.value.settings.terminalExtraKeys
                     Triple(
                         if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
@@ -3823,7 +3913,7 @@ class DroidNuxViewModel(
                         },
                         "distinct=$distinct resolvable=$resolvable ownerOrder=$ownerOrder navBlock=$navBlock " +
                             "move=$moveOk legacyMigrated=$migrated customRoundTrip=$customRoundTrip payloadOk=$payloadOk " +
-                            "customOnBar=$customOnBar keys=${defaults.size} persisted=${persisted.size}",
+                            "customOnBar=$customOnBar paletteClean=$paletteClean paletteAdd=$paletteAdd pcKeys=$pcKeys keys=${defaults.size} persisted=${persisted.size}",
                     )
                 }
 

@@ -124,27 +124,45 @@ class GpuOffloadPolicyTest {
     }
 
     @Test
-    fun `ram gate refuses a sub 1 GiB model that no longer fits the 3x peak`() {
-        // 900 MiB model, 3000 MB free: 3 x 900 + 1024 = 3724 MB > 3000 MB, so the plan stays on CPU
-        // for a model that is still under the unverified-size limit (the RAM gate must stand alone).
+    fun `ram gate refuses a sub 1 GiB model that no longer fits the revised peak`() {
+        // E19: the multiplier is 2.25x + 768 MB (see GpuOffloadPolicy). A 900 MiB model needs
+        // 2793 MB, so at 2700 MB free the plan stays on CPU (the RAM gate must stand alone,
+        // below the unverified-size limit).
         val plan = GpuOffloadPolicy.plan(
             userOptIn = true,
             guardAllowed = true,
             runtimeSupportsGpuOffload = true,
             modelParamsMillions = 1_700L,
             modelSizeMb = 900L,
-            availableRamMb = 3_000L,
+            availableRamMb = 2_700L,
         )
         assertFalse(plan.offloads)
-        assertTrue(plan.reason.contains("3724 MB"))
-        assertTrue(plan.reason.contains("3000 MB"))
+        assertTrue(plan.reason.contains("2793 MB"))
+        assertTrue(plan.reason.contains("2700 MB"))
+    }
+
+    @Test
+    fun `E18 1_5b q4_0 passes the ram gate at the free ram the owner actually had`() {
+        // E18 reference device: Qwen2.5-1.5B-Q4_0 (1011 MiB) was refused on every load with
+        // "needs 4072 MB, device has 3880 MB free" under the old 3.0x gate, so GPU could never
+        // become ACTIVE for it. At 2.25x + 768 = 3043 MB required it may offload at 3880 MB free.
+        val plan = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 1_777L,
+            modelSizeMb = 1_011L,
+            availableRamMb = 3_880L,
+        )
+        assertTrue(plan.offloads)
+        assertEquals(GpuOffloadPolicy.FULL_OFFLOAD_LAYERS, plan.gpuLayers)
     }
 
     @Test
     fun `ram requirement scales with model size and adds fixed headroom`() {
         assertEquals(0L, GpuOffloadPolicy.requiredFreeRamMb(0L))
-        assertEquals(2_233L, GpuOffloadPolicy.requiredFreeRamMb(403L))
-        assertEquals(6_778L, GpuOffloadPolicy.requiredFreeRamMb(1_918L))
+        assertEquals(1_674L, GpuOffloadPolicy.requiredFreeRamMb(403L))
+        assertEquals(5_083L, GpuOffloadPolicy.requiredFreeRamMb(1_918L))
     }
 
     @Test

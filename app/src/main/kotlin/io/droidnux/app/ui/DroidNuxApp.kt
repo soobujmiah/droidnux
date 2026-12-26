@@ -358,6 +358,7 @@ fun DroidNuxApp(
                             onResetGpuLatch = viewModel::resetGpuOffloadLatch,
                             onSetNetworkOptIn = viewModel::setNetworkOptIn,
                             onUpdateRemoteChat = viewModel::updateRemoteChatSettings,
+                            onFetchRemoteModels = viewModel::refreshRemoteModels,
                             onDownloadStoreEntry = viewModel::downloadStoreEntry,
                             onDownloadCustomUrl = viewModel::downloadCustomModelUrl,
                             onCancelStoreDownload = viewModel::cancelStoreDownload,

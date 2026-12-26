@@ -37,6 +37,15 @@ data class StoreEntry(
     val license: String,
     /** Quantization / variant label, e.g. "Q4_K_M". */
     val quantization: String = "",
+    /** Sub-brand / type label shown on the card, e.g. "Coder", "Reasoning (distilled)". */
+    val variant: String = "",
+    /**
+     * E19: the file is built for an NPU execution path (quantised ONNX intended for a vendor
+     * NPU delegate). The NPU runtime itself is still not bundled, so such entries download and
+     * register honestly as "runtime planned" — the tag exists so NPU-supported models are
+     * findable as their runtime lands, never as a claim they execute today.
+     */
+    val npuSupported: Boolean = false,
 ) {
     /** Human size label for store cards, e.g. `~397 MB` / `2.0 GB`. */
     fun sizeLabel(): String {
@@ -52,8 +61,9 @@ data class StoreEntry(
 }
 
 /**
- * Curated open-source downloads (E17). Every URL below was verified against the publisher
- * repository file listing at implementation time; direct `resolve/main` links need no account.
+ * Curated open-source downloads (E17, expanded E19 to 16 entries across 9 publishers).
+ * Every URL below was verified against the publisher repository file listing at
+ * implementation time (2026-12-26); direct `resolve/main` links need no account.
  * Anything else can be fetched through the store's custom-URL field.
  */
 object ModelStoreCatalog {
@@ -136,6 +146,7 @@ object ModelStoreCatalog {
             sizeBytes = 146_146_432L,
             license = "Apache-2.0",
             quantization = "Q8_0",
+            variant = "Embedding",
         ),
         // ---- Vision (VL model + its mmproj projector; multimodal runtime planned) ----
         StoreEntry(
@@ -149,6 +160,7 @@ object ModelStoreCatalog {
             sizeBytes = 986_046_944L,
             license = "Apache-2.0",
             quantization = "Q4_K_M",
+            variant = "Vision-language",
         ),
         StoreEntry(
             id = "qwen2vl-2b-mmproj",
@@ -161,6 +173,109 @@ object ModelStoreCatalog {
             sizeBytes = 2_661_115_392L,
             license = "Apache-2.0",
             quantization = "F32 projector",
+            variant = "Vision projector",
+        ),
+        // ---- E19: more brands and sub-types, every file verified against the publisher repo ----
+        StoreEntry(
+            id = "llama32-1b-q4km",
+            displayName = "Llama 3.2 1B Instruct",
+            publisher = "Meta (via bartowski)",
+            category = StoreCategory.LLM_LLAMA,
+            modality = ModelModality.TEXT,
+            fileName = "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            url = "$HF/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+            sizeBytes = 807_694_464L,
+            license = "Llama 3.2 Community License",
+            quantization = "Q4_K_M",
+        ),
+        StoreEntry(
+            id = "gemma2-2b-q4km",
+            displayName = "Gemma 2 2B IT",
+            publisher = "Google (via bartowski)",
+            category = StoreCategory.LLM_LLAMA,
+            modality = ModelModality.TEXT,
+            fileName = "gemma-2-2b-it-Q4_K_M.gguf",
+            url = "$HF/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf",
+            sizeBytes = 1_708_582_752L,
+            license = "Gemma Terms of Use",
+            quantization = "Q4_K_M",
+        ),
+        StoreEntry(
+            id = "smollm2-17b-q4km",
+            displayName = "SmolLM2 1.7B Instruct",
+            publisher = "Hugging Face",
+            category = StoreCategory.LLM_LLAMA,
+            modality = ModelModality.TEXT,
+            fileName = "smollm2-1.7b-instruct-q4_k_m.gguf",
+            url = "$HF/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf",
+            sizeBytes = 1_055_609_536L,
+            license = "Apache-2.0",
+            quantization = "Q4_K_M",
+        ),
+        StoreEntry(
+            id = "qwen25-coder-15b-q4km",
+            displayName = "Qwen2.5 Coder 1.5B Instruct",
+            publisher = "Qwen (Alibaba)",
+            category = StoreCategory.LLM_LLAMA,
+            modality = ModelModality.TEXT,
+            fileName = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            url = "$HF/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+            sizeBytes = 1_117_320_768L,
+            license = "Apache-2.0",
+            quantization = "Q4_K_M",
+            variant = "Coder",
+        ),
+        StoreEntry(
+            id = "deepseek-r1-distill-15b-q4km",
+            displayName = "DeepSeek R1 Distill Qwen 1.5B",
+            publisher = "DeepSeek (via unsloth)",
+            category = StoreCategory.LLM_LLAMA,
+            modality = ModelModality.TEXT,
+            fileName = "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+            url = "$HF/unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+            sizeBytes = 1_117_321_312L,
+            license = "MIT",
+            quantization = "Q4_K_M",
+            variant = "Reasoning (distilled)",
+        ),
+        StoreEntry(
+            id = "mistral7b-v03-q4km",
+            displayName = "Mistral 7B Instruct v0.3",
+            publisher = "Mistral AI (via bartowski)",
+            category = StoreCategory.LLM_LLAMA,
+            modality = ModelModality.TEXT,
+            fileName = "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+            url = "$HF/bartowski/Mistral-7B-Instruct-v0.3-GGUF/resolve/main/Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+            sizeBytes = 4_372_812_000L,
+            license = "Apache-2.0",
+            quantization = "Q4_K_M",
+        ),
+        StoreEntry(
+            id = "qwen25-7b-q4km",
+            displayName = "Qwen2.5 7B Instruct",
+            publisher = "Qwen (Alibaba, via bartowski)",
+            category = StoreCategory.LLM_LLAMA,
+            modality = ModelModality.TEXT,
+            fileName = "Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+            url = "$HF/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+            sizeBytes = 4_683_074_240L,
+            license = "Apache-2.0",
+            quantization = "Q4_K_M",
+        ),
+        // ---- ONNX embedding built for NPU-class delegates (runtime still planned) ----
+        StoreEntry(
+            id = "minilm-l6-v2-onnx-int8",
+            displayName = "all-MiniLM-L6-v2 (ONNX)",
+            publisher = "sentence-transformers",
+            category = StoreCategory.ONNX,
+            modality = ModelModality.EMBEDDING,
+            fileName = "model_qint8_arm64.onnx",
+            url = "$HF/sentence-transformers/all-MiniLM-L6-v2/resolve/main/onnx/model_qint8_arm64.onnx",
+            sizeBytes = 23_026_053L,
+            license = "Apache-2.0",
+            quantization = "INT8 (ARM64)",
+            variant = "Embedding",
+            npuSupported = true,
         ),
     )
 
@@ -168,6 +283,39 @@ object ModelStoreCatalog {
 
     fun entriesFor(category: StoreCategory): List<StoreEntry> =
         entries.filter { it.category == category }
+
+    /** Device-fit badge for a store card (E19): computed, never hardcoded per entry. */
+    enum class Recommendation {
+        /** Small enough to run comfortably on almost any current phone. */
+        RECOMMENDED,
+
+        /** Fits this device class; heavier than the RECOMMENDED band. */
+        GOOD_FIT,
+    }
+
+    /**
+     * E19 "which model will work better on this device" rule, from the entry's exact size and
+     * the device's total RAM only — no entry is hand-labelled. Unknown-size entries get no
+     * badge (their upstream listing did not carry a size we verified).
+     */
+    fun recommendation(entry: StoreEntry, deviceTotalRamMb: Long): Recommendation? {
+        val sizeBytes = entry.sizeBytes ?: return null
+        val sizeMb = sizeBytes / (1024L * 1024L)
+        return when {
+            entry.category == StoreCategory.EMBEDDING && sizeMb <= 350L -> Recommendation.RECOMMENDED
+            entry.category == StoreCategory.LLM_LLAMA && sizeMb <= 900L -> Recommendation.RECOMMENDED
+            entry.category == StoreCategory.LLM_LLAMA && sizeMb <= 1_400L -> Recommendation.GOOD_FIT
+            entry.category == StoreCategory.LLM_LLAMA && sizeMb <= 2_400L && deviceTotalRamMb >= 6_144L ->
+                Recommendation.GOOD_FIT
+            else -> null
+        }
+    }
+
+    fun entriesForRecommendation(recommendation: Recommendation, deviceTotalRamMb: Long): List<StoreEntry> =
+        entries.filter { recommendation(it, deviceTotalRamMb) == recommendation }
+
+    /** Entries carrying an NPU execution path (runtime planned; see [StoreEntry.npuSupported]). */
+    fun npuSupportedEntries(): List<StoreEntry> = entries.filter { it.npuSupported }
 
     /**
      * Best-effort store category for an arbitrary downloaded file name, used by the custom-URL

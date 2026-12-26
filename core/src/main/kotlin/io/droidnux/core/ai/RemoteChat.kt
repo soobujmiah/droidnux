@@ -170,14 +170,78 @@ object RemoteChatProviders {
 
     /** Effective base URL: the user's override wins for the custom preset (and is honoured for all). */
     fun effectiveBaseUrl(preset: RemoteProviderPreset, override: String): String {
-        val candidate = override.trim().trimEnd('/')
+        val candidate = normalizeBaseUrl(override)
         return candidate.ifEmpty { preset.baseUrl.trimEnd('/') }
     }
 
     /** Effective model: user input wins, then the preset default. */
     fun effectiveModel(preset: RemoteProviderPreset, model: String): String =
         model.trim().ifEmpty { preset.defaultModel }
+
+    /**
+     * E19: tidy a user-pasted endpoint into a base URL. Pasting a full chat URL
+     * (`.../chat/completions`, Anthropic `.../messages`, a Gemini `:generateContent`
+     * URL) is common, so known endpoint suffixes are stripped; anything else is kept
+     * (a provider whose base legitimately ends in `/models` is vanishingly rare, and
+     * the manual field stays editable either way).
+     */
+    fun normalizeBaseUrl(raw: String): String {
+        var candidate = raw.trim().trimEnd('/')
+        val suffixes = listOf("/chat/completions", "/messages", "/completions")
+        for (suffix in suffixes) {
+            if (candidate.endsWith(suffix)) {
+                candidate = candidate.dropLast(suffix.length).trimEnd('/')
+                break
+            }
+        }
+        val geminiCut = candidate.indexOf("/models/")
+        if (candidate.contains(":generateContent") && geminiCut > 0) {
+            candidate = candidate.substring(0, geminiCut).trimEnd('/')
+        }
+        return candidate
+    }
+
+    /** URL of the provider's model-list endpoint (the "what can I use?" call). */
+    fun modelsUrl(preset: RemoteProviderPreset, baseUrl: String, apiKey: String = ""): String {
+        val base = normalizeBaseUrl(baseUrl)
+        return when (preset.shape) {
+            RemoteApiShape.OPENAI_COMPAT -> "$base/models"
+            RemoteApiShape.ANTHROPIC -> "$base/models"
+            RemoteApiShape.GEMINI -> {
+                val key = apiKey.trim()
+                if (key.isEmpty()) "$base/models" else "$base/models?key=$key"
+            }
+        }
+    }
+
+    /** Headers for the model-list call (same auth presentation as chat). */
+    fun modelsHeaders(preset: RemoteProviderPreset, apiKey: String): Map<String, String> =
+        RemoteChatCodec.requestHeaders(preset, apiKey)
+
+    /**
+     * Best-effort provider guess from an API key's shape, used only as a *suggestion*
+     * in the UI ("this key looks like Groq") — never silently applied, because several
+     * providers mint indistinguishable `sk-` keys. Returns a preset id or null.
+     */
+    fun detectProviderIdFromApiKey(apiKey: String): String? {
+        val key = apiKey.trim()
+        return when {
+            key.startsWith("sk-ant-") -> "anthropic"
+            key.startsWith("AIza") -> "gemini"
+            key.startsWith("gsk_") -> "groq"
+            key.startsWith("sk-or-") -> "openrouter"
+            key.startsWith("xai-") -> "xai"
+            key.startsWith("sk-") -> "openai"
+            else -> null
+        }
+    }
 }
+
+/** One model exactly as the provider reported it from its model-list endpoint. */
+data class RemoteModelInfo(
+    val id: String,
+    val displayName: String = "",
+)
 
 data class RemoteChatTurn(
     val role: String,
@@ -363,6 +427,51 @@ object RemoteChatCodec {
         val detail = (fromError ?: fromTop)?.trim().orEmpty()
         if (detail.isEmpty()) null else detail.take(240)
     }.getOrNull()
+
+    /**
+     * Parses a model-list response into provider-reported ids (E19). OpenAI-compatible and
+     * Anthropic both answer `{data:[{id,...}]}`; Gemini answers `{models:[{name:
+     * "models/<id>", displayName}]}`. Unknown shapes degrade to an empty list — manual
+     * model-name entry stays available, so discovery is an enhancement, never a gate.
+     */
+    fun parseModelsList(shape: RemoteApiShape, responseBody: String): List<RemoteModelInfo> = runCatching {
+        val root = json.parseToJsonElement(responseBody).jsonObject
+        val infos = when (shape) {
+            RemoteApiShape.OPENAI_COMPAT, RemoteApiShape.ANTHROPIC -> {
+                root["data"]?.jsonArray.orEmpty().mapNotNull { element ->
+                    val obj = element.jsonObject
+                    val id = obj["id"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    if (id.isEmpty()) {
+                        null
+                    } else {
+                        RemoteModelInfo(
+                            id = id,
+                            displayName = obj["display_name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        )
+                    }
+                }
+            }
+
+            RemoteApiShape.GEMINI -> {
+                root["models"]?.jsonArray.orEmpty().mapNotNull { element ->
+                    val obj = element.jsonObject
+                    val rawName = obj["name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    val id = rawName.removePrefix("models/")
+                    if (id.isEmpty()) {
+                        null
+                    } else {
+                        RemoteModelInfo(
+                            id = id,
+                            displayName = obj["displayName"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                        )
+                    }
+                }
+            }
+        }
+        infos.distinctBy { it.id }.take(MAX_MODELS_LISTED)
+    }.getOrDefault(emptyList())
+
+    private const val MAX_MODELS_LISTED = 500
 
     /** True when this shape should be called with streaming enabled. */
     fun supportsStreaming(shape: RemoteApiShape): Boolean =

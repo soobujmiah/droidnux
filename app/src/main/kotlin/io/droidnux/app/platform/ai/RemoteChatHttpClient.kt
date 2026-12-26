@@ -1,6 +1,7 @@
 package io.droidnux.app.platform.ai
 
 import io.droidnux.core.ai.RemoteChatCodec
+import io.droidnux.core.ai.RemoteChatProviders
 import io.droidnux.core.ai.RemoteProviderPreset
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -12,6 +13,15 @@ import java.nio.charset.StandardCharsets
 data class RemoteChatHttpResult(
     val ok: Boolean,
     val text: String = "",
+    val httpCode: Int = 0,
+    val error: String = "",
+    val cancelled: Boolean = false,
+)
+
+/** Outcome of one model-list call (E19). [error] never contains the API key or the URL. */
+data class RemoteModelsHttpResult(
+    val ok: Boolean,
+    val models: List<io.droidnux.core.ai.RemoteModelInfo> = emptyList(),
     val httpCode: Int = 0,
     val error: String = "",
     val cancelled: Boolean = false,
@@ -93,6 +103,69 @@ open class RemoteChatHttpClient {
             } else {
                 // Deliberately generic: exception messages can embed the URL (Gemini key param).
                 RemoteChatHttpResult(ok = false, error = "${e.javaClass.simpleName}: network request failed")
+            }
+        } finally {
+            runCatching { connection?.disconnect() }
+        }
+    }
+
+    /**
+     * E19: GETs the provider's model-list endpoint. This doubles as key verification — a 401
+     * means the key was rejected, a 200 returns every model id the key may use. The key
+     * travels in headers (or Gemini's query param, built by the codec) and is never logged;
+     * error strings follow the same redaction/generic-exception rules as [chat].
+     */
+    open fun listModels(
+        preset: RemoteProviderPreset,
+        baseUrl: String,
+        apiKey: String,
+        isCancelled: () -> Boolean,
+    ): RemoteModelsHttpResult {
+        var connection: HttpURLConnection? = null
+        return try {
+            if (isCancelled()) return RemoteModelsHttpResult(ok = false, cancelled = true, error = "Cancelled")
+            val url = URL(RemoteChatProviders.modelsUrl(preset, baseUrl, apiKey))
+            connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = true
+                RemoteChatProviders.modelsHeaders(preset, apiKey).forEach { (name, value) ->
+                    setRequestProperty(name, value)
+                }
+                setRequestProperty("Accept", "application/json")
+            }
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val errorBody = runCatching {
+                    (connection.errorStream ?: connection.inputStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                }.getOrDefault("")
+                val providerMessage = RemoteChatCodec.extractErrorMessage(errorBody)
+                val safeMessage = providerMessage?.let { message ->
+                    if (apiKey.isBlank()) message else message.replace(apiKey, "[redacted]")
+                }
+                return RemoteModelsHttpResult(
+                    ok = false,
+                    httpCode = code,
+                    error = "HTTP $code" + (safeMessage?.let { ": $it" } ?: ""),
+                )
+            }
+            val body = connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            val models = RemoteChatCodec.parseModelsList(preset.shape, body)
+            if (models.isEmpty()) {
+                RemoteModelsHttpResult(
+                    ok = false,
+                    httpCode = code,
+                    error = "Provider answered but listed no models. Type the model name manually.",
+                )
+            } else {
+                RemoteModelsHttpResult(ok = true, models = models, httpCode = code)
+            }
+        } catch (e: Exception) {
+            if (isCancelled()) {
+                RemoteModelsHttpResult(ok = false, cancelled = true, error = "Cancelled")
+            } else {
+                RemoteModelsHttpResult(ok = false, error = "${e.javaClass.simpleName}: model list request failed")
             }
         } finally {
             runCatching { connection?.disconnect() }

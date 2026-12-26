@@ -9,6 +9,17 @@ enum class TerminalKeyKind {
     RAW_BYTES,
 }
 
+/** Palette sections for the Keys dialog (E19). Order here is the order rows are shown. */
+enum class TerminalKeyGroup {
+    CONTROL,
+    FUNCTION,
+    NAVIGATION,
+    NUMPAD,
+    ALT_COMBOS,
+    SYMBOLS,
+    MODIFIERS,
+}
+
 data class TerminalExtraKeySpec(
     val id: String,
     val label: String,
@@ -108,6 +119,62 @@ object TerminalExtraKeys {
         key("F10", "F10", "\u001B[21~"),
         key("F11", "F11", "\u001B[23~"),
         key("F12", "F12", "\u001B[24~"),
+        // ---- E19: the rest of a PC keyboard, so the bar can be built by picking keys instead of
+        // hand-typing payloads. Sequences are the standard xterm/VT ones a shell or readline
+        // already understands; keys with no byte sequence in a terminal (Menu, ScrollLock,
+        // PrintScreen, Super) are deliberately absent rather than faked.
+        ctrlKey("BACKSPACE", "⌫", 0x7F),
+        key("ENTER", "↵", "\r"),
+        key("BACKTAB", "⇧Tab", "\u001B[Z"),
+        ctrlKey("CTRL_B", "^B", 0x02),
+        ctrlKey("CTRL_F", "^F", 0x06),
+        ctrlKey("CTRL_G", "^G", 0x07),
+        ctrlKey("CTRL_H", "^H", 0x08),
+        ctrlKey("CTRL_J", "^J", 0x0A),
+        ctrlKey("CTRL_N", "^N", 0x0E),
+        ctrlKey("CTRL_O", "^O", 0x0F),
+        ctrlKey("CTRL_P", "^P", 0x10),
+        ctrlKey("CTRL_S", "^S", 0x13),
+        ctrlKey("CTRL_T", "^T", 0x14),
+        ctrlKey("CTRL_X", "^X", 0x18),
+        ctrlKey("CTRL_Y", "^Y", 0x19),
+        ctrlKey("CTRL_BACKSLASH", "^\\", 0x1C),
+        ctrlKey("CTRL_RIGHT_BRACKET", "^]", 0x1D),
+        ctrlKey("CTRL_CARET", "^^", 0x1E),
+        ctrlKey("CTRL_SLASH", "^/", 0x1F),
+        key("ALT_B", "Alt+B", "\u001Bb"),
+        key("ALT_F", "Alt+F", "\u001Bf"),
+        key("ALT_D", "Alt+D", "\u001Bd"),
+        key("ALT_T", "Alt+T", "\u001Bt"),
+        key("ALT_Y", "Alt+Y", "\u001By"),
+        key("ALT_L", "Alt+L", "\u001Bl"),
+        key("ALT_U", "Alt+U", "\u001Bu"),
+        key("ALT_C", "Alt+C", "\u001Bc"),
+        key("ALT_BACKSPACE", "Alt+⌫", "\u001B\u007F"),
+        key("ALT_ENTER", "Alt+↵", "\u001B\r"),
+        key("ALT_LEFT", "Alt+←", "\u001B[1;3D"),
+        key("ALT_RIGHT", "Alt+→", "\u001B[1;3C"),
+        key("SHIFT_LEFT", "⇧←", "\u001B[1;2D"),
+        key("SHIFT_RIGHT", "⇧→", "\u001B[1;2C"),
+        key("SHIFT_UP", "⇧↑", "\u001B[1;2A"),
+        key("SHIFT_DOWN", "⇧↓", "\u001B[1;2B"),
+        key("KP_0", "KP0", "0"),
+        key("KP_1", "KP1", "1"),
+        key("KP_2", "KP2", "2"),
+        key("KP_3", "KP3", "3"),
+        key("KP_4", "KP4", "4"),
+        key("KP_5", "KP5", "5"),
+        key("KP_6", "KP6", "6"),
+        key("KP_7", "KP7", "7"),
+        key("KP_8", "KP8", "8"),
+        key("KP_9", "KP9", "9"),
+        key("KP_DOT", "KP.", "."),
+        key("KP_MINUS", "KP-", "-"),
+        key("KP_PLUS", "KP+", "+"),
+        key("KP_ASTERISK", "KP*", "*"),
+        key("KP_SLASH", "KP/", "/"),
+        key("KP_EQUALS", "KP=", "="),
+        key("KP_ENTER", "KP↵", "\r"),
     )
 
     val byId: Map<String, TerminalExtraKeySpec> = catalog.associateBy { it.id }
@@ -228,6 +295,55 @@ object TerminalExtraKeys {
             .filter { it.label.isNotEmpty() && it.payload.isNotEmpty() }
             .distinct()
             .take(MAX_CUSTOM_KEYS)
+
+    /** E19 palette grouping: derived from the id so catalog entries need no extra field. */
+    fun groupOf(spec: TerminalExtraKeySpec): TerminalKeyGroup = when {
+        spec.id in NAV_KEY_IDS || spec.id.startsWith("SHIFT_") -> TerminalKeyGroup.NAVIGATION
+        spec.id.startsWith("F") && spec.id.removePrefix("F").toIntOrNull() != null ->
+            TerminalKeyGroup.FUNCTION
+        spec.id.startsWith("CTRL_") || spec.id == "ENTER" || spec.id == "BACKSPACE" ||
+            spec.id == "BACKTAB" -> TerminalKeyGroup.CONTROL
+        spec.id.startsWith("KP_") -> TerminalKeyGroup.NUMPAD
+        spec.id.startsWith("ALT_") -> TerminalKeyGroup.ALT_COMBOS
+        spec.id in MODIFIER_IDS -> TerminalKeyGroup.MODIFIERS
+        else -> TerminalKeyGroup.SYMBOLS
+    }
+
+    private val MODIFIER_IDS = setOf("ESC", "CTRL", "ALT", "TAB")
+
+    /** Known catalog ids from [ids], de-duplicated, order preserved (no default fallback). */
+    fun cleanIds(ids: List<String>): List<String> = ids.filter { it in byId }.distinct()
+
+    /** Appends [id] when it is a real catalog key that is not already on the bar. */
+    fun addId(ids: List<String>, id: String): List<String> {
+        val clean = cleanIds(ids)
+        return if (id in byId && id !in clean) clean + id else clean
+    }
+
+    /** Removes [id]; the bar is never emptied (removing the last key is a no-op). */
+    fun removeId(ids: List<String>, id: String): List<String> {
+        val clean = cleanIds(ids)
+        val out = clean.filterNot { it == id }
+        return out.ifEmpty { clean }
+    }
+
+    /**
+     * Catalog keys that can still be added to a bar showing [currentIds]. Keys already on the
+     * bar are excluded (E19: the add palette shows only what is missing, so a key can never be
+     * added twice).
+     */
+    fun availableToAdd(currentIds: List<String>): List<TerminalExtraKeySpec> {
+        val onBar = cleanIds(currentIds).toSet()
+        return catalog.filter { it.id !in onBar }
+    }
+
+    /** [availableToAdd] grouped for the palette dialog, in [TerminalKeyGroup] order. */
+    fun paletteGroups(currentIds: List<String>): List<Pair<TerminalKeyGroup, List<TerminalExtraKeySpec>>> =
+        availableToAdd(currentIds)
+            .groupBy { groupOf(it) }
+            .entries
+            .sortedBy { it.key.ordinal }
+            .map { it.key to it.value }
 
     /**
      * Reorder helper for the Keys dialog and the drag gesture: moves [id] to [targetIndex] and drops

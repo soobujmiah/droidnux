@@ -136,6 +136,90 @@ class RemoteChatAndStoreTest {
     }
 
     @Test
+    fun modelListParsingCoversAllThreeShapes() {
+        val openAiBody = """{"object":"list","data":[{"id":"gpt-4o-mini"},{"id":"gpt-4o","owned_by":"openai"}]}"""
+        assertEquals(
+            listOf("gpt-4o-mini", "gpt-4o"),
+            RemoteChatCodec.parseModelsList(RemoteApiShape.OPENAI_COMPAT, openAiBody).map { it.id },
+        )
+        val anthropicBody = """{"data":[{"id":"claude-sonnet-4-20250514","display_name":"Claude Sonnet 4"}],"has_more":false}"""
+        val anthropic = RemoteChatCodec.parseModelsList(RemoteApiShape.ANTHROPIC, anthropicBody)
+        assertEquals(listOf("claude-sonnet-4-20250514"), anthropic.map { it.id })
+        assertEquals("Claude Sonnet 4", anthropic.single().displayName)
+        val geminiBody = """{"models":[{"name":"models/gemini-2.0-flash","displayName":"Gemini 2.0 Flash"},{"name":"models/gemini-2.0-flash"}]}"""
+        assertEquals(
+            listOf("gemini-2.0-flash"),
+            RemoteChatCodec.parseModelsList(RemoteApiShape.GEMINI, geminiBody).map { it.id },
+        )
+        // Garbage in -> empty out (manual entry remains available).
+        assertTrue(RemoteChatCodec.parseModelsList(RemoteApiShape.OPENAI_COMPAT, "not json").isEmpty())
+        assertTrue(RemoteChatCodec.parseModelsList(RemoteApiShape.OPENAI_COMPAT, "{}").isEmpty())
+    }
+
+    @Test
+    fun modelListUrlsAndBaseUrlNormalization() {
+        val groq = RemoteChatProviders.byId("groq")
+        assertEquals("https://api.groq.com/openai/v1/models", RemoteChatProviders.modelsUrl(groq, groq.baseUrl))
+        val gemini = RemoteChatProviders.byId("gemini")
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models?key=AIzaTEST",
+            RemoteChatProviders.modelsUrl(gemini, gemini.baseUrl, "AIzaTEST"),
+        )
+        // Pasting a full endpoint still yields the base.
+        assertEquals(
+            "https://api.openai.com/v1",
+            RemoteChatProviders.normalizeBaseUrl("https://api.openai.com/v1/chat/completions"),
+        )
+        assertEquals(
+            "https://api.anthropic.com/v1",
+            RemoteChatProviders.normalizeBaseUrl("https://api.anthropic.com/v1/messages"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta",
+            RemoteChatProviders.normalizeBaseUrl(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+            ),
+        )
+    }
+
+    @Test
+    fun apiKeyShapeDetectionIsOnlyASuggestion() {
+        assertEquals("anthropic", RemoteChatProviders.detectProviderIdFromApiKey("sk-ant-api03-xyz"))
+        assertEquals("gemini", RemoteChatProviders.detectProviderIdFromApiKey("AIzaSy123"))
+        assertEquals("groq", RemoteChatProviders.detectProviderIdFromApiKey("gsk_abc"))
+        assertEquals("openrouter", RemoteChatProviders.detectProviderIdFromApiKey("sk-or-v1-abc"))
+        assertEquals("xai", RemoteChatProviders.detectProviderIdFromApiKey("xai-abc"))
+        assertEquals("openai", RemoteChatProviders.detectProviderIdFromApiKey("sk-proj-abc"))
+        assertNull(RemoteChatProviders.detectProviderIdFromApiKey("not-a-key"))
+        assertNull(RemoteChatProviders.detectProviderIdFromApiKey("  "))
+    }
+
+    @Test
+    fun storeE19ExpansionAndRecommendations() {
+        // 16 curated entries across the original 8 plus 7 LLMs and 1 ONNX/NPU embedding.
+        assertEquals(16, ModelStoreCatalog.entries.size)
+        val brands = ModelStoreCatalog.entries.map { it.publisher }.distinct()
+        assertTrue(brands.any { it.startsWith("Google") })
+        assertTrue(brands.any { it.startsWith("DeepSeek") })
+        assertTrue(brands.any { it.startsWith("Mistral") })
+        assertTrue(brands.any { it.startsWith("Hugging Face") })
+        // NPU-tagged entries exist and are honest ONNX downloads (runtime planned).
+        val npu = ModelStoreCatalog.npuSupportedEntries()
+        assertEquals(listOf("minilm-l6-v2-onnx-int8"), npu.map { it.id })
+        assertEquals(StoreCategory.ONNX, npu.single().category)
+        assertEquals(ModelModality.EMBEDDING, npu.single().modality)
+        // Recommendation rule: exact size + device RAM, no hand labels.
+        val llama1b = ModelStoreCatalog.entryById("llama32-1b-q4km")!!
+        assertEquals(ModelStoreCatalog.Recommendation.RECOMMENDED, ModelStoreCatalog.recommendation(llama1b, 11_233L))
+        val gemma2 = ModelStoreCatalog.entryById("gemma2-2b-q4km")!!
+        assertEquals(ModelStoreCatalog.Recommendation.GOOD_FIT, ModelStoreCatalog.recommendation(gemma2, 11_233L))
+        assertNull(ModelStoreCatalog.recommendation(gemma2, 3_072L))
+        val qwen7b = ModelStoreCatalog.entryById("qwen25-7b-q4km")!!
+        assertNull(ModelStoreCatalog.recommendation(qwen7b, 11_233L))
+        assertTrue(ModelStoreCatalog.entriesForRecommendation(ModelStoreCatalog.Recommendation.RECOMMENDED, 11_233L).isNotEmpty())
+    }
+
+    @Test
     fun storeInfersCategoryFromFileNames() {
         assertEquals(StoreCategory.VISION, ModelStoreCatalog.inferCategory("mmproj-model-f32.gguf"))
         assertEquals(StoreCategory.ONNX, ModelStoreCatalog.inferCategory("model.onnx"))

@@ -48,9 +48,19 @@ object GpuOffloadPolicy {
      * `3.0 x GGUF + 1024 MB` reproduces all three observations with margin: 3 x 403 + 1024 = 2233
      * MB (allowed at 4191 MB free), 3 x 1100 + 1024 = 4324 MB (refused at 3938 MB free), so the
      * E7 crash cannot be planned again on this device.
+     *
+     * E19 revision (owner export E18): the 3.0x gate also refused the 1011 MiB Qwen2.5-1.5B-Q4_0
+     * on every load (4072 MB required vs 3880-4005 MB free on the 11233 MB reference device), so
+     * the 1.5B could *never* activate the GPU even when the user had explicitly opted in — the
+     * "READY but never ACTIVE" report. The multiplier is therefore lowered to 2.25x + 768 MB,
+     * which still refuses the exact E7 shape twice over: the killed 1100 MiB Q4_K_M checkpoint
+     * remains blocked by [MAX_UNVERIFIED_OFFLOAD_MODEL_MB], and the load-time coherence probe +
+     * crash latch (not the RAM estimate) are the guards that actually stop a bad GPU session.
+     * 2.25 x 1011 + 768 = 3043 MB, so the 1.5B-Q4_0 may offload when ~3 GB is free, as measured
+     * on the reference device in E18.
      */
-    const val OFFLOAD_PEAK_RAM_MULTIPLIER = 3.0
-    const val OFFLOAD_RAM_HEADROOM_MB = 1_024L
+    const val OFFLOAD_PEAK_RAM_MULTIPLIER = 2.25
+    const val OFFLOAD_RAM_HEADROOM_MB = 768L
 
     /**
      * Largest checkpoint (MiB) still allowed to offload before GPU numerics are verified.

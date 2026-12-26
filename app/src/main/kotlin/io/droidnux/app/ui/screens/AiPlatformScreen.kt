@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -131,6 +132,7 @@ fun AiPlatformScreen(
     onResetGpuLatch: () -> Unit = {},
     onSetNetworkOptIn: (Boolean) -> Unit = {},
     onUpdateRemoteChat: (providerId: String, model: String, baseUrl: String, apiKey: String, enabled: Boolean) -> Unit = { _, _, _, _, _ -> },
+    onFetchRemoteModels: (providerId: String, baseUrl: String, apiKey: String) -> Unit = { _, _, _ -> },
     onDownloadStoreEntry: (String) -> Unit = {},
     onDownloadCustomUrl: (String) -> Unit = {},
     onCancelStoreDownload: () -> Unit = {},
@@ -361,6 +363,7 @@ fun AiPlatformScreen(
                 onDismiss = { showChatSettingsSheet = false },
                 onSetNetworkOptIn = onSetNetworkOptIn,
                 onUpdateRemoteChat = onUpdateRemoteChat,
+                onFetchRemoteModels = onFetchRemoteModels,
                 onOpenRuntime = {
                     showChatSettingsSheet = false
                     onOpenRuntime()
@@ -1001,6 +1004,7 @@ private fun AiChatSettingsSheetContent(
     onOpenRuntime: () -> Unit,
     onSetNetworkOptIn: (Boolean) -> Unit = {},
     onUpdateRemoteChat: (providerId: String, model: String, baseUrl: String, apiKey: String, enabled: Boolean) -> Unit = { _, _, _, _, _ -> },
+    onFetchRemoteModels: (providerId: String, baseUrl: String, apiKey: String) -> Unit = { _, _, _ -> },
 ) {
     var showUnloadConfirm by remember { mutableStateOf(false) }
     var ctxText by remember { mutableStateOf(state.settings.aiContextSize.toString()) }
@@ -1019,6 +1023,27 @@ private fun AiChatSettingsSheetContent(
     var remoteApiKeyDraft by remember { mutableStateOf(state.settings.remoteApiKey) }
     var remoteEnabledDraft by remember { mutableStateOf(state.settings.remoteChatEnabled) }
     val remotePresetDraft = remember(remoteProviderId) { RemoteChatProviders.byId(remoteProviderId) }
+    // E19: providers and fetched models live behind single-line selectors (the old wall of
+    // provider chips was the complaint) — the chosen value stays collapsed on one line.
+    var showProviderPicker by remember { mutableStateOf(false) }
+    var showModelPicker by remember { mutableStateOf(false) }
+    val fetchedModels = if (state.remoteModelsProviderId == remoteProviderId) state.remoteModels else emptyList()
+    val detectedProviderId = remember(remoteApiKeyDraft) {
+        RemoteChatProviders.detectProviderIdFromApiKey(remoteApiKeyDraft)
+    }
+
+    // Selecting a provider auto-fills its endpoint when the field is blank or still holds the
+    // previous provider's URL; a hand-typed custom endpoint is never overwritten.
+    fun selectProvider(presetId: String) {
+        val next = RemoteChatProviders.byId(presetId)
+        val previous = remotePresetDraft
+        remoteProviderId = presetId
+        if (remoteBaseUrlDraft.isBlank() ||
+            remoteBaseUrlDraft.trim().trimEnd('/') == previous.baseUrl.trimEnd('/')
+        ) {
+            remoteBaseUrlDraft = next.baseUrl
+        }
+    }
 
     val parsedCtx = ctxText.toIntOrNull()?.coerceIn(AppSettings.MIN_AI_CONTEXT_SIZE, AppSettings.MAX_AI_CONTEXT_SIZE)
         ?: state.settings.aiContextSize
@@ -1184,18 +1209,16 @@ private fun AiChatSettingsSheetContent(
                 text = stringResource(R.string.ai_remote_provider_label),
                 style = MaterialTheme.typography.labelLarge,
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            OutlinedButton(
+                onClick = { showProviderPicker = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ai_remote_provider_button"),
             ) {
-                RemoteChatProviders.presets.forEach { preset ->
-                    FilterChip(
-                        selected = remoteProviderId == preset.id,
-                        onClick = { remoteProviderId = preset.id },
-                        label = { Text(preset.displayName) },
-                        modifier = Modifier.testTag("ai_remote_provider_${preset.id}"),
-                    )
-                }
+                Text(
+                    text = remotePresetDraft.displayName + "  ▾",
+                    modifier = Modifier.weight(1f),
+                )
             }
             if (remotePresetDraft.hint.isNotEmpty()) {
                 Text(
@@ -1204,16 +1227,6 @@ private fun AiChatSettingsSheetContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedTextField(
-                value = remoteModelDraft,
-                onValueChange = { remoteModelDraft = it.take(120) },
-                label = { Text(stringResource(R.string.ai_remote_model_label)) },
-                placeholder = { Text(remotePresetDraft.defaultModel.ifBlank { stringResource(R.string.ai_remote_model_hint) }) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("ai_remote_model_field"),
-            )
             OutlinedTextField(
                 value = remoteBaseUrlDraft,
                 onValueChange = { remoteBaseUrlDraft = it.take(300) },
@@ -1244,6 +1257,77 @@ private fun AiChatSettingsSheetContent(
                     .fillMaxWidth()
                     .testTag("ai_remote_api_key_field"),
             )
+            if (detectedProviderId != null && detectedProviderId != remoteProviderId) {
+                TextButton(
+                    onClick = { selectProvider(detectedProviderId) },
+                    modifier = Modifier.testTag("ai_remote_detected_provider"),
+                ) {
+                    Text(
+                        stringResource(
+                            R.string.ai_remote_detected,
+                            RemoteChatProviders.byId(detectedProviderId).displayName,
+                        ),
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = { onFetchRemoteModels(remoteProviderId, remoteBaseUrlDraft, remoteApiKeyDraft) },
+                enabled = !state.remoteModelsLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ai_remote_fetch_models"),
+            ) {
+                Text(
+                    if (state.remoteModelsLoading) {
+                        stringResource(R.string.ai_remote_fetching)
+                    } else {
+                        stringResource(R.string.ai_remote_fetch_models)
+                    },
+                )
+            }
+            when {
+                state.remoteModelsLoading -> Text(
+                    text = stringResource(R.string.ai_remote_fetching),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                state.remoteModelsError.isNotBlank() -> Text(
+                    text = state.remoteModelsError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("ai_remote_models_error"),
+                )
+                fetchedModels.isNotEmpty() -> Text(
+                    text = stringResource(R.string.ai_remote_models_count, fetchedModels.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (fetchedModels.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { showModelPicker = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_remote_model_picker_button"),
+                ) {
+                    Text(
+                        text = remoteModelDraft.ifBlank { remotePresetDraft.defaultModel }
+                            .ifBlank { stringResource(R.string.ai_remote_model_pick) } + "  ▾",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = remoteModelDraft,
+                onValueChange = { remoteModelDraft = it.take(120) },
+                label = { Text(stringResource(R.string.ai_remote_model_optional_label)) },
+                placeholder = { Text(remotePresetDraft.defaultModel.ifBlank { stringResource(R.string.ai_remote_model_hint) }) },
+                supportingText = { Text(stringResource(R.string.ai_remote_model_optional_helper)) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ai_remote_model_field"),
+            )
             Text(
                 text = stringResource(R.string.ai_remote_key_note),
                 style = MaterialTheme.typography.bodySmall,
@@ -1264,6 +1348,78 @@ private fun AiChatSettingsSheetContent(
                     .testTag("ai_remote_save_button"),
             ) {
                 Text(stringResource(R.string.ai_remote_save))
+            }
+            if (showProviderPicker) {
+                AlertDialog(
+                    onDismissRequest = { showProviderPicker = false },
+                    title = { Text(stringResource(R.string.ai_remote_provider_label)) },
+                    text = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            RemoteChatProviders.presets.forEach { preset ->
+                                TextButton(
+                                    onClick = {
+                                        selectProvider(preset.id)
+                                        showProviderPicker = false
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ai_remote_provider_${preset.id}"),
+                                ) {
+                                    Text(
+                                        text = (if (preset.id == remoteProviderId) "✓  " else "") + preset.displayName,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showProviderPicker = false }) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                    },
+                )
+            }
+            if (showModelPicker) {
+                AlertDialog(
+                    onDismissRequest = { showModelPicker = false },
+                    title = { Text(stringResource(R.string.ai_remote_model_pick)) },
+                    text = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            fetchedModels.forEach { modelId ->
+                                TextButton(
+                                    onClick = {
+                                        remoteModelDraft = modelId
+                                        showModelPicker = false
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("ai_remote_model_$modelId"),
+                                ) {
+                                    Text(
+                                        text = (if (modelId == remoteModelDraft) "✓  " else "") + modelId,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showModelPicker = false }) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                    },
+                )
             }
         } else {
             Text(
@@ -1513,6 +1669,30 @@ private fun AiChatSettingsSheetContent(
         HorizontalDivider()
 
         // Honest Inference Backend Selector
+            val accelLoadedOnGpu = state.loadedLlamaModelId != null && state.loadedBackendIsGpu
+            val accelLoadedOnCpu = state.loadedLlamaModelId != null && !state.loadedBackendIsGpu
+            val accelGpuTripped = state.gpuOffloadState.startsWith("TRIPPED")
+            val accelGpuBadge = when {
+                !state.llamaGpuOffloadBundled -> "NOT BUNDLED"
+                !state.llamaGpuOffload -> "NO DEVICE"
+                accelLoadedOnGpu -> "ACTIVE"
+                accelGpuTripped && accelLoadedOnCpu -> "FALLBACK"
+                accelGpuTripped -> "LATCHED"
+                state.aiGpuOffloadEnabled -> "READY"
+                else -> "OFF"
+            }
+            val accelGpuBadgeColor = if (accelGpuBadge == "ACTIVE") {
+                MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+            } else if (accelGpuBadge == "FALLBACK" || accelGpuBadge == "LATCHED") {
+                MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val accelCpuBadge = when {
+                accelLoadedOnCpu -> "ACTIVE"
+                !state.llamaRuntimeAvailable -> "MISSING"
+                else -> "READY"
+            }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = stringResource(R.string.ai_runtime_selector_title),
@@ -1530,9 +1710,20 @@ private fun AiChatSettingsSheetContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("CPU • llama.cpp v1.2.0", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text("Active on-device engine (NEON/DotProd)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            when {
+                                accelLoadedOnGpu -> "Fallback engine — CPU takes over automatically if GPU fails."
+                                accelLoadedOnCpu -> "Active on-device engine (NEON/DotProd)"
+                                else -> "Local engine — a loaded model runs here or on GPU per the auto priority below."
+                            },
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    StatusBadge("ACTIVE", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                    StatusBadge(
+                        label = accelCpuBadge,
+                        containerColor = if (accelCpuBadge == "ACTIVE") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (accelCpuBadge == "ACTIVE") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             Surface(
@@ -1565,10 +1756,11 @@ private fun AiChatSettingsSheetContent(
                         }
                         if (state.llamaGpuOffloadBundled) {
                             Text(
-                                if (state.aiGpuOffloadEnabled) {
-                                    "Offload opt-in is ON (AI → Models)."
-                                } else {
-                                    "Offload opt-in is OFF — generation runs on CPU."
+                                when {
+                                    accelLoadedOnGpu -> "ACTIVE — the loaded model is running on ggml-vulkan right now."
+                                    accelGpuTripped && accelLoadedOnCpu -> "Previous GPU attempt failed its coherence check — this session fell back to CPU."
+                                    state.aiGpuOffloadEnabled -> "Auto-acceleration ON (AI → Models): GPU is tried first, CPU on failure."
+                                    else -> "Auto-acceleration OFF — generation runs on CPU."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1576,15 +1768,9 @@ private fun AiChatSettingsSheetContent(
                         }
                     }
                     StatusBadge(
-                        label = when (state.gpuOffloadState) {
-                            "ALLOWED" -> "OPT-IN"
-                            "DISABLED_BY_USER" -> "OFF"
-                            "TRIPPED_PREVIOUS_CRASH", "TRIPPED_PREVIOUS_FAILURE" -> "LATCHED"
-                            "BACKEND_NOT_BUNDLED" -> "NOT BUNDLED"
-                            else -> state.gpuOffloadState
-                        },
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        label = accelGpuBadge,
+                        containerColor = accelGpuBadgeColor.first,
+                        contentColor = accelGpuBadgeColor.second,
                     )
                 }
             }
@@ -1605,6 +1791,11 @@ private fun AiChatSettingsSheetContent(
                     StatusBadge("UNAVAILABLE", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            Text(
+                text = stringResource(R.string.ai_accel_priority_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             TextButton(onClick = onOpenRuntime) {
                 Text(stringResource(R.string.ai_open_hardware_runtime))
             }
@@ -1915,6 +2106,30 @@ private fun AiModelsTab(
 
         // Honest Compute & Acceleration Runtimes Matrix
         item {
+            val accelLoadedOnGpu = state.loadedLlamaModelId != null && state.loadedBackendIsGpu
+            val accelLoadedOnCpu = state.loadedLlamaModelId != null && !state.loadedBackendIsGpu
+            val accelGpuTripped = state.gpuOffloadState.startsWith("TRIPPED")
+            val accelGpuBadge = when {
+                !state.llamaGpuOffloadBundled -> "NOT BUNDLED"
+                !state.llamaGpuOffload -> "NO DEVICE"
+                accelLoadedOnGpu -> "ACTIVE"
+                accelGpuTripped && accelLoadedOnCpu -> "FALLBACK"
+                accelGpuTripped -> "LATCHED"
+                state.aiGpuOffloadEnabled -> "READY"
+                else -> "OFF"
+            }
+            val accelGpuBadgeColor = if (accelGpuBadge == "ACTIVE") {
+                MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+            } else if (accelGpuBadge == "FALLBACK" || accelGpuBadge == "LATCHED") {
+                MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val accelCpuBadge = when {
+                accelLoadedOnCpu -> "ACTIVE"
+                !state.llamaRuntimeAvailable -> "MISSING"
+                else -> "READY"
+            }
             SectionHeader(stringResource(R.string.ai_runtime_selector_title))
             DroidNuxCard {
                 Row(
@@ -1925,22 +2140,30 @@ private fun AiModelsTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("llama.cpp v1.2.0 (CPU)", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Active local LLM & neural embeddings engine (multi-turn, up to 1M ctx clamped to model).",
+                            when {
+                                accelLoadedOnGpu -> "Fallback engine — taken over automatically when GPU fails. Local LLM & embeddings (multi-turn, up to 1M ctx clamped to model)."
+                                accelLoadedOnCpu -> "Active local LLM & neural embeddings engine (multi-turn, up to 1M ctx clamped to model)."
+                                else -> "Local LLM & neural embeddings engine — used directly, or as the fallback when GPU fails."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     StatusBadge(
-                        label = if (state.llamaRuntimeAvailable) "ACTIVE" else "MISSING",
-                        containerColor = if (state.llamaRuntimeAvailable) {
+                        label = accelCpuBadge,
+                        containerColor = if (accelCpuBadge == "ACTIVE") {
                             MaterialTheme.colorScheme.primaryContainer
-                        } else {
+                        } else if (accelCpuBadge == "MISSING") {
                             MaterialTheme.colorScheme.errorContainer
-                        },
-                        contentColor = if (state.llamaRuntimeAvailable) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
                         } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        contentColor = if (accelCpuBadge == "ACTIVE") {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else if (accelCpuBadge == "MISSING") {
                             MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )
                 }
@@ -1953,23 +2176,22 @@ private fun AiModelsTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("GPU Vulkan (ggml-vulkan)", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            if (state.llamaGpuOffloadBundled) {
-                                if (state.llamaGpuOffload) {
-                                    "Backend compiled and a Vulkan device is registered."
-                                } else {
-                                    "Backend compiled, but no Vulkan device was registered by ggml."
-                                }
-                            } else {
-                                stringResource(R.string.ai_gpu_not_bundled_note)
+                            when {
+                                !state.llamaGpuOffloadBundled -> stringResource(R.string.ai_gpu_not_bundled_note)
+                                !state.llamaGpuOffload -> "Backend compiled, but no Vulkan device was registered by ggml."
+                                accelLoadedOnGpu -> "ACTIVE — the loaded model's layers are running on ggml-vulkan right now."
+                                accelGpuTripped && accelLoadedOnCpu -> "Last GPU attempt failed its coherence check; this session is answering on CPU."
+                                state.aiGpuOffloadEnabled -> "Ready — auto-acceleration tries the GPU first on the next model load, CPU on failure."
+                                else -> "Backend compiled and a Vulkan device is registered, but auto-acceleration is off."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     StatusBadge(
-                        label = if (state.llamaGpuOffload) "READY" else if (state.llamaGpuOffloadBundled) "NO DEVICE" else "NOT BUNDLED",
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        label = accelGpuBadge,
+                        containerColor = accelGpuBadgeColor.first,
+                        contentColor = accelGpuBadgeColor.second,
                     )
                 }
                 if (state.llamaGpuOffloadBundled) {
@@ -1987,9 +2209,9 @@ private fun AiModelsTab(
                     ) {
                         Text(
                             if (state.aiGpuOffloadEnabled) {
-                                "Offload layers to GPU (experimental)"
+                                "Auto-acceleration: GPU first, CPU fallback (experimental)"
                             } else {
-                                "GPU offload off — generation runs on CPU"
+                                "Auto-acceleration off — generation runs on CPU"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f),
@@ -2029,6 +2251,11 @@ private fun AiModelsTab(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text(
+                    text = stringResource(R.string.ai_accel_priority_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 TextButton(onClick = onOpenRuntime) {
                     Text(stringResource(R.string.ai_open_hardware_runtime))
                 }

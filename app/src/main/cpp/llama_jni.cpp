@@ -589,29 +589,37 @@ int32_t run_generation_core(
  * ggml-vulkan, so an unknown one is a no-op rather than a build error.
  */
 void apply_vulkan_tuning_env(bool precision_safe) {
-    if (!precision_safe) {
-        unsetenv("GGML_VK_DISABLE_F16");
-        unsetenv("GGML_VK_DISABLE_COOPMAT");
-        unsetenv("GGML_VK_DISABLE_COOPMAT2");
-        unsetenv("GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR");
-        unsetenv("GGML_VK_DISABLE_MMVQ");
-        unsetenv("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT");
-        unsetenv("GGML_VK_DISABLE_GRAPH_OPTIMIZE");
-        return;
-    }
-    // E14: this list already disabled coopmat/int-dot/fp16 and the Adreno 825 still produced
-    // confident gibberish, so the remaining mobile Vulkan defects are NOT all precision knobs.
-    // GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR closes the last decode-side cooperative-matrix path
-    // (llama.cpp #28502 needed it on mobile along with the four above).
-    const char * const vars[] = {
+    // Every name below was checked against the pinned ggml-vulkan.cpp (7b923e60) env reads.
+    // E19 expansion: E18 still produced salad with the E14/E17 seven-knob list active, so the
+    // remaining correctness-relevant paths are closed too — fused multi-add and narrow
+    // mul_mat (bug-prone fused kernels), Stream-K splitting (prefill tiling), descriptor
+    // reuse, dot2, bf16 storage, coopmat maintenance-1, the separate FUSION switch (the old
+    // list only set GRAPH_OPTIMIZE), and the flash-attention flip variant. All are slower;
+    // precision-safe mode is correctness-first by definition.
+    static const char * const vars[] = {
         "GGML_VK_DISABLE_F16",
+        "GGML_VK_DISABLE_BFLOAT16",
         "GGML_VK_DISABLE_COOPMAT",
         "GGML_VK_DISABLE_COOPMAT2",
         "GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR",
+        "GGML_VK_DISABLE_COOPMAT_MAINTENANCE1",
         "GGML_VK_DISABLE_MMVQ",
         "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT",
+        "GGML_VK_DISABLE_DOT2",
         "GGML_VK_DISABLE_GRAPH_OPTIMIZE",
+        "GGML_VK_DISABLE_FUSION",
+        "GGML_VK_DISABLE_MULTI_ADD",
+        "GGML_VK_DISABLE_NARROW_MUL_MAT",
+        "GGML_VK_DISABLE_STREAM_K",
+        "GGML_VK_DISABLE_DESCRIPTOR_REUSE",
+        "GGML_VK_DISABLE_FA_FLIP",
     };
+    if (!precision_safe) {
+        for (const char * var : vars) {
+            unsetenv(var);
+        }
+        return;
+    }
     for (const char * var : vars) {
         setenv(var, "1", 1);
     }
@@ -760,17 +768,22 @@ void apply_cpu_only_device_policy(llama_model_params & mparams) {
 }
 
 /**
- * E15: caps the micro-batch so ggml-vulkan's small matmul tile is never fed a >32-token batch.
+ * E15/E19: caps the micro-batch so ggml-vulkan's small matmul tile is never fed a batch
+ * larger than one GPU subgroup.
  *
  * The ggml-vulkan Vulkan shaders choose a tile shape from the GPU's subgroup size; on Adreno
- * (subgroup 16) a prefill micro-batch above 32 tokens is mis-tiled and silently corrupts the KV cache
+ * (subgroup 16) a prefill micro-batch above one subgroup is mis-tiled and silently corrupts the KV cache
  * for the whole prompt (llamadart PR #957 / llama.cpp #30106, unmerged). Decode then continues from a
  * corrupted context and emits confident gibberish - exactly the E14 shape (`-dem`@0.60, `들은`@0.89,
  * sharp prefill logits, coherent template, garbage first sample). Prefill is chunked instead of
  * refused, so prompt length is unaffected.
  */
 uint32_t gpu_micro_batch_cap() {
-    return 32u;
+    // E19: E18 still failed with the 32-token cap (garbage first-token logits on 146-269 token
+    // prompts), so the cap tightens to 16 — exactly one Adreno subgroup (subgroup size 16 on
+    // this driver family). Prefill is chunked into 16-token micro-batches; decode is 1 token
+    // and unaffected. Slower prefill is the accepted cost of a correct one.
+    return 16u;
 }
 
 JNIEXPORT jlong JNICALL
@@ -830,6 +843,14 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     cparams.n_threads_batch = n_threads;
     cparams.abort_callback = abort_callback;
     cparams.abort_callback_data = nullptr;
+    // E19 precision-safe mode also keeps attention and the KV cache off the Vulkan fast paths:
+    // flash-attention kernels and GPU-resident KV are both device-specific code paths that the
+    // GGML_VK_DISABLE_* envs do not cover. Standard attention on CPU + GPU-resident weights is
+    // markedly slower, but it removes two whole suspect classes in one move.
+    if (requested_gpu_layers > 0 && g_vulkan_precision_safe.load()) {
+        cparams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
+        cparams.offload_kqv = false;
+    }
 
     LOGI(
         "Load tuning: gpuLayers=%d devices=%s n_batch=%u n_ubatch=%u precisionSafe=%s",

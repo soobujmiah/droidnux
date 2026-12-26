@@ -124,4 +124,53 @@ class TerminalExtraKeysTest {
         assertEquals(TerminalExtraKeys.MAX_CUSTOM_KEYS, TerminalExtraKeys.sanitizeCustomKeys(many).size)
     }
 
+    @Test
+    fun paletteExcludesKeysAlreadyOnTheBarAndAddRemoveRoundTrip() {
+        // E19: the add palette shows only what is missing — a key on the bar never reappears.
+        val onBar = TerminalExtraKeys.DEFAULT_KEY_IDS
+        val available = TerminalExtraKeys.availableToAdd(onBar).map { it.id }
+        assertTrue(available.none { it in onBar })
+        assertTrue("F1" in available)
+        assertTrue("F12" in available)
+        assertTrue("KP_5" in available)
+        assertTrue("BACKSPACE" in available)
+        assertTrue("ALT_B" in available)
+        assertTrue("CTRL_T" in available)
+
+        // Add appends once; adding again or an unknown id is a no-op.
+        val added = TerminalExtraKeys.addId(onBar, "F5")
+        assertEquals(onBar + "F5", added)
+        assertEquals(added, TerminalExtraKeys.addId(added, "F5"))
+        assertEquals(added, TerminalExtraKeys.addId(added, "NOPE"))
+        assertTrue("F5" !in TerminalExtraKeys.availableToAdd(added).map { it.id })
+
+        // Remove drops the key, but the bar can never be emptied by removal.
+        assertEquals(onBar, TerminalExtraKeys.removeId(added, "F5"))
+        assertEquals(listOf("ESC"), TerminalExtraKeys.removeId(listOf("ESC"), "ESC"))
+
+        // Drag reorder moves within the cleaned list (duplicates/unknowns dropped).
+        assertEquals(
+            listOf("ESC", "TAB"),
+            TerminalExtraKeys.moveId(listOf("TAB", "ESC", "TAB", "ZZZ"), "ESC", 0),
+        )
+    }
+
+    @Test
+    fun pcKeyboardKeysCarryTheBytesTheirLabelsPromise() {
+        fun bytes(id: String): ByteArray = TerminalExtraKeys.byId.getValue(id).rawBytes
+        assertEquals(byteArrayOf(0x7F).toList(), bytes("BACKSPACE").toList())
+        assertEquals(byteArrayOf(0x0D).toList(), bytes("ENTER").toList())
+        assertEquals(byteArrayOf(0x15).toList(), bytes("CTRL_U").toList())
+        assertEquals(byteArrayOf(0x1C).toList(), bytes("CTRL_BACKSLASH").toList())
+        assertEquals("\u001Bb", bytes("ALT_B").toString(Charsets.UTF_8))
+        assertEquals("\u001B[Z", bytes("BACKTAB").toString(Charsets.UTF_8))
+        assertEquals("5", bytes("KP_5").toString(Charsets.UTF_8))
+        // Palette grouping: function keys and numpad land in their own sections.
+        val groups = TerminalExtraKeys.paletteGroups(emptyList()).toMap()
+        assertTrue(groups.getValue(TerminalKeyGroup.FUNCTION).any { it.id == "F12" })
+        assertTrue(groups.getValue(TerminalKeyGroup.NUMPAD).any { it.id == "KP_ENTER" })
+        assertTrue(groups.getValue(TerminalKeyGroup.ALT_COMBOS).any { it.id == "ALT_LEFT" })
+        assertTrue(groups.getValue(TerminalKeyGroup.CONTROL).any { it.id == "CTRL_Z" })
+    }
+
 }

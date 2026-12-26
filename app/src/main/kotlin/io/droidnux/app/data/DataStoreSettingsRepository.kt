@@ -30,6 +30,14 @@ private val Context.droidNuxDataStore: DataStore<Preferences> by preferencesData
 
 class DataStoreSettingsRepository(
     context: Context,
+    /**
+     * E19 auto-acceleration: in a ggml-vulkan build the GPU offload toggle defaults ON for a
+     * fresh install (GPU-first selection with CPU fallback — the owner-requested order), while
+     * CPU builds keep the historical OFF default. An explicitly stored user choice always wins;
+     * this only supplies the missing-key default. Injected so JVM/Robolectric tests keep the
+     * deterministic false default.
+     */
+    private val defaultGpuOffloadEnabled: Boolean = false,
 ) : SettingsRepository {
 
     private val dataStore = context.applicationContext.droidNuxDataStore
@@ -147,7 +155,7 @@ class DataStoreSettingsRepository(
                 aiPromptPolicy = aiPromptPolicy,
                 aiThreads = aiThreads,
                 aiSystemPrompt = aiSysPrompt,
-                aiGpuOffloadEnabled = prefs[Keys.AI_GPU_OFFLOAD_ENABLED] ?: false,
+                aiGpuOffloadEnabled = prefs[Keys.AI_GPU_OFFLOAD_ENABLED] ?: defaultGpuOffloadEnabled,
                 terminalCustomKeys = TerminalExtraKeys.decodeCustomKeys(prefs[Keys.TERMINAL_CUSTOM_KEYS]),
                 networkOptIn = prefs[Keys.NETWORK_OPT_IN] ?: false,
                 remoteChatEnabled = prefs[Keys.REMOTE_CHAT_ENABLED] ?: false,
