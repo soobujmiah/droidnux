@@ -1319,7 +1319,8 @@ class DroidNuxViewModel(
                     // The benchmark must measure exactly what the chat screen sends, otherwise its PASS
                     // says nothing about the answer the owner sees.
                     fun composeForBenchmark(strict: Boolean) =
-                        io.droidnux.core.ai.AssistantPrompt.composeMinimal(
+                        io.droidnux.core.ai.AssistantPrompt.composeFor(
+                            policy = _uiState.value.settings.aiPromptPolicy,
                             language = language,
                             customPrompt = customPrompt,
                             strictRetry = strict,
@@ -2127,6 +2128,16 @@ class DroidNuxViewModel(
         }
     }
 
+    /** Switches the assistant prompt between the open (default) and guarded rule sets. */
+    fun updateAiPromptPolicy(policy: io.droidnux.core.ai.AssistantPrompt.Policy) {
+        viewModelScope.launch {
+            when (val res = container.settingsRepository.updateAiPromptPolicy(policy)) {
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+                is AppResult.Success -> Unit
+            }
+        }
+    }
+
     /**
      * Persists the sampling knobs from the chat settings sheet. No model reload: llama.cpp builds a fresh
      * sampler chain for every generation call, so the next answer already uses the new values.
@@ -2212,14 +2223,20 @@ class DroidNuxViewModel(
         // rule book plus history pushed a 0.5B model into token salad on both CPU and GPU.
         val paramsMillions = loadedModelParamsMillions()
         val smallModel = io.droidnux.core.ai.AssistantPrompt.isSmallModel(paramsMillions)
-        // One short prompt for every checkpoint size. The long rule book (~500 tokens) and even the
-        // "compact" variant ("answer only what DroidNux is or does") both pushed the loaded models into
-        // rambling; the capability inventory belongs in the UI, not in the prompt.
-        val systemPrompt = io.droidnux.core.ai.AssistantPrompt.composeMinimal(
+        // The prompt follows the configured policy: OPEN (default) adds no topic restriction and no
+        // prohibition list, because the app must never be the reason a request is refused. GUARDED keeps
+        // the earlier rule set for users who want the assistant inside DroidNux's boundaries.
+        val promptPolicy = _uiState.value.settings.aiPromptPolicy
+        val systemPrompt = io.droidnux.core.ai.AssistantPrompt.composeFor(
+            policy = promptPolicy,
             language = answerLanguage,
             customPrompt = customInstructions,
         )
-        val tokenBudget = io.droidnux.core.ai.AssistantPrompt.effectiveMaxTokens(paramsMillions, maxTokens)
+        val tokenBudget = io.droidnux.core.ai.AssistantPrompt.effectiveMaxTokens(
+            paramsMillions,
+            maxTokens,
+            promptPolicy,
+        )
         // A 0.5B model with 8 turns of history answers the history, not the question: keep the last few.
         val turnsForModel = if (smallModel) allTurns.takeLast(5) else allTurns
         val effectiveTemperature = io.droidnux.core.ai.AssistantPrompt.effectiveTemperature(answerLanguage, temperature)
@@ -2323,7 +2340,8 @@ class DroidNuxViewModel(
                     "Answer quality retry language=${answerLanguage.name} issues=${quality.issues.joinToString(",")}",
                 )
                 val firstAttemptText = synchronized(acc) { acc.toString() }
-                val strictPrompt = io.droidnux.core.ai.AssistantPrompt.composeMinimal(
+                val strictPrompt = io.droidnux.core.ai.AssistantPrompt.composeFor(
+                    policy = promptPolicy,
                     language = answerLanguage,
                     customPrompt = customInstructions,
                     strictRetry = true,
@@ -2384,6 +2402,7 @@ class DroidNuxViewModel(
                     "$statusPrefix tokens=${res.generatedTokens} promptTokens=${res.promptTokens} " +
                         "droppedTurns=${res.droppedTurns} elapsed=${res.elapsedMs}ms tokPerSec=$tps backend=$backendLabel " +
                         "language=${answerLanguage.name} qualityOk=${quality.ok} retried=$retried " +
+                        "promptPolicy=${promptPolicy.name} " +
                         "abortedEarly=$abortedEarly topK=$topK topP=$topP repeatPenalty=$repeatPenalty " +
                         "temperature=$effectiveTemperature thermal=${thermalBefore.name}->${thermalAfter.name}",
                 )

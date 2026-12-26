@@ -219,6 +219,15 @@ data class AppSettings(
     val aiTopP: Float = DEFAULT_AI_TOP_P,
     /** Repetition penalty over the last 128 tokens (1.0 = disabled). */
     val aiRepeatPenalty: Float = DEFAULT_AI_REPEAT_PENALTY,
+    /**
+     * Whether the app adds rules of its own to the assistant prompt.
+     *
+     * The owner's requirement: the software must never be the reason a request is refused. `OPEN` (the
+     * default) sends no topic restriction and no prohibition list; if the checkpoint's own training makes it
+     * decline, the reply says so and the app adds nothing.
+     */
+    val aiPromptPolicy: io.droidnux.core.ai.AssistantPrompt.Policy =
+        io.droidnux.core.ai.AssistantPrompt.Policy.OPEN,
     val aiThreads: Int = DEFAULT_AI_THREADS,
     val aiSystemPrompt: String = "",
     /**

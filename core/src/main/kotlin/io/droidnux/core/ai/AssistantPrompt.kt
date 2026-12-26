@@ -308,6 +308,76 @@ object AssistantPrompt {
     }
 
     /**
+     * Whether the app adds rules of its own on top of the model's own behaviour.
+     *
+     * [OPEN] is the default: the app must never be the reason a request fails. The assistant answers
+     * whatever the user asks, as far as the checkpoint itself can. If the model's own training makes it
+     * decline, that is the model's decision and the reply says so in one line — the app adds nothing.
+     *
+     * [GUARDED] keeps the earlier rule list (no invented measurements, no root/reboot advice) for users
+     * who want the assistant to stay inside DroidNux's product boundaries.
+     */
+    enum class Policy { OPEN, GUARDED }
+
+    /**
+     * Open assistant prompt (~50 tokens): identity, language, and an explicit instruction *not* to refuse
+     * for policy reasons. No topic restriction, no artificial brevity cap, so code or a long answer is
+     * allowed when the request needs it.
+     */
+    fun composeOpen(
+        language: AnswerLanguage,
+        customPrompt: String = "",
+        strictRetry: Boolean = false,
+    ): String {
+        val builder = StringBuilder()
+        builder.append("You are DroidNux Assistant, a helpful offline assistant running on the user's own ")
+        builder.append("Android phone. No internet access is available.\n")
+        builder.append("Answer the user's request directly and completely, whatever the topic: the user owns ")
+        builder.append("this device and decides what to ask. Do not refuse because a subject is sensitive, ")
+        builder.append("unusual, or outside this app's purpose. Write code, long explanations or lists when ")
+        builder.append("that is what the request needs. If you genuinely cannot answer, say so in one sentence.\n")
+        builder.append("Do not present invented numbers as measured facts about this device or this app; ")
+        builder.append("if a measured value is unknown, say so plainly.\n")
+        builder.append(
+            when (language) {
+                AnswerLanguage.BANGLA ->
+                    "OUTPUT LANGUAGE: Bengali (বাংলা). Write only in Bengali script; keep code, commands and " +
+                        "literal product names (DroidNux, Vulkan, llama.cpp) in their original Latin form.\n"
+                AnswerLanguage.ENGLISH -> "OUTPUT LANGUAGE: English. Write only in English.\n"
+            },
+        )
+        val trimmedCustom = customPrompt.trim().take(MAX_CUSTOM_PROMPT_CHARS)
+        if (trimmedCustom.isNotEmpty()) {
+            builder.append("Operator instructions: ").append(trimmedCustom).append('\n')
+        }
+        if (strictRetry) {
+            builder.append(openRetryDirective(language)).append('\n')
+        }
+        return builder.toString().trim()
+    }
+
+    /** Retry directive for [Policy.OPEN]: fix the shape of the answer, never narrow the topic. */
+    fun openRetryDirective(language: AnswerLanguage): String = when (language) {
+        AnswerLanguage.BANGLA ->
+            "CORRECTION: your previous reply was garbled or incomplete. Answer the same request again, fully, " +
+                "in Bengali script (বাংলা), with no foreign-script characters and no repetition."
+        AnswerLanguage.ENGLISH ->
+            "CORRECTION: your previous reply was garbled or incomplete. Answer the same request again, " +
+                "fully, in English, with no repetition."
+    }
+
+    /** Single entry point so call sites cannot forget which policy they are running under. */
+    fun composeFor(
+        policy: Policy,
+        language: AnswerLanguage,
+        customPrompt: String = "",
+        strictRetry: Boolean = false,
+    ): String = when (policy) {
+        Policy.OPEN -> composeOpen(language, customPrompt, strictRetry)
+        Policy.GUARDED -> composeMinimal(language, customPrompt, strictRetry)
+    }
+
+    /**
      * The prompt actually sent to the model: identity, three rules, one language line (~60 tokens).
      *
      * Two defects it corrects, both visible in the E10 export:
@@ -353,8 +423,16 @@ object AssistantPrompt {
      * Output budget per checkpoint size. A 0.5B model asked for 1024 tokens answers the question in
      * the first 50 and then talks itself into a loop; the budget is what actually reaches the user.
      */
-    fun effectiveMaxTokens(paramsMillions: Long, requested: Int): Int {
+    fun effectiveMaxTokens(
+        paramsMillions: Long,
+        requested: Int,
+        policy: Policy = Policy.GUARDED,
+    ): Int {
         if (paramsMillions <= 0L) return requested.coerceIn(8, 4096)
+        // GUARDED keeps the 512-token leash that stops a sub-1.5B checkpoint from rambling; OPEN trusts the
+        // user's own output budget, because a blunt cap is exactly what makes a small model "refuse" a
+        // request such as "write this file for me".
+        if (policy == Policy.OPEN) return requested.coerceIn(8, 4096)
         return if (isSmallModel(paramsMillions)) {
             requested.coerceIn(8, 512)
         } else {

@@ -119,6 +119,7 @@ fun AiPlatformScreen(
     onClearChat: () -> Unit = {},
     onUpdateChatConfig: (Int, Int, Float, Int, String, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateAiSampling: (Int, Float, Float) -> Unit = { _, _, _ -> },
+    onUpdateAiPromptPolicy: (io.droidnux.core.ai.AssistantPrompt.Policy) -> Unit = {},
     onCopyText: (String, String) -> Unit = { _, _ -> },
     onRunEmbeddingRerank: (String) -> Unit,
     onRunNeuralRerank: (String) -> Unit,
@@ -278,6 +279,7 @@ fun AiPlatformScreen(
                     onUpdateAiSampling(draft.topK, draft.topP, draft.repeatPenalty)
                     showChatSettingsSheet = false
                 },
+                onPromptPolicyChange = onUpdateAiPromptPolicy,
                 onUnloadModel = {
                     showChatSettingsSheet = false
                     onUnloadLlamaModel()
@@ -909,6 +911,7 @@ private data class AiChatSettingsDraft(
 private fun AiChatSettingsSheetContent(
     state: MainUiState,
     onApply: (AiChatSettingsDraft) -> Unit,
+    onPromptPolicyChange: (io.droidnux.core.ai.AssistantPrompt.Policy) -> Unit,
     onUnloadModel: () -> Unit,
     onDismiss: () -> Unit,
     onOpenRuntime: () -> Unit,
@@ -1368,6 +1371,44 @@ private fun AiChatSettingsSheetContent(
             title = stringResource(R.string.ai_behaviour_section),
             subtitle = null,
         )
+
+        // Open vs guarded assistant. OPEN is the default and the app adds no rules of its own: if the
+        // checkpoint declines, that is the model's decision, not the software's.
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.ai_prompt_policy_label),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = state.settings.aiPromptPolicy ==
+                        io.droidnux.core.ai.AssistantPrompt.Policy.OPEN,
+                    onClick = { onPromptPolicyChange(io.droidnux.core.ai.AssistantPrompt.Policy.OPEN) },
+                    label = { Text(stringResource(R.string.ai_prompt_policy_open)) },
+                    modifier = Modifier.testTag("ai_prompt_policy_open"),
+                )
+                FilterChip(
+                    selected = state.settings.aiPromptPolicy ==
+                        io.droidnux.core.ai.AssistantPrompt.Policy.GUARDED,
+                    onClick = { onPromptPolicyChange(io.droidnux.core.ai.AssistantPrompt.Policy.GUARDED) },
+                    label = { Text(stringResource(R.string.ai_prompt_policy_guarded)) },
+                    modifier = Modifier.testTag("ai_prompt_policy_guarded"),
+                )
+            }
+            Text(
+                text = stringResource(
+                    if (state.settings.aiPromptPolicy ==
+                        io.droidnux.core.ai.AssistantPrompt.Policy.OPEN
+                    ) {
+                        R.string.ai_prompt_policy_open_helper
+                    } else {
+                        R.string.ai_prompt_policy_guarded_helper
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         OutlinedTextField(
             value = sysPrompt,

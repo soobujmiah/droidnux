@@ -56,6 +56,7 @@ class DataStoreSettingsRepository(
         val AI_TOP_K = intPreferencesKey("ai_top_k")
         val AI_TOP_P = stringPreferencesKey("ai_top_p")
         val AI_REPEAT_PENALTY = stringPreferencesKey("ai_repeat_penalty")
+        val AI_PROMPT_POLICY = stringPreferencesKey("ai_prompt_policy")
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -110,6 +111,9 @@ class DataStoreSettingsRepository(
             val aiRepeatPenalty = prefs[Keys.AI_REPEAT_PENALTY]?.toFloatOrNull()
                 ?.coerceIn(AppSettings.MIN_AI_REPEAT_PENALTY, AppSettings.MAX_AI_REPEAT_PENALTY)
                 ?: AppSettings.DEFAULT_AI_REPEAT_PENALTY
+            val aiPromptPolicy = prefs[Keys.AI_PROMPT_POLICY]
+                ?.let { raw -> io.droidnux.core.ai.AssistantPrompt.Policy.entries.firstOrNull { it.name == raw } }
+                ?: io.droidnux.core.ai.AssistantPrompt.Policy.OPEN
             val rawThreads = prefs[Keys.AI_THREADS] ?: AppSettings.DEFAULT_AI_THREADS
             val aiThreads = if (rawThreads == 0) 0 else rawThreads.coerceIn(1, 8)
             val aiSysPrompt = prefs[Keys.AI_SYSTEM_PROMPT]
@@ -133,6 +137,7 @@ class DataStoreSettingsRepository(
                 aiTopK = aiTopK,
                 aiTopP = aiTopP,
                 aiRepeatPenalty = aiRepeatPenalty,
+                aiPromptPolicy = aiPromptPolicy,
                 aiThreads = aiThreads,
                 aiSystemPrompt = aiSysPrompt,
                 aiGpuOffloadEnabled = prefs[Keys.AI_GPU_OFFLOAD_ENABLED] ?: false,
@@ -246,6 +251,12 @@ class DataStoreSettingsRepository(
             it[Keys.AI_TOP_P] = safeTopP.toString()
             it[Keys.AI_REPEAT_PENALTY] = safeRepeat.toString()
         }
+    }
+
+    override suspend fun updateAiPromptPolicy(
+        policy: io.droidnux.core.ai.AssistantPrompt.Policy,
+    ): AppResult<Unit> = editSafely {
+        it[Keys.AI_PROMPT_POLICY] = policy.name
     }
 
     private suspend fun editSafely(

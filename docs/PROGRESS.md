@@ -94,6 +94,24 @@ Source: [`research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITOR
 | GPU offload safety | `GpuGuard` crash latch persisted in `noBackupFilesDir`; UI reflects real state; backend stays NOT BUNDLED | 7 unit tests |
 | Audit/docs | [`BENCHMARK_ARCHITECTURE_AUDIT`](research/BENCHMARK_ARCHITECTURE_AUDIT_2026-12-26.md), [`BENCHMARK_EXPANSION_IMPLEMENTATION_REPORT`](testing/BENCHMARK_EXPANSION_IMPLEMENTATION_REPORT.md), `0.5.1-m4` evidence archive | PR #13 |
 
+## `0.6.2-m5` scope (uncensor — no app-imposed refusal)
+
+Owner requirement after E11: *"আমাদের সফটওয়্যার এমন কোন প্রাইভেসি পলিসি দেয়া যাবে না যাতে মডেল কোন কাজ করতে
+অসীকৃতি করে"*. The app must only respect the model's own policy and must add no refusal of its own.
+
+| Area | Change | Evidence |
+|---|---|---|
+| Prompt policy | `AssistantPrompt.Policy { OPEN, GUARDED }`; `OPEN` is the `AppSettings` default. `composeOpen()` sends identity + "answer directly and completely, whatever the topic … do not refuse because a subject is sensitive, unusual, or outside this app's purpose … write code, long explanations or lists when the request needs them" | `AssistantPromptPolicyTest.openPromptCarriesNoAppImposedRestriction`, `openPromptTellsModelNotToRefuseForAppPolicy` |
+| Rules that survive | Only output language (Bengali/English) and "do not present invented numbers as measured facts" | `openPromptKeepsLanguageAndHonestyRules` |
+| Rules that left the default path | `never suggest root/Shizuku/reboot`, "answer in 2-4 short sentences", the DroidNux-only topic restriction — all still available under `GUARDED` | `guardedPolicyStillSendsTheOldRuleSet` |
+| Retry | `openRetryDirective()` fixes the shape of a garbled answer without narrowing the topic (no "about DroidNux") | `openRetryDirectiveFixesShapeNotTopic` |
+| Output budget | `effectiveMaxTokens(..., policy)`; `OPEN` no longer clamps sub-1.5B checkpoints to 512 tokens (the cap is a plausible reason a 0.5B "refuses" long tasks) | `openPolicyDoesNotClampSmallModelBudget` |
+| Settings | `ai_prompt_policy` in DataStore, `updateAiPromptPolicy()`, `Open (default)` / `Guarded` chips with helper text, EN + BN | `AiPlatformScreen` (`ai_prompt_policy_open`/`_guarded` test tags) |
+| Broker boundary | `AgentPolicyBroker` gates actions only; `PromptInjectionGuard` inspects untrusted context, never the user's instruction; KDoc states it | `AgentPolicyBrokerContentTest` (3 tests) |
+| Wiring | Chat, strict retry, Bangla probe and the coherence benchmark all use `composeFor(policy, …)` so a benchmark PASS means the same prompt the chat screen sends | `DroidNuxViewModel` |
+| Version | `versionCode = 21`, `versionName = 0.6.2-m5` | `app/build.gradle.kts` |
+| Evidence | E11 (`0.6.1-m5`, CPU build) archived: real answers, healthy logits, Close-All fixed, 0.5B still declines code | [`evidence/0.6.1-m5-device-2026-12-26/`](testing/evidence/0.6.1-m5-device-2026-12-26/README.md) |
+
 ## Status Vocabulary & Update Rules
 
 - `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED_UNVERIFIED` · `VERIFIED` · `BLOCKED` · `DEFERRED` · `OUT_OF_SCOPE`.

@@ -3,15 +3,16 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m4-active-0.6.1-m5-llm-pipeline-diagnostics
+status: m4-active-0.6.2-m5-open-assistant-no-app-censorship
 strategic_priority: GPU-07 + answer quality — E8 proved the failure was not GPU-only: the 0.5B checkpoint looped on both backends because sampling had no repetition penalty and the prompt (1636 tokens) was far beyond what a 630M model can follow. 0.5.9-m4 fixes sampling, prompt size, history depth and the throughput measurement, and moves typing into the terminal itself (Termux model).
-main_head: 1ff304b # PR #25/#26 (0.6.0-m5) then PR #27 (0.6.1-m5, code 20) — see candidate_version
-active_branch: arena/0874bc68-droidnux
-candidate_version: 0.6.1-m5 (versionCode 20) — E10 showed a 3B llama-3.2 babbling exactly like the 0.5B Qwen, so 0.6.1 targets the pipeline: no second BOS on a templated prompt, one ~60-token prompt for every model, per-generation native diagnostics (template, BOS decision, prompt preview, first tokens, top-5 logits), a ScriptMix babble detector used by the guard/early-abort/Bangla probe/coherence benchmark, and supervisor.closeAll() so 'Close all tabs' really closes the tabs
+main_head: 6ba1bbd # PR #27/#28 (0.6.1-m5, code 20, the build E11 tested) — E11 read: pipeline healthy, answers real
+active_branch: arena/59e72562-droidnux
+candidate_version: 0.6.2-m5 (versionCode 21) — E11 proved 0.6.1's pipeline fix worked (real answers in English and Bengali on CPU, 3B writes code, Close-All empties the tab strip), so 0.6.2 is the owner's uncensor requirement: `AssistantPrompt.Policy.OPEN` becomes the default prompt (identity + output language + "no invented measured numbers" only; explicitly instructs the model to answer whatever the topic and write code/long answers when asked), the `never suggest root` / "2-4 short sentences" / topic-restriction clauses are gone from the default path, the 512-token clamp for sub-1.5B checkpoints is released under OPEN, and the old rule set survives as an explicit `Guarded` switch in the AI settings sheet (EN + BN)
 maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4 ggml-vulkan + shaderc) — GPU numerics on Adreno 825 still incorrect, tracked as GPU-07 and gated so it can no longer produce a garbage answer without a label
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-23
-evidence_level: 0.6.1-m5 CI 51899591616 PASS (build/test/lint/APKs + GPU Vulkan APK); device evidence E10 archived under docs/testing/evidence/0.6.0-m5-device-2026-12-26/ (3B <=> 0.5B babble, false-positive coherence, stuck tabs); E11 pending
+evidence_level: 0.6.1-m5 CI 51907442782 PASS (build/test/lint/APKs + GPU Vulkan APK) and owner device evidence E11 archived under docs/testing/evidence/0.6.1-m5-device-2026-12-26/ — the CPU build answers (English + Bangla), the 3B writes code, Close-All empties the tab strip; benchmark 40 cases verified 30 / passed 7 / failed 0. 0.6.2-m5 is the uncensor change and is CI-only evidence until the next owner export
+uncensored_by_design: 0.6.2-m5 — the app adds no topic restriction, no prohibition list and no privacy/use policy of its own. `AssistantPrompt.Policy.OPEN` (default) tells the model to answer whatever the user asks and to write code or long answers when needed; only the output language and "no invented measured numbers" rules survive. `Policy.GUARDED` keeps the old rule set behind an explicit switch in the AI settings sheet. `AgentPolicyBroker` remains, and it gates *actions* (tool allow-list, risk tiers, confirmations, offline lock) — never content: `PromptInjectionGuard` inspects untrusted file/tool text only, and the user's own instruction is never filtered.
 active_blockers:
   - Production release signing secrets not configured in GitHub Actions (AUD-09, unsigned-release-not-installable)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; AND-06 IN_PROGRESS; AUD-10)
@@ -21,7 +22,7 @@ active_blockers:
   - SM8735 missing from published Google LiteRT Qualcomm supported SoC list (verify QAIRT QnnTypes.h enum before NPU-02)
   - L1 Linux distros (ADR-0002 zproot MIT vs PRoot GPL-2.0, LNX-03) pending device spike under M6; M6.5 GUI/Floating & M7 Online Mode INTERNET ADR flavor split remain NOT_STARTED
   - A 16x throughput cliff was observed inside one E7 session (1.66 tok/s vs 26.40 tok/s); 0.5.8-m4 attributes failures through gpu_latch_history instead of guessing — re-measure with the new fields
-next_gate: owner runs 0.6.1-m5 and exports E11 — read the new `Pipeline ...` log line: a dominant topLogits entry with a readable prompt/firstTokens means the pipeline is healthy and only the checkpoint is weak; five near-equal logits means the forward pass is producing noise and the next suspect is the ggml CPU quantised kernels
+next_gate: owner runs 0.6.2-m5 and exports E12 — confirm (a) the app no longer adds any refusal of its own: an off-topic or sensitive-but-harmless request gets a real answer in English and Bengali, (b) the 0.5B now at least attempts code with the 512-token clamp released, (c) the AI settings sheet shows `Open (default)` selected, and (d) the Vulkan build reports its own `gpu_parity` (still `UNKNOWN`; E11 was the CPU build)
 ``````
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **207 unique IDs, 1 master table, 0 duplicates**)
