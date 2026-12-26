@@ -57,6 +57,13 @@ class DataStoreSettingsRepository(
         val AI_TOP_P = stringPreferencesKey("ai_top_p")
         val AI_REPEAT_PENALTY = stringPreferencesKey("ai_repeat_penalty")
         val AI_PROMPT_POLICY = stringPreferencesKey("ai_prompt_policy")
+        val TERMINAL_CUSTOM_KEYS = stringPreferencesKey("terminal_custom_keys")
+        val NETWORK_OPT_IN = booleanPreferencesKey("network_opt_in")
+        val REMOTE_CHAT_ENABLED = booleanPreferencesKey("remote_chat_enabled")
+        val REMOTE_PROVIDER_ID = stringPreferencesKey("remote_provider_id")
+        val REMOTE_MODEL_NAME = stringPreferencesKey("remote_model_name")
+        val REMOTE_BASE_URL = stringPreferencesKey("remote_base_url")
+        val REMOTE_API_KEY = stringPreferencesKey("remote_api_key")
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -141,6 +148,13 @@ class DataStoreSettingsRepository(
                 aiThreads = aiThreads,
                 aiSystemPrompt = aiSysPrompt,
                 aiGpuOffloadEnabled = prefs[Keys.AI_GPU_OFFLOAD_ENABLED] ?: false,
+                terminalCustomKeys = TerminalExtraKeys.decodeCustomKeys(prefs[Keys.TERMINAL_CUSTOM_KEYS]),
+                networkOptIn = prefs[Keys.NETWORK_OPT_IN] ?: false,
+                remoteChatEnabled = prefs[Keys.REMOTE_CHAT_ENABLED] ?: false,
+                remoteProviderId = prefs[Keys.REMOTE_PROVIDER_ID]?.takeIf { it.isNotBlank() } ?: "openai",
+                remoteModelName = prefs[Keys.REMOTE_MODEL_NAME]?.take(120) ?: "",
+                remoteBaseUrl = prefs[Keys.REMOTE_BASE_URL]?.take(300) ?: "",
+                remoteApiKey = prefs[Keys.REMOTE_API_KEY]?.take(512) ?: "",
             )
         }
 
@@ -200,12 +214,35 @@ class DataStoreSettingsRepository(
         rowCount: Int,
         sizeLevel: Int,
         extraKeys: List<String>,
+        customKeys: List<io.droidnux.core.terminal.TerminalCustomKey>,
     ): AppResult<Unit> = editSafely {
         it[Keys.TERMINAL_KEY_ROW_COUNT] = rowCount.coerceIn(1, 3)
         it[Keys.TERMINAL_KEY_SIZE] = sizeLevel.coerceIn(0, 2)
         it[Keys.TERMINAL_EXTRA_KEYS] = TerminalExtraKeys.encodeIds(
             if (extraKeys.isEmpty()) TerminalExtraKeys.DEFAULT_KEY_IDS else extraKeys,
         )
+        it[Keys.TERMINAL_CUSTOM_KEYS] = TerminalExtraKeys.encodeCustomKeys(customKeys)
+    }
+
+    override suspend fun updateNetworkOptIn(enabled: Boolean): AppResult<Unit> = editSafely {
+        it[Keys.NETWORK_OPT_IN] = enabled
+        // Turning the master switch off also parks remote chat, so re-enabling the master
+        // switch never silently resumes paid calls.
+        if (!enabled) it[Keys.REMOTE_CHAT_ENABLED] = false
+    }
+
+    override suspend fun updateRemoteChatConfig(
+        providerId: String,
+        modelName: String,
+        baseUrl: String,
+        apiKey: String,
+        enabled: Boolean,
+    ): AppResult<Unit> = editSafely {
+        it[Keys.REMOTE_PROVIDER_ID] = providerId.trim().take(40).ifEmpty { "openai" }
+        it[Keys.REMOTE_MODEL_NAME] = modelName.trim().take(120)
+        it[Keys.REMOTE_BASE_URL] = baseUrl.trim().take(300)
+        it[Keys.REMOTE_API_KEY] = apiKey.trim().take(512)
+        it[Keys.REMOTE_CHAT_ENABLED] = enabled
     }
 
     override suspend fun updateAiGpuOffloadEnabled(enabled: Boolean): AppResult<Unit> = editSafely {

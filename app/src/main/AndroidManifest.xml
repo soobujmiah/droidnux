@@ -6,13 +6,16 @@
       - POST_NOTIFICATIONS is optional (Android 13+) and requested ONLY when the user explicitly
         enables task-completion notices inside the Permission Center or Settings.
       - No storage permissions (SAF is used for explicit user-selected documents only).
-      - No INTERNET permission in M1 (offline-first; no telemetry or listening sockets).
+      - INTERNET is declared since E17 but INERT by default: every network path (remote chat
+        providers, model-store downloads) sits behind the in-app "Online features" master
+        opt-in (AiChatSettings; default OFF) and never runs telemetry or listening sockets.
       - No AccessibilityService, no BOOT_COMPLETED, no exact alarms, no foreground service.
       Note: AndroidX WorkManager merges its own library manifest entries (e.g. WAKE_LOCK,
       RECEIVE_BOOT_COMPLETED, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE). Those are audited
       in CI via aapt2 dump permissions and documented in docs/architecture/M1_IMPLEMENTATION.md.
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".DroidNuxApplication"

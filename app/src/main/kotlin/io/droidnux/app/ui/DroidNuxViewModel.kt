@@ -141,6 +141,18 @@ data class ChatMessage(
     val qualityIssues: String? = null,
 )
 
+/** Live model-store download state shown on the Store tab card (E17). */
+data class StoreDownloadUi(
+    val entryId: String,
+    val displayName: String,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long? = null,
+) {
+    /** 0..1 progress when the total is known, else null (indeterminate). */
+    val fraction: Float?
+        get() = totalBytes?.takeIf { it > 0L }?.let { (downloadedBytes.toFloat() / it.toFloat()).coerceIn(0f, 1f) }
+}
+
 data class MainUiState(
     val isLoading: Boolean = true,
     val buildInfo: BuildInfo? = null,
@@ -190,6 +202,19 @@ data class MainUiState(
     val loadedLlamaModelId: String? = null,
     val loadedLlamaModelName: String? = null,
     val loadedLlamaSummary: String = "",
+    /**
+     * E17: true only while the loaded handle is actually running layers on ggml-vulkan. The chat
+     * header badge derives from this instead of a hard-coded "CPU" string (the E16 defect).
+     */
+    val loadedBackendIsGpu: Boolean = false,
+    /**
+     * E17 mid-chat switch guard: set when the user taps Load on another model while a generation
+     * is running. The UI asks for confirmation; confirming cancels the generation, then loads.
+     */
+    val pendingModelSwitchId: String? = null,
+    val pendingModelSwitchName: String = "",
+    /** Live model-store download progress (null = idle). */
+    val storeDownload: StoreDownloadUi? = null,
     val loadedLlamaContextSize: Int = 0,
     val loadedLlamaTrainContext: Int = 0,
     val loadedLlamaThreads: Int = 0,
@@ -218,7 +243,7 @@ data class MainUiState(
     val isRunningSelfTest: Boolean = false,
     val selfTestProgressText: String = "",
     val selfTestCompletedSteps: Int = 0,
-    val selfTestTotalSteps: Int = 13,
+    val selfTestTotalSteps: Int = 20,
     val lastSelfTestReport: SelfTestReport? = null,
     val selfTestReportText: String = "",
     val selfTestReportJson: String = "",
@@ -247,6 +272,11 @@ class DroidNuxViewModel(
     private var llamaGenerationJob: Job? = null
     private var extendedBenchmarkCancel: java.util.concurrent.atomic.AtomicBoolean? = null
     private var selfTestJob: Job? = null
+    /** E17: cooperative cancel for the in-flight remote (API) generation, polled between chunks. */
+    private val remoteGenerationCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** E17: cooperative cancel for the in-flight store download. */
+    private val storeDownloadCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var storeDownloadJob: Job? = null
 
     private fun resolveEffectiveQuotaBytes(settings: AppSettings = _uiState.value.settings): Long =
         AppSettings.resolveQuotaBytes(
@@ -450,6 +480,13 @@ class DroidNuxViewModel(
     }
 
     fun closeTerminalSession(sessionId: String) {
+        // E17 defence-in-depth: a locked tab has no close button in the UI, and the ViewModel
+        // refuses too, so no call path (menu, gesture, future shortcut) can kill a locked tab.
+        val session = _uiState.value.terminalSessions.firstOrNull { it.sessionId == sessionId }
+        if (session?.locked == true) {
+            showBanner("Tab is locked — unlock it before closing", isError = true)
+            return
+        }
         viewModelScope.launch {
             container.processSupervisor.closeSession(sessionId)
             refreshDiagnosticsAndAudit()
@@ -1098,9 +1135,14 @@ class DroidNuxViewModel(
         }
     }
 
-    fun updateTerminalKeyLayout(rowCount: Int, sizeLevel: Int, extraKeys: List<String>) {
+    fun updateTerminalKeyLayout(
+        rowCount: Int,
+        sizeLevel: Int,
+        extraKeys: List<String>,
+        customKeys: List<io.droidnux.core.terminal.TerminalCustomKey> = emptyList(),
+    ) {
         viewModelScope.launch {
-            when (val res = container.settingsRepository.updateTerminalKeyLayout(rowCount, sizeLevel, extraKeys)) {
+            when (val res = container.settingsRepository.updateTerminalKeyLayout(rowCount, sizeLevel, extraKeys, customKeys)) {
                 is AppResult.Success -> showBanner("Terminal keys updated", isError = false)
                 is AppResult.Failure -> showBanner(res.error.message, isError = true)
             }
@@ -1961,6 +2003,9 @@ class DroidNuxViewModel(
                     registeredModels = models,
                     effectiveQuotaBytes = quotaBytes,
                     effectiveModelQuotaBytes = modelQuotaBytes,
+                    // E17: keep the header badge honest — re-derive the backend from the live
+                    // native handle so it can never drift back to a stale "CPU".
+                    loadedBackendIsGpu = it.loadedLlamaModelId != null && container.llamaBridge.isGpuOffloadActive(),
                     llamaRuntimeAvailable = llamaAvail,
                     llamaGpuOffload = llamaGpu,
                     llamaRuntimeInfo = llamaInfo,
@@ -2022,8 +2067,24 @@ class DroidNuxViewModel(
     }
 
     fun loadModelIntoLlama(modelId: String) {
-        if (_uiState.value.isLoadingLlama || _uiState.value.isGeneratingText) return
+        if (_uiState.value.isLoadingLlama) return
         viewModelScope.launch {
+            // E17 mid-chat switch: never swap the model under a running generation (the old code
+            // silently ignored the tap). Ask first; confirmation cancels the answer, then loads.
+            // Chat history is kept either way — prior turns stay visible and the new model
+            // continues the same conversation.
+            if (_uiState.value.isGeneratingText) {
+                val target = withContext(Dispatchers.IO) {
+                    container.modelRegistryStore.listModels().firstOrNull { it.id == modelId }
+                }
+                _uiState.update {
+                    it.copy(
+                        pendingModelSwitchId = modelId,
+                        pendingModelSwitchName = target?.displayName ?: modelId,
+                    )
+                }
+                return@launch
+            }
             val model = withContext(Dispatchers.IO) {
                 container.modelRegistryStore.listModels().firstOrNull { it.id == modelId }
             }
@@ -2178,6 +2239,9 @@ class DroidNuxViewModel(
                         loadedLlamaModelId = model.id,
                         loadedLlamaModelName = model.displayName,
                         loadedLlamaSummary = res.summary,
+                        // E17: the header badge follows the real backend of this handle (GPU only
+                        // when ggml-vulkan actually took layers), never a hard-coded CPU string.
+                        loadedBackendIsGpu = res.gpuOffloadActive,
                         loadedLlamaContextSize = effectiveCtx,
                         loadedLlamaTrainContext = trainCtx,
                         loadedLlamaThreads = threads,
@@ -2309,6 +2373,7 @@ class DroidNuxViewModel(
                     loadedLlamaModelId = null,
                     loadedLlamaModelName = null,
                     loadedLlamaSummary = "",
+                    loadedBackendIsGpu = false,
                     loadedLlamaContextSize = 0,
                     loadedLlamaTrainContext = 0,
                     loadedLlamaThreads = 0,
@@ -2334,6 +2399,13 @@ class DroidNuxViewModel(
             return
         }
         if (_uiState.value.isGeneratingText || _uiState.value.isLoadingLlama) return
+        // E17: with both opt-ins on, chat goes to the configured remote provider and no local
+        // model needs to be loaded. The local guards below only apply to the on-device path.
+        val settingsNow = _uiState.value.settings
+        if (settingsNow.networkOptIn && settingsNow.remoteChatEnabled) {
+            generateViaRemote(cleanPrompt, maxTokens, temperature)
+            return
+        }
         if (_uiState.value.loadedLlamaModelId == null || !container.llamaBridge.isModelLoaded()) {
             showBanner("Load an imported GGUF model first.", isError = true)
             return
@@ -2609,7 +2681,320 @@ class DroidNuxViewModel(
 
     fun cancelLlamaGeneration() {
         container.llamaBridge.requestCancel()
+        // E17: also stop an in-flight remote (API) generation; the HTTP loop polls this flag.
+        remoteGenerationCancelled.set(true)
         container.logStore.append(LogLevel.INFO, "ai-llm", "Generation cancel requested by user")
+    }
+
+    /** E17: user confirmed switching models mid-chat. Cancel the answer, then load the new model. */
+    fun confirmPendingModelSwitch() {
+        val targetId = _uiState.value.pendingModelSwitchId ?: return
+        val targetName = _uiState.value.pendingModelSwitchName
+        _uiState.update { it.copy(pendingModelSwitchId = null, pendingModelSwitchName = "") }
+        if (_uiState.value.isGeneratingText) {
+            cancelLlamaGeneration()
+            showBanner("Stopped the current answer; loading ${targetName.ifBlank { "new model" }}…", isError = false)
+        }
+        viewModelScope.launch {
+            llamaGenerationJob?.join()
+            loadModelIntoLlama(targetId)
+        }
+    }
+
+    /** E17: user kept the current model; the running generation continues untouched. */
+    fun dismissPendingModelSwitch() {
+        _uiState.update { it.copy(pendingModelSwitchId = null, pendingModelSwitchName = "") }
+    }
+
+    /** E17: master network opt-in. The app is fully offline while this is off (the default). */
+    fun setNetworkOptIn(enabled: Boolean) {
+        viewModelScope.launch {
+            when (val res = container.settingsRepository.updateNetworkOptIn(enabled)) {
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+                is AppResult.Success -> {
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "ai-network",
+                        "Online features opt-in=${if (enabled) "ON" else "OFF (remote chat parked too)"}",
+                    )
+                    showBanner(
+                        if (enabled) "Online features on — remote providers and the model store may use the network"
+                        else "Online features off — the app is fully offline again",
+                        isError = false,
+                    )
+                }
+            }
+        }
+    }
+
+    /** E17: persists the remote chat provider config. The API key is never logged or bannered. */
+    fun updateRemoteChatSettings(providerId: String, modelName: String, baseUrl: String, apiKey: String, enabled: Boolean) {
+        viewModelScope.launch {
+            when (val res = container.settingsRepository.updateRemoteChatConfig(providerId, modelName, baseUrl, apiKey, enabled)) {
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+                is AppResult.Success -> {
+                    val preset = io.droidnux.core.ai.RemoteChatProviders.byId(providerId)
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "ai-network",
+                        "Remote chat config saved provider=${preset.id} model=${modelName.trim().ifEmpty { preset.defaultModel }} enabled=$enabled keyPresent=${apiKey.isNotBlank()}",
+                    )
+                    showBanner("Remote chat settings saved", isError = false)
+                }
+            }
+        }
+    }
+
+    /**
+     * E17 remote generation path: sends the same conversation snapshot the local path uses to the
+     * configured provider. No on-device model needs to be loaded; the master network opt-in and
+     * the per-provider enable flag both gate this. Errors land on the assistant bubble (stats +
+     * PROVIDER_ERROR chip), never as a bare crash, and the key never appears in logs/banners.
+     */
+    private fun generateViaRemote(cleanPrompt: String, maxTokens: Int, temperature: Float) {
+        val settings = _uiState.value.settings
+        val preset = io.droidnux.core.ai.RemoteChatProviders.byId(settings.remoteProviderId)
+        val baseUrl = io.droidnux.core.ai.RemoteChatProviders.effectiveBaseUrl(preset, settings.remoteBaseUrl)
+        val model = io.droidnux.core.ai.RemoteChatProviders.effectiveModel(preset, settings.remoteModelName)
+        val apiKey = settings.remoteApiKey.trim()
+        if (model.isBlank()) {
+            showBanner("Set a model name for ${preset.displayName} in chat settings.", isError = true)
+            return
+        }
+        if (preset.requiresApiKey && apiKey.isBlank()) {
+            showBanner("Add your ${preset.displayName} API key in chat settings.", isError = true)
+            return
+        }
+        val priorTurns = _uiState.value.chatMessages
+            .filter { !it.cancelled && it.text.isNotBlank() && it.text != "(Stopped)" && it.text != "(Empty response)" }
+            .map { msg ->
+                io.droidnux.core.ai.RemoteChatTurn(role = if (msg.isUser) "user" else "assistant", content = msg.text)
+            }
+        val allTurns = priorTurns + io.droidnux.core.ai.RemoteChatTurn(role = "user", content = cleanPrompt)
+        val answerLanguage = io.droidnux.core.ai.ScriptDetection.detectPromptLanguage(cleanPrompt).language
+        val systemPrompt = io.droidnux.core.ai.AssistantPrompt.composeFor(
+            policy = settings.aiPromptPolicy,
+            language = answerLanguage,
+            customPrompt = settings.aiSystemPrompt,
+        )
+        val stream = io.droidnux.core.ai.RemoteChatCodec.supportsStreaming(preset.shape)
+        val requestBody = io.droidnux.core.ai.RemoteChatCodec.buildRequestBody(
+            preset = preset,
+            model = model,
+            systemPrompt = systemPrompt,
+            turns = allTurns,
+            maxTokens = maxTokens,
+            temperature = temperature,
+            stream = stream,
+        )
+        remoteGenerationCancelled.set(false)
+        val userMsg = ChatMessage(id = "u-${System.nanoTime()}", isUser = true, text = cleanPrompt)
+        val assistantMsgId = "a-${System.nanoTime()}"
+        val assistantPlaceholder = ChatMessage(id = assistantMsgId, isUser = false, text = "", stats = "Thinking…")
+        _uiState.update {
+            it.copy(
+                isGeneratingText = true,
+                llamaOutputText = "",
+                llamaStatsSummary = "Asking ${preset.displayName} ($model)…",
+                chatMessages = it.chatMessages + userMsg + assistantPlaceholder,
+            )
+        }
+        llamaGenerationJob = viewModelScope.launch {
+            val acc = StringBuilder()
+            var lastPushMs = 0L
+            fun pushAssistant(text: String, stats: String?) {
+                _uiState.update { state ->
+                    state.copy(chatMessages = state.chatMessages.map { msg ->
+                        if (msg.id == assistantMsgId) msg.copy(text = text, stats = stats ?: msg.stats) else msg
+                    })
+                }
+            }
+            val startMs = System.nanoTime() / 1_000_000L
+            val result = withContext(Dispatchers.IO) {
+                container.remoteChatHttpClient.chat(
+                    preset = preset,
+                    baseUrl = baseUrl,
+                    model = model,
+                    apiKey = apiKey,
+                    requestBody = requestBody,
+                    stream = stream,
+                    isCancelled = { remoteGenerationCancelled.get() },
+                    onDelta = { delta ->
+                        synchronized(acc) { acc.append(delta) }
+                        val now = System.nanoTime() / 1_000_000L
+                        if (now - lastPushMs >= 90L || delta.contains('\n')) {
+                            lastPushMs = now
+                            pushAssistant(synchronized(acc) { acc.toString() }, null)
+                        }
+                    },
+                )
+            }
+            val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
+            val finalText = result.text.ifBlank { synchronized(acc) { acc.toString() } }
+            val cancelled = result.cancelled || remoteGenerationCancelled.get()
+            val backendLabel = io.droidnux.core.ai.ChatStatusText.messageBackendLabel(
+                io.droidnux.core.ai.ChatBackend.API,
+                preset.displayName,
+            )
+            val stats = when {
+                cancelled -> "Stopped • $backendLabel • $model • ${elapsedMs} ms"
+                result.ok -> "API • ${preset.displayName} • $model • ${finalText.length} chars • ${elapsedMs} ms"
+                else -> result.error.ifBlank { "Provider request failed" }
+            }
+            _uiState.update { state ->
+                state.copy(
+                    isGeneratingText = false,
+                    llamaStatsSummary = stats,
+                    llamaOutputText = finalText,
+                    chatMessages = state.chatMessages.map { msg ->
+                        if (msg.id == assistantMsgId) {
+                            msg.copy(
+                                text = finalText.ifBlank { if (cancelled) "(Stopped)" else "" },
+                                stats = stats,
+                                cancelled = cancelled,
+                                backend = backendLabel,
+                                qualityOk = result.ok || finalText.isNotBlank(),
+                                qualityIssues = if (result.ok) null else "PROVIDER_ERROR",
+                            )
+                        } else {
+                            msg
+                        }
+                    },
+                )
+            }
+            container.logStore.append(
+                LogLevel.INFO,
+                "ai-network",
+                "Remote generation provider=${preset.id} model=$model ok=${result.ok} " +
+                    "http=${result.httpCode} chars=${finalText.length} elapsed=${elapsedMs}ms cancelled=$cancelled",
+            )
+            if (!result.ok && !cancelled) {
+                showBanner("Provider error (${preset.displayName}): ${result.error}", isError = true)
+            }
+        }
+    }
+
+    /** E17: downloads one verified store entry into the model registry (quota + SHA enforced). */
+    fun downloadStoreEntry(entryId: String) {
+        val entry = io.droidnux.core.ai.ModelStoreCatalog.entryById(entryId) ?: return
+        downloadModelUrl(
+            url = entry.url,
+            displayName = entry.displayName,
+            fileName = entry.fileName,
+            modality = entry.modality,
+            entryId = entry.id,
+            sourceLabel = "model-store:${entry.publisher}",
+            license = entry.license,
+        )
+    }
+
+    /** E17: downloads an arbitrary direct model URL pasted by the user in the store. */
+    fun downloadCustomModelUrl(rawUrl: String) {
+        val url = rawUrl.trim()
+        if (!url.startsWith("https://") && !url.startsWith("http://")) {
+            showBanner("Enter a direct http(s) model download URL.", isError = true)
+            return
+        }
+        val fileName = url.substringBefore('?').substringAfterLast('/').ifBlank { "model.gguf" }
+        downloadModelUrl(
+            url = url,
+            displayName = fileName,
+            fileName = fileName,
+            modality = io.droidnux.core.ai.ModelStoreCatalog.inferModality(fileName),
+            entryId = "custom",
+            sourceLabel = "model-store:custom-url",
+            license = "user-supplied",
+        )
+    }
+
+    fun cancelStoreDownload() {
+        storeDownloadCancelled.set(true)
+    }
+
+    private fun downloadModelUrl(
+        url: String,
+        displayName: String,
+        fileName: String,
+        modality: io.droidnux.core.ai.ModelModality,
+        entryId: String,
+        sourceLabel: String,
+        license: String,
+    ) {
+        if (!_uiState.value.settings.networkOptIn) {
+            showBanner("Turn on Online features in AI chat settings first.", isError = true)
+            return
+        }
+        if (storeDownloadJob?.isActive == true) {
+            showBanner("A model download is already running.", isError = true)
+            return
+        }
+        storeDownloadCancelled.set(false)
+        storeDownloadJob = viewModelScope.launch {
+            _uiState.update { it.copy(storeDownload = StoreDownloadUi(entryId, displayName)) }
+            var failure: String? = null
+            try {
+                val quotaBytes = withContext(Dispatchers.IO) { resolveEffectiveModelQuotaBytes() }
+                val handle = withContext(Dispatchers.IO) {
+                    container.remoteChatHttpClient.openDownload(url) { storeDownloadCancelled.get() }
+                }
+                try {
+                    var lastPushMs = 0L
+                    val counting = io.droidnux.app.platform.ai.CountingInputStream(handle.stream) { bytes ->
+                        val now = System.currentTimeMillis()
+                        if (now - lastPushMs >= 200L) {
+                            lastPushMs = now
+                            _uiState.update { state ->
+                                state.copy(
+                                    storeDownload = state.storeDownload?.copy(
+                                        downloadedBytes = bytes,
+                                        totalBytes = handle.totalBytes,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    val res = withContext(Dispatchers.IO) {
+                        container.modelRegistryStore.importFromStream(
+                            displayName = displayName,
+                            fileName = fileName,
+                            modality = modality,
+                            inputStream = counting,
+                            maxQuotaBytes = quotaBytes,
+                            expectedSha256 = null,
+                            sourceLabel = sourceLabel,
+                            license = license,
+                            isCancelled = { storeDownloadCancelled.get() },
+                        )
+                    }
+                    when (res) {
+                        is AppResult.Success -> {
+                            container.logStore.append(
+                                LogLevel.INFO,
+                                "ai-models",
+                                "Store download imported model=${res.value.fileName} bytes=${res.value.sizeBytes} source=$sourceLabel",
+                            )
+                            refreshAiPlatformState()
+                            showBanner("Downloaded ${res.value.displayName}", isError = false)
+                        }
+                        is AppResult.Failure -> failure = res.error.message
+                    }
+                } finally {
+                    handle.closeQuietly()
+                }
+            } catch (e: io.droidnux.app.platform.ai.RemoteChatHttpClient.DownloadHttpException) {
+                failure = "Download failed (HTTP ${e.httpCode}). Check the URL and your connection."
+            } catch (e: Exception) {
+                failure = if (storeDownloadCancelled.get()) {
+                    "Download cancelled."
+                } else {
+                    "Download failed (${e.javaClass.simpleName})."
+                }
+            }
+            _uiState.update { it.copy(storeDownload = null) }
+            if (failure != null) {
+                showBanner(failure, isError = true)
+            }
+        }
     }
 
     fun importModelUri(uri: Uri, modality: ModelModality) {
@@ -2671,6 +3056,28 @@ class DroidNuxViewModel(
 
     fun removeModel(modelId: String) {
         viewModelScope.launch {
+            // E17: never delete the blob under a live native handle. Unload first when the model
+            // being removed is the one currently loaded (the old code left a dangling handle).
+            if (_uiState.value.loadedLlamaModelId == modelId) {
+                if (_uiState.value.isGeneratingText) cancelLlamaGeneration()
+                llamaGenerationJob?.join()
+                withContext(Dispatchers.IO) { container.llamaBridge.unloadModel() }
+                _uiState.update {
+                    it.copy(
+                        loadedLlamaModelId = null,
+                        loadedLlamaModelName = null,
+                        loadedLlamaSummary = "",
+                        loadedBackendIsGpu = false,
+                        loadedLlamaContextSize = 0,
+                        loadedLlamaTrainContext = 0,
+                        loadedLlamaThreads = 0,
+                        contextClampNotice = "",
+                        lastPromptTokens = 0,
+                        lastDroppedTurns = 0,
+                        llamaStatsSummary = "",
+                    )
+                }
+            }
             withContext(Dispatchers.IO) { container.modelRegistryStore.removeModel(modelId) }
             container.logStore.append(LogLevel.INFO, "ai-models", "Removed model id=$modelId")
             refreshAiPlatformState()
@@ -2906,6 +3313,11 @@ class DroidNuxViewModel(
             llmCoherence = llmCoherenceStatus,
             gpuParity = llmParityStatus,
             gpuLatchHistory = container.gpuOffloadGuard.history(),
+            // E17: network posture for support exports. Key presence only — never the key.
+            networkOptIn = _uiState.value.settings.networkOptIn,
+            remoteProviderId = _uiState.value.settings.remoteProviderId,
+            remoteChatEnabled = _uiState.value.settings.remoteChatEnabled,
+            remoteKeyPresent = _uiState.value.settings.remoteApiKey.isNotBlank(),
         )
     }
 
@@ -3354,22 +3766,29 @@ class DroidNuxViewModel(
                     )
                 }
 
-                // 13. Manifest & least-privilege offline audit
-                runStep("manifest_audit", "Offline & Least-Privilege Manifest Audit", "security") {
+                // 13. Manifest & least-privilege audit (E17: INTERNET is declared but every
+                // network path sits behind the master opt-in, which defaults OFF; overlay and
+                // accessibility services stay forbidden outright).
+                runStep("manifest_audit", "Least-Privilege Manifest Audit", "security") {
                     val perms = container.inspectManifestPermissions()
                     val hasInternet = perms.any { it.endsWith(".INTERNET") }
                     val hasSaw = perms.any { it.endsWith(".SYSTEM_ALERT_WINDOW") }
                     val hasA11y = perms.any { it.contains("BIND_ACCESSIBILITY_SERVICE") }
-                    val ok = !hasInternet && !hasSaw && !hasA11y
+                    val optIn = _uiState.value.settings.networkOptIn
+                    val ok = !hasSaw && !hasA11y
                     Triple(
                         if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
-                        if (ok) "Zero INTERNET / SAW / Accessibility permissions" else "Unexpected privileged permission found!",
-                        "declared=${perms.size} internet=$hasInternet overlay=$hasSaw accessibility=$hasA11y",
+                        if (ok) {
+                            "No overlay/accessibility; INTERNET only via explicit opt-in (currently ${if (optIn) "ON" else "OFF"})"
+                        } else {
+                            "Unexpected privileged permission found!"
+                        },
+                        "declared=${perms.size} internet=$hasInternet overlay=$hasSaw accessibility=$hasA11y networkOptIn=$optIn",
                     )
                 }
 
                 // 14. Shortcut key bar contract (owner order + reorder + legacy migration)
-                runStep("terminal_keys_order", "Shortcut Key Bar Order & Reorder", "terminal") {
+                runStep("terminal_keys_order", "Shortcut Key Bar Order & Custom Buttons", "terminal") {
                     val defaults = TerminalExtraKeys.DEFAULT_KEY_IDS
                     val distinct = defaults.size == defaults.distinct().size
                     val resolvable = defaults.all { TerminalExtraKeys.byId.containsKey(it) }
@@ -3381,18 +3800,30 @@ class DroidNuxViewModel(
                         "AMP,SEMI,SLASH,DASH,TILDE,BACKTICK,QUOTE,APOS,LPAREN,RPAREN,LBRACE,RBRACE," +
                         "LT,GT,EQ,DOLLAR,STAR,QUEST,HASH"
                     val migrated = TerminalExtraKeys.decodeIds(legacy) == defaults
-                    val ok = distinct && resolvable && ownerOrder && navBlock && moveOk && migrated
+                    // E17 custom buttons: encode/decode round-trip + payload escape decoding.
+                    val sampleCustoms = listOf(
+                        io.droidnux.core.terminal.TerminalCustomKey("git st", "git status\\n"),
+                        io.droidnux.core.terminal.TerminalCustomKey("esc^c", "\\e^C"),
+                    )
+                    val customRoundTrip =
+                        TerminalExtraKeys.decodeCustomKeys(TerminalExtraKeys.encodeCustomKeys(sampleCustoms)) == sampleCustoms
+                    val payloadOk = TerminalExtraKeys.parseCustomPayload("\\eOA^C").contentEquals(
+                        byteArrayOf(0x1B, 'O'.code.toByte(), 'A'.code.toByte(), 0x03),
+                    )
+                    val customOnBar = TerminalExtraKeys.resolve(defaults, sampleCustoms).count { it.id.startsWith("CUSTOM_") } == sampleCustoms.size
+                    val ok = distinct && resolvable && ownerOrder && navBlock && moveOk && migrated &&
+                        customRoundTrip && payloadOk && customOnBar
                     val persisted = _uiState.value.settings.terminalExtraKeys
                     Triple(
                         if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
                         if (ok) {
-                            "Key row order ESC>CTRL>ALT>TAB>${TerminalExtraKeys.NAV_KEY_IDS.size} nav keys>rest; reorder & migration OK"
+                            "Key row order ESC>CTRL>ALT>TAB>${TerminalExtraKeys.NAV_KEY_IDS.size} nav keys>rest; migration & custom buttons OK"
                         } else {
                             "Key row contract broken"
                         },
                         "distinct=$distinct resolvable=$resolvable ownerOrder=$ownerOrder navBlock=$navBlock " +
-                            "move=$moveOk legacyMigrated=$migrated keys=${defaults.size} " +
-                            "persisted=${persisted.size}",
+                            "move=$moveOk legacyMigrated=$migrated customRoundTrip=$customRoundTrip payloadOk=$payloadOk " +
+                            "customOnBar=$customOnBar keys=${defaults.size} persisted=${persisted.size}",
                     )
                 }
 

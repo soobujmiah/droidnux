@@ -14,6 +14,7 @@ import io.droidnux.app.platform.BuildInfoProvider
 import io.droidnux.app.platform.DeviceInfoProvider
 import io.droidnux.app.platform.WorkManagerTaskScheduler
 import io.droidnux.app.platform.ai.NativeLlamaBridge
+import io.droidnux.app.platform.ai.RemoteChatHttpClient
 import io.droidnux.app.platform.execution.BionicExecutionEngine
 import io.droidnux.app.platform.execution.SpikeEngineDescriptors
 import io.droidnux.app.platform.execution.UnbundledSpikeEngine
@@ -104,6 +105,8 @@ interface AppContainer {
         get() = NativeLlamaBridge()
     val gpuOffloadGuard: GpuOffloadGuard
         get() = GpuOffloadGuard(InMemoryGpuLatchStoreAdapter())
+    val remoteChatHttpClient: RemoteChatHttpClient
+        get() = RemoteChatHttpClient()
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
     fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {}
     fun inspectManifestPermissions(): List<String> = emptyList()
@@ -317,6 +320,8 @@ class DefaultAppContainer(context: Context) : AppContainer {
     )
 
     override val llamaBridge: NativeLlamaBridge = NativeLlamaBridge()
+
+    override val remoteChatHttpClient: RemoteChatHttpClient = RemoteChatHttpClient()
 
     override val gpuOffloadGuard: GpuOffloadGuard = GpuOffloadGuard(
         store = FileGpuLatchStore(java.io.File(appContext.noBackupFilesDir, "gpu_offload_latch.txt")),

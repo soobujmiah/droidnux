@@ -139,6 +139,12 @@ object AssistantPrompt {
         val visionOcrBundled: Boolean = false,
         val speechBundled: Boolean = false,
         val imageGenerationBundled: Boolean = false,
+        /**
+         * E17: the user turned the network master opt-in on. While false (the default) the app
+         * has no internet reachability at all; while true, an explicitly configured remote chat
+         * provider and the model-store downloads may use the network.
+         */
+        val onlineFeaturesOptedIn: Boolean = false,
     )
 
     private fun llamaLine(capabilities: AssistantCapabilities): String {
@@ -159,8 +165,12 @@ object AssistantPrompt {
 
     private fun doesNotProvideLine(capabilities: AssistantCapabilities): String {
         val missing = buildList {
-            add("internet access (the app has no INTERNET permission)")
-            add("cloud AI")
+            if (capabilities.onlineFeaturesOptedIn) {
+                add("internet access beyond the user-configured online chat provider and model-store downloads")
+            } else {
+                add("internet access (the online-features opt-in is off; turn it on in AI chat settings to use a remote provider or download store models)")
+                add("cloud AI")
+            }
             if (!capabilities.gpuLlmOffloadBundled) add("GPU LLM offload")
             if (!capabilities.npuAvailable) add("NPU/QNN/LiteRT acceleration")
             if (!capabilities.visionOcrBundled) add("OCR/vision models")

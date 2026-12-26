@@ -6,6 +6,13 @@ import kotlin.math.roundToInt
 enum class ChatUsageLevel { NORMAL, WARN, CRITICAL }
 
 /**
+ * Which engine actually produced (or will produce) the chat answer. The E16 report showed the
+ * header stuck on "READY • CPU" while a model was loaded on ggml-vulkan, because the badge text
+ * was a hard-coded CPU string. The badge now derives from the real backend of the loaded handle.
+ */
+enum class ChatBackend { CPU, GPU, API }
+
+/**
  * Pure text helpers for the chat status line.
  *
  * The `0.5.7-m4` chat header carried an interactive "Ctx 8K • Out 1K" pill *and* an Unload button,
@@ -37,4 +44,34 @@ object ChatStatusText {
             else -> ChatUsageLevel.NORMAL
         }
     }
+
+    /** Short runtime word for badges: `CPU`, `GPU` or `API`. */
+    fun runtimeWord(backend: ChatBackend): String = when (backend) {
+        ChatBackend.CPU -> "CPU"
+        ChatBackend.GPU -> "GPU"
+        ChatBackend.API -> "API"
+    }
+
+    /**
+     * Recovers the backend from a native load summary (`backend=GPU(vulkan,gpuLayers=28)` /
+     * `backend=CPU`). Used as a fallback when the structured load result is unavailable.
+     */
+    fun parseBackendFromSummary(summary: String): ChatBackend {
+        val marker = "backend="
+        val at = summary.indexOf(marker, ignoreCase = true)
+        if (at < 0) return ChatBackend.CPU
+        val tail = summary.substring(at + marker.length)
+        return if (tail.startsWith("GPU", ignoreCase = true)) ChatBackend.GPU else ChatBackend.CPU
+    }
+
+    /** Per-message backend caption, e.g. `GPU(vulkan)`, `CPU`, `API · Groq`. */
+    fun messageBackendLabel(backend: ChatBackend, apiProviderLabel: String? = null): String =
+        when (backend) {
+            ChatBackend.CPU -> "CPU"
+            ChatBackend.GPU -> "GPU(vulkan)"
+            ChatBackend.API -> {
+                val provider = apiProviderLabel?.trim().orEmpty()
+                if (provider.isEmpty()) "API" else "API · $provider"
+            }
+        }
 }

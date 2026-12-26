@@ -79,6 +79,15 @@ data class DiagnosticAiPlatformSection(
      * current marker, so a session with three GPU experiments could not say which one tripped it.
      */
     @SerialName("gpu_latch_history") val gpuLatchHistory: List<String>? = null,
+    /**
+     * E17: whether the user enabled the master network opt-in, and which remote chat provider is
+     * selected (preset id + enabled flag). The API key itself is NEVER exported — only
+     * `remote_key_present` (bool) so support can tell "no key configured" from "key rejected".
+     */
+    @SerialName("network_opt_in") val networkOptIn: Boolean? = null,
+    @SerialName("remote_provider_id") val remoteProviderId: String? = null,
+    @SerialName("remote_chat_enabled") val remoteChatEnabled: Boolean? = null,
+    @SerialName("remote_key_present") val remoteKeyPresent: Boolean? = null,
 )
 
 @Serializable

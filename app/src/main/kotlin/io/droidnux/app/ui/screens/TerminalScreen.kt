@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -141,7 +142,7 @@ fun TerminalScreen(
     onVerifyRootfs: (String) -> Unit,
     onRemoveRootfs: (String) -> Unit,
     onCopyText: (String) -> Unit,
-    onUpdateKeyLayout: (rowCount: Int, sizeLevel: Int, extraKeys: List<String>) -> Unit = { _, _, _ -> },
+    onUpdateKeyLayout: (rowCount: Int, sizeLevel: Int, extraKeys: List<String>, customKeys: List<io.droidnux.core.terminal.TerminalCustomKey>) -> Unit = { _, _, _, _ -> },
     onRenameSession: (String, String) -> Unit = { _, _ -> },
     onMoveSession: (String, Int) -> Unit = { _, _ -> },
     onReorderSession: (String, Int) -> Unit = { _, _ -> },
@@ -361,24 +362,33 @@ fun TerminalScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val tag = if (session.state == ProcessState.RUNNING) "●" else "○"
-                                val lockMark = if (session.locked) " \uD83D\uDD12" else ""
                                 Text(
-                                    text = "$tag ${session.title}$lockMark",
+                                    text = "$tag ${session.title}",
                                     maxLines = 1,
                                     style = MaterialTheme.typography.labelLarge,
                                     // A long tab name must not stretch the strip: the drag maths assumes
                                     // roughly one tab slot per 132 dp.
                                     modifier = Modifier.widthIn(max = 120.dp),
                                 )
+                                // E17: ONE lock button that visibly transforms in place. Locked =
+                                // filled primary disc with a white lock; unlocked = dim lock on a
+                                // transparent disc. (material-icons-core has no LockOpen, and the old
+                                // tint-only change plus a second 🔒 in the title read as a new button.)
                                 IconButton(
                                     onClick = { onToggleSessionLock(session.sessionId) },
                                     modifier = Modifier
                                         .height(24.dp)
                                         .width(24.dp)
-                                        .testTag("terminal_tab_lock_${session.sessionId}"),
+                                        .testTag("terminal_tab_lock_${session.sessionId}")
+                                        .background(
+                                            color = if (session.locked) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                            shape = CircleShape,
+                                        ),
                                 ) {
-                                    // Only `Lock` exists in material-icons-core (no extended icon pack), so
-                                    // the state is carried by tint + label: solid = locked, dim = unlocked.
                                     Icon(
                                         imageVector = Icons.Filled.Lock,
                                         contentDescription = if (session.locked) {
@@ -387,24 +397,29 @@ fun TerminalScreen(
                                             stringResource(R.string.terminal_tab_lock)
                                         },
                                         tint = if (session.locked) {
-                                            MaterialTheme.colorScheme.primary
+                                            MaterialTheme.colorScheme.onPrimary
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                         },
                                         modifier = Modifier.height(16.dp).width(16.dp),
                                     )
                                 }
-                                IconButton(
-                                    onClick = { onCloseSession(session.sessionId) },
-                                    modifier = Modifier
-                                        .height(24.dp)
-                                        .width(24.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = stringResource(R.string.terminal_close_session),
-                                        modifier = Modifier.height(16.dp).width(16.dp),
-                                    )
+                                // E17: a locked tab has no close button at all — closing is only
+                                // possible after unlocking (the ViewModel refuses too).
+                                if (!session.locked) {
+                                    IconButton(
+                                        onClick = { onCloseSession(session.sessionId) },
+                                        modifier = Modifier
+                                            .height(24.dp)
+                                            .width(24.dp)
+                                            .testTag("terminal_tab_close_${session.sessionId}"),
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.terminal_close_session),
+                                            modifier = Modifier.height(16.dp).width(16.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -451,13 +466,15 @@ fun TerminalScreen(
                                     onToggleSessionLock(session.sessionId)
                                 },
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.terminal_close_session)) },
-                                onClick = {
-                                    menuOpen = false
-                                    onCloseSession(session.sessionId)
-                                },
-                            )
+                            if (!session.locked) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.terminal_close_session)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onCloseSession(session.sessionId)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -601,8 +618,8 @@ fun TerminalScreen(
                 2 -> 14.sp
                 else -> 12.sp
             }
-            val activeExtraKeys = remember(state.settings.terminalExtraKeys) {
-                TerminalExtraKeys.resolve(state.settings.terminalExtraKeys)
+            val activeExtraKeys = remember(state.settings.terminalExtraKeys, state.settings.terminalCustomKeys) {
+                TerminalExtraKeys.resolve(state.settings.terminalExtraKeys, state.settings.terminalCustomKeys)
             }
             val onPressExtraKey: (TerminalExtraKeySpec) -> Unit = { spec ->
                 when (spec.kind) {
@@ -614,7 +631,10 @@ fun TerminalScreen(
                         onSendSignal(activeSession.sessionId, ProcessSignal.SIGINT)
                     }
                     TerminalKeyKind.RAW_BYTES -> {
-                        if (spec.id in CLEAR_DRAFT_KEY_IDS) {
+                        // Custom buttons also clear the uncommitted draft: their payload usually
+                        // includes its own newline/controls, and appending it to half-typed text
+                        // would garble the command line.
+                        if (spec.id in CLEAR_DRAFT_KEY_IDS || spec.id.startsWith("CUSTOM_")) {
                             commandInput = TextFieldValue("")
                             committedLiveText = ""
                         }
@@ -948,6 +968,11 @@ fun TerminalScreen(
         var draftKeys by remember(state.settings.terminalExtraKeys) {
             mutableStateOf(TerminalExtraKeys.resolve(state.settings.terminalExtraKeys).map { it.id })
         }
+        var draftCustoms by remember(state.settings.terminalCustomKeys) {
+            mutableStateOf(state.settings.terminalCustomKeys)
+        }
+        var customLabelDraft by remember { mutableStateOf("") }
+        var customPayloadDraft by remember { mutableStateOf("") }
 
         AlertDialog(
             onDismissRequest = { showKeyConfigDialog = false },
@@ -1031,44 +1056,91 @@ fun TerminalScreen(
                         }
                     }
 
-                    // Reorderable bar (owner request): the selected keys are listed in bar order and each
-                    // one can be moved one slot with the arrows. The default order is
-                    // ESC -> CTRL -> ALT -> TAB -> arrows/Home/End/PgUp/PgDn/Ins/Del -> the rest.
+                    // E17: the old order list (tap ↑/↓ arrows per key) is gone — the owner found it
+                    // pointless. The bar keeps its sensible default order, newly added catalog keys
+                    // append at the end, and this section now creates the owner's own buttons.
                     Text(
-                        text = stringResource(R.string.terminal_keys_order_label),
+                        text = stringResource(R.string.terminal_keys_custom_label),
                         style = MaterialTheme.typography.labelLarge,
                     )
-                    draftKeys.forEachIndexed { order, id ->
-                        val spec = TerminalExtraKeys.byId[id] ?: return@forEachIndexed
+                    Text(
+                        text = stringResource(R.string.terminal_keys_custom_helper),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    draftCustoms.forEachIndexed { customIndex, custom ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("terminal_key_order_$id"),
+                                .testTag("terminal_key_custom_row_$customIndex"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "${order + 1}. ${spec.label}",
+                                text = "${custom.label}  →  ${custom.payload}",
                                 fontFamily = FontFamily.Monospace,
                                 style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(
-                                onClick = { draftKeys = TerminalExtraKeys.moveId(draftKeys, id, order - 1) },
-                                enabled = order > 0,
-                            ) { Text("←") }
-                            TextButton(
-                                onClick = { draftKeys = TerminalExtraKeys.moveId(draftKeys, id, order + 1) },
-                                enabled = order < draftKeys.lastIndex,
-                            ) { Text("→") }
+                            IconButton(
+                                onClick = { draftCustoms = draftCustoms.filterIndexed { i, _ -> i != customIndex } },
+                                modifier = Modifier.testTag("terminal_key_custom_delete_$customIndex"),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.terminal_keys_custom_delete),
+                                    modifier = Modifier.height(18.dp).width(18.dp),
+                                )
+                            }
                         }
+                    }
+                    OutlinedTextField(
+                        value = customLabelDraft,
+                        onValueChange = { customLabelDraft = it.take(TerminalExtraKeys.MAX_CUSTOM_LABEL_CHARS) },
+                        label = { Text(stringResource(R.string.terminal_keys_custom_button_label)) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("terminal_key_custom_label"),
+                    )
+                    OutlinedTextField(
+                        value = customPayloadDraft,
+                        onValueChange = { customPayloadDraft = it.take(TerminalExtraKeys.MAX_CUSTOM_PAYLOAD_CHARS) },
+                        label = { Text(stringResource(R.string.terminal_keys_custom_payload_label)) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("terminal_key_custom_payload"),
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val candidate = io.droidnux.core.terminal.TerminalCustomKey(
+                                label = customLabelDraft.trim(),
+                                payload = customPayloadDraft,
+                            )
+                            if (candidate.label.isNotEmpty() && candidate.payload.isNotEmpty()) {
+                                draftCustoms = TerminalExtraKeys.sanitizeCustomKeys(draftCustoms + candidate)
+                                customLabelDraft = ""
+                                customPayloadDraft = ""
+                            }
+                        },
+                        enabled = customLabelDraft.isNotBlank() && customPayloadDraft.isNotBlank() &&
+                            draftCustoms.size < TerminalExtraKeys.MAX_CUSTOM_KEYS,
+                        modifier = Modifier.testTag("terminal_key_custom_add"),
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.height(16.dp).width(16.dp))
+                        Text(
+                            stringResource(R.string.terminal_keys_custom_add),
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdateKeyLayout(draftRows, draftSize, draftKeys)
+                        onUpdateKeyLayout(draftRows, draftSize, draftKeys, draftCustoms)
                         showKeyConfigDialog = false
                     },
                 ) {
@@ -1082,6 +1154,7 @@ fun TerminalScreen(
                             draftRows = 1
                             draftSize = 1
                             draftKeys = TerminalExtraKeys.DEFAULT_KEY_IDS
+                            draftCustoms = emptyList()
                         },
                     ) {
                         Text(stringResource(R.string.terminal_keys_reset))

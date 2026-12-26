@@ -32,8 +32,14 @@ fi
 
 echo "==> Checking M1 manifest least-privilege invariants..."
 manifest="app/src/main/AndroidManifest.xml"
+# E17: INTERNET is declared but inert unless the in-app master opt-in is on; it is allowed
+# exactly once, directly in the app manifest (never via a library/tool dependency merge).
+internet_count="$(grep -c 'android.permission.INTERNET' "$manifest" || true)"
+if [[ "$internet_count" -gt 1 ]]; then
+  echo "ERROR: INTERNET permission declared more than once in $manifest"
+  exit 1
+fi
 for forbidden_perm in \
-  "android.permission.INTERNET" \
   "android.permission.READ_EXTERNAL_STORAGE" \
   "android.permission.WRITE_EXTERNAL_STORAGE" \
   "android.permission.MANAGE_EXTERNAL_STORAGE" \

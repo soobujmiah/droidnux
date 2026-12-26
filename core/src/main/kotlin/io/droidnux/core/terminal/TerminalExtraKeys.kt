@@ -1,5 +1,7 @@
 package io.droidnux.core.terminal
 
+import kotlinx.serialization.Serializable
+
 enum class TerminalKeyKind {
     MODIFIER_CTRL,
     MODIFIER_ALT,
@@ -12,6 +14,19 @@ data class TerminalExtraKeySpec(
     val label: String,
     val kind: TerminalKeyKind = TerminalKeyKind.RAW_BYTES,
     val rawBytes: ByteArray = ByteArray(0),
+)
+
+/**
+ * A user-created shortcut button (E17): a short [label] shown on the bar and the exact [payload]
+ * text sent to the PTY when tapped. The payload is stored as typed; escape sequences (`\e`, `\n`,
+ * `\t`, `\\`, `\xNN`) and control notation (`^C`) are decoded by
+ * [TerminalExtraKeys.parseCustomPayload] at press time, so what the user sees in settings is what
+ * they wrote.
+ */
+@Serializable
+data class TerminalCustomKey(
+    val label: String,
+    val payload: String,
 )
 
 /**
@@ -120,10 +135,99 @@ object TerminalExtraKeys {
         "LT", "GT", "EQ", "DOLLAR", "STAR", "QUEST", "HASH",
     )
 
-    fun resolve(ids: List<String>): List<TerminalExtraKeySpec> {
+    fun resolve(ids: List<String>): List<TerminalExtraKeySpec> = resolve(ids, emptyList())
+
+    /**
+     * Catalog keys in the persisted [ids] order, followed by the user's own custom buttons in
+     * creation order. Custom buttons are always shown while they exist (delete one in the Keys
+     * dialog to remove it); ids are positional (`CUSTOM_1`, `CUSTOM_2`, ...) and only used for
+     * test tags / dedup, never persisted.
+     */
+    fun resolve(ids: List<String>, customKeys: List<TerminalCustomKey>): List<TerminalExtraKeySpec> {
         val valid = ids.mapNotNull { byId[it] }.distinctBy { it.id }
-        return if (valid.isEmpty()) DEFAULT_KEY_IDS.mapNotNull { byId[it] } else valid
+        val base = if (valid.isEmpty()) DEFAULT_KEY_IDS.mapNotNull { byId[it] } else valid
+        return base + customSpecs(customKeys)
     }
+
+    /** Specs for user-created buttons, in creation order. Empty payloads are dropped. */
+    fun customSpecs(customKeys: List<TerminalCustomKey>): List<TerminalExtraKeySpec> =
+        sanitizeCustomKeys(customKeys).mapIndexed { index, custom ->
+            TerminalExtraKeySpec(
+                id = "CUSTOM_${index + 1}",
+                label = custom.label,
+                kind = TerminalKeyKind.RAW_BYTES,
+                rawBytes = parseCustomPayload(custom.payload),
+            )
+        }
+
+    /**
+     * Decodes a custom-button payload into the bytes sent to the PTY.
+     *
+     * Supported escapes (single left-to-right pass): `\e`/`\E` = ESC, `\n` = LF, `\r` = CR,
+     * `\t` = TAB, `\\` = backslash, `\xNN` = one hex byte. Control notation: `^X` where X is a
+     * printable ASCII letter/symbol maps to `X.code and 0x1F` (so `^C` sends SIGINT byte 0x03,
+     * `^?` sends DEL 0x7F). A trailing lone `\` or unknown escape is kept literally.
+     */
+    fun parseCustomPayload(text: String): ByteArray {
+        val out = mutableListOf<Byte>()
+        var i = 0
+        while (i < text.length) {
+            val ch = text[i]
+            when {
+                ch == '\\' && i + 1 < text.length -> {
+                    when (val esc = text[i + 1]) {
+                        'e', 'E' -> { out += 0x1B.toByte(); i += 2 }
+                        'n' -> { out += 0x0A.toByte(); i += 2 }
+                        'r' -> { out += 0x0D.toByte(); i += 2 }
+                        't' -> { out += 0x09.toByte(); i += 2 }
+                        '\\' -> { out += '\\'.code.toByte(); i += 2 }
+                        'x' -> {
+                            val hex = text.substring(i + 2, minOf(text.length, i + 4))
+                            val value = hex.toIntOrNull(16)
+                            if (value != null && hex.length == 2) {
+                                out += value.toByte(); i += 4
+                            } else {
+                                out += ch.code.toByte(); i += 1
+                            }
+                        }
+                        else -> { out += esc.code.toByte(); i += 2 }
+                    }
+                }
+                ch == '^' && i + 1 < text.length -> {
+                    val next = text[i + 1]
+                    when {
+                        next == '?' -> { out += 0x7F.toByte(); i += 2 }
+                        next.code in 0x40..0x5F -> {
+                            out += (next.code and 0x1F).toByte(); i += 2
+                        }
+                        next in 'a'..'z' -> {
+                            out += (next.uppercaseChar().code and 0x1F).toByte(); i += 2
+                        }
+                        else -> { out += ch.code.toByte(); i += 1 }
+                    }
+                }
+                else -> {
+                    // Append the full UTF-8 encoding of this code point (surrogate-safe).
+                    val cp = text.codePointAt(i)
+                    out += String(Character.toChars(cp)).toByteArray(Charsets.UTF_8).toList()
+                    i += Character.charCount(cp)
+                }
+            }
+        }
+        return out.toByteArray()
+    }
+
+    const val MAX_CUSTOM_KEYS = 24
+    const val MAX_CUSTOM_LABEL_CHARS = 16
+    const val MAX_CUSTOM_PAYLOAD_CHARS = 128
+
+    /** Trims, bounds and de-duplicates user custom keys (exact label+payload pairs). */
+    fun sanitizeCustomKeys(customKeys: List<TerminalCustomKey>): List<TerminalCustomKey> =
+        customKeys
+            .map { TerminalCustomKey(it.label.trim().take(MAX_CUSTOM_LABEL_CHARS), it.payload.take(MAX_CUSTOM_PAYLOAD_CHARS)) }
+            .filter { it.label.isNotEmpty() && it.payload.isNotEmpty() }
+            .distinct()
+            .take(MAX_CUSTOM_KEYS)
 
     /**
      * Reorder helper for the Keys dialog and the drag gesture: moves [id] to [targetIndex] and drops
@@ -175,4 +279,37 @@ object TerminalExtraKeys {
         // A stored copy of the old default is not a user choice; migrate it to the owner order.
         return if (parsed == LEGACY_DEFAULT_KEY_IDS) DEFAULT_KEY_IDS else parsed
     }
+
+    // Custom keys persist as one string: records joined by \u001E, label/payload by \u001F,
+    // with %, \u001E and \u001F percent-escaped inside user text so any payload round-trips.
+    private const val CUSTOM_FIELD_SEPARATOR = "\u001F"
+    private const val CUSTOM_RECORD_SEPARATOR = "\u001E"
+
+    fun encodeCustomKeys(customKeys: List<TerminalCustomKey>): String =
+        sanitizeCustomKeys(customKeys).joinToString(CUSTOM_RECORD_SEPARATOR) { custom ->
+            escapeCustomComponent(custom.label) + CUSTOM_FIELD_SEPARATOR + escapeCustomComponent(custom.payload)
+        }
+
+    fun decodeCustomKeys(raw: String?): List<TerminalCustomKey> {
+        if (raw.isNullOrBlank()) return emptyList()
+        val parsed = raw.split(CUSTOM_RECORD_SEPARATOR).mapNotNull { record ->
+            val parts = record.split(CUSTOM_FIELD_SEPARATOR)
+            if (parts.size != 2) {
+                null
+            } else {
+                TerminalCustomKey(unescapeCustomComponent(parts[0]), unescapeCustomComponent(parts[1]))
+            }
+        }
+        return sanitizeCustomKeys(parsed)
+    }
+
+    private fun escapeCustomComponent(value: String): String =
+        value.replace("%", "%25")
+            .replace(CUSTOM_FIELD_SEPARATOR, "%1F")
+            .replace(CUSTOM_RECORD_SEPARATOR, "%1E")
+
+    private fun unescapeCustomComponent(value: String): String =
+        value.replace("%1F", CUSTOM_FIELD_SEPARATOR)
+            .replace("%1E", CUSTOM_RECORD_SEPARATOR)
+            .replace("%25", "%")
 }

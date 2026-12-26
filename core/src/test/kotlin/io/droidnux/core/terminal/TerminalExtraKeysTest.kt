@@ -78,4 +78,50 @@ class TerminalExtraKeysTest {
         assertTrue("ESC" in defaults && "TAB" in defaults)
     }
 
+    /**
+     * E17: user-created buttons. Round-trip through the persisted string form, decode payload
+     * escapes (^C, \e, \xNN), and appear after the catalog keys on the bar in creation order.
+     */
+    @Test
+    fun customKeysRoundTripAndDecodePayloads() {
+        val customs = listOf(
+            TerminalCustomKey("git st", "git status\n"),
+            TerminalCustomKey("esc^c", "\\e^C"),
+            TerminalCustomKey("path %x", "ls /tmp%1Fdone"),
+        )
+        val encoded = TerminalExtraKeys.encodeCustomKeys(customs)
+        assertEquals(customs, TerminalExtraKeys.decodeCustomKeys(encoded))
+        assertEquals(emptyList<TerminalCustomKey>(), TerminalExtraKeys.decodeCustomKeys(null))
+        assertEquals(emptyList<TerminalCustomKey>(), TerminalExtraKeys.decodeCustomKeys(""))
+
+        // Payload grammar
+        assertEquals(
+            byteArrayOf(0x1B, 'O'.code.toByte(), 'A'.code.toByte(), 0x03).toList(),
+            TerminalExtraKeys.parseCustomPayload("\\eOA^C").toList(),
+        )
+        assertEquals("git status\n", TerminalExtraKeys.parseCustomPayload("git status\\n").toString(Charsets.UTF_8))
+        assertEquals(byteArrayOf(0x41).toList(), TerminalExtraKeys.parseCustomPayload("\\x41").toList())
+        assertEquals(byteArrayOf(0x7F).toList(), TerminalExtraKeys.parseCustomPayload("^?").toList())
+        assertEquals("a\\", TerminalExtraKeys.parseCustomPayload("a\\\\").toString(Charsets.UTF_8))
+        assertEquals(byteArrayOf('a'.code.toByte(), '\\'.code.toByte()).toList(), TerminalExtraKeys.parseCustomPayload("a\\").toList())
+
+        // Bar composition: catalog order first, customs appended with positional ids.
+        val bar = TerminalExtraKeys.resolve(TerminalExtraKeys.DEFAULT_KEY_IDS, customs)
+        assertEquals(TerminalExtraKeys.DEFAULT_KEY_IDS, bar.take(TerminalExtraKeys.DEFAULT_KEY_IDS.size).map { it.id })
+        assertEquals(listOf("CUSTOM_1", "CUSTOM_2", "CUSTOM_3"), bar.takeLast(3).map { it.id })
+        assertEquals("git st", bar.last { it.id == "CUSTOM_1" }.label)
+        assertEquals("git status\n", bar.last { it.id == "CUSTOM_1" }.rawBytes.toString(Charsets.UTF_8))
+
+        // Sanitization: blanks dropped, labels trimmed, exact duplicates removed, cap enforced.
+        val messy = listOf(
+            TerminalCustomKey("", "x"),
+            TerminalCustomKey("  ok  ", "y"),
+            TerminalCustomKey("ok", "y"),
+            TerminalCustomKey("   ", "z"),
+        )
+        assertEquals(listOf(TerminalCustomKey("ok", "y")), TerminalExtraKeys.sanitizeCustomKeys(messy))
+        val many = (1..40).map { TerminalCustomKey("k$it", "v$it") }
+        assertEquals(TerminalExtraKeys.MAX_CUSTOM_KEYS, TerminalExtraKeys.sanitizeCustomKeys(many).size)
+    }
+
 }

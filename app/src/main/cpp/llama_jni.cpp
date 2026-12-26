@@ -48,8 +48,9 @@ std::atomic<bool> g_backend_initialized{false};
 // E8: ggml-vulkan precision-safe tuning. E7 showed the Adreno 825 producing non-word output on the
 // same checkpoint the CPU decodes coherently, which points at a Vulkan fast path (fp16 math, coopmat,
 // quantised MMVQ, integer dot product, graph fusion) rather than at the weights. Kotlin flips this
-// flag before a GPU load; the knobs are read by ggml-vulkan while the backend registers, so they are
-// applied right before llama_backend_init() and the backend is re-initialised when the mode changes.
+// flag before a GPU load; the knobs are read by ggml-vulkan once, while its device is enumerated,
+// so in GPU builds they are applied by a library constructor before the first enumeration (E17) —
+// the backend registry is never unloaded mid-process, so a later mode change needs a restart.
 std::atomic<bool> g_vulkan_precision_safe{false};
 std::atomic<int> g_backend_tuning{-1};
 std::atomic<bool> g_abort_requested{false};
@@ -618,24 +619,47 @@ void apply_vulkan_tuning_env(bool precision_safe) {
 }
 
 /**
- * Brings the llama backend up under the requested tuning. A live handle would make re-initialising
- * the backend unsafe, so this is only ever called from nativeLoadModel, after Kotlin has released
- * the previous handle.
+ * E17 GPU root-cause fix. ggml-vulkan reads every GGML_VK_DISABLE_* env var exactly once, while
+ * its vk_device feature flags are built during the first ggml_backend_load_all() of the process
+ * (device->fp16, coopmat support, mmvq_mode, ...). llama_backend_free() does NOT unload the
+ * registry — it only calls ggml_quantize_free() — so a Vulkan device enumerated without the
+ * precision-safe env keeps its fast paths for the whole process lifetime. That is why E16's GPU
+ * coherence probe still failed twice with salad while the UI claimed precision-safe was ON: the
+ * user's earlier CPU loads had already enumerated the device with tuning=0, and every later
+ * setenv in ensure_backend_initialized() was a no-op. Applying the env from a library
+ * constructor (runs at System.loadLibrary time, before the first llama_backend_init()) makes
+ * the enumeration itself safe in GPU builds. Toggling the mode afterwards cannot rebuild the
+ * device; ensure_backend_initialized() says so instead of pretending otherwise.
+ */
+#if defined(DROIDNUX_GPU_OFFLOAD_BUNDLED) && DROIDNUX_GPU_OFFLOAD_BUNDLED
+__attribute__((constructor)) static void droidnux_apply_default_vulkan_tuning() {
+    apply_vulkan_tuning_env(true);
+    g_vulkan_precision_safe.store(true);
+    g_backend_tuning.store(1);
+    LOGI("Vulkan precision-safe tuning applied at library load (pre-enumeration)");
+}
+#endif
+
+/**
+ * Brings the llama backend up once per process. The env tuning is applied exactly once — by the
+ * constructor above in GPU builds, or here on first use if nothing enumerated a device yet.
+ * Only ever called from nativeLoadModel, after Kotlin has released the previous handle.
  */
 void ensure_backend_initialized(bool precision_safe) {
     const int tuning = precision_safe ? 1 : 0;
-    if (g_backend_initialized.load() && g_backend_tuning.load() != tuning) {
-        // The knobs are read by ggml-vulkan while it registers, which already happened. Re-initialising
-        // the whole backend registry mid-process is not a supported lifecycle (it was tried in
-        // 0.5.8-m4 and never proven safe), so the mode simply applies from the next process.
-        LOGI("Vulkan tuning is %d but the backend is already initialised with %d; "
-             "the new mode applies after the app is restarted",
-             tuning, g_backend_tuning.load());
-        return;
-    }
-    if (!g_backend_initialized.exchange(true)) {
+    const int applied = g_backend_tuning.load();
+    if (applied < 0) {
+        // Nothing has enumerated devices yet in this process, so env set now still counts.
         apply_vulkan_tuning_env(precision_safe);
         g_backend_tuning.store(tuning);
+    } else if (applied != tuning) {
+        // ggml-vulkan froze its feature flags when the device was enumerated; re-setting env
+        // vars now cannot change them. Be honest instead of claiming the mode was applied.
+        LOGI("Vulkan tuning requested=%d but device was enumerated with %d; "
+             "the new mode applies after the app is restarted",
+             tuning, applied);
+    }
+    if (!g_backend_initialized.exchange(true)) {
         llama_log_set(droidnux_llama_log_callback, nullptr);
         llama_backend_init();
     }
@@ -652,8 +676,9 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeIsAvailable(JNIEnv *, j
 
 JNIEXPORT void JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeSetVulkanPrecisionSafe(JNIEnv *, jobject, jboolean enabled) {
-    // Stored only: the knobs are applied by ensure_backend_initialized() on the next model load, so
-    // this call is safe from the Kotlin main thread while no handle is live.
+    // Stored only: in GPU builds the constructor already applied precision-safe tuning before the
+    // Vulkan device was enumerated, and ensure_backend_initialized() enforces it from then on.
+    // This call is safe from the Kotlin main thread while no handle is live.
     g_vulkan_precision_safe.store(enabled == JNI_TRUE);
     LOGI("Vulkan precision-safe mode requested: %s", enabled == JNI_TRUE ? "on" : "off");
 }
@@ -720,15 +745,17 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetLastError(JNIEnv * e
  */
 void apply_cpu_only_device_policy(llama_model_params & mparams) {
     // `llama_model_params::devices` is a NULL-terminated array of ggml_backend_dev_t (llama.h), not of
-    // names. Resolved once; the array outlives every model because it is static.
+    // names. The array is static so it outlives the load call, but the device pointer is
+    // re-resolved on every load (E17): a registry lookup is trivial at load time and a cached
+    // pointer must never be trusted across backend lifetimes.
     static ggml_backend_dev_t cpu_only_devices[2] = {nullptr, nullptr};
-    if (cpu_only_devices[0] == nullptr) {
-        cpu_only_devices[0] = ggml_backend_dev_by_name("CPU");
-        if (cpu_only_devices[0] == nullptr) {
-            LOGW("CPU backend device not found by name; leaving device list unset");
-            return;
-        }
+    ggml_backend_dev_t cpu = ggml_backend_dev_by_name("CPU");
+    if (cpu == nullptr) {
+        LOGW("CPU backend device not found by name; leaving device list unset");
+        return;
     }
+    cpu_only_devices[0] = cpu;
+    cpu_only_devices[1] = nullptr;
     mparams.devices = cpu_only_devices;
 }
 
@@ -1148,16 +1175,13 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeUnloadModel(JNIEnv *, j
         handle->model = nullptr;
     }
     delete handle;
-    // E12: in the GPU build the 0.5B was offloaded to Vulkan first and unloaded, and the 3B that was then
-    // loaded on CPU produced near-uniform logits and babble in the same process (the CPU-only build of the
-    // same commit answered correctly). Freeing the backend registry after the last handle is the cheapest
-    // way to guarantee the next model starts from a clean state; the next nativeLoadModel re-initialises it.
-    // Only the GPU build takes this path: on a CPU-only build the registry is plain ggml-cpu state and the
-    // working build is left byte-for-byte as it is, so this cannot regress the build that answers.
-    if (llama_supports_gpu_offload() && g_backend_initialized.exchange(false)) {
-        llama_backend_free();
-        LOGI("Freed the llama backend registry after unload; the next load re-initialises it");
-    }
+    // E17 correction of the E12 theory: llama_backend_free() only calls ggml_quantize_free();
+    // it does NOT unload the ggml registry, so devices (and their frozen Vulkan feature flags)
+    // persist for the process lifetime and the next load does not start from a "clean" registry.
+    // The real E12/E14 contamination was devices=NULL routing CPU turns through Vulkan (fixed by
+    // apply_cpu_only_device_policy). Keep the call for its quantize-table reset; deliberately do
+    // not reset g_backend_initialized, because the registry is still registered.
+    llama_backend_free();
     LOGI("Unloaded GGUF model.");
 }
 

@@ -426,7 +426,7 @@ class InferenceSessionManager(
             Triple(
                 "doc-sec",
                 "Security & Permission Broker",
-                "Offline-first Android app with zero INTERNET permission, scoped SAF storage, Risk Tier R0-R4 approvals, and redacted diagnostics.",
+                "Offline-first Android app (network only behind an explicit opt-in), scoped SAF storage, Risk Tier R0-R4 approvals, and redacted diagnostics.",
             ),
             Triple(
                 "doc-ai",

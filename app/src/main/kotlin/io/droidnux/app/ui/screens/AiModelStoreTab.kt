@@ -1,0 +1,351 @@
+package io.droidnux.app.ui.screens
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.droidnux.app.R
+import io.droidnux.app.ui.MainUiState
+import io.droidnux.app.ui.components.formatBytes
+import io.droidnux.core.ai.ModelStoreCatalog
+import io.droidnux.core.ai.StoreCategory
+import io.droidnux.core.ai.StoreEntry
+
+/**
+ * E17 model store: curated open-source downloads categorized by runtime/type, plus a custom
+ * direct-URL field. Everything here is inert while the master network opt-in is off; downloads
+ * stream into the same quota- and SHA-enforced registry as SAF imports.
+ */
+@Composable
+fun AiModelStoreTab(
+    state: MainUiState,
+    onSetNetworkOptIn: (Boolean) -> Unit,
+    onDownloadEntry: (String) -> Unit,
+    onDownloadCustomUrl: (String) -> Unit,
+    onCancelDownload: () -> Unit,
+) {
+    var selectedCategory by remember { mutableStateOf<StoreCategory?>(null) }
+    var customUrl by remember { mutableStateOf("") }
+    val optIn = state.settings.networkOptIn
+    val download = state.storeDownload
+    val usedBytes = state.registeredModels.sumOf { it.sizeBytes }
+    val visibleEntries = if (selectedCategory == null) {
+        ModelStoreCatalog.entries
+    } else {
+        ModelStoreCatalog.entriesFor(selectedCategory!!)
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("ai_store_list")
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.ai_store_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.ai_store_intro),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.ai_online_master_label),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Text(
+                                text = stringResource(R.string.ai_online_master_helper),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = optIn,
+                            onCheckedChange = onSetNetworkOptIn,
+                            modifier = Modifier.testTag("ai_store_optin_switch"),
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            R.string.ai_store_quota_line,
+                            formatBytes(usedBytes),
+                            formatBytes(state.effectiveModelQuotaBytes),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChip(
+                    selected = selectedCategory == null,
+                    onClick = { selectedCategory = null },
+                    label = { Text(stringResource(R.string.ai_store_cat_all)) },
+                    modifier = Modifier.testTag("ai_store_cat_all"),
+                )
+                StoreCategory.entries.forEach { category ->
+                    FilterChip(
+                        selected = selectedCategory == category,
+                        onClick = { selectedCategory = category },
+                        label = { Text(storeCategoryLabel(category)) },
+                        modifier = Modifier.testTag("ai_store_cat_${category.name.lowercase()}"),
+                    )
+                }
+            }
+        }
+
+        if (!optIn) {
+            item {
+                Text(
+                    text = stringResource(R.string.ai_store_optin_required),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        items(visibleEntries, key = { it.id }) { entry ->
+            val isDownloaded = state.registeredModels.any { it.fileName == entry.fileName }
+            val isThisDownload = download?.entryId == entry.id
+            StoreEntryCard(
+                entry = entry,
+                isDownloaded = isDownloaded,
+                isThisDownload = isThisDownload,
+                downloadEnabled = optIn && download == null && !isDownloaded,
+                downloadedBytes = if (isThisDownload) download?.downloadedBytes ?: 0L else 0L,
+                totalBytes = if (isThisDownload) download?.totalBytes else null,
+                onDownload = { onDownloadEntry(entry.id) },
+                onCancel = onCancelDownload,
+            )
+        }
+
+        // Categories without curated entries (diffusion / ONNX / TFLite today) still work
+        // through a direct URL — the registry infers format/modality from the file name.
+        item {
+            HorizontalDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.ai_store_custom_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.ai_store_custom_helper),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = customUrl,
+                    onValueChange = { customUrl = it.take(600) },
+                    label = { Text(stringResource(R.string.ai_store_custom_url_label)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_store_custom_url"),
+                )
+                Button(
+                    onClick = {
+                        onDownloadCustomUrl(customUrl)
+                        customUrl = ""
+                    },
+                    enabled = optIn && customUrl.isNotBlank() && download == null,
+                    modifier = Modifier.testTag("ai_store_custom_download"),
+                ) {
+                    Text(stringResource(R.string.ai_store_custom_download))
+                }
+                Text(
+                    text = stringResource(R.string.ai_store_footnote),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoreEntryCard(
+    entry: StoreEntry,
+    isDownloaded: Boolean,
+    isThisDownload: Boolean,
+    downloadEnabled: Boolean,
+    downloadedBytes: Long,
+    totalBytes: Long?,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = entry.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = entry.sizeLabel(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = buildString {
+                    append(entry.publisher)
+                    append(" · ")
+                    append(entry.license)
+                    if (entry.quantization.isNotEmpty()) {
+                        append(" · ")
+                        append(entry.quantization)
+                    }
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = storeCategoryLabel(entry.category) + " — " + entry.category.runtimeLabel +
+                    if (entry.category.runnableToday) "" else " · " + stringResource(R.string.ai_store_runtime_planned),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            when {
+                isDownloaded -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = 4.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.ai_store_downloaded),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                isThisDownload -> {
+                    val fraction = totalBytes?.takeIf { it > 0L }?.let {
+                        (downloadedBytes.toFloat() / it.toFloat()).coerceIn(0f, 1f)
+                    }
+                    if (fraction != null) {
+                        LinearProgressIndicator(
+                            progress = { fraction },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_store_progress_${entry.id}"),
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ai_store_downloading, formatBytes(downloadedBytes)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            onClick = onCancel,
+                            modifier = Modifier.testTag("ai_store_cancel_${entry.id}"),
+                        ) {
+                            Text(stringResource(R.string.ai_store_cancel))
+                        }
+                    }
+                }
+                else -> {
+                    OutlinedButton(
+                        onClick = onDownload,
+                        enabled = downloadEnabled,
+                        modifier = Modifier.testTag("ai_store_download_${entry.id}"),
+                    ) {
+                        Text(stringResource(R.string.ai_store_download))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun storeCategoryLabel(category: StoreCategory): String = stringResource(
+    when (category) {
+        StoreCategory.LLM_LLAMA -> R.string.ai_store_cat_llm
+        StoreCategory.EMBEDDING -> R.string.ai_store_cat_embedding
+        StoreCategory.VISION -> R.string.ai_store_cat_vision
+        StoreCategory.DIFFUSION -> R.string.ai_store_cat_diffusion
+        StoreCategory.ONNX -> R.string.ai_store_cat_onnx
+        StoreCategory.TFLITE -> R.string.ai_store_cat_tflite
+    },
+)

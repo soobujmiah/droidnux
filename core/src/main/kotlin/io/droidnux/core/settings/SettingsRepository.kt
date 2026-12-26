@@ -21,7 +21,24 @@ interface SettingsRepository {
     suspend fun markOnboardingCompleted(): AppResult<Unit>
     suspend fun resetOnboarding(): AppResult<Unit>
     suspend fun updateTargetFps(fps: Int): AppResult<Unit>
-    suspend fun updateTerminalKeyLayout(rowCount: Int, sizeLevel: Int, extraKeys: List<String>): AppResult<Unit>
+    suspend fun updateTerminalKeyLayout(
+        rowCount: Int,
+        sizeLevel: Int,
+        extraKeys: List<String>,
+        customKeys: List<io.droidnux.core.terminal.TerminalCustomKey> = emptyList(),
+    ): AppResult<Unit>
+
+    /** Master network opt-in (E17). Everything online stays off while this is false. */
+    suspend fun updateNetworkOptIn(enabled: Boolean): AppResult<Unit>
+
+    /** Remote chat provider configuration (E17). The API key is persisted, never returned raw. */
+    suspend fun updateRemoteChatConfig(
+        providerId: String,
+        modelName: String,
+        baseUrl: String,
+        apiKey: String,
+        enabled: Boolean,
+    ): AppResult<Unit>
     /** GPU-04 opt-in toggle. Persisted separately from chat config so it survives context edits. */
     suspend fun updateAiGpuOffloadEnabled(enabled: Boolean): AppResult<Unit>
     suspend fun updateAiChatConfig(
