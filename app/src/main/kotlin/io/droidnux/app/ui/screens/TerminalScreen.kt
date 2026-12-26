@@ -540,9 +540,11 @@ fun TerminalScreen(
                     onClearBuffer(activeSession.sessionId)
                 },
             )
-            val chips = activeExtraKeys.map { spec ->
+            // Utilities stay at the head of the row: they are reachable one tap away, and the user's own
+            // keys start right after them (five chips in, not the eight that used to hide them).
+            val chips = utilityChips + activeExtraKeys.map { spec ->
                 TerminalChip(spec.id, spec.label) { onPressExtraKey(spec) }
-            } + utilityChips
+            }
             val rowsToDraw = keyRowCount.coerceIn(1, 3)
 
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {

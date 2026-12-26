@@ -177,11 +177,13 @@ class DroidNuxTerminalInputTest {
         val rawChunks = mutableListOf<String>()
         setContent(submitted, rawChunks)
 
-        composeRule.onNodeWithTag("terminal_key_tab").performClick()
+        // Tab/Esc are no longer hard-coded fixed chips (that duplicated the extra-key bar): they come from
+        // the extra-key set itself, which is why the tags are the upper-case key ids.
+        composeRule.onNodeWithTag("terminal_key_TAB").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals("\t", rawChunks.last())
 
-        composeRule.onNodeWithTag("terminal_key_escape").performClick()
+        composeRule.onNodeWithTag("terminal_key_ESC").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals("\u001B", rawChunks.last())
     }
