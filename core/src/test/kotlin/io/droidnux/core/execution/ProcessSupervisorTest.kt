@@ -239,4 +239,56 @@ class ProcessSupervisorTest {
             supervisor.startSession("spike", "/system/bin/sh", workingDirectory = projects).errorOrNull()?.code,
         )
     }
+    /**
+     * Owner request after E12: "the terminal tabs cannot be reorganised or renamed". Renaming must survive
+     * publication (the strip re-reads the snapshots), and moving must change the order the strip renders.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun supervisor_renamesAndReordersTabs() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = FakeEngine(l0Descriptor())
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(engine),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            maxConcurrentSessions = 4,
+            scope = backgroundScope,
+        )
+
+        val a = supervisor.startSession("Shell 1", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        val b = supervisor.startSession("Shell 2", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        val c = supervisor.startSession("Shell 3", "/system/bin/sh", workingDirectory = projects).getOrNull()!!
+        runCurrent()
+        assertEquals(listOf(a, b, c), supervisor.sessions.value.map { it.sessionId })
+
+        // Rename: trimmed, newlines collapsed, capped at MAX_TITLE_LENGTH, empty names rejected.
+        assertTrue(supervisor.renameSession(b, "  build\nlogs  "))
+        runCurrent()
+        assertEquals("build logs", supervisor.sessions.value.first { it.sessionId == b }.title)
+        assertFalse(supervisor.renameSession(b, "   "))
+        assertFalse(supervisor.renameSession("missing", "nope"))
+        assertTrue(supervisor.renameSession(b, "x".repeat(99)))
+        runCurrent()
+        assertEquals(
+            ProcessSupervisor.MAX_TITLE_LENGTH,
+            supervisor.sessions.value.first { it.sessionId == b }.title.length,
+        )
+        supervisor.renameSession(b, "build logs")
+        runCurrent()
+
+        // Reorder: swap the last tab one position left, then move the first one right.
+        assertTrue(supervisor.moveSession(c, -1))
+        runCurrent()
+        assertEquals(listOf(a, c, b), supervisor.sessions.value.map { it.sessionId })
+        assertTrue(supervisor.moveSession(a, 1))
+        runCurrent()
+        assertEquals(listOf(c, a, b), supervisor.sessions.value.map { it.sessionId })
+
+        // Moves that would leave the strip are refused instead of wrapping around.
+        assertFalse(supervisor.moveSession(c, -1))
+        assertFalse(supervisor.moveSession(b, 1))
+        assertEquals(listOf(c, a, b), supervisor.sessions.value.map { it.sessionId })
+    }
+
 }

@@ -291,6 +291,8 @@ fun DroidNuxApp(
                             onRemoveRootfs = viewModel::removeRootfs,
                             onCopyText = { text -> copyToClipboard("DroidNux Terminal", text) },
                             onUpdateKeyLayout = viewModel::updateTerminalKeyLayout,
+                            onRenameSession = viewModel::renameTerminalSession,
+                            onMoveSession = viewModel::moveTerminalSession,
                         )
                     }
                     composable(DroidNuxDestination.WORKSPACE.route) {

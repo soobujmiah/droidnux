@@ -112,6 +112,18 @@ Owner requirement after E11: *"আমাদের সফটওয়্যার
 | Version | `versionCode = 21`, `versionName = 0.6.2-m5` | `app/build.gradle.kts` |
 | Evidence | E11 (`0.6.1-m5`, CPU build) archived: real answers, healthy logits, Close-All fixed, 0.5B still declines code | [`evidence/0.6.1-m5-device-2026-12-26/`](testing/evidence/0.6.1-m5-device-2026-12-26/README.md) |
 
+## `0.6.3-m5` scope (GPU report E12, terminal UX, build-flavour version strings)
+
+| Area | Change | Evidence |
+|---|---|---|
+| Version naming | `versionName` gains `-cpu` / `-gpu` from the same `droidnuxGpuOffload` flag that compiles ggml-vulkan, so an APK can never be reported against the wrong build | `app/build.gradle.kts` (`buildFlavorTag`, `appVersionBase`) |
+| Shortcut bar | Extra keys first, utility chips last; the fixed `Esc`/`Tab` chips are gone (they duplicated the bar); `&` + symbol defaults restored; Keys dialog moved to the header; one source of truth for the default ids | `TerminalExtraKeys.DEFAULT_KEY_IDS`, `TerminalExtraKeysTest.defaultKeyRowHasNoDuplicatesAndKeepsShellSymbols` |
+| Key-row clamp | `updateTerminalKeyLayout` clamped rows to `1..2` while the dialog offered three — choosing 3 rows silently became 2 | `DataStoreSettingsRepository` |
+| Tabs | `renameSession` / `moveSession` in the supervisor, `⋮` menu per tab (Rename / Move left / Move right / Close), next free `Shell N` instead of `size + 1` | `ProcessSupervisorTest.supervisor_renamesAndReordersTabs` |
+| GPU backend hygiene | GPU build frees the llama backend registry after unload and re-initialises it on the next load; CPU-only builds take no new path | `app/src/main/cpp/llama_jni.cpp` |
+| Honest diagnostics | `Pipeline …` gains `nearUniform=yes(top1=…)` plus a warning when the first-token distribution is flat | same file |
+| Evidence | E12 (GPU build, same commit as E11) archived: GPU babble plus a CPU-after-GPU babble, top-1 probability 0.0052 | [`evidence/0.6.1-m5-gpu-device-2026-12-26/`](testing/evidence/0.6.1-m5-gpu-device-2026-12-26/README.md) |
+
 ## Status Vocabulary & Update Rules
 
 - `NOT_STARTED` · `IN_PROGRESS` · `IMPLEMENTED_UNVERIFIED` · `VERIFIED` · `BLOCKED` · `DEFERRED` · `OUT_OF_SCOPE`.

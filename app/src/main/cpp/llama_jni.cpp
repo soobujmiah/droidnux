@@ -17,6 +17,7 @@
 
 #define LOG_TAG "DroidNuxLlama"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
 namespace {
@@ -520,8 +521,22 @@ int32_t run_generation_core(
                     top += std::to_string(best_id[k]) + ":\"" + token_piece_utf8(handle->vocab, best_id[k]) +
                         "\"@" + pbuf;
                 }
+                // E12 (GPU build, owner device): after a Vulkan session the *CPU* model produced
+                // near-uniform logits (top1 ~0.005) and therefore babble, while the same model was healthy
+                // in the CPU-only build. A flat distribution is the fingerprint of a broken forward pass,
+                // so it is reported explicitly instead of leaving it to be inferred from the text.
+                const double top1 = denom > 0.0
+                    ? std::exp(static_cast<double>(best[0]) - max_logit) / denom
+                    : 0.0;
                 std::lock_guard<std::mutex> lock(g_diag_mutex);
                 g_last_diagnostics += " topLogits=[" + top + "]";
+                if (top1 < 0.02) {
+                    char warnbuf[96];
+                    std::snprintf(warnbuf, sizeof(warnbuf), " nearUniform=yes(top1=%.4f)", top1);
+                    g_last_diagnostics += warnbuf;
+                    LOGW("First-token distribution is near-uniform (top1=%.4f): the forward pass is "
+                         "producing noise for this prompt, not a decision", top1);
+                }
             }
         }
         const llama_token next_tok = llama_sampler_sample(smpl, handle->ctx, -1);
@@ -1076,6 +1091,16 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeUnloadModel(JNIEnv *, j
         handle->model = nullptr;
     }
     delete handle;
+    // E12: in the GPU build the 0.5B was offloaded to Vulkan first and unloaded, and the 3B that was then
+    // loaded on CPU produced near-uniform logits and babble in the same process (the CPU-only build of the
+    // same commit answered correctly). Freeing the backend registry after the last handle is the cheapest
+    // way to guarantee the next model starts from a clean state; the next nativeLoadModel re-initialises it.
+    // Only the GPU build takes this path: on a CPU-only build the registry is plain ggml-cpu state and the
+    // working build is left byte-for-byte as it is, so this cannot regress the build that answers.
+    if (llama_supports_gpu_offload() && g_backend_initialized.exchange(false)) {
+        llama_backend_free();
+        LOGI("Freed the llama backend registry after unload; the next load re-initialises it");
+    }
     LOGI("Unloaded GGUF model.");
 }
 

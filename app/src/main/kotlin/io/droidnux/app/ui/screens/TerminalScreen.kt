@@ -38,9 +38,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,6 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -130,6 +135,8 @@ fun TerminalScreen(
     onRemoveRootfs: (String) -> Unit,
     onCopyText: (String) -> Unit,
     onUpdateKeyLayout: (rowCount: Int, sizeLevel: Int, extraKeys: List<String>) -> Unit = { _, _, _ -> },
+    onRenameSession: (String, String) -> Unit = { _, _ -> },
+    onMoveSession: (String, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val activeSession = state.terminalSessions.firstOrNull { it.sessionId == state.activeTerminalSessionId }
@@ -145,6 +152,9 @@ fun TerminalScreen(
     var showEnvDialog by remember { mutableStateOf(false) }
     var showStopAllConfirm by remember { mutableStateOf(false) }
     var showKeyConfigDialog by remember { mutableStateOf(false) }
+    // Tabs are renamable and reorderable (owner request): "Shell 3" says nothing once four shells are open.
+    var renameTarget by remember { mutableStateOf<ManagedSessionSnapshot?>(null) }
+    var renameDraft by remember { mutableStateOf("") }
     var lastAppliedDims by remember(activeSession?.sessionId) { mutableStateOf<PtyDimensions?>(null) }
     var pendingDims by remember(activeSession?.sessionId) { mutableStateOf<PtyDimensions?>(null) }
     // Touch support: tapping the terminal transcript focuses the composer and raises the IME, so the
@@ -245,6 +255,12 @@ fun TerminalScreen(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
+                    onClick = { showKeyConfigDialog = true },
+                    modifier = Modifier.testTag("terminal_keys_button"),
+                ) {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.terminal_keys_button))
+                }
+                IconButton(
                     onClick = {
                         onRefreshEnvironments()
                         showEnvDialog = true
@@ -276,28 +292,81 @@ fun TerminalScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                state.terminalSessions.forEach { session ->
-                    InputChip(
-                        selected = session.sessionId == activeSession?.sessionId,
-                        onClick = { onSelectSession(session.sessionId) },
-                        label = {
-                            val tag = if (session.state == ProcessState.RUNNING) "●" else "○"
-                            Text("$tag ${session.title}", maxLines = 1)
-                        },
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { onCloseSession(session.sessionId) },
-                                modifier = Modifier
-                                    .height(20.dp)
-                                    .width(20.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.terminal_close_session),
-                                )
-                            }
-                        },
-                    )
+                state.terminalSessions.forEachIndexed { index, session ->
+                    var menuOpen by remember(session.sessionId, session.title) { mutableStateOf(false) }
+                    Box {
+                        InputChip(
+                            selected = session.sessionId == activeSession?.sessionId,
+                            onClick = { onSelectSession(session.sessionId) },
+                            label = {
+                                val tag = if (session.state == ProcessState.RUNNING) "●" else "○"
+                                Text("$tag ${session.title}", maxLines = 1)
+                            },
+                            trailingIcon = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { menuOpen = true },
+                                        modifier = Modifier
+                                            .height(20.dp)
+                                            .width(20.dp)
+                                            .testTag("terminal_tab_menu_${session.sessionId}"),
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.MoreVert,
+                                            contentDescription = stringResource(R.string.terminal_tab_menu),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onCloseSession(session.sessionId) },
+                                        modifier = Modifier
+                                            .height(20.dp)
+                                            .width(20.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.terminal_close_session),
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.terminal_tab_rename)) },
+                                onClick = {
+                                    menuOpen = false
+                                    renameTarget = session
+                                    renameDraft = session.title
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.terminal_tab_move_left)) },
+                                enabled = index > 0,
+                                onClick = {
+                                    menuOpen = false
+                                    onMoveSession(session.sessionId, -1)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.terminal_tab_move_right)) },
+                                enabled = index < state.terminalSessions.lastIndex,
+                                onClick = {
+                                    menuOpen = false
+                                    onMoveSession(session.sessionId, 1)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.terminal_close_session)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onCloseSession(session.sessionId)
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -451,15 +520,13 @@ fun TerminalScreen(
             // is evenly divided so all buttons come out the same width and nothing looks scattered.
             data class TerminalChip(val id: String, val label: String, val action: () -> Unit)
 
-            val fixedChips = listOf(
+            // The utility chips sit AFTER the user's own keys, and the old fixed "Tab"/"Esc" chips are
+            // gone: they duplicated the extra-key bar (Esc and Tab appeared twice) and pushed the owner's
+            // symbol keys off the visible part of the scroll row, which read as "my keys disappeared".
+            // Esc/Tab now come from the extra-key set itself; the Keys dialog moved to the header.
+            val utilityChips = listOf(
                 TerminalChip("history_up", stringResource(R.string.terminal_key_history_up)) { historyUp() },
                 TerminalChip("history_down", stringResource(R.string.terminal_key_history_down)) { historyDown() },
-                TerminalChip("tab", stringResource(R.string.terminal_key_tab)) {
-                    onSendRaw(activeSession.sessionId, byteArrayOf('\t'.code.toByte()))
-                },
-                TerminalChip("escape", stringResource(R.string.terminal_key_escape)) {
-                    onSendRaw(activeSession.sessionId, byteArrayOf(0x1B))
-                },
                 TerminalChip("copy", stringResource(R.string.terminal_copy)) {
                     onCopyText(activeSession.terminalText)
                 },
@@ -472,11 +539,10 @@ fun TerminalScreen(
                 TerminalChip("clear", stringResource(R.string.terminal_clear)) {
                     onClearBuffer(activeSession.sessionId)
                 },
-                TerminalChip("keys", stringResource(R.string.terminal_keys_button)) {
-                    showKeyConfigDialog = true
-                },
             )
-            val chips = fixedChips + activeExtraKeys.map { spec ->
+            // Utilities stay at the head of the row: they are reachable one tap away, and the user's own
+            // keys start right after them (five chips in, not the eight that used to hide them).
+            val chips = utilityChips + activeExtraKeys.map { spec ->
                 TerminalChip(spec.id, spec.label) { onPressExtraKey(spec) }
             }
             val rowsToDraw = keyRowCount.coerceIn(1, 3)
@@ -726,6 +792,40 @@ fun TerminalScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showStopAllConfirm = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
+    renameTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text(stringResource(R.string.terminal_tab_rename)) },
+            text = {
+                OutlinedTextField(
+                    value = renameDraft,
+                    onValueChange = { renameDraft = it.take(40) },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.terminal_tab_name_label)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("terminal_tab_rename_field"),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRenameSession(target.sessionId, renameDraft)
+                        renameTarget = null
+                    },
+                    enabled = renameDraft.isNotBlank(),
+                ) {
+                    Text(stringResource(R.string.terminal_keys_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },

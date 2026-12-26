@@ -97,9 +97,20 @@ object TerminalExtraKeys {
 
     val byId: Map<String, TerminalExtraKeySpec> = catalog.associateBy { it.id }
 
+    /**
+     * Default bar contents.
+     *
+     * Two defects are pinned here: the bar used to render `Esc`/`Tab` twice (once as a fixed chip and
+     * once as an extra key), and the shell symbols the owner needs — `&` above all — were only reachable
+     * through the Keys dialog, which read as "my symbol keys disappeared". Every entry resolves to a real
+     * key in [catalog] and the list is distinct.
+     */
     val DEFAULT_KEY_IDS: List<String> = listOf(
         "ESC", "CTRL", "ALT", "TAB", "LEFT", "DOWN", "UP", "RIGHT",
-        "CTRL_C", "CTRL_D", "CTRL_L", "PIPE", "SLASH", "DASH", "TILDE",
+        "CTRL_C", "CTRL_D", "CTRL_L",
+        "PIPE", "AMP", "SEMI", "SLASH", "DASH", "TILDE", "BACKTICK",
+        "QUOTE", "APOS", "LPAREN", "RPAREN", "LBRACE", "RBRACE",
+        "LT", "GT", "EQ", "DOLLAR", "STAR", "QUEST", "HASH",
     )
 
     fun resolve(ids: List<String>): List<TerminalExtraKeySpec> {

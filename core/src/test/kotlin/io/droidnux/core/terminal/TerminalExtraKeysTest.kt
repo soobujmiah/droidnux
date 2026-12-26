@@ -56,4 +56,26 @@ class TerminalExtraKeysTest {
             root.toFile().deleteRecursively()
         }
     }
+    /**
+     * Owner request after E12: "the shortcut bar has duplicates and the & style symbols are gone".
+     * The defaults must be distinct, resolve to real keys, keep their order, and include `&`.
+     */
+    @Test
+    fun defaultKeyRowHasNoDuplicatesAndKeepsShellSymbols() {
+        val defaults = TerminalExtraKeys.DEFAULT_KEY_IDS
+        assertEquals(defaults.size, defaults.distinct().size)
+        assertTrue(defaults.all { TerminalExtraKeys.byId.containsKey(it) })
+        assertTrue("AMP" in defaults)
+        assertEquals("&", TerminalExtraKeys.byId.getValue("AMP").rawBytes.toString(Charsets.UTF_8))
+        listOf("PIPE", "SEMI", "LPAREN", "RPAREN", "LBRACE", "RBRACE", "DOLLAR", "STAR").forEach {
+            assertTrue("default row must keep $it", it in defaults)
+        }
+        // A user-selected order is preserved exactly (this is what "customization" means on the bar).
+        val custom = listOf("AMP", "SEMI", "CTRL_C", "ESC")
+        assertEquals(custom, TerminalExtraKeys.resolve(custom).map { it.id })
+        assertEquals(custom, TerminalExtraKeys.decodeIds(TerminalExtraKeys.encodeIds(custom)))
+        // The Esc/Tab chips that used to be duplicated now come from this list only.
+        assertTrue("ESC" in defaults && "TAB" in defaults)
+    }
+
 }

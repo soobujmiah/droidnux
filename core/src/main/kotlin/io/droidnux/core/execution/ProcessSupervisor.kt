@@ -336,6 +336,60 @@ class ProcessSupervisor(
         }
     }
 
+    /**
+     * Renames a tab. The owner asked for renamable tabs: "Shell 3" tells you nothing once four shells are
+     * open, and a name is also what the diagnostics export shows.
+     *
+     * @return true when a session with [sessionId] existed and the name changed.
+     */
+    suspend fun renameSession(sessionId: String, title: String): Boolean {
+        val clean = title.trim().replace('\n', ' ').take(MAX_TITLE_LENGTH)
+        if (clean.isEmpty()) return false
+        var renamed = false
+        stateMutex.withLock {
+            val rt = sessionsMap[sessionId] ?: return@withLock
+            if (rt.title == clean) return@withLock
+            rt.title = clean
+            renamed = true
+            publishLocked()
+        }
+        if (renamed) {
+            onEvent("INFO", "supervisor", "Renamed session=$sessionId title=$clean", null)
+            onAudit("session.rename", "ALLOWED", "session=$sessionId; title=$clean")
+        }
+        return renamed
+    }
+
+    /**
+     * Moves a tab [delta] positions left (`-1`) or right (`+1`) inside the strip.
+     *
+     * A drag gesture is nice, but a deterministic move is what makes the order survive recomposition and
+     * what an automated test can assert. Returns false when the move would leave the list.
+     */
+    suspend fun moveSession(sessionId: String, delta: Int): Boolean {
+        if (delta == 0) return false
+        var moved = false
+        stateMutex.withLock {
+            val order = sessionsMap.keys.toMutableList()
+            val from = order.indexOf(sessionId)
+            if (from < 0) return@withLock
+            val to = (from + delta).coerceIn(0, order.size - 1)
+            if (to == from) return@withLock
+            order.removeAt(from)
+            order.add(to, sessionId)
+            val reordered = order.mapNotNull { id -> sessionsMap[id]?.let { id to it } }
+            sessionsMap.clear()
+            reordered.forEach { (id, rt) -> sessionsMap[id] = rt }
+            moved = true
+            publishLocked()
+        }
+        if (moved) {
+            onEvent("INFO", "supervisor", "Moved session=$sessionId delta=$delta", null)
+            onAudit("session.reorder", "ALLOWED", "session=$sessionId; delta=$delta")
+        }
+        return moved
+    }
+
     suspend fun closeSession(sessionId: String) {
         val handle = activeHandles.remove(sessionId)
         buffersMap.remove(sessionId)
@@ -461,6 +515,7 @@ class ProcessSupervisor(
     }
 
     companion object {
+        const val MAX_TITLE_LENGTH = 40
         const val DEFAULT_MAX_SESSIONS = 8
         const val DEFAULT_SCROLLBACK_LINES = 1000
         const val DEFAULT_MAX_HISTORY = 100
