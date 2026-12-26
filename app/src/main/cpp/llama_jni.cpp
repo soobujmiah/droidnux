@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
@@ -53,6 +54,11 @@ std::atomic<int> g_backend_tuning{-1};
 std::atomic<bool> g_abort_requested{false};
 std::atomic<bool> g_last_cancelled{false};
 std::atomic<int32_t> g_last_prompt_tokens{0};
+// Diagnostics for the "the answer is gibberish" class of report. Without these the only visible fact
+// was `qualityOk=false`; with them the next export shows the rendered prompt, the first tokens and the
+// model's own top-5 logits, which separates a broken pipeline from a weak checkpoint.
+std::mutex g_diag_mutex;
+std::string g_last_diagnostics;
 std::atomic<int32_t> g_last_dropped_turns{0};
 
 void set_last_error(const std::string & msg) {
@@ -182,7 +188,12 @@ std::string jstring_to_utf8(JNIEnv * env, jstring value) {
     return out;
 }
 
-std::string build_chat_prompt(
+struct BuiltPrompt {
+    std::string text;
+    bool used_model_template = false;
+};
+
+BuiltPrompt build_chat_prompt(
     const llama_model * model,
     const std::string & system_prompt,
     const std::vector<ChatTurn> & turns,
@@ -219,7 +230,7 @@ std::string build_chat_prompt(
             );
             if (written > 0) {
                 formatted.resize(static_cast<size_t>(written));
-                return formatted;
+                return {formatted, true};
             }
         }
     }
@@ -233,12 +244,41 @@ std::string build_chat_prompt(
         fallback += "<|im_start|>" + turns[i].role + "\n" + turns[i].content + "<|im_end|>\n";
     }
     fallback += "<|im_start|>assistant\n";
-    return fallback;
+    return {fallback, false};
+}
+
+/**
+ * Text form of a single token.
+ *
+ * `special` must be true when the caller needs control tokens rendered: `llama_token_to_piece` returns
+ * an empty string for special/control tokens unless it is set, which is exactly why a BOS comparison
+ * written with `special=false` silently never matches.
+ */
+std::string token_piece_utf8(const llama_vocab * vocab, llama_token token, bool special = false) {
+    char buf[256];
+    const int32_t len = llama_token_to_piece(vocab, token, buf, sizeof(buf), 0, special);
+    if (len <= 0) return {};
+    return std::string(buf, static_cast<size_t>(std::min<int32_t>(len, sizeof(buf))));
+}
+
+/**
+ * True when the rendered prompt already starts with the model's own BOS token text.
+ *
+ * llama_chat_apply_template already emits it for every model whose template begins with a special
+ * token (Llama-3 `<|begin_of_text|>`, ChatML `<|im_start|>`…). Passing `add_special=true` on top of
+ * that prepends a second start token, which pushes the model into an out-of-distribution babbling
+ * state — one of the candidate causes of the polyglot junk seen in E8/E9/E10.
+ */
+bool prompt_starts_with_bos(const llama_vocab * vocab, const std::string & prompt) {
+    const std::string bos_piece = token_piece_utf8(vocab, llama_vocab_bos(vocab), /*special=*/true);
+    if (bos_piece.empty() || prompt.size() < bos_piece.size()) return false;
+    return prompt.compare(0, bos_piece.size(), bos_piece) == 0;
 }
 
 std::vector<llama_token> tokenize_prompt(
     const llama_vocab * vocab,
     const std::string & prompt,
+    bool add_special,
     bool * ok
 ) {
     *ok = false;
@@ -248,7 +288,7 @@ std::vector<llama_token> tokenize_prompt(
         static_cast<int32_t>(prompt.size()),
         nullptr,
         0,
-        true,
+        add_special,
         true
     );
     if (n_prompt_tokens <= 0) {
@@ -261,7 +301,7 @@ std::vector<llama_token> tokenize_prompt(
         static_cast<int32_t>(prompt.size()),
         tokens.data(),
         static_cast<int32_t>(tokens.size()),
-        true,
+        add_special,
         true
     );
     if (actual < 0) {
@@ -296,6 +336,10 @@ int32_t run_generation_core(
     g_last_cancelled.store(false, std::memory_order_relaxed);
     g_last_prompt_tokens.store(0, std::memory_order_relaxed);
     g_last_dropped_turns.store(0, std::memory_order_relaxed);
+    {
+        std::lock_guard<std::mutex> lock(g_diag_mutex);
+        g_last_diagnostics.clear();
+    }
     llama_set_abort_callback(handle->ctx, abort_callback, nullptr);
     llama_memory_clear(llama_get_memory(handle->ctx), true);
 
@@ -313,9 +357,17 @@ int32_t run_generation_core(
     std::vector<llama_token> tokens;
     bool tok_ok = false;
 
+    bool used_model_template = false;
+    std::string prompt_text;
     while (true) {
-        const std::string prompt = build_chat_prompt(handle->model, system_prompt, turns, start_idx);
-        tokens = tokenize_prompt(handle->vocab, prompt, &tok_ok);
+        const BuiltPrompt prompt = build_chat_prompt(handle->model, system_prompt, turns, start_idx);
+        prompt_text = prompt.text;
+        used_model_template = prompt.used_model_template;
+        // Only ask for the tokenizer's special prefix when the rendered prompt does not already carry
+        // the model's BOS. This keeps Llama-2-style templates (which need one) working while never
+        // double-prefixing Llama-3 / ChatML prompts.
+        const bool add_special = !prompt_starts_with_bos(handle->vocab, prompt.text);
+        tokens = tokenize_prompt(handle->vocab, prompt.text, add_special, &tok_ok);
         if (!tok_ok) {
             set_last_error("Prompt tokenization failed.");
             return -2;
@@ -339,6 +391,31 @@ int32_t run_generation_core(
 
     g_last_prompt_tokens.store(static_cast<int32_t>(tokens.size()), std::memory_order_relaxed);
     g_last_dropped_turns.store(static_cast<int32_t>(start_idx), std::memory_order_relaxed);
+
+    // Build the diagnostic line *before* decoding: prompt render + first tokens are the two things that
+    // separate "the model is weak" from "we fed it nonsense".
+    {
+        std::string preview = prompt_text.substr(0, std::min<size_t>(prompt_text.size(), 180));
+        for (auto & ch : preview) {
+            if (ch == '\n') ch = '|';
+            else if (ch == '\r') ch = ' ';
+        }
+        std::string first_tokens;
+        const size_t n_first = std::min<size_t>(tokens.size(), 8);
+        for (size_t i = 0; i < n_first; ++i) {
+            if (i) first_tokens += ",";
+            first_tokens += std::to_string(tokens[i]) + ":\"" +
+                token_piece_utf8(handle->vocab, tokens[i], /*special=*/true) + "\"";
+        }
+        std::lock_guard<std::mutex> lock(g_diag_mutex);
+        g_last_diagnostics =
+            "tmpl=" + std::string(used_model_template ? "model" : "chatml-fallback") +
+            " nVocab=" + std::to_string(llama_vocab_n_tokens(handle->vocab)) +
+            " addBos=" + std::string(prompt_starts_with_bos(handle->vocab, prompt_text) ? "no(already)" : "yes") +
+            " promptTokens=" + std::to_string(tokens.size()) +
+            " prompt=\"" + preview + "\"" +
+            " firstTokens=[" + first_tokens + "]";
+    }
 
     jmethodID on_token_method = nullptr;
     if (callback) {
@@ -410,6 +487,42 @@ int32_t run_generation_core(
         if (g_abort_requested.load(std::memory_order_relaxed)) {
             g_last_cancelled.store(true, std::memory_order_relaxed);
             break;
+        }
+        if (step == 0) {
+            // Top-5 of the raw distribution for the first generated token. A sane instruct model puts a
+            // clear winner here (e.g. " Paris" for "The capital of France is"); five near-equal scores
+            // mean the forward pass produced noise and no sampler setting can save the answer.
+            const float * logits = llama_get_logits_ith(handle->ctx, -1);
+            if (logits) {
+                const int32_t n_vocab = static_cast<int32_t>(llama_vocab_n_tokens(handle->vocab));
+                float best[5];
+                llama_token best_id[5];
+                for (int k = 0; k < 5; ++k) { best[k] = -INFINITY; best_id[k] = 0; }
+                for (int32_t id = 0; id < n_vocab; ++id) {
+                    const float v = logits[id];
+                    if (v > best[4]) {
+                        int k = 4;
+                        while (k > 0 && v > best[k - 1]) { best[k] = best[k - 1]; best_id[k] = best_id[k - 1]; --k; }
+                        best[k] = v;
+                        best_id[k] = id;
+                    }
+                }
+                // softmax over the whole vocab for a comparable probability
+                float max_logit = best[0];
+                double denom = 0.0;
+                for (int32_t id = 0; id < n_vocab; ++id) denom += std::exp(static_cast<double>(logits[id]) - max_logit);
+                std::string top;
+                for (int k = 0; k < 5; ++k) {
+                    const double p = denom > 0.0 ? std::exp(static_cast<double>(best[k]) - max_logit) / denom : 0.0;
+                    char pbuf[32];
+                    std::snprintf(pbuf, sizeof(pbuf), "%.4f", p);
+                    if (k) top += ",";
+                    top += std::to_string(best_id[k]) + ":\"" + token_piece_utf8(handle->vocab, best_id[k]) +
+                        "\"@" + pbuf;
+                }
+                std::lock_guard<std::mutex> lock(g_diag_mutex);
+                g_last_diagnostics += " topLogits=[" + top + "]";
+            }
         }
         const llama_token next_tok = llama_sampler_sample(smpl, handle->ctx, -1);
         if (llama_vocab_is_eog(handle->vocab, next_tok)) {
@@ -732,6 +845,12 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetLoadedContext(
 ) {
     auto * handle = reinterpret_cast<LlamaHandle *>(handle_ptr);
     return handle ? static_cast<jint>(handle->n_ctx) : 0;
+}
+
+JNIEXPORT jstring JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGetLastDiagnostics(JNIEnv * env, jobject) {
+    std::lock_guard<std::mutex> lock(g_diag_mutex);
+    return utf8_to_jstring_safe(env, g_last_diagnostics);
 }
 
 JNIEXPORT jint JNICALL

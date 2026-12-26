@@ -20,8 +20,8 @@
     <string name="terminal_title">টার্মিনাল</string>
     <string name="terminal_new_session">নতুন সেশন</string>
     <string name="terminal_close_session">সেশন বন্ধ করুন</string>
-    <string name="terminal_stop_all">সব বন্ধ করুন</string>
-    <string name="terminal_stop_all_body">সব সক্রিয় শেল সেশন বন্ধ করে তাদের প্রসেস গ্রুপ পরিষ্কার করবেন?</string>
+    <string name="terminal_stop_all">সব ট্যাব বন্ধ করুন</string>
+    <string name="terminal_stop_all_body">সব শেল সেশন বন্ধ করে তাদের সব ট্যাবও বন্ধ করবেন? টার্মিনাল নিজে খোলা থাকবে, নতুন সেশন শুরু করা যাবে।</string>
     <string name="terminal_ready_title">L0 Bionic শেল প্রস্তুত</string>
     <string name="terminal_unavailable_title">নেটিভ PTY উপলব্ধ নয়</string>
     <string name="terminal_empty_body">অ্যাপ-প্রাইভেট ওয়ার্কস্পেসের ভেতরে স্বতন্ত্র অ্যান্ড্রয়েড নেটিভ শেল সেশন চালু করুন। Termux, PRoot, রুট বা ইন্টারনেট প্রয়োজন নেই।</string>
@@ -371,4 +371,5 @@
     <string name="ai_preset_precise">নির্ভুল</string>
     <string name="ai_preset_balanced">ভারসাম্য</string>
     <string name="ai_preset_creative">সৃজনশীল</string>
+    <string name="ai_pipeline_diagnostics_label">শেষ জেনারেশন (প্রম্পট ও প্রথম টোকেনের লগিট)</string>
 </resources>

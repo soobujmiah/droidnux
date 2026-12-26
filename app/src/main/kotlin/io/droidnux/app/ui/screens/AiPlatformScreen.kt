@@ -993,6 +993,24 @@ private fun AiChatSettingsSheetContent(
                             maxLines = 2,
                         )
                     }
+                    // Last-generation pipeline diagnostics: the prompt the model actually received and the
+                    // model's own top-5 logits for the first token. This is what makes a garbage answer
+                    // diagnosable from the phone instead of from a guess.
+                    if (state.lastLlmDiagnostics.isNotBlank()) {
+                        Text(
+                            text = stringResource(R.string.ai_pipeline_diagnostics_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        SelectionContainer {
+                            Text(
+                                text = state.lastLlmDiagnostics,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("ai_pipeline_diagnostics"),
+                            )
+                        }
+                    }
                     OutlinedButton(
                         onClick = { showUnloadConfirm = true },
                         enabled = !state.isLoadingLlama && !state.isGeneratingText,

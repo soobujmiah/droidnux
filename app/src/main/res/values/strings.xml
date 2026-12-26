@@ -20,8 +20,8 @@
     <string name="terminal_title">Terminal</string>
     <string name="terminal_new_session">New Session</string>
     <string name="terminal_close_session">Close Session</string>
-    <string name="terminal_stop_all">Stop All</string>
-    <string name="terminal_stop_all_body">Terminate all active shell sessions and clean up their process groups?</string>
+    <string name="terminal_stop_all">Close all tabs</string>
+    <string name="terminal_stop_all_body">Terminate every shell session and close all of its tabs? The terminal itself stays open and ready for a new session.</string>
     <string name="terminal_ready_title">L0 Bionic Shell Ready</string>
     <string name="terminal_unavailable_title">Native PTY Unavailable</string>
     <string name="terminal_empty_body">Launch a standalone Android-native shell session inside your app-private workspace. No Termux, PRoot, root, or internet access is required.</string>
@@ -371,4 +371,5 @@
     <string name="ai_preset_precise">Precise</string>
     <string name="ai_preset_balanced">Balanced</string>
     <string name="ai_preset_creative">Creative</string>
+    <string name="ai_pipeline_diagnostics_label">Last generation (prompt + first-token logits)</string>
 </resources>

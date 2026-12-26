@@ -39,6 +39,12 @@ data class LlamaGenerationResult(
     val promptTokens: Int = 0,
     val droppedTurns: Int = 0,
     val error: String = "",
+    /**
+     * Native pipeline diagnostics (`tmpl=… promptTokens=… prompt="…" firstTokens=[…] topLogits=[…]`).
+     * Carried with every result so the screens and the logs can show *what* the model was fed and how
+     * confident its first token was, instead of only `qualityOk=false`.
+     */
+    val diagnostics: String = "",
 ) {
     val tokensPerSecond: Double
         get() = if (elapsedMs > 0L && generatedTokens > 0) {
@@ -220,6 +226,7 @@ open class NativeLlamaBridge {
         val wasCancelled = runCatching { nativeWasLastCancelled() }.getOrDefault(false)
         val promptTokens = runCatching { nativeGetLastPromptTokens() }.getOrDefault(0)
         val droppedTurns = runCatching { nativeGetLastDroppedTurns() }.getOrDefault(0)
+        val diagnostics = runCatching { nativeGetLastDiagnostics() }.getOrDefault("").orEmpty()
         return if (rc >= 0) {
             LlamaGenerationResult(
                 ok = true,
@@ -229,6 +236,7 @@ open class NativeLlamaBridge {
                 cancelled = wasCancelled,
                 promptTokens = promptTokens,
                 droppedTurns = droppedTurns,
+                diagnostics = diagnostics,
             )
         } else {
             val err = runCatching { nativeGetLastError() }.getOrDefault("Generation failed (rc=$rc).")
@@ -241,6 +249,7 @@ open class NativeLlamaBridge {
                 promptTokens = promptTokens,
                 droppedTurns = droppedTurns,
                 error = err.ifBlank { "Generation failed (rc=$rc)." },
+                diagnostics = diagnostics,
             )
         }
     }
@@ -283,6 +292,7 @@ open class NativeLlamaBridge {
     private external fun nativeIsGpuOffloadActive(handle: Long): Boolean
     private external fun nativeGetTrainContext(handle: Long): Int
     private external fun nativeGetLoadedContext(handle: Long): Int
+    private external fun nativeGetLastDiagnostics(): String
     private external fun nativeGetLastPromptTokens(): Int
     private external fun nativeGetLastDroppedTurns(): Int
     private external fun nativeGetModelSummary(handle: Long): String

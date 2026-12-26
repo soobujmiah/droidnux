@@ -54,6 +54,70 @@ object ScriptDetection {
 }
 
 /**
+ * Which writing systems an answer is allowed to contain.
+ *
+ * E8/E9/E10 all failed the same way: the model emitted a *polyglot* stream (Latin fragments glued to
+ * Cyrillic, Arabic, CJK and Thai pieces). That is not a weak-but-honest answer, it is the signature of a
+ * model that has no idea what it is doing, and it must be detected as garbage rather than accepted as
+ * "word-like text".
+ */
+object ScriptMix {
+
+    enum class Script { LATIN, BENGALI, CYRILLIC, ARABIC, CJK, HANGUL, THAI, GREEK, HEBREW, DEVANAGARI, OTHER }
+
+    fun scriptOf(c: Char): Script? = when {
+        // U+0964/U+0965 are the danda punctuation shared by Bengali and Devanagari: they are not letters
+        // and must never make a Bengali answer look like it contains Devanagari.
+        c == '\u0964' || c == '\u0965' -> null
+        c in 'A'..'Z' || c in 'a'..'z' || c in '\u00C0'..'\u024F' -> Script.LATIN
+        c in '\u0980'..'\u09FF' -> Script.BENGALI
+        c in '\u0400'..'\u04FF' -> Script.CYRILLIC
+        c in '\u0600'..'\u06FF' || c in '\u0750'..'\u077F' -> Script.ARABIC
+        c in '\u4E00'..'\u9FFF' || c in '\u3040'..'\u30FF' -> Script.CJK
+        c in '\uAC00'..'\uD7AF' || c in '\u1100'..'\u11FF' -> Script.HANGUL
+        c in '\u0E00'..'\u0E7F' -> Script.THAI
+        c in '\u0370'..'\u03FF' -> Script.GREEK
+        c in '\u0590'..'\u05FF' -> Script.HEBREW
+        c in '\u0900'..'\u097F' -> Script.DEVANAGARI
+        c.isLetter() -> Script.OTHER
+        else -> null
+    }
+
+    /** Distinct scripts that actually contribute at least [minCharsForScript] letters. */
+    fun scriptsIn(text: String, minCharsForScript: Int = 2): Set<Script> {
+        val counts = HashMap<Script, Int>()
+        for (c in text) {
+            val s = scriptOf(c) ?: continue
+            counts[s] = (counts[s] ?: 0) + 1
+        }
+        return counts.filterValues { it >= minCharsForScript }.keys
+    }
+
+    /** Letters from a script that the expected answer language never uses. */
+    fun foreignLetterCount(text: String, expected: AnswerLanguage): Int {
+        val allowed = when (expected) {
+            AnswerLanguage.ENGLISH -> setOf(Script.LATIN, Script.BENGALI)
+            AnswerLanguage.BANGLA -> setOf(Script.BENGALI, Script.LATIN)
+        }
+        return text.count { c ->
+            val s = scriptOf(c) ?: return@count false
+            s !in allowed
+        }
+    }
+
+    /**
+     * True when the text is a multi-script salad rather than a sentence: three or more writing systems in
+     * the same short answer, or a handful of foreign letters. Technical answers may mix Latin with the
+     * answer language, which stays inside the two allowed scripts, so they are unaffected.
+     */
+    fun isPolyglotSalad(text: String, expected: AnswerLanguage, minChars: Int = 24): Boolean {
+        if (text.length < minChars) return false
+        if (scriptsIn(text).size >= 3) return true
+        return foreignLetterCount(text, expected) >= 6
+    }
+}
+
+/**
  * Builds the system prompt. Purpose and honesty rules come first and can never be overridden by
  * operator text; the language directive states exactly which script the answer must use.
  */
@@ -244,6 +308,48 @@ object AssistantPrompt {
     }
 
     /**
+     * The prompt actually sent to the model: identity, three rules, one language line (~60 tokens).
+     *
+     * Two defects it corrects, both visible in the E10 export:
+     *  * [composeCompact] told the model to "answer only what DroidNux is or does", so an off-topic
+     *    question (or the built-in probe) had no legal answer and the model rambled instead;
+     *  * [compose] spends ~500 tokens on rules that a 0.5B-3B checkpoint cannot follow, and long
+     *    instruction walls measurably degrade small models.
+     *
+     * The safety-critical rules stay: no invented measurements, no root/reboot advice. Style rules that
+     * only matter to a large model were dropped.
+     */
+    fun composeMinimal(
+        language: AnswerLanguage,
+        customPrompt: String = "",
+        strictRetry: Boolean = false,
+    ): String {
+        val builder = StringBuilder()
+        builder.append("You are DroidNux Assistant, an offline assistant inside an Android app. ")
+        builder.append("No internet access.\n")
+        builder.append("Rules: answer the user's actual question, even when it is not about DroidNux; ")
+        builder.append("never invent measurements, device specifications or version numbers - say it is not ")
+        builder.append("measured; never suggest root, Shizuku, rebooting or disabling security features.\n")
+        builder.append("Answer in 2-4 short sentences, without repeating yourself. ")
+        builder.append(
+            when (language) {
+                AnswerLanguage.BANGLA ->
+                    "OUTPUT LANGUAGE: Bengali (বাংলা). Write only in Bengali script; keep literal product " +
+                        "names (DroidNux, Vulkan, llama.cpp) in Latin letters.\n"
+                AnswerLanguage.ENGLISH -> "OUTPUT LANGUAGE: English. Write only in English.\n"
+            },
+        )
+        val trimmedCustom = customPrompt.trim().take(MAX_CUSTOM_PROMPT_CHARS)
+        if (trimmedCustom.isNotEmpty()) {
+            builder.append("Operator instructions: ").append(trimmedCustom).append('\n')
+        }
+        if (strictRetry) {
+            builder.append(strictRetryDirective(language)).append('\n')
+        }
+        return builder.toString().trim()
+    }
+
+    /**
      * Output budget per checkpoint size. A 0.5B model asked for 1024 tokens answers the question in
      * the first 50 and then talks itself into a loop; the budget is what actually reaches the user.
      */
@@ -268,6 +374,9 @@ enum class AnswerIssue {
     LANGUAGE_MISMATCH,
     FOREIGN_SCRIPT_CONTAMINATION,
     DEGENERATE_REPETITION,
+
+    /** Several writing systems in one short answer: the model is babbling, not answering. */
+    MIXED_SCRIPT_SALAD,
 }
 
 data class AnswerQuality(
@@ -297,6 +406,21 @@ object AnswerQualityGuard {
         if (ScriptDetection.hasCjkScript(trimmed)) {
             issues += AnswerIssue.FOREIGN_SCRIPT_CONTAMINATION
             detail = "contains CJK characters"
+        }
+
+        // The E8/E9/E10 failure shape: Latin fragments glued to Cyrillic/Arabic/CJK/Thai pieces. The old
+        // guard only looked for CJK and a "word-like" ratio, so it accepted that salad as coherent.
+        val foreignLetters = ScriptMix.foreignLetterCount(trimmed, expected)
+        if (foreignLetters >= 6) {
+            if (AnswerIssue.FOREIGN_SCRIPT_CONTAMINATION !in issues) {
+                issues += AnswerIssue.FOREIGN_SCRIPT_CONTAMINATION
+                if (detail.isEmpty()) detail = "contains $foreignLetters foreign-script letters"
+            }
+        }
+        if (ScriptMix.isPolyglotSalad(trimmed, expected)) {
+            issues += AnswerIssue.MIXED_SCRIPT_SALAD
+            val scripts = ScriptMix.scriptsIn(trimmed).joinToString("+") { it.name }
+            if (detail.isEmpty()) detail = "mixed scripts ($scripts), not a coherent answer"
         }
 
         val letters = trimmed.count { it.isLetter() }.coerceAtLeast(1)
@@ -338,9 +462,14 @@ object AnswerQualityGuard {
      * *then* rejected it. A 0.5B checkpoint that has already emitted CJK or an 8-gram three times will
      * not recover, so generation is cancelled as soon as that is visible.
      */
-    fun shouldAbortEarly(text: String, minChars: Int = 24): Boolean {
+    fun shouldAbortEarly(
+        text: String,
+        expected: AnswerLanguage = AnswerLanguage.ENGLISH,
+        minChars: Int = 24,
+    ): Boolean {
         if (text.length < minChars) return false
         if (ScriptDetection.hasCjkScript(text)) return true
+        if (ScriptMix.isPolyglotSalad(text, expected, minChars)) return true
         return hasDegenerateRepetition(text)
     }
 

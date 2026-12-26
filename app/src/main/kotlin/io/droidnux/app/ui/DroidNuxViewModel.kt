@@ -196,6 +196,8 @@ data class MainUiState(
     val chatMessages: List<ChatMessage> = emptyList(),
     val lastAnswerLanguage: String = "",
     val lastAnswerQuality: String = "",
+    /** Native pipeline diagnostics of the last generation (prompt render + first tokens + top logits). */
+    val lastLlmDiagnostics: String = "",
     val gpuOffloadState: String = "UNKNOWN",
     val gpuOffloadReason: String = "",
     val llamaGpuOffloadBundled: Boolean = false,
@@ -401,13 +403,22 @@ class DroidNuxViewModel(
         }
     }
 
+    /**
+     * The terminal header's "close all" action: kill every shell *and* drop its tab. Sessions that were
+     * already dead also have to disappear, otherwise the strip keeps rows that can never be used again.
+     */
     fun stopAllTerminalSessions() {
         viewModelScope.launch {
-            container.processSupervisor.stopAll(
+            val before = container.processSupervisor.sessions.value.size
+            container.processSupervisor.closeAll(
                 reason = ProcessState.TERMINATED_BY_LIFECYCLE,
                 trigger = "user_stop_all",
             )
-            showBanner("Stopped active sessions", isError = false)
+            _uiState.update { it.copy(activeTerminalSessionId = null, terminalSessions = emptyList()) }
+            showBanner(
+                if (before == 0) "No terminal sessions to close" else "Closed $before terminal session(s)",
+                isError = false,
+            )
             refreshDiagnosticsAndAudit()
         }
     }
@@ -1305,23 +1316,14 @@ class DroidNuxViewModel(
                     }
 
                     val startedNs = System.nanoTime()
-                    val capabilities = assistantCapabilities()
-                    val benchmarkSmallModel =
-                        io.droidnux.core.ai.AssistantPrompt.isSmallModel(loadedModelParamsMillions())
-                    fun composeForBenchmark(strict: Boolean) = if (benchmarkSmallModel) {
-                        io.droidnux.core.ai.AssistantPrompt.composeCompact(
+                    // The benchmark must measure exactly what the chat screen sends, otherwise its PASS
+                    // says nothing about the answer the owner sees.
+                    fun composeForBenchmark(strict: Boolean) =
+                        io.droidnux.core.ai.AssistantPrompt.composeMinimal(
                             language = language,
                             customPrompt = customPrompt,
                             strictRetry = strict,
                         )
-                    } else {
-                        io.droidnux.core.ai.AssistantPrompt.compose(
-                            language = language,
-                            customPrompt = customPrompt,
-                            strictRetry = strict,
-                            capabilities = capabilities,
-                        )
-                    }
                     val first = generate(composeForBenchmark(false), temperature)
                     if (!first.second.ok || first.second.cancelled) return null
                     var quality = io.droidnux.core.ai.AnswerQualityGuard.evaluate(language, first.first)
@@ -2210,18 +2212,13 @@ class DroidNuxViewModel(
         // rule book plus history pushed a 0.5B model into token salad on both CPU and GPU.
         val paramsMillions = loadedModelParamsMillions()
         val smallModel = io.droidnux.core.ai.AssistantPrompt.isSmallModel(paramsMillions)
-        val systemPrompt = if (smallModel) {
-            io.droidnux.core.ai.AssistantPrompt.composeCompact(
-                language = answerLanguage,
-                customPrompt = customInstructions,
-            )
-        } else {
-            io.droidnux.core.ai.AssistantPrompt.compose(
-                language = answerLanguage,
-                customPrompt = customInstructions,
-                capabilities = assistantCapabilities(),
-            )
-        }
+        // One short prompt for every checkpoint size. The long rule book (~500 tokens) and even the
+        // "compact" variant ("answer only what DroidNux is or does") both pushed the loaded models into
+        // rambling; the capability inventory belongs in the UI, not in the prompt.
+        val systemPrompt = io.droidnux.core.ai.AssistantPrompt.composeMinimal(
+            language = answerLanguage,
+            customPrompt = customInstructions,
+        )
         val tokenBudget = io.droidnux.core.ai.AssistantPrompt.effectiveMaxTokens(paramsMillions, maxTokens)
         // A 0.5B model with 8 turns of history answers the history, not the question: keep the last few.
         val turnsForModel = if (smallModel) allTurns.takeLast(5) else allTurns
@@ -2272,7 +2269,11 @@ class DroidNuxViewModel(
                                     val snap = acc.toString()
                                     // Stop as soon as the answer is visibly unrecoverable; waiting for the
                                     // full budget wastes 10-25 s and only produces more token salad.
-                                    if (!abortedEarly && io.droidnux.core.ai.AnswerQualityGuard.shouldAbortEarly(snap)) {
+                                    if (!abortedEarly && io.droidnux.core.ai.AnswerQualityGuard.shouldAbortEarly(
+                                            snap,
+                                            answerLanguage,
+                                        )
+                                    ) {
                                         abortedEarly = true
                                         container.logStore.append(
                                             LogLevel.WARN,
@@ -2322,20 +2323,11 @@ class DroidNuxViewModel(
                     "Answer quality retry language=${answerLanguage.name} issues=${quality.issues.joinToString(",")}",
                 )
                 val firstAttemptText = synchronized(acc) { acc.toString() }
-                val strictPrompt = if (smallModel) {
-                    io.droidnux.core.ai.AssistantPrompt.composeCompact(
-                        language = answerLanguage,
-                        customPrompt = customInstructions,
-                        strictRetry = true,
-                    )
-                } else {
-                    io.droidnux.core.ai.AssistantPrompt.compose(
-                        language = answerLanguage,
-                        customPrompt = customInstructions,
-                        strictRetry = true,
-                        capabilities = assistantCapabilities(),
-                    )
-                }
+                val strictPrompt = io.droidnux.core.ai.AssistantPrompt.composeMinimal(
+                    language = answerLanguage,
+                    customPrompt = customInstructions,
+                    strictRetry = true,
+                )
                 val retry = runGeneration(strictPrompt, 0.0f)
                 if (retry.ok && !retry.cancelled) {
                     res = retry
@@ -2380,6 +2372,11 @@ class DroidNuxViewModel(
                     if (retried) append(" • retried once")
                     if (!quality.ok) append(" • quality: ${quality.issues.joinToString(",")}")
                 }
+                if (res.diagnostics.isNotBlank()) {
+                    // The single most useful line when an answer is wrong: what the model was fed and how
+                    // confident its first token was. Prompt preview only (180 chars, template markers).
+                    container.logStore.append(LogLevel.INFO, "ai-llm", "Pipeline " + res.diagnostics)
+                }
                 // Log metadata only — never persist raw user prompt text in diagnostic logs.
                 container.logStore.append(
                     LogLevel.INFO,
@@ -2399,6 +2396,7 @@ class DroidNuxViewModel(
                         lastDroppedTurns = res.droppedTurns,
                         lastAnswerLanguage = answerLanguage.name,
                         lastAnswerQuality = if (quality.ok) "ok" else quality.detail,
+                        lastLlmDiagnostics = res.diagnostics,
                         chatMessages = state.chatMessages.map { m ->
                             if (m.id == assistantMsgId) {
                                 m.copy(
@@ -2690,20 +2688,6 @@ class DroidNuxViewModel(
         val summary = _uiState.value.loadedLlamaSummary
         val raw = summary.substringAfter("params=", "").substringBefore('M').trim()
         return raw.toLongOrNull()?.takeIf { it > 0L } ?: 0L
-    }
-
-    /** What this APK/session can actually do, so the assistant prompt never denies a shipped capability. */
-    private fun assistantCapabilities(): io.droidnux.core.ai.AssistantPrompt.AssistantCapabilities {
-        val gpuActive = container.llamaBridge.isModelLoaded() && container.llamaBridge.isGpuOffloadActive()
-        return io.droidnux.core.ai.AssistantPrompt.AssistantCapabilities(
-            gpuLlmOffloadBundled = container.llamaBridge.isGpuOffloadBundled,
-            gpuLlmOffloadActive = gpuActive,
-            // ADR-0004: NNAPI is excluded by policy and no QNN/LiteRT runtime is bundled.
-            npuAvailable = false,
-            visionOcrBundled = false,
-            speechBundled = false,
-            imageGenerationBundled = false,
-        )
     }
 
     private fun buildAiPlatformSection(): DiagnosticAiPlatformSection {

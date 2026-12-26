@@ -63,6 +63,18 @@ object LlmCoherence {
                 "${text.length} characters produced only ${tokens.size} word(s), so the output has no word boundaries",
             )
         }
+        // E10: 20 "words" with ratio 0.70 were reported as coherent while the text was a polyglot salad
+        // (Latin fragments + Cyrillic/Arabic/CJK/Thai pieces). Word-shape alone cannot see that; the
+        // script mix can, and it is the check that actually matches what the owner saw on screen.
+        if (ScriptMix.isPolyglotSalad(text, AnswerLanguage.ENGLISH, minChars = MIN_WORDS)) {
+            val scripts = ScriptMix.scriptsIn(text).joinToString("+") { it.name }
+            return CoherenceVerdict(
+                false,
+                tokens.size,
+                ratio,
+                "output mixes $scripts in one answer, which is babble rather than a sentence",
+            )
+        }
         if (ratio < MIN_WORD_RATIO) {
             return CoherenceVerdict(
                 false,
