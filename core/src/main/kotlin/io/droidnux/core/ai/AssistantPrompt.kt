@@ -66,6 +66,9 @@ object ScriptMix {
     enum class Script { LATIN, BENGALI, CYRILLIC, ARABIC, CJK, HANGUL, THAI, GREEK, HEBREW, DEVANAGARI, OTHER }
 
     fun scriptOf(c: Char): Script? = when {
+        // U+0964/U+0965 are the danda punctuation shared by Bengali and Devanagari: they are not letters
+        // and must never make a Bengali answer look like it contains Devanagari.
+        c == '\u0964' || c == '\u0965' -> null
         c in 'A'..'Z' || c in 'a'..'z' || c in '\u00C0'..'\u024F' -> Script.LATIN
         c in '\u0980'..'\u09FF' -> Script.BENGALI
         c in '\u0400'..'\u04FF' -> Script.CYRILLIC
