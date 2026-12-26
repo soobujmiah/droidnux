@@ -18,6 +18,20 @@ class ChatStatusTextTest {
     }
 
     @Test
+    fun backendLabelsReflectTheRealEngine() {
+        // E17/E16: a GPU-loaded model must never be reported as CPU.
+        assertEquals(ChatBackend.GPU, ChatStatusText.parseBackendFromSummary("params=1512M; backend=GPU(vulkan,gpuLayers=28,safe)"))
+        assertEquals(ChatBackend.CPU, ChatStatusText.parseBackendFromSummary("params=494M; backend=CPU"))
+        assertEquals(ChatBackend.CPU, ChatStatusText.parseBackendFromSummary(""))
+        assertEquals("GPU", ChatStatusText.runtimeWord(ChatBackend.GPU))
+        assertEquals("CPU", ChatStatusText.runtimeWord(ChatBackend.CPU))
+        assertEquals("API", ChatStatusText.runtimeWord(ChatBackend.API))
+        assertEquals("GPU(vulkan)", ChatStatusText.messageBackendLabel(ChatBackend.GPU))
+        assertEquals("API · Groq", ChatStatusText.messageBackendLabel(ChatBackend.API, "Groq"))
+        assertEquals("API", ChatStatusText.messageBackendLabel(ChatBackend.API, " "))
+    }
+
+    @Test
     fun usageLevelWarnsBeforeTheWindowIsFull() {
         assertEquals(ChatUsageLevel.NORMAL, ChatStatusText.usageLevel(1_684, 8_192))
         assertEquals(ChatUsageLevel.WARN, ChatStatusText.usageLevel(6_800, 8_192))

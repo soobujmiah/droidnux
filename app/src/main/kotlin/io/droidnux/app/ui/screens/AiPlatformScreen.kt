@@ -82,6 +82,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -98,6 +99,7 @@ import io.droidnux.core.ai.ChatContentBlock
 import io.droidnux.core.ai.ChatMarkdownParser
 import io.droidnux.core.ai.ChatStatusText
 import io.droidnux.core.ai.ChatUsageLevel
+import io.droidnux.core.ai.RemoteChatProviders
 import io.droidnux.core.ai.GgufModelCategory
 import io.droidnux.core.ai.ModelFormat
 import io.droidnux.core.ai.ModelModality
@@ -127,6 +129,13 @@ fun AiPlatformScreen(
     onOpenRuntime: () -> Unit = {},
     onToggleGpuOffload: (Boolean) -> Unit = {},
     onResetGpuLatch: () -> Unit = {},
+    onSetNetworkOptIn: (Boolean) -> Unit = {},
+    onUpdateRemoteChat: (providerId: String, model: String, baseUrl: String, apiKey: String, enabled: Boolean) -> Unit = { _, _, _, _, _ -> },
+    onDownloadStoreEntry: (String) -> Unit = {},
+    onDownloadCustomUrl: (String) -> Unit = {},
+    onCancelStoreDownload: () -> Unit = {},
+    onConfirmModelSwitch: () -> Unit = {},
+    onDismissModelSwitch: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -144,11 +153,36 @@ fun AiPlatformScreen(
     }
 
     val isModelLoaded = state.loadedLlamaModelId != null
+    // E17: the header shows the engine that will actually answer — the configured remote
+    // provider when remote chat is on, else the loaded GGUF model's real backend (GPU only
+    // when ggml-vulkan took layers). The old badge hard-coded "CPU" in both states (E16).
+    val remoteActive = state.settings.networkOptIn && state.settings.remoteChatEnabled
+    val remotePreset = remember(state.settings.remoteProviderId) {
+        RemoteChatProviders.byId(state.settings.remoteProviderId)
+    }
+    val remoteModelLabel = RemoteChatProviders.effectiveModel(remotePreset, state.settings.remoteModelName)
+    val headerBackend = when {
+        remoteActive -> io.droidnux.core.ai.ChatBackend.API
+        state.loadedBackendIsGpu -> io.droidnux.core.ai.ChatBackend.GPU
+        else -> io.droidnux.core.ai.ChatBackend.CPU
+    }
+    val chatReady = isModelLoaded || remoteActive
     val statusBadgeText = when {
         state.isLoadingLlama -> stringResource(R.string.ai_status_loading)
-        state.isGeneratingText -> stringResource(R.string.ai_status_running_cpu)
+        state.isGeneratingText -> when (headerBackend) {
+            io.droidnux.core.ai.ChatBackend.GPU -> stringResource(R.string.ai_status_running_gpu)
+            io.droidnux.core.ai.ChatBackend.API -> stringResource(R.string.ai_status_running_api)
+            io.droidnux.core.ai.ChatBackend.CPU -> stringResource(R.string.ai_status_running_cpu)
+        }
+        remoteActive -> stringResource(R.string.ai_status_ready_api)
+        isModelLoaded && state.loadedBackendIsGpu -> stringResource(R.string.ai_status_ready_gpu)
         isModelLoaded -> stringResource(R.string.ai_status_ready_cpu)
         else -> stringResource(R.string.ai_status_idle)
+    }
+    val headerTitle = when {
+        remoteActive -> "${remotePreset.displayName} · $remoteModelLabel"
+        isModelLoaded -> state.loadedLlamaModelName ?: stringResource(R.string.ai_no_model_badge)
+        else -> stringResource(R.string.ai_no_model_badge)
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -163,11 +197,11 @@ fun AiPlatformScreen(
             Icon(
                 imageVector = Icons.Filled.Star,
                 contentDescription = null,
-                tint = if (isModelLoaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (chatReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = state.loadedLlamaModelName ?: stringResource(R.string.ai_no_model_badge),
+                text = headerTitle,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -212,6 +246,11 @@ fun AiPlatformScreen(
                 onClick = { selectedTab = 2 },
                 text = { Text(stringResource(R.string.ai_tab_search)) },
             )
+            Tab(
+                selected = selectedTab == 3,
+                onClick = { selectedTab = 3 },
+                text = { Text(stringResource(R.string.ai_tab_store)) },
+            )
         }
 
         when (selectedTab) {
@@ -249,14 +288,49 @@ fun AiPlatformScreen(
                 onToggleGpuOffload = onToggleGpuOffload,
                 onResetGpuLatch = onResetGpuLatch,
             )
-            else -> AiSearchTab(
+            2 -> AiSearchTab(
                 state = state,
                 queryInput = queryInput,
                 onQueryChange = { queryInput = it },
                 onRunHash = { onRunEmbeddingRerank(queryInput) },
                 onRunNeural = { onRunNeuralRerank(queryInput) },
             )
+            else -> AiModelStoreTab(
+                state = state,
+                onSetNetworkOptIn = onSetNetworkOptIn,
+                onDownloadEntry = onDownloadStoreEntry,
+                onDownloadCustomUrl = onDownloadCustomUrl,
+                onCancelDownload = onCancelStoreDownload,
+            )
         }
+    }
+
+    // E17 mid-chat switch confirmation: tapping Load on another model while an answer is
+    // streaming used to be silently ignored. Now the user decides; confirming stops the answer
+    // (it stays in the transcript as "(Stopped)") and loads the new model, keeping history.
+    if (state.pendingModelSwitchId != null) {
+        AlertDialog(
+            onDismissRequest = onDismissModelSwitch,
+            title = { Text(stringResource(R.string.ai_switch_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.ai_switch_body,
+                        state.pendingModelSwitchName.ifBlank { state.pendingModelSwitchId.orEmpty() },
+                    ),
+                )
+            },
+            confirmButton = {
+                Button(onClick = onConfirmModelSwitch) {
+                    Text(stringResource(R.string.ai_switch_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissModelSwitch) {
+                    Text(stringResource(R.string.ai_switch_keep))
+                }
+            },
+        )
     }
 
     if (showChatSettingsSheet) {
@@ -285,6 +359,8 @@ fun AiPlatformScreen(
                     onUnloadLlamaModel()
                 },
                 onDismiss = { showChatSettingsSheet = false },
+                onSetNetworkOptIn = onSetNetworkOptIn,
+                onUpdateRemoteChat = onUpdateRemoteChat,
                 onOpenRuntime = {
                     showChatSettingsSheet = false
                     onOpenRuntime()
@@ -433,21 +509,27 @@ private fun AiChatTab(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    val remoteReady = state.settings.networkOptIn && state.settings.remoteChatEnabled
+                    val chatReadyNow = state.loadedLlamaModelId != null || remoteReady
                     Text(
-                        text = if (state.loadedLlamaModelId == null) {
-                            stringResource(R.string.ai_chat_empty_body)
-                        } else {
-                            stringResource(R.string.ai_chat_ready_hint)
+                        text = when {
+                            remoteReady -> stringResource(R.string.ai_chat_remote_hint)
+                            !chatReadyNow -> stringResource(R.string.ai_chat_empty_body)
+                            else -> stringResource(R.string.ai_chat_ready_hint)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = stringResource(R.string.ai_privacy_footer),
+                        text = if (remoteReady) {
+                            stringResource(R.string.ai_remote_privacy_note)
+                        } else {
+                            stringResource(R.string.ai_privacy_footer)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    if (state.loadedLlamaModelId == null) {
+                    if (!chatReadyNow) {
                         Button(onClick = onOpenModelsTab) {
                             Text(stringResource(R.string.ai_open_models_button))
                         }
@@ -535,7 +617,9 @@ private fun AiChatTab(
                 } else {
                     FilledIconButton(
                         onClick = onSend,
-                        enabled = state.loadedLlamaModelId != null && !state.isLoadingLlama && promptInput.isNotBlank(),
+                        enabled = (state.loadedLlamaModelId != null ||
+                            (state.settings.networkOptIn && state.settings.remoteChatEnabled)) &&
+                            !state.isLoadingLlama && promptInput.isNotBlank(),
                         shape = CircleShape,
                         modifier = Modifier
                             .size(44.dp)
@@ -915,6 +999,8 @@ private fun AiChatSettingsSheetContent(
     onUnloadModel: () -> Unit,
     onDismiss: () -> Unit,
     onOpenRuntime: () -> Unit,
+    onSetNetworkOptIn: (Boolean) -> Unit = {},
+    onUpdateRemoteChat: (providerId: String, model: String, baseUrl: String, apiKey: String, enabled: Boolean) -> Unit = { _, _, _, _, _ -> },
 ) {
     var showUnloadConfirm by remember { mutableStateOf(false) }
     var ctxText by remember { mutableStateOf(state.settings.aiContextSize.toString()) }
@@ -925,6 +1011,14 @@ private fun AiChatSettingsSheetContent(
     var repeatPenalty by remember { mutableFloatStateOf(state.settings.aiRepeatPenalty) }
     var threads by remember { mutableIntStateOf(state.settings.aiThreads) }
     var sysPrompt by remember { mutableStateOf(state.settings.aiSystemPrompt) }
+    // E17 remote-provider drafts (saved by their own button; the key field starts from the
+    // stored value so saving without typing keeps it, and an empty field clears it).
+    var remoteProviderId by remember { mutableStateOf(state.settings.remoteProviderId) }
+    var remoteModelDraft by remember { mutableStateOf(state.settings.remoteModelName) }
+    var remoteBaseUrlDraft by remember { mutableStateOf(state.settings.remoteBaseUrl) }
+    var remoteApiKeyDraft by remember { mutableStateOf(state.settings.remoteApiKey) }
+    var remoteEnabledDraft by remember { mutableStateOf(state.settings.remoteChatEnabled) }
+    val remotePresetDraft = remember(remoteProviderId) { RemoteChatProviders.byId(remoteProviderId) }
 
     val parsedCtx = ctxText.toIntOrNull()?.coerceIn(AppSettings.MIN_AI_CONTEXT_SIZE, AppSettings.MAX_AI_CONTEXT_SIZE)
         ?: state.settings.aiContextSize
@@ -953,7 +1047,12 @@ private fun AiChatSettingsSheetContent(
         val loadedModelName = state.loadedLlamaModelName
             ?.takeIf { it.isNotBlank() }
             ?: state.loadedLlamaModelId.orEmpty()
-        val loadedBackend = parseLoadedBackend(state.loadedLlamaSummary)
+        // E17: prefer the structured backend of the live handle; the summary parse is a fallback.
+        val loadedBackend = if (state.loadedBackendIsGpu) {
+            ChatStatusText.messageBackendLabel(io.droidnux.core.ai.ChatBackend.GPU)
+        } else {
+            parseLoadedBackend(state.loadedLlamaSummary)
+        }
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1028,6 +1127,150 @@ private fun AiChatSettingsSheetContent(
                     }
                 }
             }
+        }
+
+        // E17 online section: the master opt-in gates every network path (remote chat + model
+        // store). Default OFF keeps the app fully offline; the sections below only appear when
+        // the user deliberately turns it on.
+        HorizontalDivider()
+        SettingsSectionHeader(
+            title = stringResource(R.string.ai_online_section),
+            subtitle = null,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.ai_online_master_label),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    text = stringResource(R.string.ai_online_master_helper),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = state.settings.networkOptIn,
+                onCheckedChange = onSetNetworkOptIn,
+                modifier = Modifier.testTag("ai_network_optin_switch"),
+            )
+        }
+        if (state.settings.networkOptIn) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ai_remote_enabled_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_remote_enabled_helper),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = remoteEnabledDraft,
+                    onCheckedChange = { remoteEnabledDraft = it },
+                    modifier = Modifier.testTag("ai_remote_enabled_switch"),
+                )
+            }
+            Text(
+                text = stringResource(R.string.ai_remote_provider_label),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                RemoteChatProviders.presets.forEach { preset ->
+                    FilterChip(
+                        selected = remoteProviderId == preset.id,
+                        onClick = { remoteProviderId = preset.id },
+                        label = { Text(preset.displayName) },
+                        modifier = Modifier.testTag("ai_remote_provider_${preset.id}"),
+                    )
+                }
+            }
+            if (remotePresetDraft.hint.isNotEmpty()) {
+                Text(
+                    text = remotePresetDraft.hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedTextField(
+                value = remoteModelDraft,
+                onValueChange = { remoteModelDraft = it.take(120) },
+                label = { Text(stringResource(R.string.ai_remote_model_label)) },
+                placeholder = { Text(remotePresetDraft.defaultModel.ifBlank { stringResource(R.string.ai_remote_model_hint) }) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ai_remote_model_field"),
+            )
+            OutlinedTextField(
+                value = remoteBaseUrlDraft,
+                onValueChange = { remoteBaseUrlDraft = it.take(300) },
+                label = { Text(stringResource(R.string.ai_remote_base_url_label)) },
+                placeholder = { Text(remotePresetDraft.baseUrl) },
+                supportingText = { Text(stringResource(R.string.ai_remote_base_url_helper)) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ai_remote_base_url_field"),
+            )
+            OutlinedTextField(
+                value = remoteApiKeyDraft,
+                onValueChange = { remoteApiKeyDraft = it.take(512) },
+                label = { Text(stringResource(R.string.ai_remote_api_key_label)) },
+                supportingText = {
+                    Text(
+                        if (remoteApiKeyDraft.isBlank()) {
+                            stringResource(R.string.ai_remote_api_key_empty)
+                        } else {
+                            stringResource(R.string.ai_remote_api_key_set)
+                        },
+                    )
+                },
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ai_remote_api_key_field"),
+            )
+            Text(
+                text = stringResource(R.string.ai_remote_key_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = {
+                    onUpdateRemoteChat(
+                        remoteProviderId,
+                        remoteModelDraft,
+                        remoteBaseUrlDraft,
+                        remoteApiKeyDraft,
+                        remoteEnabledDraft,
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ai_remote_save_button"),
+            ) {
+                Text(stringResource(R.string.ai_remote_save))
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.ai_online_off_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         SettingsSectionHeader(

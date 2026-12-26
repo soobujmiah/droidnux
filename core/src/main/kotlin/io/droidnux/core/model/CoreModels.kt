@@ -237,6 +237,27 @@ data class AppSettings(
      * turns this on.
      */
     val aiGpuOffloadEnabled: Boolean = false,
+    /** User-created terminal shortcut buttons (E17), appended after the catalog keys on the bar. */
+    val terminalCustomKeys: List<io.droidnux.core.terminal.TerminalCustomKey> = emptyList(),
+    /**
+     * Master opt-in for every network feature (E17): remote chat providers and model-store
+     * downloads. Default OFF — the app stays fully offline until the user turns this on. The
+     * INTERNET permission is declared in the manifest but unused while this is false.
+     */
+    val networkOptIn: Boolean = false,
+    /** Send chat messages to the configured remote provider instead of the on-device GGUF model. */
+    val remoteChatEnabled: Boolean = false,
+    /** Preset id from `RemoteChatProviders` (or "custom"). */
+    val remoteProviderId: String = "openai",
+    /** Model name sent to the provider; blank falls back to the preset default. */
+    val remoteModelName: String = "",
+    /** Base URL override; blank uses the preset base URL. Only used for the "custom" preset. */
+    val remoteBaseUrl: String = "",
+    /**
+     * Provider API key. Stored in the app-private DataStore preferences (never logged, never put
+     * in diagnostics); blank for keyless local endpoints (Ollama/LM Studio presets).
+     */
+    val remoteApiKey: String = "",
 ) {
     companion object {
         const val MIN_AI_CONTEXT_SIZE = 256

@@ -356,6 +356,13 @@ fun DroidNuxApp(
                             onOpenRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
                             onToggleGpuOffload = viewModel::setAiGpuOffloadEnabled,
                             onResetGpuLatch = viewModel::resetGpuOffloadLatch,
+                            onSetNetworkOptIn = viewModel::setNetworkOptIn,
+                            onUpdateRemoteChat = viewModel::updateRemoteChatSettings,
+                            onDownloadStoreEntry = viewModel::downloadStoreEntry,
+                            onDownloadCustomUrl = viewModel::downloadCustomModelUrl,
+                            onCancelStoreDownload = viewModel::cancelStoreDownload,
+                            onConfirmModelSwitch = viewModel::confirmPendingModelSwitch,
+                            onDismissModelSwitch = viewModel::dismissPendingModelSwitch,
                         )
                     }
                     composable(DroidNuxDestination.DIAGNOSTICS.route) {

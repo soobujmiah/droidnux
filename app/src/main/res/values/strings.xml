@@ -70,7 +70,7 @@
     <!-- Home -->
     <string name="home_subtitle">Offline Linux, Terminal &amp; Local AI Workstation</string>
     <string name="home_onboarding_title">Private, standalone Android foundation</string>
-    <string name="home_onboarding_body">DroidNux runs offline in app-private storage without Termux, PRoot, root access, or Shizuku. Use Terminal for the native L0 Bionic PTY shell, AI for local llama.cpp GGUF chat and embeddings, Files for your quota-managed workspace, and Settings for the 13-step One-Click Self-Test.</string>
+    <string name="home_onboarding_body">DroidNux runs offline in app-private storage without Termux, PRoot, root access, or Shizuku. Use Terminal for the native L0 Bionic PTY shell, AI for local llama.cpp GGUF chat and embeddings, Files for your quota-managed workspace, and Settings for the 20-step One-Click Self-Test.</string>
     <string name="home_onboarding_cta">Got it</string>
     <string name="home_milestone_banner_title">Milestone M2 — Execution &amp; Terminal (Awaiting Device Acceptance)</string>
     <string name="home_milestone_banner_body">Build %1$s (%2$s) • Commit %3$s. Capabilities shown below come directly from runtime inspection.</string>
@@ -308,7 +308,7 @@
 
     <string name="settings_selftest_section">Diagnostics &amp; Qualification</string>
     <string name="settings_selftest_title">One-Click Full Debug Self-Test</string>
-    <string name="settings_selftest_body">Runs 13 non-destructive checks automatically: storage &amp; quotas, WorkManager, PTY shell smoke, CPU kernels, Vulkan GPU, fallback drill, benchmarks, NPU safe refusal, GGUF parser, LLM generation + cancel, embeddings, 5 agent security cases, and offline manifest audit. Exports Plain Text and JSON reports.</string>
+    <string name="settings_selftest_body">Runs 20 non-destructive checks automatically (storage, workspace, shell, kernels, GPU, benchmarks, AI generation, terminal keys, security policies, manifest audit, and more). Exports Plain Text and JSON reports.</string>
     <string name="settings_selftest_run_button">Run Full Self-Test</string>
     <string name="settings_selftest_running">Running self-test…</string>
     <string name="settings_selftest_show_steps">Show step breakdown</string>
@@ -334,7 +334,7 @@
     <string name="ai_status_running_cpu">RUNNING • CPU</string>
     <string name="ai_status_ready_cpu">READY • CPU</string>
     <string name="ai_status_idle">NO MODEL</string>
-    <string name="ai_privacy_footer">On-device • Zero Internet permission • Prompts stay private</string>
+    <string name="ai_privacy_footer">On-device by default • Online features are opt-in</string>
     <string name="ai_chat_settings_title">Chat &amp; Generation Settings</string>
     <string name="ai_context_window_label">Context Window (n_ctx)</string>
     <string name="ai_context_cap_note">Automatically capped to your model\'s trained context length (n_ctx_train) and safe available RAM.</string>
@@ -386,4 +386,58 @@
     <string name="terminal_tab_lock">Lock tab (survives Close All)</string>
     <string name="terminal_tab_unlock">Unlock tab</string>
     <string name="terminal_tab_gesture_hint">Press and hold a tab for options; hold and drag to reorder; pinch the log to zoom</string>
+    <string name="terminal_keys_custom_label">Your custom buttons</string>
+    <string name="terminal_keys_custom_helper">Create a button that sends exactly what you type. Escapes: \e = Esc, \n = Enter, \t = Tab, \xNN = byte, ^C = Ctrl+C. Custom buttons appear at the end of the bar.</string>
+    <string name="terminal_keys_custom_button_label">Button label</string>
+    <string name="terminal_keys_custom_payload_label">Bytes to send</string>
+    <string name="terminal_keys_custom_add">Add button</string>
+    <string name="terminal_keys_custom_delete">Delete custom button</string>
+    <string name="ai_status_running_gpu">RUNNING • GPU</string>
+    <string name="ai_status_ready_gpu">READY • GPU</string>
+    <string name="ai_status_running_api">RUNNING • API</string>
+    <string name="ai_status_ready_api">READY • API</string>
+    <string name="ai_tab_store">Store</string>
+    <string name="ai_switch_title">Switch model now?</string>
+    <string name="ai_switch_body">An answer is still being written. Switching to %1$s will stop it (it stays in the chat as Stopped) and load the new model. Your chat history is kept.</string>
+    <string name="ai_switch_confirm">Stop and switch</string>
+    <string name="ai_switch_keep">Keep current model</string>
+    <string name="ai_chat_remote_hint">Remote responder is ready — messages go to your configured provider.</string>
+    <string name="ai_remote_privacy_note">Remote mode: messages leave this device to the provider you configured.</string>
+    <string name="ai_online_section">Online AI provider</string>
+    <string name="ai_online_master_label">Online features</string>
+    <string name="ai_online_master_helper">Master switch for remote chat providers and model-store downloads. Off means fully offline.</string>
+    <string name="ai_online_off_note">Online features are off. Nothing leaves this device and no downloads happen.</string>
+    <string name="ai_remote_enabled_label">Use remote chat</string>
+    <string name="ai_remote_enabled_helper">Answers come from the provider below instead of the on-device model.</string>
+    <string name="ai_remote_provider_label">Provider</string>
+    <string name="ai_remote_model_label">Model name</string>
+    <string name="ai_remote_model_hint">model</string>
+    <string name="ai_remote_base_url_label">Base URL (override)</string>
+    <string name="ai_remote_base_url_helper">Leave empty for the provider default. Required for the Custom preset.</string>
+    <string name="ai_remote_api_key_label">API key</string>
+    <string name="ai_remote_api_key_empty">No key stored</string>
+    <string name="ai_remote_api_key_set">Key stored on this device (hidden)</string>
+    <string name="ai_remote_key_note">The key is stored only in this app private storage, sent only to the provider above over HTTPS, and never written to logs or diagnostics.</string>
+    <string name="ai_remote_save">Save provider settings</string>
+    <string name="ai_store_title">Model Store</string>
+    <string name="ai_store_intro">Open-source models, categorized by runtime. Downloads are checked against your storage quota and hashed (SHA-256) like local imports.</string>
+    <string name="ai_store_quota_line">Model storage: %1$s used of %2$s</string>
+    <string name="ai_store_cat_all">All</string>
+    <string name="ai_store_cat_llm">LLM · llama.cpp</string>
+    <string name="ai_store_cat_embedding">Embedding</string>
+    <string name="ai_store_cat_vision">Vision</string>
+    <string name="ai_store_cat_diffusion">Diffusion</string>
+    <string name="ai_store_cat_onnx">ONNX</string>
+    <string name="ai_store_cat_tflite">TFLite / LiteRT</string>
+    <string name="ai_store_runtime_planned">runtime planned</string>
+    <string name="ai_store_download">Download</string>
+    <string name="ai_store_downloaded">Downloaded</string>
+    <string name="ai_store_downloading">Downloading… %1$s</string>
+    <string name="ai_store_cancel">Cancel</string>
+    <string name="ai_store_optin_required">Turn on Online features above to download models.</string>
+    <string name="ai_store_custom_title">Custom download URL</string>
+    <string name="ai_store_custom_helper">Paste a direct link to any model file (GGUF, ONNX, TFLite…). Format and type are detected from the file name.</string>
+    <string name="ai_store_custom_url_label">Direct model URL</string>
+    <string name="ai_store_custom_download">Download URL</string>
+    <string name="ai_store_footnote">Diffusion, ONNX and TFLite files are stored and registered today; their runtimes are planned. LLM GGUF files run now on CPU, or on GPU when Vulkan offload is on.</string>
 </resources>

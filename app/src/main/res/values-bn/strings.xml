@@ -70,7 +70,7 @@
     <!-- Home -->
     <string name="home_subtitle">অফলাইন Linux, টার্মিনাল ও লোকাল AI ওয়ার্কস্টেশন</string>
     <string name="home_onboarding_title">ব্যক্তিগত ও স্বতন্ত্র অ্যান্ড্রয়েড ফাউন্ডেশন</string>
-    <string name="home_onboarding_body">DroidNux কোনো Termux, PRoot, রুট বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। Terminal-এ নেটিভ L0 Bionic PTY শেল, AI-তে লোকাল llama.cpp GGUF চ্যাট ও এমবেডিং, Files-এ কোটা-নিয়ন্ত্রিত ওয়ার্কস্পেস এবং Settings-এ ১৩-ধাপের ওয়ান-ক্লিক সেল্ফ-টেস্ট ব্যবহার করুন।</string>
+    <string name="home_onboarding_body">DroidNux কোনো Termux, PRoot, রুট বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। Terminal-এ নেটিভ L0 Bionic PTY শেল, AI-তে লোকাল llama.cpp GGUF চ্যাট ও এমবেডিং, Files-এ কোটা-নিয়ন্ত্রিত ওয়ার্কস্পেস এবং Settings-এ ২০-ধাপের ওয়ান-ক্লিক সেল্ফ-টেস্ট ব্যবহার করুন।</string>
     <string name="home_onboarding_cta">বুঝেছি</string>
     <string name="home_milestone_banner_title">মাইলস্টোন M2 — এক্সিকিউশন ও টার্মিনাল (ডিভাইস যাচাইয়ের অপেক্ষায়)</string>
     <string name="home_milestone_banner_body">বিল্ড %1$s (%2$s) • কমিট %3$s। নিচের সব তথ্য সরাসরি রানটাইম পরীক্ষা থেকে নেওয়া।</string>
@@ -308,7 +308,7 @@
 
     <string name="settings_selftest_section">ডায়াগনস্টিক্স ও কোয়ালিফিকেশন</string>
     <string name="settings_selftest_title">ওয়ান-ক্লিক ফুল ডিবাগ সেল্ফ-টেস্ট</string>
-    <string name="settings_selftest_body">এক ক্লিকে ১৩টি নিরাপদ পরীক্ষা চালায়: স্টোরেজ ও কোটা, WorkManager, PTY শেল, CPU কার্নেল, Vulkan GPU, ফলব্যাক ড্রিল, বেঞ্চমার্ক, NPU নিরাপদ রিফিউজাল, GGUF পার্সার, LLM জেনারেশন ও বাতিল, এমবেডিং, ৫টি এজেন্ট নিরাপত্তা পরীক্ষা এবং অফলাইন ম্যানিফেস্ট অডিট। প্লেইন টেক্সট ও JSON রিপোর্ট এক্সপোর্ট করে।</string>
+    <string name="settings_selftest_body">এক ক্লিকে ২০টি নিরাপদ পরীক্ষা চালায় (স্টোরেজ, ওয়ার্কস্পেস, শেল, কার্নেল, GPU, বেঞ্চমার্ক, AI জেনারেশন, টার্মিনাল কী, নিরাপত্তা নীতি, ম্যানিফেস্ট অডিটসহ আরও): স্টোরেজ ও কোটা, WorkManager, PTY শেল, CPU কার্নেল, Vulkan GPU, ফলব্যাক ড্রিল, বেঞ্চমার্ক, NPU নিরাপদ রিফিউজাল, GGUF পার্সার, LLM জেনারেশন ও বাতিল, এমবেডিং, ৫টি এজেন্ট নিরাপত্তা পরীক্ষা এবং অফলাইন ম্যানিফেস্ট অডিট। প্লেইন টেক্সট ও JSON রিপোর্ট এক্সপোর্ট করে।</string>
     <string name="settings_selftest_run_button">ফুল সেল্ফ-টেস্ট চালান</string>
     <string name="settings_selftest_running">সেল্ফ-টেস্ট চলছে…</string>
     <string name="settings_selftest_show_steps">ধাপগুলোর বিবরণ দেখুন</string>
@@ -334,7 +334,7 @@
     <string name="ai_status_running_cpu">চলছে • CPU</string>
     <string name="ai_status_ready_cpu">প্রস্তুত • CPU</string>
     <string name="ai_status_idle">মডেল নেই</string>
-    <string name="ai_privacy_footer">ডিভাইসের মধ্যেই • ইন্টারনেট পারমিশন নেই • প্রম্পট গোপন থাকে</string>
+    <string name="ai_privacy_footer">ডিফল্টে অন-ডিভাইস • অনলাইন ফিচার অপ্ট-ইন</string>
     <string name="ai_chat_settings_title">চ্যাট ও জেনারেশন সেটিংস</string>
     <string name="ai_context_window_label">কনটেক্সট উইন্ডো (n_ctx)</string>
     <string name="ai_context_cap_note">স্বয়ংক্রিয়ভাবে মডেলের সর্বোচ্চ কনটেক্সট (n_ctx_train) ও নিরাপদ ফ্রি RAM অনুযায়ী সীমাবদ্ধ রাখা হয়।</string>
@@ -386,4 +386,58 @@
     <string name="terminal_tab_lock">ট্যাব লক (Close All-এও থাকবে)</string>
     <string name="terminal_tab_unlock">ট্যাব আনলক</string>
     <string name="terminal_tab_gesture_hint">ট্যাবে চাপ ধরে রাখলে অপশন আসবে; চেপে ধরে ডানে-বাঁয়ে টানলে ট্যাব সাজানো যাবে; লগে পিঞ্চ করলে জুম হবে</string>
+    <string name="terminal_keys_custom_label">আপনার কাস্টম বোতাম</string>
+    <string name="terminal_keys_custom_helper">যা টাইপ করবেন ঠিক সেটাই পাঠাবে এমন বোতাম বানান। এস্কেপ: \e = Esc, \n = Enter, \t = Tab, \xNN = বাইট, ^C = Ctrl+C। কাস্টম বোতাম বারের শেষে দেখা যায়।</string>
+    <string name="terminal_keys_custom_button_label">বোতামের লেবেল</string>
+    <string name="terminal_keys_custom_payload_label">পাঠানোর বাইট</string>
+    <string name="terminal_keys_custom_add">বোতাম যোগ করুন</string>
+    <string name="terminal_keys_custom_delete">কাস্টম বোতাম মুছুন</string>
+    <string name="ai_status_running_gpu">চলছে • GPU</string>
+    <string name="ai_status_ready_gpu">প্রস্তুত • GPU</string>
+    <string name="ai_status_running_api">চলছে • API</string>
+    <string name="ai_status_ready_api">প্রস্তুত • API</string>
+    <string name="ai_tab_store">স্টোর</string>
+    <string name="ai_switch_title">এখনই মডেল বদলাবেন?</string>
+    <string name="ai_switch_body">একটি উত্তর এখনো লেখা হচ্ছে। %1$s-এ বদলালে চলমান উত্তরটি থামবে (চ্যাটে থামানো হয়েছে হিসেবে থেকে যাবে) এবং নতুন মডেল লোড হবে। চ্যাটের ইতিহাস থেকে যাবে।</string>
+    <string name="ai_switch_confirm">থামিয়ে বদলান</string>
+    <string name="ai_switch_keep">বর্তমান মডেলই রাখুন</string>
+    <string name="ai_chat_remote_hint">রিমোট রেসপন্ডার প্রস্তুত — বার্তা আপনার নির্বাচিত প্রোভাইডারে যাবে।</string>
+    <string name="ai_remote_privacy_note">রিমোট মোড: বার্তা এই ডিভাইস থেকে আপনার বেছে নেওয়া প্রোভাইডারে পাঠানো হয়।</string>
+    <string name="ai_online_section">অনলাইন AI প্রোভাইডার</string>
+    <string name="ai_online_master_label">অনলাইন ফিচার</string>
+    <string name="ai_online_master_helper">রিমোট চ্যাট প্রোভাইডার ও মডেল-স্টোর ডাউনলোডের মাস্টার সুইচ। বন্ধ থাকলে সম্পূর্ণ অফলাইন।</string>
+    <string name="ai_online_off_note">অনলাইন ফিচার বন্ধ আছে। এই ডিভাইস থেকে কিছুই বের হয় না এবং কোনো ডাউনলোড হয় না।</string>
+    <string name="ai_remote_enabled_label">রিমোট চ্যাট ব্যবহার করুন</string>
+    <string name="ai_remote_enabled_helper">উত্তর অন-ডিভাইস মডেলের বদলে নিচের প্রোভাইডার থেকে আসবে।</string>
+    <string name="ai_remote_provider_label">প্রোভাইডার</string>
+    <string name="ai_remote_model_label">মডেলের নাম</string>
+    <string name="ai_remote_model_hint">মডেল</string>
+    <string name="ai_remote_base_url_label">বেস URL (ওভাররাইড)</string>
+    <string name="ai_remote_base_url_helper">প্রোভাইডারের ডিফল্ট ব্যবহার করতে খালি রাখুন। কাস্টম প্রিসেটের জন্য আবশ্যক।</string>
+    <string name="ai_remote_api_key_label">API কী</string>
+    <string name="ai_remote_api_key_empty">কোনো কী সংরক্ষিত নেই</string>
+    <string name="ai_remote_api_key_set">এই ডিভাইসে কী সংরক্ষিত আছে (লুকানো)</string>
+    <string name="ai_remote_key_note">কীটি শুধু এই অ্যাপের প্রাইভেট স্টোরেজে থাকে, শুধু উপরের প্রোভাইডারে HTTPS-এ পাঠানো হয়, এবং কখনো লগ বা ডায়াগনস্টিকে লেখা হয় না।</string>
+    <string name="ai_remote_save">প্রোভাইডার সেটিংস সংরক্ষণ করুন</string>
+    <string name="ai_store_title">মডেল স্টোর</string>
+    <string name="ai_store_intro">রানটাইম অনুযায়ী শ্রেণিবদ্ধ ওপেন-সোর্স মডেল। ডাউনলোড স্টোরেজ কোটা দিয়ে যাচাই করা হয় এবং লোকাল ইমপোর্টের মতো SHA-256 হ্যাশ করা হয়।</string>
+    <string name="ai_store_quota_line">মডেল স্টোরেজ: %1$s ব্যবহৃত, মোট %2$s</string>
+    <string name="ai_store_cat_all">সব</string>
+    <string name="ai_store_cat_llm">LLM · llama.cpp</string>
+    <string name="ai_store_cat_embedding">এমবেডিং</string>
+    <string name="ai_store_cat_vision">ভিশন</string>
+    <string name="ai_store_cat_diffusion">ডিফিউশন</string>
+    <string name="ai_store_cat_onnx">ONNX</string>
+    <string name="ai_store_cat_tflite">TFLite / LiteRT</string>
+    <string name="ai_store_runtime_planned">রানটাইম পরিকল্পনাধীন</string>
+    <string name="ai_store_download">ডাউনলোড</string>
+    <string name="ai_store_downloaded">ডাউনলোড হয়েছে</string>
+    <string name="ai_store_downloading">ডাউনলোড হচ্ছে… %1$s</string>
+    <string name="ai_store_cancel">বাতিল</string>
+    <string name="ai_store_optin_required">মডেল ডাউনলোড করতে উপরে অনলাইন ফিচার চালু করুন।</string>
+    <string name="ai_store_custom_title">কাস্টম ডাউনলোড URL</string>
+    <string name="ai_store_custom_helper">যেকোনো মডেল ফাইলের সরাসরি লিংক পেস্ট করুন (GGUF, ONNX, TFLite…)। ফরম্যাট ও ধরন ফাইলের নাম থেকে বোঝা হয়।</string>
+    <string name="ai_store_custom_url_label">সরাসরি মডেল URL</string>
+    <string name="ai_store_custom_download">URL ডাউনলোড করুন</string>
+    <string name="ai_store_footnote">ডিফিউশন, ONNX ও TFLite ফাইল আজ সংরক্ষণ ও রেজিস্ট্রি হয়; এদের রানটাইম পরিকল্পনাধীন। LLM GGUF ফাইল এখনই CPU-তে, এবং Vulkan অফলোড চালু থাকলে GPU-তেও চলে।</string>
 </resources>
