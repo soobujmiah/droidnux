@@ -50,8 +50,8 @@ val ciRunUrl = run {
 val buildOrigin = if (System.getenv("GITHUB_ACTIONS") == "true") "github-actions" else "local"
 val buildTimestamp = System.getenv("DROIDNUX_BUILD_TIMESTAMP")?.takeIf { it.isNotBlank() }
     ?: Instant.now().toString()
-val appVersionCode = (System.getenv("DROIDNUX_VERSION_CODE")?.toIntOrNull()?.takeIf { it > 0 }) ?: 21
-val appVersionName = System.getenv("DROIDNUX_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.6.2-m5"
+val appVersionCode = (System.getenv("DROIDNUX_VERSION_CODE")?.toIntOrNull()?.takeIf { it > 0 }) ?: 22
+val appVersionBase = System.getenv("DROIDNUX_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.6.3-m5"
 
 // GPU-04: opt-in ggml-vulkan build. Off by default so every release/debug artifact shipped by the
 // main CI job stays a CPU-only binary. Enable with `./gradlew :app:assembleDebug -PdroidnuxGpuOffload=true`
@@ -63,6 +63,21 @@ val gpuOffloadBuild = (
         ?: System.getenv("DROIDNUX_GPU_OFFLOAD")
         ?: "false"
     ).trim().equals("true", ignoreCase = true)
+
+/**
+ * Owner request (2026-12-26): the APK's version string must say which build it is.
+ *
+ * The CPU build is the one that answers; the GPU build is the experimental ggml-vulkan offload build whose
+ * numerics are still wrong on Adreno 825. Reporting a bug against the wrong one wasted a round, so the name
+ * now carries `-cpu` or `-gpu` and everything derived from it (BuildConfig, About screen, diagnostics
+ * export, bug reports) says the same thing.
+ */
+val buildFlavorTag = if (gpuOffloadBuild) "gpu" else "cpu"
+val appVersionName = if (appVersionBase.endsWith("-$buildFlavorTag")) {
+    appVersionBase
+} else {
+    "$appVersionBase-$buildFlavorTag"
+}
 
 val releaseKeystorePath = System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 val releaseKeystorePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }

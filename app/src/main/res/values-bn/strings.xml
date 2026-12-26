@@ -377,4 +377,9 @@
     <string name="ai_prompt_policy_guarded">সীমিত</string>
     <string name="ai_prompt_policy_open_helper">অ্যাপ নিজের কোনো নিয়ম চাপায় না: মডেল যে কাজ করতে পারে, সেটার উত্তর দেয় — কোড ও লম্বা ব্যাখ্যাসহ। মডেল নিজে না করলে সেটা মডেলের নিজস্ব নীতি, এই অ্যাপের নয়।</string>
     <string name="ai_prompt_policy_guarded_helper">DroidNux-এর নিজস্ব নিয়ম যোগ করে (বানানো মাপ নয়, root/reboot পরামর্শ নয়)। অ্যাসিস্ট্যান্টকে অ্যাপের সীমার ভেতরে রাখতে চাইলে এটি বেছে নিন।</string>
+    <string name="terminal_tab_menu">ট্যাব অপশন</string>
+    <string name="terminal_tab_rename">ট্যাবের নাম বদলান</string>
+    <string name="terminal_tab_name_label">ট্যাবের নাম</string>
+    <string name="terminal_tab_move_left">বাঁয়ে সরান</string>
+    <string name="terminal_tab_move_right">ডানে সরান</string>
 </resources>

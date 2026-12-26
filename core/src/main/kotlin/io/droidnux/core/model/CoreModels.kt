@@ -329,9 +329,11 @@ data class AppSettings(
 
         const val DEFAULT_KEY_ROW_COUNT = 1
         const val DEFAULT_KEY_SIZE = 1 // 0 = Compact, 1 = Medium, 2 = Large
-        val DEFAULT_EXTRA_KEY_IDS = listOf(
-            "ESC", "CTRL", "ALT", "TAB", "LEFT", "DOWN", "UP", "RIGHT",
-            "CTRL_C", "CTRL_D", "CTRL_L", "PIPE", "SLASH", "DASH", "TILDE",
-        )
+        /**
+         * The terminal bar's default keys. Kept as an alias of [io.droidnux.core.terminal.TerminalExtraKeys]
+         * so the two lists can never drift apart again.
+         */
+        val DEFAULT_EXTRA_KEY_IDS: List<String> =
+            io.droidnux.core.terminal.TerminalExtraKeys.DEFAULT_KEY_IDS
     }
 }

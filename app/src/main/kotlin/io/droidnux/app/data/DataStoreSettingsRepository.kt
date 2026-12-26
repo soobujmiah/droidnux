@@ -201,7 +201,7 @@ class DataStoreSettingsRepository(
         sizeLevel: Int,
         extraKeys: List<String>,
     ): AppResult<Unit> = editSafely {
-        it[Keys.TERMINAL_KEY_ROW_COUNT] = rowCount.coerceIn(1, 2)
+        it[Keys.TERMINAL_KEY_ROW_COUNT] = rowCount.coerceIn(1, 3)
         it[Keys.TERMINAL_KEY_SIZE] = sizeLevel.coerceIn(0, 2)
         it[Keys.TERMINAL_EXTRA_KEYS] = TerminalExtraKeys.encodeIds(
             if (extraKeys.isEmpty()) TerminalExtraKeys.DEFAULT_KEY_IDS else extraKeys,

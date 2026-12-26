@@ -355,7 +355,12 @@ class DroidNuxViewModel(
 
     fun startTerminalSession() {
         viewModelScope.launch {
-            val title = "Shell ${_uiState.value.terminalSessions.size + 1}"
+            // Next free "Shell N" instead of sessions.size + 1: after a rename or a middle close the old
+            // formula produced two tabs with the same name.
+            val usedNumbers = _uiState.value.terminalSessions.mapNotNull { tab ->
+                Regex("^Shell\\s+(\\d+)$").find(tab.title)?.groupValues?.get(1)?.toIntOrNull()
+            }
+            val title = "Shell ${(usedNumbers.maxOrNull() ?: 0) + 1}"
             val cwd = container.workspaceRootPath.resolve("projects")
             val env = withContext(Dispatchers.IO) {
                 val base = linkedMapOf("PS1" to "$ ")
@@ -394,6 +399,24 @@ class DroidNuxViewModel(
     fun selectTerminalSession(sessionId: String) {
         viewModelScope.launch { container.processSupervisor.selectSession(sessionId) }
         _uiState.update { it.copy(activeTerminalSessionId = sessionId) }
+    }
+
+    /** Renames a terminal tab (long-press target of the tab strip). */
+    fun renameTerminalSession(sessionId: String, title: String) {
+        viewModelScope.launch {
+            if (!container.processSupervisor.renameSession(sessionId, title)) {
+                showBanner("Tab name unchanged", isError = false)
+            }
+            refreshDiagnosticsAndAudit()
+        }
+    }
+
+    /** Moves a terminal tab one position left (`-1`) or right (`+1`). */
+    fun moveTerminalSession(sessionId: String, delta: Int) {
+        viewModelScope.launch {
+            container.processSupervisor.moveSession(sessionId, delta)
+            refreshDiagnosticsAndAudit()
+        }
     }
 
     fun closeTerminalSession(sessionId: String) {
