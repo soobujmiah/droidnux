@@ -3,15 +3,15 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m4-active-0.6.0-m5-terminal-and-chat-controls
+status: m4-active-0.6.1-m5-llm-pipeline-diagnostics
 strategic_priority: GPU-07 + answer quality — E8 proved the failure was not GPU-only: the 0.5B checkpoint looped on both backends because sampling had no repetition penalty and the prompt (1636 tokens) was far beyond what a 630M model can follow. 0.5.9-m4 fixes sampling, prompt size, history depth and the throughput measurement, and moves typing into the terminal itself (Termux model).
-main_head: 1ff304b # PR #25 merged 2026-12-23 (0.6.0-m5, code 19) — CI 51846156560 both jobs green
+main_head: 1ff304b # PR #25/#26 (0.6.0-m5) then PR #27 (0.6.1-m5, code 20) — see candidate_version
 active_branch: arena/0874bc68-droidnux
-candidate_version: 0.6.0-m5 (versionCode 19) — terminal typing regression fixed (sink/mirror stay in sync), chat+terminal transcripts pin to the bottom with imePadding, sampling (top-K/top-P/repetition penalty/temperature) user-tunable through new DataStore keys + native sampler config, reworked settings sheet (Decoding / Output & context / Performance / Behaviour + presets), streaming early-abort and an honest replacement message when a checkpoint cannot answer
+candidate_version: 0.6.1-m5 (versionCode 20) — E10 showed a 3B llama-3.2 babbling exactly like the 0.5B Qwen, so 0.6.1 targets the pipeline: no second BOS on a templated prompt, one ~60-token prompt for every model, per-generation native diagnostics (template, BOS decision, prompt preview, first tokens, top-5 logits), a ScriptMix babble detector used by the guard/early-abort/Bangla probe/coherence benchmark, and supervisor.closeAll() so 'Close all tabs' really closes the tabs
 maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4 ggml-vulkan + shaderc) — GPU numerics on Adreno 825 still incorrect, tracked as GPU-07 and gated so it can no longer produce a garbage answer without a label
 technical_authority: live repository soobujmiah/droidnux
 last_verified: 2026-12-23
-evidence_level: 0.6.0-m5 CI 51846156560 PASS (build/test/lint/APKs + GPU Vulkan APK); device evidence for 0.5.9-m4 archived as E9 under docs/testing/evidence/0.5.9-m4-device-2026-12-25/ (CPU and GPU both qualityOk=false, terminal typing regression, streaming text under the composer); E10 pending
+evidence_level: 0.6.1-m5 CI 51899591616 PASS (build/test/lint/APKs + GPU Vulkan APK); device evidence E10 archived under docs/testing/evidence/0.6.0-m5-device-2026-12-26/ (3B <=> 0.5B babble, false-positive coherence, stuck tabs); E11 pending
 active_blockers:
   - Production release signing secrets not configured in GitHub Actions (AUD-09, unsigned-release-not-installable)
   - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; AND-06 IN_PROGRESS; AUD-10)
@@ -21,7 +21,7 @@ active_blockers:
   - SM8735 missing from published Google LiteRT Qualcomm supported SoC list (verify QAIRT QnnTypes.h enum before NPU-02)
   - L1 Linux distros (ADR-0002 zproot MIT vs PRoot GPL-2.0, LNX-03) pending device spike under M6; M6.5 GUI/Floating & M7 Online Mode INTERNET ADR flavor split remain NOT_STARTED
   - A 16x throughput cliff was observed inside one E7 session (1.66 tok/s vs 26.40 tok/s); 0.5.8-m4 attributes failures through gpu_latch_history instead of guessing — re-measure with the new fields
-next_gate: CI on 0.6.0-m5 -> merge -> owner installs and confirms (a) multi-character typing + Backspace + Bangla IME in the terminal, (b) streaming text stays above the composer, (c) the new sampling sliders change the answer distribution; then re-run the Standard suite to archive E10
+next_gate: owner runs 0.6.1-m5 and exports E11 — read the new `Pipeline ...` log line: a dominant topLogits entry with a readable prompt/firstTokens means the pipeline is healthy and only the checkpoint is weak; five near-equal logits means the forward pass is producing noise and the next suspect is the ggml CPU quantised kernels
 ``````
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **207 unique IDs, 1 master table, 0 duplicates**)
