@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -23,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.components.formatBytes
+import io.droidnux.core.ai.CompatibilityVerdict
+import io.droidnux.core.ai.ModelCompatibility
+import io.droidnux.core.ai.ModelCompatibilityEstimator
 import io.droidnux.core.ai.ModelStoreCatalog
 import io.droidnux.core.ai.StoreCategory
 import io.droidnux.core.ai.StoreEntry
@@ -57,10 +62,14 @@ fun AiModelStoreTab(
     // E19 filters: ALL / RECOMMENDED (computed for this device) / NPU / a StoreCategory name.
     var selectedFilter by remember { mutableStateOf("ALL") }
     var customUrl by remember { mutableStateOf("") }
+    // NET-02 lite (E21): large downloads ask first (exact size shown) so a tap on a multi-GB
+    // entry can never silently burn mobile data. Small files download immediately.
+    var pendingDownload by remember { mutableStateOf<StoreEntry?>(null) }
     val optIn = state.settings.networkOptIn
     val download = state.storeDownload
     val usedBytes = state.registeredModels.sumOf { it.sizeBytes }
     val deviceTotalRamMb = state.deviceProfile?.totalRamMb ?: 0L
+    val deviceAvailableRamMb = state.deviceProfile?.availableRamMb ?: 0L
     val visibleEntries = when (selectedFilter) {
         "ALL" -> ModelStoreCatalog.entries
         "RECOMMENDED" -> ModelStoreCatalog.entries.filter {
@@ -188,12 +197,25 @@ fun AiModelStoreTab(
             StoreEntryCard(
                 entry = entry,
                 recommendation = ModelStoreCatalog.recommendation(entry, deviceTotalRamMb),
+                compatibility = ModelCompatibilityEstimator.forStoreEntry(
+                    entry = entry,
+                    totalRamMb = deviceTotalRamMb,
+                    availableRamMb = deviceAvailableRamMb,
+                    gpuBundled = state.llamaGpuOffloadBundled,
+                ),
                 isDownloaded = isDownloaded,
                 isThisDownload = isThisDownload,
                 downloadEnabled = optIn && download == null && !isDownloaded,
                 downloadedBytes = if (isThisDownload) download?.downloadedBytes ?: 0L else 0L,
                 totalBytes = if (isThisDownload) download?.totalBytes else null,
-                onDownload = { onDownloadEntry(entry.id) },
+                onDownload = {
+                    val bytes = entry.sizeBytes
+                    if (bytes != null && bytes >= DOWNLOAD_CONFIRM_THRESHOLD_BYTES) {
+                        pendingDownload = entry
+                    } else {
+                        onDownloadEntry(entry.id)
+                    }
+                },
                 onCancel = onCancelDownload,
             )
         }
@@ -240,12 +262,48 @@ fun AiModelStoreTab(
             }
         }
     }
+
+    pendingDownload?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { pendingDownload = null },
+            title = { Text(stringResource(R.string.ai_store_download_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.ai_store_download_confirm_message,
+                        entry.displayName,
+                        entry.sizeLabel(),
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDownload = null
+                        onDownloadEntry(entry.id)
+                    },
+                    modifier = Modifier.testTag("ai_store_download_confirm_ok"),
+                ) {
+                    Text(stringResource(R.string.ai_store_download))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDownload = null }) {
+                    Text(stringResource(R.string.ai_store_cancel))
+                }
+            },
+        )
+    }
 }
+
+/** Downloads at or above this size confirm first (NET-02 lite, E21). */
+private const val DOWNLOAD_CONFIRM_THRESHOLD_BYTES = 256L * 1024L * 1024L
 
 @Composable
 private fun StoreEntryCard(
     entry: StoreEntry,
     recommendation: ModelStoreCatalog.Recommendation?,
+    compatibility: ModelCompatibility,
     isDownloaded: Boolean,
     isThisDownload: Boolean,
     downloadEnabled: Boolean,
@@ -295,6 +353,25 @@ private fun StoreEntryCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // AI-12 pre-flight line (E21): what this device would actually do with the file.
+            // RUNTIME_PLANNED is already said by the category line above, so it is not repeated.
+            val compatLabelRes = when (compatibility.verdict) {
+                CompatibilityVerdict.GPU_RECOMMENDED -> R.string.ai_store_compat_gpu
+                CompatibilityVerdict.CPU_ONLY -> R.string.ai_store_compat_cpu
+                CompatibilityVerdict.TOO_LARGE_FOR_RAM -> R.string.ai_store_compat_large
+                CompatibilityVerdict.RUNTIME_PLANNED -> null
+            }
+            if (compatLabelRes != null) {
+                Text(
+                    text = stringResource(compatLabelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (compatibility.verdict == CompatibilityVerdict.TOO_LARGE_FOR_RAM) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
             if (recommendation != null || entry.npuSupported || entry.variant.isNotEmpty()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

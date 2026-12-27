@@ -519,6 +519,11 @@ class DroidNuxViewModel(
             // Locked tabs survive, so the strip is NOT emptied blindly: it mirrors what the supervisor
             // still holds, and a survivor stays selected instead of leaving the pane on an empty state.
             val survivors = container.processSupervisor.sessions.value
+            container.logStore.append(
+                LogLevel.INFO,
+                "supervisor",
+                "Stop All requested trigger=user_stop_all before=$before lockedKept=${locked.size} survivors=${survivors.size}",
+            )
             _uiState.update {
                 it.copy(
                     activeTerminalSessionId = survivors.lastOrNull()?.sessionId,
@@ -1153,7 +1158,14 @@ class DroidNuxViewModel(
     ) {
         viewModelScope.launch {
             when (val res = container.settingsRepository.updateTerminalKeyLayout(rowCount, sizeLevel, extraKeys, customKeys)) {
-                is AppResult.Success -> showBanner("Terminal keys updated", isError = false)
+                is AppResult.Success -> {
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "terminal",
+                        "Terminal key bar saved: keys=${extraKeys.size} customs=${customKeys.size} rows=$rowCount size=$sizeLevel",
+                    )
+                    showBanner("Terminal keys updated", isError = false)
+                }
                 is AppResult.Failure -> showBanner(res.error.message, isError = true)
             }
         }
@@ -2064,6 +2076,16 @@ class DroidNuxViewModel(
         }
         if (!probe.ok) return "generation failed (${probe.error.ifBlank { "no detail" }})"
         if (probe.generatedTokens <= 0) return "no tokens generated"
+        // E21 telemetry: the export log ring is the only device evidence for GPU numerics, so
+        // record the actual probe sample + native env state on every GPU load. One line
+        // distinguishes "envs never landed" from "even n==1 matmuls are wrong" without a debugger.
+        val sample = probe.text.trim().replace('\n', ' ').take(80)
+        container.logStore.append(
+            LogLevel.INFO,
+            "ai-llm",
+            "GPU probe sample: tokens=${probe.generatedTokens} " +
+                "tuning=[${container.llamaBridge.vulkanTuningStatus()}] text=\"$sample\"",
+        )
         val coherence = io.droidnux.core.ai.LlmCoherence.evaluate(probe.text.trim())
         if (!coherence.coherent) {
             return "non-word output (${coherence.reason})"
@@ -3098,6 +3120,23 @@ class DroidNuxViewModel(
                         LogLevel.INFO,
                         "ai-models",
                         "Imported model=${m.fileName} format=${m.format.name} bytes=${m.sizeBytes} sha=${m.sha256.take(12)} gguf=${m.ggufHeader != null}",
+                    )
+                    // AI-12 pre-flight (E21): record the static compatibility estimate for this
+                    // file on this device, so exports show what was predicted at import time.
+                    val preflight = io.droidnux.core.ai.ModelCompatibilityEstimator.estimate(
+                        category = m.ggufHeader?.category,
+                        isLlamaLoadable = m.ggufHeader?.isLlamaLoadable ?: true,
+                        fileBytes = m.sizeBytes,
+                        totalRamMb = _uiState.value.deviceProfile?.totalRamMb ?: 0L,
+                        availableRamMb = _uiState.value.deviceProfile?.availableRamMb ?: 0L,
+                        gpuBundled = _uiState.value.llamaGpuOffloadBundled,
+                    )
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "ai-models",
+                        "Pre-flight: verdict=${preflight.verdict.name} backend=${preflight.recommendedBackend} " +
+                            "estCpuRamMb=${preflight.estimatedCpuRamMb} gpuGateMb=${preflight.gpuRequiredFreeRamMb} " +
+                            "reasons=${preflight.reasons.joinToString("+") { it.name }}",
                     )
                     container.auditLogStore.record(
                         actor = "model-registry",

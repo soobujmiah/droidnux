@@ -48,7 +48,7 @@ Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)** 
 | **DSP/Audio, ISP/Camera, Sensor Hub (`DSP-*`, `ISP-*`, `SNS-*`)** | Documented (`NOT_STARTED`) | **M4.x / M5 / M6.5 / M8** |
 | **L1 Linux Distros (`LNX-03`, `LNX-10`–`16`)** | `ADR-0002` `zproot` (MIT) vs `PRoot` (GPL-2.0) device spike pending | **M6** |
 | **L3 Linux Desktop, Floating UI & Guest GUI Automation (`DSK-*`, `FLT-*`, `GUI-*`)** | Documented (`NOT_STARTED`; zero Termux:X11; Android `AccessibilityService` excluded) | **M6.5** (after L1) |
-| **Online Mode, Model Hub, External AI Providers (`NET-*`, `AI-10`–`18`, `AGT-13`–`16`)** | Opt-in networking shipped in `0.6.5-m5` (E17) and extended in `0.6.6-m5` (E19): master switch default OFF, any-provider remote chat with key verification + live model-list picking (`AI-17`) + categorized Model Store with device-recommended and NPU-supported filters (`AI-18`); `NET-01` flavor-split ADR and Hub search/resume (`AI-10`) remain open | **M4.x / M7** |
+| **Online Mode, Model Hub, External AI Providers (`NET-*`, `AI-10`–`18`, `AGT-13`–`16`)** | Opt-in networking shipped in `0.6.5-m5` (E17) and extended in `0.6.6-m5` (E19): master switch default OFF, any-provider remote chat with key verification + live model-list picking (`AI-17`) + categorized Model Store with device-recommended and NPU-supported filters (`AI-18`), backend-compatibility pre-flight on every store card (`AI-12`, `0.6.7-m5`) and size-confirmation before large downloads (`NET-02` lite); `NET-01` flavor-split ADR and Hub search/resume (`AI-10`) remain open | **M4.x / M7** |
 | **Automation (`AUTO-*`), Hosting (`HOST-*`), Hardening (`QUAL-*`)** | `NOT_STARTED` (API 29–35 hardware open under `QUAL-01`) | **M5 – M8** |
 
 ---

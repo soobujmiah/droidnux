@@ -588,14 +588,8 @@ int32_t run_generation_core(
  * Disables every ggml-vulkan knob that trades precision for speed. Names are runtime lookups inside
  * ggml-vulkan, so an unknown one is a no-op rather than a build error.
  */
-void apply_vulkan_tuning_env(bool precision_safe) {
-    // Every name below was checked against the pinned ggml-vulkan.cpp (7b923e60) env reads.
-    // E19 expansion: E18 still produced salad with the E14/E17 seven-knob list active, so the
-    // remaining correctness-relevant paths are closed too — fused multi-add and narrow
-    // mul_mat (bug-prone fused kernels), Stream-K splitting (prefill tiling), descriptor
-    // reuse, dot2, bf16 storage, coopmat maintenance-1, the separate FUSION switch (the old
-    // list only set GRAPH_OPTIMIZE), and the flash-attention flip variant. All are slower;
-    // precision-safe mode is correctness-first by definition.
+/** The 16 precision-safe env names, shared by the applier and the tuning-status probe. */
+static const char * const * vulkan_tuning_var_names(size_t & count) {
     static const char * const vars[] = {
         "GGML_VK_DISABLE_F16",
         "GGML_VK_DISABLE_BFLOAT16",
@@ -614,16 +608,30 @@ void apply_vulkan_tuning_env(bool precision_safe) {
         "GGML_VK_DISABLE_DESCRIPTOR_REUSE",
         "GGML_VK_DISABLE_FA_FLIP",
     };
+    count = sizeof(vars) / sizeof(vars[0]);
+    return vars;
+}
+
+void apply_vulkan_tuning_env(bool precision_safe) {
+    // Every name below was checked against the pinned ggml-vulkan.cpp (7b923e60) env reads.
+    // E19 expansion: E18 still produced salad with the E14/E17 seven-knob list active, so the
+    // remaining correctness-relevant paths are closed too — fused multi-add and narrow
+    // mul_mat (bug-prone fused kernels), Stream-K splitting (prefill tiling), descriptor
+    // reuse, dot2, bf16 storage, coopmat maintenance-1, the separate FUSION switch (the old
+    // list only set GRAPH_OPTIMIZE), and the flash-attention flip variant. All are slower;
+    // precision-safe mode is correctness-first by definition.
+    size_t var_count = 0;
+    const char * const * vars = vulkan_tuning_var_names(var_count);
     if (!precision_safe) {
-        for (const char * var : vars) {
-            unsetenv(var);
+        for (size_t i = 0; i < var_count; ++i) {
+            unsetenv(vars[i]);
         }
         return;
     }
-    for (const char * var : vars) {
-        setenv(var, "1", 1);
+    for (size_t i = 0; i < var_count; ++i) {
+        setenv(vars[i], "1", 1);
     }
-    LOGI("Vulkan precision-safe mode ON: %zu ggml-vulkan fast paths disabled", sizeof(vars) / sizeof(vars[0]));
+    LOGI("Vulkan precision-safe mode ON: %zu ggml-vulkan fast paths disabled", var_count);
 }
 
 /**
@@ -708,6 +716,33 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGpuOffloadBundled(JNIEn
 }
 
 JNIEXPORT jstring JNICALL
+Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeVulkanTuningStatus(JNIEnv * env, jobject) {
+    // Device-verifiable proof (E21) of which precision-safe env vars are actually set in this
+    // process right now. The diagnostic export carries only the Kotlin log ring, so the GPU
+    // probe logs this string verbatim: set < 16 in a future export would prove the envs never
+    // landed before enumeration — no more guessing the cause from salad alone.
+    size_t count = 0;
+    const char * const * vars = vulkan_tuning_var_names(count);
+    size_t set_count = 0;
+    std::string missing;
+    for (size_t i = 0; i < count; ++i) {
+        if (getenv(vars[i]) != nullptr) {
+            ++set_count;
+        } else {
+            if (!missing.empty()) {
+                missing += ",";
+            }
+            missing += vars[i];
+        }
+    }
+    std::string info = "tuningEnvSet=" + std::to_string(set_count) + "/" + std::to_string(count) +
+        " tuningApplied=" + std::to_string(g_backend_tuning.load()) +
+        " precisionSafe=" + std::string(g_vulkan_precision_safe.load() ? "on" : "off") +
+        " missing=" + (missing.empty() ? std::string("none") : missing);
+    return env->NewStringUTF(info.c_str());
+}
+
+JNIEXPORT jstring JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeSystemInfo(JNIEnv * env, jobject) {
     const char * raw = llama_print_system_info();
     std::string info = std::string("llama.cpp v1.2.0 (7b923e60) | gpuOffload=") +
@@ -768,22 +803,27 @@ void apply_cpu_only_device_policy(llama_model_params & mparams) {
 }
 
 /**
- * E15/E19: caps the micro-batch so ggml-vulkan's small matmul tile is never fed a batch
- * larger than one GPU subgroup.
+ * E21 (GPU-07 round 4): GPU prefill is forced through ONE token per micro-batch.
  *
- * The ggml-vulkan Vulkan shaders choose a tile shape from the GPU's subgroup size; on Adreno
- * (subgroup 16) a prefill micro-batch above one subgroup is mis-tiled and silently corrupts the KV cache
- * for the whole prompt (llamadart PR #957 / llama.cpp #30106, unmerged). Decode then continues from a
- * corrupted context and emits confident gibberish - exactly the E14 shape (`-dem`@0.60, `들은`@0.89,
- * sharp prefill logits, coherent template, garbage first sample). Prefill is chunked instead of
- * refused, so prompt length is unaffected.
+ * Why not 16 (E19) or 32 (E15/E17)? Both still failed on device (E20: fresh-process,
+ * GPU-first load of Qwen2.5-0.5B-Q4_0 still produced multilingual salad, and the
+ * strengthened probe correctly rejected it to CPU). Upstream llama.cpp issue #30654
+ * (Adreno 840, same driver family as this Adreno 825) shows quantized MUL_MAT returns
+ * WRONG results for n >= 2 tokens while n == 1 passes for every quant type; the issue
+ * was closed by the stale bot, i.e. it is unfixed upstream and no GGML_VK_DISABLE_*
+ * combination avoids it. Prefill at ubatch > 1 therefore writes wrong hidden states
+ * into the KV cache, and decode (n == 1, correct) can never recover from a poisoned
+ * context — confident gibberish at full speed, exactly the E7..E20 shape. Related
+ * tiling history: #30106 (small-tile WM per subgroup, in our pin) and #25734.
+ *
+ * n_ubatch = 1 makes every matmul decode-shaped (n == 1). Generation speed is unchanged
+ * (decode was always n == 1; ~34 tok/s measured on this device in E18); only prefill
+ * slows to token-by-token decode speed. The load-time coherence probe still verifies
+ * end-to-end numerics before the handle is accepted, so a device where even n == 1 is
+ * broken trips the latch and falls back to CPU rather than chatting garbage.
  */
-uint32_t gpu_micro_batch_cap() {
-    // E19: E18 still failed with the 32-token cap (garbage first-token logits on 146-269 token
-    // prompts), so the cap tightens to 16 — exactly one Adreno subgroup (subgroup size 16 on
-    // this driver family). Prefill is chunked into 16-token micro-batches; decode is 1 token
-    // and unaffected. Slower prefill is the accepted cost of a correct one.
-    return 16u;
+uint32_t gpu_ubatch_cap() {
+    return 1u;
 }
 
 JNIEXPORT jlong JNICALL
@@ -836,8 +876,8 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     auto cparams = llama_context_default_params();
     cparams.n_ctx = n_ctx;
     cparams.n_batch = std::min<uint32_t>(512, n_ctx);
-    // Vulkan needs the small micro-batch; the CPU backend is faster with the wide one.
-    const uint32_t ubatch_cap = requested_gpu_layers > 0 ? gpu_micro_batch_cap() : 256u;
+    // GPU prefill runs one token per micro-batch (see gpu_ubatch_cap); CPU keeps the wide one.
+    const uint32_t ubatch_cap = requested_gpu_layers > 0 ? gpu_ubatch_cap() : 256u;
     cparams.n_ubatch = std::min<uint32_t>(ubatch_cap, cparams.n_batch);
     cparams.n_threads = n_threads;
     cparams.n_threads_batch = n_threads;

@@ -465,4 +465,9 @@
     <string name="ai_store_recommended">এই ডিভাইসের জন্য প্রস্তাবিত</string>
     <string name="ai_store_good_fit">ভালো মানানসই</string>
     <string name="ai_store_npu_supported">NPU-সমর্থিত</string>
+    <string name="ai_store_compat_gpu">এই ডিভাইসে GPU-তে চলবে</string>
+    <string name="ai_store_compat_cpu">এই ডিভাইসে শুধু CPU-তে চলবে</string>
+    <string name="ai_store_compat_large">এই ডিভাইসের RAM-এর জন্য বড়</string>
+    <string name="ai_store_download_confirm_title">এই মডেলটি ডাউনলোড করবেন?</string>
+    <string name="ai_store_download_confirm_message">‘%1$s’ (%2$s) ডাউনলোড করবেন? এটি আপনার চালু করা নেটওয়ার্ক ব্যবহার করে ডাউনলোড হবে — বড় ফাইল হলে অনেক ডেটা খরচ হতে পারে।</string>
 </resources>

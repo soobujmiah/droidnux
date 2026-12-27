@@ -171,7 +171,7 @@ object QualificationChecklistCatalog {
             id = "TERM-05",
             featureId = "TERM-05",
             title = "Reorderable shortcut keys",
-            instructions = "Open the Keys dialog (header gear). The default order starts ESC -> CTRL -> ALT -> TAB -> arrows/Home/End/PgUp/PgDn/Ins/Del. Move a key with the arrows, save, and confirm the bar matches the new order after a restart.",
+            instructions = "Open the Keys dialog from the terminal header. Add a missing key from the grouped palette (e.g. F5 or KP_5), remove one with its x, then press-and-hold a row and drag it to a new position. Save and confirm the bar matches after a restart (logs record 'Terminal key bar saved').",
             manualOnly = true,
         ),
         QualificationCheckDefinition(
