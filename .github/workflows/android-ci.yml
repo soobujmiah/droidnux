@@ -158,13 +158,13 @@ jobs:
           # invocation up to 3 times before treating failure as real; genuine test
           # failures still fall through to the JUnit XML report below.
           gradle_ok=0
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4; do
             if ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/unit-tests.log; then
               gradle_ok=1
               break
             fi
-            echo "::warning title=Gradle retry::Unit-test attempt $attempt failed; retrying in 45s (possible Maven Central 429)"
-            sleep 45
+            echo "::warning title=Gradle retry::Unit-test attempt $attempt failed; retrying in 60s (possible Maven Central 429)"
+            sleep 60
           done
           if [ "$gradle_ok" != "1" ]; then
             python3 - <<'PYEOF'
@@ -216,13 +216,13 @@ jobs:
           set -o pipefail
           # Same Maven Central 429 hardening as the unit-test step above.
           gradle_ok=0
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4; do
             if ./gradlew :app:lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint.log; then
               gradle_ok=1
               break
             fi
-            echo "::warning title=Gradle retry::Lint attempt $attempt failed; retrying in 45s (possible Maven Central 429)"
-            sleep 45
+            echo "::warning title=Gradle retry::Lint attempt $attempt failed; retrying in 60s (possible Maven Central 429)"
+            sleep 60
           done
           if [ "$gradle_ok" != "1" ]; then
             python3 - <<'PYEOF'
