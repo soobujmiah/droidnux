@@ -39,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -133,6 +134,10 @@ fun AiPlatformScreen(
     onSetNetworkOptIn: (Boolean) -> Unit = {},
     onUpdateRemoteChat: (providerId: String, model: String, baseUrl: String, apiKey: String, enabled: Boolean) -> Unit = { _, _, _, _, _ -> },
     onFetchRemoteModels: (providerId: String, baseUrl: String, apiKey: String) -> Unit = { _, _, _ -> },
+    // E24 key ring (per-provider multiple keys + failsafe rotation), edited in the chat-settings sheet.
+    onLoadRemoteKeys: (String) -> Unit = {},
+    onAddRemoteKey: (String, String) -> Unit = { _, _ -> },
+    onRemoveRemoteKey: (String, Int) -> Unit = { _, _ -> },
     onDownloadStoreEntry: (String) -> Unit = {},
     onDownloadCustomUrl: (String) -> Unit = {},
     onCancelStoreDownload: () -> Unit = {},
@@ -364,6 +369,9 @@ fun AiPlatformScreen(
                 onSetNetworkOptIn = onSetNetworkOptIn,
                 onUpdateRemoteChat = onUpdateRemoteChat,
                 onFetchRemoteModels = onFetchRemoteModels,
+                onLoadRemoteKeys = onLoadRemoteKeys,
+                onAddRemoteKey = onAddRemoteKey,
+                onRemoveRemoteKey = onRemoveRemoteKey,
                 onOpenRuntime = {
                     showChatSettingsSheet = false
                     onOpenRuntime()
@@ -1005,6 +1013,9 @@ private fun AiChatSettingsSheetContent(
     onSetNetworkOptIn: (Boolean) -> Unit = {},
     onUpdateRemoteChat: (providerId: String, model: String, baseUrl: String, apiKey: String, enabled: Boolean) -> Unit = { _, _, _, _, _ -> },
     onFetchRemoteModels: (providerId: String, baseUrl: String, apiKey: String) -> Unit = { _, _, _ -> },
+    onLoadRemoteKeys: (String) -> Unit = {},
+    onAddRemoteKey: (String, String) -> Unit = { _, _ -> },
+    onRemoveRemoteKey: (String, Int) -> Unit = { _, _ -> },
 ) {
     var showUnloadConfirm by remember { mutableStateOf(false) }
     var ctxText by remember { mutableStateOf(state.settings.aiContextSize.toString()) }
@@ -1021,6 +1032,7 @@ private fun AiChatSettingsSheetContent(
     var remoteModelDraft by remember { mutableStateOf(state.settings.remoteModelName) }
     var remoteBaseUrlDraft by remember { mutableStateOf(state.settings.remoteBaseUrl) }
     var remoteApiKeyDraft by remember { mutableStateOf(state.settings.remoteApiKey) }
+    var newRemoteKeyDraft by remember { mutableStateOf("") }
     var remoteEnabledDraft by remember { mutableStateOf(state.settings.remoteChatEnabled) }
     val remotePresetDraft = remember(remoteProviderId) { RemoteChatProviders.byId(remoteProviderId) }
     // E19: providers and fetched models live behind single-line selectors (the old wall of
@@ -1030,6 +1042,10 @@ private fun AiChatSettingsSheetContent(
     val fetchedModels = if (state.remoteModelsProviderId == remoteProviderId) state.remoteModels else emptyList()
     val detectedProviderId = remember(remoteApiKeyDraft) {
         RemoteChatProviders.detectProviderIdFromApiKey(remoteApiKeyDraft)
+    }
+    // E24: the key-ring editor follows the draft provider selection.
+    LaunchedEffect(remoteProviderId) {
+        onLoadRemoteKeys(remoteProviderId)
     }
 
     // Selecting a provider auto-fills its endpoint when the field is blank or still holds the
@@ -1268,6 +1284,94 @@ private fun AiChatSettingsSheetContent(
                             RemoteChatProviders.byId(detectedProviderId).displayName,
                         ),
                     )
+                }
+            }
+            // E24 key ring: several keys per provider with automatic failsafe rotation.
+            // The editor edits the DRAFT provider's ring; the plain key field above remains
+            // the legacy single key (saved by the Save button and auto-joined to the ring).
+            Text(
+                text = stringResource(R.string.ai_remote_keys_title, remotePresetDraft.displayName),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.testTag("ai_remote_keys_title"),
+            )
+            Text(
+                text = stringResource(R.string.ai_remote_keys_helper),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            val ringEntries = if (state.remoteKeyProviderId == remoteProviderId) {
+                state.remoteKeyEntries
+            } else {
+                emptyList()
+            }
+            if (ringEntries.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.ai_remote_keys_none),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                ringEntries.forEachIndexed { index, entry ->
+                    val coolingMinutes = ((entry.cooldownUntilEpochMs - System.currentTimeMillis() + 59_999L) / 60_000L).coerceAtLeast(0L)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().testTag("ai_remote_key_row_$index"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = entry.maskedLabel(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = if (coolingMinutes > 0L) {
+                                stringResource(R.string.ai_remote_key_cooldown, coolingMinutes)
+                            } else {
+                                stringResource(R.string.ai_remote_key_ready)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (coolingMinutes > 0L) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                        IconButton(
+                            onClick = { onRemoveRemoteKey(remoteProviderId, index) },
+                            modifier = Modifier.testTag("ai_remote_key_remove_$index"),
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.ai_remote_key_remove),
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = newRemoteKeyDraft,
+                    onValueChange = { newRemoteKeyDraft = it.take(512) },
+                    label = { Text(stringResource(R.string.ai_remote_key_add_label)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f).testTag("ai_remote_key_add_field"),
+                )
+                Button(
+                    onClick = {
+                        onAddRemoteKey(remoteProviderId, newRemoteKeyDraft)
+                        newRemoteKeyDraft = ""
+                    },
+                    enabled = newRemoteKeyDraft.isNotBlank(),
+                    modifier = Modifier.testTag("ai_remote_key_add_button"),
+                ) {
+                    Text(stringResource(R.string.ai_remote_key_add_button))
                 }
             }
             OutlinedButton(

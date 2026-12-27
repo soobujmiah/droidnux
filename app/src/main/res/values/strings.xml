@@ -460,6 +460,14 @@
     <string name="ai_remote_model_optional_label">Model name (optional — fetched list fills this)</string>
     <string name="ai_remote_model_optional_helper">Leave empty to use the provider default, type any name, or pick from the fetched list. Saving stores your choice.</string>
     <string name="ai_remote_detected">This key looks like a %1$s key — switch provider</string>
+    <string name="ai_remote_keys_title">API keys for %1$s</string>
+    <string name="ai_remote_keys_helper">Add several keys for this provider. When one key reaches its limit, the next key is used automatically.</string>
+    <string name="ai_remote_keys_none">No saved keys yet — add your first key below.</string>
+    <string name="ai_remote_key_add_label">Add API key</string>
+    <string name="ai_remote_key_add_button">Add key</string>
+    <string name="ai_remote_key_ready">Ready</string>
+    <string name="ai_remote_key_cooldown">Limit reached — back in %1$d min</string>
+    <string name="ai_remote_key_remove">Remove key</string>
     <string name="ai_store_cat_recommended">Recommended</string>
     <string name="ai_store_cat_npu">NPU-supported</string>
     <string name="ai_store_recommended">RECOMMENDED FOR THIS DEVICE</string>

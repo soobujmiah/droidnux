@@ -47,7 +47,7 @@ class ModelCompatibilityTest {
     @Test
     fun onePointFiveBNowPassesTheGate() {
         // Eighteen-era blocker: 1011 MiB needed 4072 MB under the old 3x+1024 gate. Under
-        // 2.25x+768 it needs ~3043 MB, which fits the E20 free-RAM snapshot.
+        // 2.0x+768 it needs ~2790 MB, which fits the E20 free-RAM snapshot.
         val report = estimate(mib = 1011L)
         assertEquals(CompatibilityVerdict.GPU_RECOMMENDED, report.verdict)
         assertEquals("GPU", report.recommendedBackend)

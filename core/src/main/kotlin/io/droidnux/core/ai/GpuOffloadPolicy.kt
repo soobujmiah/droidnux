@@ -45,33 +45,43 @@ object GpuOffloadPolicy {
      *   (3155 MB required vs 3938 MB free) and the process was killed 9 s after load. That gate
      *   was therefore *not* conservative enough.
      *
-     * `3.0 x GGUF + 1024 MB` reproduces all three observations with margin: 3 x 403 + 1024 = 2233
+     * `3.0 x GGUF + 1024 MB` reproduced all three observations with margin: 3 x 403 + 1024 = 2233
      * MB (allowed at 4191 MB free), 3 x 1100 + 1024 = 4324 MB (refused at 3938 MB free), so the
      * E7 crash cannot be planned again on this device.
      *
      * E19 revision (owner export E18): the 3.0x gate also refused the 1011 MiB Qwen2.5-1.5B-Q4_0
      * on every load (4072 MB required vs 3880-4005 MB free on the 11233 MB reference device), so
      * the 1.5B could *never* activate the GPU even when the user had explicitly opted in — the
-     * "READY but never ACTIVE" report. The multiplier is therefore lowered to 2.25x + 768 MB,
-     * which still refuses the exact E7 shape twice over: the killed 1100 MiB Q4_K_M checkpoint
-     * remains blocked by [MAX_UNVERIFIED_OFFLOAD_MODEL_MB], and the load-time coherence probe +
-     * crash latch (not the RAM estimate) are the guards that actually stop a bad GPU session.
+     * "READY but never ACTIVE" report. The multiplier was therefore lowered to 2.25x + 768 MB:
      * 2.25 x 1011 + 768 = 3043 MB, so the 1.5B-Q4_0 may offload when ~3 GB is free, as measured
      * on the reference device in E18.
+     *
+     * E24 revision (owner device run E23 + direction): with the `6530e17a` pin the 0.5B model
+     * produced coherent GPU output on the reference device (numerics verified for the sub-1 GiB
+     * class), yet the 1.5B still never activated the GPU — the stacked cap + 2.25x gate kept
+     * refusing it in practice. The multiplier therefore drops to 2.0x + 768 MB (1.5B-Q4_0 needs
+     * ~2800 MB free, comfortably inside the ~3900 MB the device actually showed in E18/E19) and
+     * [MAX_UNVERIFIED_OFFLOAD_MODEL_MB] rises to 1536 MiB. The E7 1100 MiB kill shape is no
+     * longer refused by the plan; it is guarded where it belongs — the load-time 48-token
+     * coherence probe, the pre-touch crash latch, and this RAM gate — because a wrong plan now
+     * costs one rejected probe and a CPU reload, not a garbage chat. Models >= 1536 MiB
+     * (3B class) stay on CPU until that size class is device-verified the same way.
      */
-    const val OFFLOAD_PEAK_RAM_MULTIPLIER = 2.25
+    const val OFFLOAD_PEAK_RAM_MULTIPLIER = 2.0
     const val OFFLOAD_RAM_HEADROOM_MB = 768L
 
     /**
-     * Largest checkpoint (MiB) still allowed to offload before GPU numerics are verified.
+     * Largest checkpoint (MiB) allowed to offload before its size class is device-verified.
      *
-     * E7 proved the *small* checkpoint (403 MiB, `qwen2.5-0.5b`) runs on ggml-vulkan but produces
-     * non-word output on the Adreno 825 while the CPU reference on the same file is coherent, so
-     * "it fits in RAM" is not evidence that the GPU path computes correctly. Until a load/parity
-     * run passes, offload stays restricted to sub-1 GiB models where the failure mode is slow
-     * output instead of a killed process.
+     * E7 proved the *small* checkpoint (403 MiB, `qwen2.5-0.5b`) could run on ggml-vulkan yet
+     * produce non-word output on the Adreno 825 while the CPU reference on the same file was
+     * coherent, so "it fits in RAM" was not evidence of correctness and the cap started at
+     * 1024 MiB. E23 (pin `6530e17a`) then produced coherent GPU output for that sub-1 GiB class
+     * on the reference device, so the cap rises to 1536 MiB: the 1.5B class may offload (still
+     * probe-verified on every load) while the 3B class stays on CPU until it earns the same
+     * on-device verification.
      */
-    const val MAX_UNVERIFIED_OFFLOAD_MODEL_MB = 1_024L
+    const val MAX_UNVERIFIED_OFFLOAD_MODEL_MB = 1_536L
 
     /** Minimum free RAM needed to offload a model of [modelSizeMb] megabytes. */
     fun requiredFreeRamMb(modelSizeMb: Long): Long =
@@ -120,9 +130,9 @@ object GpuOffloadPolicy {
             return GpuOffloadPlan(
                 gpuLayers = 0,
                 reason = "CPU only: a ${modelSizeMb} MB model is at or above the " +
-                    "${MAX_UNVERIFIED_OFFLOAD_MODEL_MB} MB limit for GPU offload until GPU numerics are " +
-                    "verified on this device (E7: the 1100 MB model was killed 9 s after the GPU load, and " +
-                    "the 403 MB model's GPU output failed the coherence guard).",
+                    "${MAX_UNVERIFIED_OFFLOAD_MODEL_MB} MB limit for GPU offload until that size class is " +
+                    "verified on this device (3B-class models stay on CPU for now; the load-time probe " +
+                    "and crash latch guard everything below the cap).",
             )
         }
         if (modelSizeMb > 0L && availableRamMb > 0L) {

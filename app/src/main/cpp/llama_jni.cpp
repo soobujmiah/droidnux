@@ -49,9 +49,10 @@ std::atomic<bool> g_backend_initialized{false};
 // same checkpoint the CPU decodes coherently, which points at a Vulkan fast path (fp16 math, coopmat,
 // quantised MMVQ, integer dot product, graph fusion) rather than at the weights. Kotlin flips this
 // flag before a GPU load; the knobs are read by ggml-vulkan once, while its device is enumerated,
-// so in GPU builds they are applied by a library constructor before the first enumeration (E17) —
-// the backend registry is never unloaded mid-process, so a later mode change needs a restart.
-std::atomic<bool> g_vulkan_precision_safe{false};
+// so they are applied before the first enumeration (flag seeded by Kotlin at app startup,
+// E24; safe default true) — the backend registry is never unloaded mid-process, so a later
+// mode change needs a restart.
+std::atomic<bool> g_vulkan_precision_safe{true}; // E24: safe default until Kotlin seeds the mode at startup
 std::atomic<int> g_backend_tuning{-1};
 std::atomic<bool> g_abort_requested{false};
 std::atomic<bool> g_last_cancelled{false};
@@ -589,14 +590,30 @@ int32_t run_generation_core(
  * ggml-vulkan, so an unknown one is a no-op rather than a build error.
  */
 /** The 21 precision-safe env names, shared by the applier and the tuning-status probe. */
-static const char * const * vulkan_tuning_var_names(size_t & count) {
+static constexpr size_t kVulkanAlwaysDisabledCount = 8;
+
+/** Master list above; [precision_safe] decides how many leading entries the mode expects set. */
+static const char * const * vulkan_tuning_var_names(size_t & count, bool precision_safe) {
+    // E24 split (order matters — the first kVulkanAlwaysDisabledCount entries stay disabled
+    // in BOTH modes; the rest are the precision-safe-only speed set):
+    //  * Always disabled: cooperative-matrix tiles (subgroup-16 family), graph replay and
+    //    async submission (the Qualcomm submit/timeout family, #35596), shader clock, FA flip.
+    //  * Safe-only: fp16/bf16 storage, MMVQ matvec, integer dot product and dot2, graph
+    //    fusion/multi-add, narrow mul_mat, Stream-K, descriptor reuse, host-visible vidmem.
+    //    A device whose precision-safe GPU load passed the coherence probe re-enables these
+    //    (fast mode) from the next process; a fast-mode probe failure revokes the flag.
     static const char * const vars[] = {
-        "GGML_VK_DISABLE_F16",
-        "GGML_VK_DISABLE_BFLOAT16",
         "GGML_VK_DISABLE_COOPMAT",
         "GGML_VK_DISABLE_COOPMAT2",
         "GGML_VK_DISABLE_COOPMAT2_DECODE_VECTOR",
         "GGML_VK_DISABLE_COOPMAT_MAINTENANCE1",
+        "GGML_VK_DISABLE_GRAPH_REPLAY",
+        "GGML_VK_DISABLE_ASYNC",
+        "GGML_VK_DISABLE_SHADER_CLOCK",
+        "GGML_VK_DISABLE_FA_FLIP",
+        "GGML_VK_DISABLE_F16",
+        "GGML_VK_DISABLE_BFLOAT16",
+        "GGML_VK_DISABLE_BF16_NATIVE",
         "GGML_VK_DISABLE_MMVQ",
         "GGML_VK_DISABLE_INTEGER_DOT_PRODUCT",
         "GGML_VK_DISABLE_DOT2",
@@ -606,17 +623,10 @@ static const char * const * vulkan_tuning_var_names(size_t & count) {
         "GGML_VK_DISABLE_NARROW_MUL_MAT",
         "GGML_VK_DISABLE_STREAM_K",
         "GGML_VK_DISABLE_DESCRIPTOR_REUSE",
-        "GGML_VK_DISABLE_FA_FLIP",
-        // E23 (pin 6530e17a): paths added upstream after the Dec-16 pin. Graph replay and
-        // async submission are the family behind the Dec-23 Qualcomm submit-frequency fix
-        // (#35596); shader-clock and host-visible vidmem avoid mobile-driver fast paths.
-        "GGML_VK_DISABLE_GRAPH_REPLAY",
-        "GGML_VK_DISABLE_ASYNC",
-        "GGML_VK_DISABLE_SHADER_CLOCK",
         "GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM",
-        "GGML_VK_DISABLE_BF16_NATIVE",
     };
-    count = sizeof(vars) / sizeof(vars[0]);
+    const size_t total = sizeof(vars) / sizeof(vars[0]);
+    count = precision_safe ? total : kVulkanAlwaysDisabledCount;
     return vars;
 }
 
@@ -631,45 +641,47 @@ void apply_vulkan_tuning_env(bool precision_safe) {
     // reuse, dot2, bf16 storage, coopmat maintenance-1, the separate FUSION switch (the old
     // list only set GRAPH_OPTIMIZE), and the flash-attention flip variant. All are slower;
     // precision-safe mode is correctness-first by definition.
-    size_t var_count = 0;
-    const char * const * vars = vulkan_tuning_var_names(var_count);
-    if (!precision_safe) {
-        for (size_t i = 0; i < var_count; ++i) {
-            unsetenv(vars[i]);
-        }
-        return;
-    }
-    for (size_t i = 0; i < var_count; ++i) {
+    // E24: fast mode (device-verified only) keeps just the always-disabled subset set and
+    // explicitly unsets the speed set, so one applier drives both modes and the tuning-status
+    // probe can prove which one enumeration actually saw.
+    size_t expected_count = 0;
+    const char * const * vars = vulkan_tuning_var_names(expected_count, precision_safe);
+    size_t total_count = 0;
+    (void) vulkan_tuning_var_names(total_count, true);
+    for (size_t i = 0; i < expected_count; ++i) {
         setenv(vars[i], "1", 1);
     }
-    LOGI("Vulkan precision-safe mode ON: %zu ggml-vulkan fast paths disabled", var_count);
+    for (size_t i = expected_count; i < total_count; ++i) {
+        unsetenv(vars[i]);
+    }
+    LOGI("Vulkan tuning mode=%s: %zu fast paths disabled, %zu re-enabled",
+         precision_safe ? "precision-safe" : "fast",
+         expected_count, total_count - expected_count);
 }
 
 /**
- * E17 GPU root-cause fix. ggml-vulkan reads every GGML_VK_DISABLE_* env var exactly once, while
- * its vk_device feature flags are built during the first ggml_backend_load_all() of the process
- * (device->fp16, coopmat support, mmvq_mode, ...). llama_backend_free() does NOT unload the
- * registry — it only calls ggml_quantize_free() — so a Vulkan device enumerated without the
- * precision-safe env keeps its fast paths for the whole process lifetime. That is why E16's GPU
- * coherence probe still failed twice with salad while the UI claimed precision-safe was ON: the
- * user's earlier CPU loads had already enumerated the device with tuning=0, and every later
- * setenv in ensure_backend_initialized() was a no-op. Applying the env from a library
- * constructor (runs at System.loadLibrary time, before the first llama_backend_init()) makes
- * the enumeration itself safe in GPU builds. Toggling the mode afterwards cannot rebuild the
- * device; ensure_backend_initialized() says so instead of pretending otherwise.
+ * E17 GPU root-cause fix, E24 mechanism. ggml-vulkan reads every GGML_VK_DISABLE_* env var
+ * exactly once, while its vk_device feature flags are built during the first
+ * ggml_backend_load_all() of the process (device->fp16, coopmat support, mmvq_mode, ...).
+ * llama_backend_free() does NOT unload the registry, so a Vulkan device enumerated with the
+ * wrong env keeps those feature flags for the whole process lifetime. That is why E16's GPU
+ * coherence probe still failed twice with salad while the UI claimed precision-safe was ON:
+ * the user's earlier CPU loads had already enumerated the device with tuning=0, and every
+ * later setenv was a no-op.
+ *
+ * E17 applied the env from a library constructor; E24 instead seeds the mode flag from
+ * Kotlin at Application.onCreate (before any model can load) and applies the env here, on
+ * first backend init, from that flag. The flag's default is true (precision-safe), so even a
+ * theoretical load before seeding enumerates safely. The seeding exists so a device that
+ * already passed the probe in precision-safe mode can start its NEXT process in fast mode —
+ * something a constructor-time constant could never express. Toggling the mode afterwards
+ * still cannot rebuild the device; ensure_backend_initialized() says so instead of
+ * pretending otherwise.
  */
-#if defined(DROIDNUX_GPU_OFFLOAD_BUNDLED) && DROIDNUX_GPU_OFFLOAD_BUNDLED
-__attribute__((constructor)) static void droidnux_apply_default_vulkan_tuning() {
-    apply_vulkan_tuning_env(true);
-    g_vulkan_precision_safe.store(true);
-    g_backend_tuning.store(1);
-    LOGI("Vulkan precision-safe tuning applied at library load (pre-enumeration)");
-}
-#endif
 
 /**
- * Brings the llama backend up once per process. The env tuning is applied exactly once — by the
- * constructor above in GPU builds, or here on first use if nothing enumerated a device yet.
+ * Brings the llama backend up once per process. The env tuning is applied exactly once, here
+ * on first use, from the flag Kotlin seeded at app startup if nothing enumerated a device yet.
  * Only ever called from nativeLoadModel, after Kotlin has released the previous handle.
  */
 void ensure_backend_initialized(bool precision_safe) {
@@ -703,8 +715,9 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeIsAvailable(JNIEnv *, j
 
 JNIEXPORT void JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeSetVulkanPrecisionSafe(JNIEnv *, jobject, jboolean enabled) {
-    // Stored only: in GPU builds the constructor already applied precision-safe tuning before the
-    // Vulkan device was enumerated, and ensure_backend_initialized() enforces it from then on.
+    // Stored only: Kotlin seeds this at Application.onCreate (before any load can enumerate
+    // the Vulkan device), and ensure_backend_initialized() applies it on first backend init.
+    // Later calls cannot re-tune an enumerated device — that path logs honestly instead.
     // This call is safe from the Kotlin main thread while no handle is live.
     g_vulkan_precision_safe.store(enabled == JNI_TRUE);
     LOGI("Vulkan precision-safe mode requested: %s", enabled == JNI_TRUE ? "on" : "off");
@@ -728,12 +741,13 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeGpuOffloadBundled(JNIEn
 
 JNIEXPORT jstring JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeVulkanTuningStatus(JNIEnv * env, jobject) {
-    // Device-verifiable proof (E21) of which precision-safe env vars are actually set in this
+    // Device-verifiable proof (E21) of which tuning env vars are actually set in this
     // process right now. The diagnostic export carries only the Kotlin log ring, so the GPU
-    // probe logs this string verbatim: set < 16 in a future export would prove the envs never
-    // landed before enumeration — no more guessing the cause from salad alone.
+    // probe logs this string verbatim: set < expected-for-mode in a future export would prove
+    // the envs never landed before enumeration — no more guessing from salad alone.
+    const bool safe_mode = g_vulkan_precision_safe.load();
     size_t count = 0;
-    const char * const * vars = vulkan_tuning_var_names(count);
+    const char * const * vars = vulkan_tuning_var_names(count, safe_mode);
     size_t set_count = 0;
     std::string missing;
     for (size_t i = 0; i < count; ++i) {
@@ -748,7 +762,8 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeVulkanTuningStatus(JNIE
     }
     std::string info = "tuningEnvSet=" + std::to_string(set_count) + "/" + std::to_string(count) +
         " tuningApplied=" + std::to_string(g_backend_tuning.load()) +
-        " precisionSafe=" + std::string(g_vulkan_precision_safe.load() ? "on" : "off") +
+        " precisionSafe=" + std::string(safe_mode ? "on" : "off") +
+        " tuningMode=" + std::string(safe_mode ? "precision-safe" : "fast") +
         " missing=" + (missing.empty() ? std::string("none") : missing);
     return env->NewStringUTF(info.c_str());
 }
@@ -827,14 +842,20 @@ void apply_cpu_only_device_policy(llama_model_params & mparams) {
  * context — confident gibberish at full speed, exactly the E7..E20 shape. Related
  * tiling history: #30106 (small-tile WM per subgroup, in our pin) and #25734.
  *
+ * E24 note: with the `6530e17a` pin the owner device run (E23) produced coherent GPU
+ * output at ubatch=1, so decode-shaped prefill was the remaining speed cost — fast mode
+ * (entered only after that probe PASS) restores ubatch=32 under the same per-load probe.
  * n_ubatch = 1 makes every matmul decode-shaped (n == 1). Generation speed is unchanged
  * (decode was always n == 1; ~34 tok/s measured on this device in E18); only prefill
  * slows to token-by-token decode speed. The load-time coherence probe still verifies
  * end-to-end numerics before the handle is accepted, so a device where even n == 1 is
  * broken trips the latch and falls back to CPU rather than chatting garbage.
  */
-uint32_t gpu_ubatch_cap() {
-    return 1u;
+uint32_t gpu_ubatch_cap(bool precision_safe) {
+    // E24: fast mode (only ever entered after a precision-safe probe PASS on this device)
+    // restores a normal 32-token micro-batch so prefill stops crawling token-by-token; the
+    // probe still verifies every fast-mode load end-to-end and a failure revokes fast mode.
+    return precision_safe ? 1u : 32u;
 }
 
 JNIEXPORT jlong JNICALL
@@ -888,7 +909,8 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     cparams.n_ctx = n_ctx;
     cparams.n_batch = std::min<uint32_t>(512, n_ctx);
     // GPU prefill runs one token per micro-batch (see gpu_ubatch_cap); CPU keeps the wide one.
-    const uint32_t ubatch_cap = requested_gpu_layers > 0 ? gpu_ubatch_cap() : 256u;
+    const uint32_t ubatch_cap =
+        requested_gpu_layers > 0 ? gpu_ubatch_cap(g_vulkan_precision_safe.load()) : 256u;
     cparams.n_ubatch = std::min<uint32_t>(ubatch_cap, cparams.n_batch);
     cparams.n_threads = n_threads;
     cparams.n_threads_batch = n_threads;
@@ -898,7 +920,10 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeLoadModel(
     // flash-attention kernels and GPU-resident KV are both device-specific code paths that the
     // GGML_VK_DISABLE_* envs do not cover. Standard attention on CPU + GPU-resident weights is
     // markedly slower, but it removes two whole suspect classes in one move.
-    if (requested_gpu_layers > 0 && g_vulkan_precision_safe.load()) {
+    // E24: flash-attention and GPU-resident KV stay off in BOTH modes until the subgroup-16
+    // FA path is separately device-verified — fast mode re-enables the env-gated speed set
+    // (fp16/MMVQ/dot-product/ubatch), not these two context-level paths.
+    if (requested_gpu_layers > 0) {
         cparams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
         cparams.offload_kqv = false;
     }

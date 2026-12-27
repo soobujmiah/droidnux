@@ -105,11 +105,12 @@ class GpuOffloadPolicyTest {
     }
 
     @Test
-    fun `E7 1_5b model is refused because it is at or above the unverified offload limit`() {
-        // Reference device 25053RT47C, 0.5.7-m4 (2026-12-25 16:14): qwen2.5-1.5b-q4_k_m (1100 MiB)
-        // passed the old `2 x size + 1024` gate (3155 MB required, 3938 MB free) and the process was
-        // killed 9 s after the load. 3 x 1100 + 1024 = 4324 MB > 3938 MB free, and the model is also
-        // above MAX_UNVERIFIED_OFFLOAD_MODEL_MB, so it can never be planned onto the GPU again.
+    fun `E7 1_5b shape is planned onto GPU under the E24 gates`() {
+        // E24 revision: E23 (pin 6530e17a) produced coherent GPU output on the reference device
+        // for the sub-1 GiB class, and the owner directed that the 1.5B class must attempt the
+        // GPU. The E7 1100 MiB shape now passes the raised 1536 MiB cap and the 2.0x+768 RAM
+        // gate (2968 MB required vs 3938 MB free). The 48-token probe + crash latch — not the
+        // plan — are the guards that stop a bad session; >= 1536 MiB still stays on CPU.
         val plan = GpuOffloadPolicy.plan(
             userOptIn = true,
             guardAllowed = true,
@@ -118,15 +119,31 @@ class GpuOffloadPolicyTest {
             modelSizeMb = 1_100L,
             availableRamMb = 3_938L,
         )
-        assertFalse(plan.offloads)
-        assertEquals(0, plan.gpuLayers)
-        assertTrue(plan.reason.contains("1 GiB") || plan.reason.contains("1024 MB"))
+        assertTrue(plan.offloads)
+        assertEquals(GpuOffloadPolicy.FULL_OFFLOAD_LAYERS, plan.gpuLayers)
     }
 
     @Test
-    fun `ram gate refuses a sub 1 GiB model that no longer fits the revised peak`() {
-        // E19: the multiplier is 2.25x + 768 MB (see GpuOffloadPolicy). A 900 MiB model needs
-        // 2793 MB, so at 2700 MB free the plan stays on CPU (the RAM gate must stand alone,
+    fun `3b class is refused at the raised unverified offload limit`() {
+        // 1918 MiB (llama-3.2-3b-q4_k_m) is above the 1536 MiB cap, so it stays on CPU until
+        // that size class is device-verified, no matter how much RAM is free.
+        val plan = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 3_000L,
+            modelSizeMb = 1_918L,
+            availableRamMb = 6_000L,
+        )
+        assertFalse(plan.offloads)
+        assertEquals(0, plan.gpuLayers)
+        assertTrue(plan.reason.contains("1536 MB"))
+    }
+
+    @Test
+    fun `ram gate refuses a sub cap model that no longer fits the revised peak`() {
+        // E24: the multiplier is 2.0x + 768 MB (see GpuOffloadPolicy). A 900 MiB model needs
+        // 2568 MB, so at 2500 MB free the plan stays on CPU (the RAM gate must stand alone,
         // below the unverified-size limit).
         val plan = GpuOffloadPolicy.plan(
             userOptIn = true,
@@ -134,18 +151,18 @@ class GpuOffloadPolicyTest {
             runtimeSupportsGpuOffload = true,
             modelParamsMillions = 1_700L,
             modelSizeMb = 900L,
-            availableRamMb = 2_700L,
+            availableRamMb = 2_500L,
         )
         assertFalse(plan.offloads)
-        assertTrue(plan.reason.contains("2793 MB"))
-        assertTrue(plan.reason.contains("2700 MB"))
+        assertTrue(plan.reason.contains("2568 MB"))
+        assertTrue(plan.reason.contains("2500 MB"))
     }
 
     @Test
     fun `E18 1_5b q4_0 passes the ram gate at the free ram the owner actually had`() {
         // E18 reference device: Qwen2.5-1.5B-Q4_0 (1011 MiB) was refused on every load with
         // "needs 4072 MB, device has 3880 MB free" under the old 3.0x gate, so GPU could never
-        // become ACTIVE for it. At 2.25x + 768 = 3043 MB required it may offload at 3880 MB free.
+        // become ACTIVE for it. At 2.0x + 768 = 2790 MB required it may offload at 3880 MB free.
         val plan = GpuOffloadPolicy.plan(
             userOptIn = true,
             guardAllowed = true,
@@ -161,8 +178,8 @@ class GpuOffloadPolicyTest {
     @Test
     fun `ram requirement scales with model size and adds fixed headroom`() {
         assertEquals(0L, GpuOffloadPolicy.requiredFreeRamMb(0L))
-        assertEquals(1_674L, GpuOffloadPolicy.requiredFreeRamMb(403L))
-        assertEquals(5_083L, GpuOffloadPolicy.requiredFreeRamMb(1_918L))
+        assertEquals(1_574L, GpuOffloadPolicy.requiredFreeRamMb(403L))
+        assertEquals(4_604L, GpuOffloadPolicy.requiredFreeRamMb(1_918L))
     }
 
     @Test

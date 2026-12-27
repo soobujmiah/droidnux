@@ -222,6 +222,10 @@ data class MainUiState(
     val remoteModelsError: String = "",
     /** Provider [remoteModels] was fetched for; the UI ignores lists from other providers. */
     val remoteModelsProviderId: String = "",
+    /** E24: key ring entries for [remoteKeyProviderId] (settings-dialog failsafe editor). */
+    val remoteKeyEntries: List<io.droidnux.core.ai.RemoteKeyEntry> = emptyList(),
+    /** Provider [remoteKeyEntries] belong to; empty until the dialog asks for a ring. */
+    val remoteKeyProviderId: String = "",
     val loadedLlamaContextSize: Int = 0,
     val loadedLlamaTrainContext: Int = 0,
     val loadedLlamaThreads: Int = 0,
@@ -1798,6 +1802,7 @@ class DroidNuxViewModel(
     /** Explicit user action after a latched crash: allow one more GPU attempt. */
     fun resetGpuOffloadLatch() {
         container.gpuOffloadGuard.resetLatch()
+        container.setGpuFastModeVerified(false)
         container.logStore.append(LogLevel.WARN, "ai-llm", "GPU offload crash latch cleared by user request")
         refreshGpuOffloadState()
         showBanner("GPU offload crash latch cleared — next model load may use ggml-vulkan again.", isError = false)
@@ -2180,15 +2185,21 @@ class DroidNuxViewModel(
                 // Crash latch: written before the first GPU touch, cleared only by a healthy session.
                 container.gpuOffloadGuard.onAttemptStarted("model-load:${model.fileName}")
             }
-            // E8: a GPU load always runs ggml-vulkan with its precision-reducing fast paths disabled.
-            // E7 measured correct CPU output and garbage GPU output on the same checkpoint, so the
-            // fast paths are the suspect; this is a single-variable experiment (numerics vs tok/s).
-            container.llamaBridge.setVulkanPrecisionSafe(gpuPlan.offloads)
+            // E24 tuning mode: precision-safe until this device's GPU numerics are verified
+            // (a safe-mode probe PASS sets the persisted fast flag for the NEXT process; this
+            // process keeps whatever mode its enumeration used). The flag is seeded correctly
+            // even for a CPU-first load, so a later GPU load in this process is never poisoned.
+            val gpuFastVerified = container.isGpuFastModeVerified()
+            container.llamaBridge.setVulkanPrecisionSafe(!gpuFastVerified)
             container.logStore.append(
                 LogLevel.INFO,
                 "ai-llm",
                 "GPU offload plan: ${gpuPlan.reason}" + if (gpuPlan.offloads) {
-                    " Vulkan precision-safe mode ON (fp16/coopmat/MMVQ/dot-product/graph-fusion disabled)."
+                    if (gpuFastVerified) {
+                        " Vulkan fast mode (device-verified: fp16/MMVQ/dot-product on, ubatch=32; probe still runs)."
+                    } else {
+                        " Vulkan precision-safe mode ON (fp16/coopmat/MMVQ/dot-product/graph-fusion disabled)."
+                    }
                 } else {
                     ""
                 },
@@ -2213,6 +2224,17 @@ class DroidNuxViewModel(
                         "gpuProbe=PASS word-like answer on ggml-vulkan (gpuLayers=${gpuPlan.gpuLayers})",
                     )
                     container.gpuOffloadGuard.onSessionHealthy()
+                    if (!gpuFastVerified) {
+                        // E24: numerics proven on this device. Persist fast mode for the next
+                        // process (envs are frozen at enumeration, so this process cannot
+                        // speed up mid-flight — the log line says so honestly).
+                        container.setGpuFastModeVerified(true)
+                        container.logStore.append(
+                            LogLevel.INFO,
+                            "ai-llm",
+                            "GPU device verified in precision-safe mode — fast Vulkan paths (fp16/MMVQ/ubatch=32) will apply from the next app launch.",
+                        )
+                    }
                 } else {
                     container.gpuOffloadGuard.onAttemptFailed("GPU coherence probe failed: $probeFailure")
                     container.logStore.append(
@@ -2221,7 +2243,18 @@ class DroidNuxViewModel(
                         "gpuProbe=FAILED reason=$probeFailure → unloading Vulkan and reloading on CPU",
                     )
                     withContext(Dispatchers.IO) { container.llamaBridge.unloadModel() }
-                    container.llamaBridge.setVulkanPrecisionSafe(false)
+                    if (gpuFastVerified) {
+                        // E24: fast mode produced garbage here — revoke it (next process
+                        // enumerates precision-safe again). This process already enumerated
+                        // with fast envs, which is exactly why the reload goes to CPU.
+                        container.setGpuFastModeVerified(false)
+                        container.logStore.append(
+                            LogLevel.WARN,
+                            "ai-llm",
+                            "GPU fast mode REVOKED after probe failure — next launch returns to precision-safe tuning.",
+                        )
+                    }
+                    container.llamaBridge.setVulkanPrecisionSafe(true)
                     res = withContext(Dispatchers.IO) {
                         container.llamaBridge.loadModel(
                             modelPath = blobPath,
@@ -2779,6 +2812,22 @@ class DroidNuxViewModel(
                 is AppResult.Failure -> showBanner(res.error.message, isError = true)
                 is AppResult.Success -> {
                     val preset = io.droidnux.core.ai.RemoteChatProviders.byId(providerId)
+                    // E24: a saved key also joins the provider's ring (deduped), so the
+                    // type-and-save flow keeps working and keys accumulate for rotation.
+                    if (apiKey.isNotBlank()) {
+                        viewModelScope.launch {
+                            val updated = withContext(Dispatchers.IO) {
+                                val next = io.droidnux.core.ai.RemoteKeyRingPolicy.upsert(
+                                    resolveRemoteKeyEntries(providerId), apiKey,
+                                )
+                                container.settingsRepository.saveRemoteKeyRingEntries(providerId, next)
+                                next
+                            }
+                            if (_uiState.value.remoteKeyProviderId == providerId) {
+                                _uiState.update { it.copy(remoteKeyEntries = updated) }
+                            }
+                        }
+                    }
                     container.logStore.append(
                         LogLevel.INFO,
                         "ai-network",
@@ -2787,6 +2836,108 @@ class DroidNuxViewModel(
                     showBanner("Remote chat settings saved", isError = false)
                 }
             }
+        }
+    }
+
+    // ---- E24 remote key ring: several keys per provider + automatic failsafe rotation ----
+
+    /** Loads the key ring for [providerId] into UI state (settings-dialog key editor). */
+    fun loadRemoteKeyEntries(providerId: String) {
+        viewModelScope.launch {
+            val entries = withContext(Dispatchers.IO) { resolveRemoteKeyEntries(providerId) }
+            _uiState.update { it.copy(remoteKeyEntries = entries, remoteKeyProviderId = providerId) }
+        }
+    }
+
+    /**
+     * Ring for [providerId], migrating the legacy single stored key into it on first use —
+     * only for the provider the legacy key was saved with (the global settings provider).
+     */
+    private suspend fun resolveRemoteKeyEntries(
+        providerId: String,
+    ): List<io.droidnux.core.ai.RemoteKeyEntry> {
+        var entries = container.settingsRepository.remoteKeyRingEntries(providerId)
+        if (entries.isEmpty()) {
+            val settings = _uiState.value.settings
+            val legacy = settings.remoteApiKey.trim()
+            if (providerId == settings.remoteProviderId && legacy.isNotBlank()) {
+                entries = listOf(io.droidnux.core.ai.RemoteKeyEntry(legacy))
+                container.settingsRepository.saveRemoteKeyRingEntries(providerId, entries)
+            }
+        }
+        return entries
+    }
+
+    /** Adds [rawKey] to [providerId]'s ring (deduped, capped). The full key is never logged. */
+    fun addRemoteApiKey(providerId: String, rawKey: String) {
+        val key = rawKey.trim()
+        if (key.isBlank()) return
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                val current = resolveRemoteKeyEntries(providerId)
+                val next = io.droidnux.core.ai.RemoteKeyRingPolicy.upsert(current, key)
+                if (next != current) {
+                    container.settingsRepository.saveRemoteKeyRingEntries(providerId, next)
+                }
+                next
+            }
+            _uiState.update { it.copy(remoteKeyEntries = updated, remoteKeyProviderId = providerId) }
+            container.logStore.append(
+                LogLevel.INFO,
+                "ai-network",
+                "Remote key added provider=$providerId key=${io.droidnux.core.ai.RemoteKeyEntry(key).maskedLabel()} ringSize=${updated.size}",
+            )
+            if (providerId == _uiState.value.settings.remoteProviderId) {
+                syncLegacyRemoteKey(providerId, updated)
+            }
+        }
+    }
+
+    /** Removes the ring entry at [index] for [providerId]. */
+    fun removeRemoteApiKey(providerId: String, index: Int) {
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                val current = resolveRemoteKeyEntries(providerId)
+                val next = current.filterIndexed { i, _ -> i != index }
+                container.settingsRepository.saveRemoteKeyRingEntries(providerId, next)
+                next
+            }
+            _uiState.update { it.copy(remoteKeyEntries = updated, remoteKeyProviderId = providerId) }
+            container.logStore.append(
+                LogLevel.INFO,
+                "ai-network",
+                "Remote key removed provider=$providerId index=$index",
+            )
+            if (providerId == _uiState.value.settings.remoteProviderId) {
+                syncLegacyRemoteKey(providerId, updated)
+            }
+        }
+    }
+
+    /**
+     * Keeps the legacy single-key setting pointing at the ring's first usable key, so
+     * diagnostics (remoteKeyPresent) and any legacy reader stay truthful after rotation.
+     * No-op for an empty ring (legacy-only installs keep their key untouched).
+     */
+    private fun syncLegacyRemoteKey(
+        providerId: String,
+        entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+    ) {
+        if (entries.isEmpty()) return
+        val settings = _uiState.value.settings
+        if (settings.remoteProviderId != providerId) return
+        val now = System.currentTimeMillis()
+        val active = io.droidnux.core.ai.RemoteKeyRingPolicy.usable(entries, now).firstOrNull()?.key
+            ?: entries.first().key
+        if (active == settings.remoteApiKey.trim()) return
+        viewModelScope.launch {
+            container.settingsRepository.updateRemoteChatConfig(
+                providerId = settings.remoteProviderId,
+                modelName = settings.remoteModelName,
+                baseUrl = settings.remoteBaseUrl,
+                apiKey = active,
+                enabled = settings.remoteChatEnabled,
+            )
         }
     }
 
@@ -2865,7 +3016,14 @@ class DroidNuxViewModel(
             showBanner("Set a model name for ${preset.displayName} in chat settings.", isError = true)
             return
         }
-        if (preset.requiresApiKey && apiKey.isBlank()) {
+        // E24: a ring-only install (keys added in the editor, legacy field cleared by a
+        // later blank save) still passes when the dialog already loaded this provider's ring.
+        val ringUiEntries = if (_uiState.value.remoteKeyProviderId == preset.id) {
+            _uiState.value.remoteKeyEntries
+        } else {
+            emptyList()
+        }
+        if (preset.requiresApiKey && apiKey.isBlank() && ringUiEntries.isEmpty()) {
             showBanner("Add your ${preset.displayName} API key in chat settings.", isError = true)
             return
         }
@@ -2915,24 +3073,68 @@ class DroidNuxViewModel(
                 }
             }
             val startMs = System.nanoTime() / 1_000_000L
-            val result = withContext(Dispatchers.IO) {
-                container.remoteChatHttpClient.chat(
-                    preset = preset,
-                    baseUrl = baseUrl,
-                    model = model,
-                    apiKey = apiKey,
-                    requestBody = requestBody,
-                    stream = stream,
-                    isCancelled = { remoteGenerationCancelled.get() },
-                    onDelta = { delta ->
-                        synchronized(acc) { acc.append(delta) }
-                        val now = System.nanoTime() / 1_000_000L
-                        if (now - lastPushMs >= 90L || delta.contains('\n')) {
-                            lastPushMs = now
-                            pushAssistant(synchronized(acc) { acc.toString() }, null)
-                        }
-                    },
+            // E24 failsafe rotation: try this provider's usable keys in ring order; a key
+            // that hits its limit (HTTP 429/401/402/403) is parked in the persisted ring and
+            // the next key takes over instead of failing the turn. The legacy single key
+            // stays a trailing candidate for older installs, and whichever key answered is
+            // synced back to the legacy setting (diagnostics stay truthful). Key material
+            // itself never reaches a log line — masked labels only.
+            var ringEntries = withContext(Dispatchers.IO) { resolveRemoteKeyEntries(preset.id) }
+            val candidates = mutableListOf<String>()
+            for (entry in io.droidnux.core.ai.RemoteKeyRingPolicy.usable(ringEntries, System.currentTimeMillis())) {
+                if (entry.key.isNotBlank() && entry.key !in candidates) candidates.add(entry.key)
+            }
+            if (apiKey.isNotBlank() && apiKey !in candidates) candidates.add(apiKey)
+            if (candidates.isEmpty() && ringEntries.isNotEmpty()) candidates.add(ringEntries.first().key)
+            if (candidates.isEmpty()) candidates.add(apiKey)
+            var attempt = 0
+            var result: io.droidnux.app.platform.ai.RemoteChatHttpResult
+            while (true) {
+                synchronized(acc) { acc.setLength(0) }
+                val attemptKey = candidates[attempt]
+                result = withContext(Dispatchers.IO) {
+                    container.remoteChatHttpClient.chat(
+                        preset = preset,
+                        baseUrl = baseUrl,
+                        model = model,
+                        apiKey = attemptKey,
+                        requestBody = requestBody,
+                        stream = stream,
+                        isCancelled = { remoteGenerationCancelled.get() },
+                        onDelta = { delta ->
+                            synchronized(acc) { acc.append(delta) }
+                            val now = System.nanoTime() / 1_000_000L
+                            if (now - lastPushMs >= 90L || delta.contains('\n')) {
+                                lastPushMs = now
+                                pushAssistant(synchronized(acc) { acc.toString() }, null)
+                            }
+                        },
+                    )
+                }
+                if (result.ok || result.cancelled || remoteGenerationCancelled.get()) break
+                if (!io.droidnux.core.ai.RemoteKeyRingPolicy.isRotationWorthy(result.httpCode)) break
+                if (attempt >= candidates.size - 1) break
+                ringEntries = io.droidnux.core.ai.RemoteKeyRingPolicy.withCooldown(
+                    ringEntries, attemptKey, System.currentTimeMillis(), result.httpCode,
                 )
+                val cooledEntries = ringEntries
+                withContext(Dispatchers.IO) {
+                    container.settingsRepository.saveRemoteKeyRingEntries(preset.id, cooledEntries)
+                }
+                container.logStore.append(
+                    LogLevel.WARN,
+                    "ai-network",
+                    "Remote key limit: provider=${preset.id} " +
+                        "key=${io.droidnux.core.ai.RemoteKeyEntry(attemptKey).maskedLabel()} " +
+                        "HTTP ${result.httpCode} -> cooling down, trying next key (${attempt + 2}/${candidates.size})",
+                )
+                attempt++
+            }
+            if (result.ok) {
+                syncLegacyRemoteKey(preset.id, ringEntries)
+                if (_uiState.value.remoteKeyProviderId == preset.id) {
+                    _uiState.update { it.copy(remoteKeyEntries = ringEntries) }
+                }
             }
             val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
             val finalText = result.text.ifBlank { synchronized(acc) { acc.toString() } }
@@ -2943,7 +3145,7 @@ class DroidNuxViewModel(
             )
             val stats = when {
                 cancelled -> "Stopped • $backendLabel • $model • ${elapsedMs} ms"
-                result.ok -> "API • ${preset.displayName} • $model • ${finalText.length} chars • ${elapsedMs} ms"
+                result.ok -> "API • ${preset.displayName} • $model • ${finalText.length} chars${if (attempt > 0) " • key ${attempt + 1}" else ""} • ${elapsedMs} ms"
                 else -> result.error.ifBlank { "Provider request failed" }
             }
             _uiState.update { state ->

@@ -71,6 +71,18 @@ object RemoteChatProviders {
             hint = "One key for many providers; model names use author/model form.",
         ),
         RemoteProviderPreset(
+            id = "nara",
+            displayName = "Nara Router",
+            shape = RemoteApiShape.OPENAI_COMPAT,
+            baseUrl = "https://router.bynara.id/v1",
+            authStyle = RemoteAuthStyle.BEARER,
+            // No guessed default model: the router owns its catalogue, so the flow is
+            // add key -> Verify & fetch models -> pick from the returned list (E24).
+            defaultModel = "",
+            requiresApiKey = true,
+            hint = "OpenAI-compatible router. Add a key, fetch models, then pick one from the list.",
+        ),
+        RemoteProviderPreset(
             id = "groq",
             displayName = "Groq",
             shape = RemoteApiShape.OPENAI_COMPAT,
@@ -234,6 +246,66 @@ object RemoteChatProviders {
             key.startsWith("sk-") -> "openai"
             else -> null
         }
+    }
+}
+
+/**
+ * One API key in a provider's key ring (E24 failsafe rotation).
+ *
+ * Providers hand out several keys with independent quotas; when the active key answers
+ * HTTP 429 (limit reached) or 401/402/403 (key rejected / out of credit), the chat path
+ * parks that key for [RemoteKeyRingPolicy.cooldownDurationMs] and retries with the next
+ * usable key instead of failing the turn. Cooldowns persist with the ring, so a hot key
+ * stays parked across restarts instead of being retried first on every launch.
+ */
+data class RemoteKeyEntry(
+    val key: String,
+    val cooldownUntilEpochMs: Long = 0L,
+) {
+    fun isAvailable(nowEpochMs: Long): Boolean = cooldownUntilEpochMs <= nowEpochMs
+
+    /** Log/UI-safe label (bullet mask + last 4). The full key never reaches logs. */
+    fun maskedLabel(): String = "\u2022\u2022\u2022\u2022" + key.takeLast(4)
+}
+
+/** Pure rotation policy for [RemoteKeyEntry] rings; unit-tested without any I/O. */
+object RemoteKeyRingPolicy {
+
+    /** Hard cap so a pasted-in history cannot grow the ring without bound. */
+    const val MAX_KEYS_PER_PROVIDER = 10
+
+    fun usable(entries: List<RemoteKeyEntry>, nowEpochMs: Long): List<RemoteKeyEntry> =
+        entries.filter { it.isAvailable(nowEpochMs) }
+
+    /** HTTP statuses that mean "this key is done for now" rather than "the request was wrong". */
+    fun isRotationWorthy(httpCode: Int): Boolean = cooldownDurationMs(httpCode) > 0L
+
+    fun cooldownDurationMs(httpCode: Int): Long = when (httpCode) {
+        429 -> 15L * 60L * 1000L          // rate limit / quota window
+        401, 402, 403 -> 60L * 60L * 1000L // rejected key / out of credit: park for an hour
+        else -> 0L
+    }
+
+    /** Returns the ring with [failedKey] parked, or the ring unchanged for non-rotatable codes. */
+    fun withCooldown(
+        entries: List<RemoteKeyEntry>,
+        failedKey: String,
+        nowEpochMs: Long,
+        httpCode: Int,
+    ): List<RemoteKeyEntry> {
+        val durationMs = cooldownDurationMs(httpCode)
+        if (durationMs <= 0L) return entries
+        return entries.map { entry ->
+            if (entry.key == failedKey) entry.copy(cooldownUntilEpochMs = nowEpochMs + durationMs) else entry
+        }
+    }
+
+    /** Appends [key] unless already present; existing entries (and cooldowns) are preserved. */
+    fun upsert(entries: List<RemoteKeyEntry>, key: String): List<RemoteKeyEntry> {
+        val trimmed = key.trim()
+        if (trimmed.isBlank() || entries.any { it.key == trimmed }) return entries
+        if (entries.size >= MAX_KEYS_PER_PROVIDER) return entries
+        return entries + RemoteKeyEntry(trimmed)
     }
 }
 
