@@ -19,6 +19,8 @@ class AndroidNotificationHelper(
     companion object {
         const val CHANNEL_ID_TASKS = "droidnux_tasks"
         const val NOTIFICATION_ID_INTEGRITY = 1001
+        const val NOTIFICATION_ID_BENCHMARK = 1002
+        const val NOTIFICATION_ID_DIAGNOSTIC = 1003
     }
 
     fun ensureChannels() {
@@ -66,5 +68,32 @@ class AndroidNotificationHelper(
         ) {
             NotificationManagerCompat.from(appContext).notify(NOTIFICATION_ID_INTEGRITY, notification)
         }
+    }
+
+    /**
+     * E28 owner policy: there is no in-app ticker/banner any more. Notices that matter after the
+     * fact — a long task finished (benchmark, diagnostic export, integrity check) — go to the
+     * system notification shade only: LOW importance (silent, no heads-up, no ticker text),
+     * auto-cancel on tap. Routine in-context feedback stays inline in the screen that owns it.
+     */
+    fun notifyTaskEvent(notificationId: Int, title: String, body: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                appContext,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+        if (!NotificationManagerCompat.from(appContext).areNotificationsEnabled()) return
+        ensureChannels()
+        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID_TASKS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setAutoCancel(true)
+            .build()
+        runCatching { NotificationManagerCompat.from(appContext).notify(notificationId, notification) }
     }
 }

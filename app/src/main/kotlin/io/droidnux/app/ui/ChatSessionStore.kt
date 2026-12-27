@@ -19,12 +19,15 @@ object ChatSessionStore {
         val sessions: Map<String, List<ChatMessage>>,
         val created: Map<String, Long>,
         val activeId: String,
+        /** E28: user-chosen titles (rename), keyed by session id; empty for older documents. */
+        val titles: Map<String, String> = emptyMap(),
     )
 
     fun encode(
         sessions: Map<String, List<ChatMessage>>,
         created: Map<String, Long>,
         activeId: String,
+        titles: Map<String, String> = emptyMap(),
     ): String {
         val root = JSONObject()
         root.put("v", 1)
@@ -37,6 +40,7 @@ object ChatSessionStore {
             val session = JSONObject()
             session.put("id", id)
             session.put("created", created[id] ?: 0L)
+            titles[id]?.takeIf { it.isNotBlank() }?.let { session.put("title", it) }
             val messages = JSONArray()
             for (message in sessions[id].orEmpty().takeLast(MAX_MESSAGES_PER_SESSION)) {
                 val entry = JSONObject()
@@ -64,11 +68,13 @@ object ChatSessionStore {
         val arr = root.optJSONArray("sessions") ?: return@runCatching null
         val sessions = LinkedHashMap<String, List<ChatMessage>>()
         val created = HashMap<String, Long>()
+        val titles = HashMap<String, String>()
         for (index in 0 until arr.length()) {
             val session = arr.optJSONObject(index) ?: continue
             val id = session.optString("id")
             if (id.isBlank()) continue
             created[id] = session.optLong("created", 0L)
+            session.optString("title").trim().takeIf { it.isNotBlank() }?.let { titles[id] = it }
             val messagesArray = session.optJSONArray("msgs") ?: JSONArray()
             val messages = ArrayList<ChatMessage>(messagesArray.length())
             for (j in 0 until messagesArray.length()) {
@@ -89,7 +95,12 @@ object ChatSessionStore {
         if (sessions.isEmpty()) {
             null
         } else {
-            Loaded(sessions = sessions, created = created, activeId = root.optString("active", ""))
+            Loaded(
+                sessions = sessions,
+                created = created,
+                activeId = root.optString("active", ""),
+                titles = titles,
+            )
         }
     }.getOrNull()
 }

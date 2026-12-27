@@ -396,6 +396,61 @@ class ExtendedBenchmarkSuiteTest {
     }
 
     @Test
+    fun graphicsFrameWorkloadVerifiesWithFps() {
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            graphicsFrameProbe = GraphicsFrameProbe {
+                GraphicsFrameSample(
+                    renderer = "Adreno (TM) 825",
+                    width = 640,
+                    height = 360,
+                    frameTimesMs = List(120) { 8.0 },
+                    checksum = 123456L,
+                    verified = true,
+                )
+            },
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.GPU_GRAPHICS)),
+            environment = { environment() },
+        )
+        val case = report.cases.first()
+        assertEquals("gpu_graphics_frame_time", case.caseId)
+        assertEquals(BenchmarkStatus.VERIFIED, case.status)
+        assertEquals(BenchmarkMetric.LATENCY_MS, case.metric)
+        assertTrue(case.formattedValue.contains("fps"))
+        assertEquals("125.00", case.metadata["fps"])
+        assertEquals("120", case.metadata["frames"])
+    }
+
+    @Test
+    fun graphicsFrameWorkloadFailureIsReportedHonestly() {
+        val suite = ExtendedBenchmarkSuite(
+            broker = newBroker(),
+            thermalProvider = { ThermalPolicyLevel.NONE },
+            graphicsFrameProbe = GraphicsFrameProbe { _ ->
+                GraphicsFrameSample(
+                    renderer = "Adreno (TM) 825",
+                    width = 640,
+                    height = 360,
+                    frameTimesMs = emptyList(),
+                    checksum = 0L,
+                    verified = false,
+                    error = "shader compile failed",
+                )
+            },
+        )
+        val report = suite.run(
+            config = fastConfig(categories = setOf(BenchmarkCategory.GPU_GRAPHICS)),
+            environment = { environment() },
+        )
+        val case = report.cases.first()
+        assertEquals(BenchmarkStatus.FAILED, case.status)
+        assertTrue(case.reason!!.contains("shader compile failed"))
+    }
+
+    @Test
     fun gpuRejectionIsReportedAsUnsupportedInsteadOfAFailedRow() {
         val broker = RuntimeBroker(
             cpuBackend = CpuComputeBackend(availableCores = 4),

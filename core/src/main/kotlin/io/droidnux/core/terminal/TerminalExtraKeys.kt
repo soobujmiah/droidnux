@@ -193,7 +193,26 @@ object TerminalExtraKeys {
     /// four bare arrows this bar used to show.
     val NAV_KEY_IDS: List<String> = listOf("UP", "DOWN", "LEFT", "RIGHT", "HOME", "END", "PGUP", "PGDN", "INS", "DEL")
 
+    /**
+     * E28 owner layout for the default 2-row bar (37 catalog keys + the 3 utility chips = 40 chips,
+     * 20 per row, each row keeping the one-line chip size and scrolling sideways):
+     *  * Row 1: Esc Ctrl Alt Tab, then the cursor-up arrow directly above Down, Home and End in the
+     *    same top line, then ^C ^D ^L on the right of the first screen, then shell symbols.
+     *  * Row 2: PgUp PgDn Ins, then the arrow cluster Left Down Right at positions 4-5-6 (Down sits
+     *    exactly under Up from row 1, forming the inverted-T the owner asked for), Del, symbols,
+     *    and finally the Copy/Paste/Clear utility chips the bar appends.
+     */
     val DEFAULT_KEY_IDS: List<String> = listOf(
+        // Row 1 (positions 1-20)
+        "ESC", "CTRL", "ALT", "TAB", "UP", "HOME", "END", "CTRL_C", "CTRL_D", "CTRL_L",
+        "PIPE", "AMP", "SEMI", "SLASH", "DASH", "TILDE", "BACKTICK", "QUOTE", "APOS", "LPAREN",
+        // Row 2 (positions 21-37; the 3 utility chips complete the row)
+        "PGUP", "PGDN", "INS", "LEFT", "DOWN", "RIGHT", "DEL", "RPAREN", "LBRACE", "RBRACE",
+        "LT", "GT", "EQ", "DOLLAR", "STAR", "QUEST", "HASH",
+    )
+
+    /** The E27 default order, kept only so a persisted copy migrates to the E28 owner layout. */
+    private val PREVIOUS_DEFAULT_KEY_IDS: List<String> = listOf(
         "ESC", "CTRL", "ALT", "TAB",
     ) + NAV_KEY_IDS + listOf(
         "CTRL_C", "CTRL_D", "CTRL_L",
@@ -365,12 +384,19 @@ object TerminalExtraKeys {
     fun startsWithOwnerOrder(ids: List<String>): Boolean =
         ids.take(4) == listOf("ESC", "CTRL", "ALT", "TAB")
 
-    /** True when the nav block follows the modifier block in the owner-specified order. */
+    /**
+     * True when [ids] carries the E28 owner layout: modifiers first, cursor-up at position 5 with
+     * Home/End and ^C following in the top line, and the Left-Down-Right cluster consecutive
+     * (Down lands under Up once the bar chunks 40 chips into 2 rows of 20).
+     */
     fun navBlockAfterModifiers(ids: List<String>): Boolean {
-        val mods = listOf("ESC", "CTRL", "ALT", "TAB")
-        if (ids.size < mods.size + NAV_KEY_IDS.size) return false
-        if (ids.take(mods.size) != mods) return false
-        return ids.subList(mods.size, mods.size + NAV_KEY_IDS.size) == NAV_KEY_IDS
+        val head = listOf("ESC", "CTRL", "ALT", "TAB", "UP", "HOME", "END", "CTRL_C")
+        if (ids.size < head.size) return false
+        if (ids.take(head.size) != head) return false
+        val cluster = ids.indexOf("LEFT")
+        return cluster > 0 &&
+            ids.getOrNull(cluster + 1) == "DOWN" &&
+            ids.getOrNull(cluster + 2) == "RIGHT"
     }
 
     /**
@@ -392,8 +418,12 @@ object TerminalExtraKeys {
         if (raw.isNullOrBlank()) return DEFAULT_KEY_IDS
         val parsed = raw.split(',').map { it.trim() }.filter { it in byId }.distinct()
         if (parsed.isEmpty()) return DEFAULT_KEY_IDS
-        // A stored copy of the old default is not a user choice; migrate it to the owner order.
-        return if (parsed == LEGACY_DEFAULT_KEY_IDS) DEFAULT_KEY_IDS else parsed
+        // A stored copy of an old default is not a user choice; migrate it to the owner order.
+        return if (parsed == LEGACY_DEFAULT_KEY_IDS || parsed == PREVIOUS_DEFAULT_KEY_IDS) {
+            DEFAULT_KEY_IDS
+        } else {
+            parsed
+        }
     }
 
     // Custom keys persist as one string: records joined by \u001E, label/payload by \u001F,

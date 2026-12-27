@@ -129,6 +129,17 @@ interface AppContainer {
     fun markGpuSafeVerified(quant: String) {}
     fun markGpuFastVerified(quant: String) {}
     fun markGpuFastFailed(quant: String) {}
+
+    /**
+     * E28: per-model GPU load-crash marks (`crash:<fileName>` lines in the same store). Owner
+     * E27 export: the 1.5B Q4_K_M died natively during its GPU load while the 0.5B Q4_0 ran fine
+     * — the global latch then blocked GPU for every model until a manual reset. A crash-marked
+     * model now loads on CPU automatically (never re-crashes the process), other models keep
+     * offloading, and the user reset clears the marks for one retry.
+     */
+    fun isGpuLoadCrashedFor(fileName: String): Boolean = false
+    fun markGpuLoadCrashedFor(fileName: String) {}
+    fun clearGpuLoadCrashMarks() {}
     val remoteChatHttpClient: RemoteChatHttpClient
         get() = RemoteChatHttpClient()
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
@@ -411,6 +422,23 @@ class DefaultAppContainer(context: Context) : AppContainer {
         lines.removeAll { it == "failed:$quant" }
         if (!lines.contains("fast:$quant")) lines += "fast:$quant"
         writeGpuFastModeLines(lines)
+    }
+
+    override fun isGpuLoadCrashedFor(fileName: String): Boolean =
+        gpuFastModeLines().contains("crash:${fileName.lowercase()}")
+
+    override fun markGpuLoadCrashedFor(fileName: String) {
+        val lines = gpuFastModeLines()
+        val line = "crash:${fileName.lowercase()}"
+        if (!lines.contains(line)) {
+            lines += line
+            writeGpuFastModeLines(lines)
+        }
+    }
+
+    override fun clearGpuLoadCrashMarks() {
+        val lines = gpuFastModeLines()
+        writeGpuFastModeLines(lines.filterNot { it.startsWith("crash:") })
     }
 
     override fun markGpuFastFailed(quant: String) {

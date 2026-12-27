@@ -53,6 +53,7 @@ fun HomeScreen(
     onNavigateSettings: () -> Unit,
     onNavigateAi: () -> Unit,
     onNavigateRuntime: () -> Unit,
+    onDismissNotice: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val device = state.deviceProfile
@@ -110,6 +111,31 @@ fun HomeScreen(
                     text = stringResource(R.string.home_hero_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // E28: status notices live inline on Home (dismissible card in the layout) instead of
+        // the old floating top ticker pill. Long-task completions additionally post to the
+        // system notification shade; nothing slides over the user's screen any more.
+        state.statusMessage?.let { notice ->
+            item {
+                InfoBanner(
+                    title = stringResource(R.string.home_notice_title),
+                    body = notice,
+                    modifier = Modifier.testTag("home_status_notice"),
+                    containerColor = if (state.isErrorMessage) {
+                        MaterialTheme.colorScheme.errorContainer
+                    } else {
+                        MaterialTheme.colorScheme.inverseSurface
+                    },
+                    contentColor = if (state.isErrorMessage) {
+                        MaterialTheme.colorScheme.onErrorContainer
+                    } else {
+                        MaterialTheme.colorScheme.inverseOnSurface
+                    },
+                    actionLabel = stringResource(R.string.action_close),
+                    onAction = onDismissNotice,
                 )
             }
         }

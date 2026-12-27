@@ -356,7 +356,7 @@ data class AppSettings(
         const val MAX_MANUAL_FPS = 144
         val FPS_PRESETS = listOf(0, 30, 60, 90, 120)
 
-        const val DEFAULT_KEY_ROW_COUNT = 1
+        const val DEFAULT_KEY_ROW_COUNT = 2 // E28 owner: two shortcut rows by default (1 and 3 remain selectable)
         const val DEFAULT_KEY_SIZE = 1 // 0 = Compact, 1 = Medium, 2 = Large
         /**
          * The terminal bar's default keys. Kept as an alias of [io.droidnux.core.terminal.TerminalExtraKeys]

@@ -56,6 +56,9 @@ import io.droidnux.core.hardware.ComputeOutput
 import io.droidnux.core.hardware.ComputeReferenceKernels
 import io.droidnux.core.hardware.ComputeWorkload
 import io.droidnux.core.hardware.EvidenceTier
+import io.droidnux.app.platform.hardware.AndroidGlesGraphicsBenchmark
+import io.droidnux.core.hardware.BenchmarkHistoryCodec
+import io.droidnux.core.hardware.BenchmarkHistoryEntry
 import io.droidnux.core.hardware.HardwareCapabilitySnapshot
 import io.droidnux.core.hardware.RuntimeBenchmarkReport
 import io.droidnux.core.hardware.RuntimeBenchmarkSuite
@@ -149,6 +152,8 @@ data class ChatSessionMeta(
     val title: String = "",
     val createdEpochMs: Long = 0L,
     val messageCount: Int = 0,
+    /** E28: last-message snippet shown under the title in the polished session picker. */
+    val preview: String = "",
 )
 
 /** Live model-store download state shown on the Store tab card (E17). */
@@ -265,6 +270,8 @@ data class MainUiState(
     val isRunningExtendedBenchmark: Boolean = false,
     val extendedBenchmarkPresetLabel: String = "Quick",
     val lastExtendedBenchmarkAtIso: String = "",
+    /** E28: durable extended-benchmark history, newest first (max 20, persisted). */
+    val benchmarkHistory: List<BenchmarkHistoryEntry> = emptyList(),
     val isRunningSelfTest: Boolean = false,
     val selfTestProgressText: String = "",
     val selfTestCompletedSteps: Int = 0,
@@ -285,6 +292,9 @@ class DroidNuxViewModel(
     // mirrored into UiState.chatMessages for rendering and generation.
     private val chatSessionMessages = mutableMapOf<String, List<ChatMessage>>()
     private val chatSessionCreated = mutableMapOf<String, Long>()
+    private val chatSessionTitles = mutableMapOf<String, String>()
+    /** E28: crash auto-recovery runs at most once per process (see refreshGpuOffloadState). */
+    private var gpuCrashRecoveredThisProcess = false
     private var chatSessionsRestored = false
 
     private val _uiState = MutableStateFlow(
@@ -370,6 +380,7 @@ class DroidNuxViewModel(
                 ) {
                     chatSessionMessages.putAll(loaded.sessions)
                     chatSessionCreated.putAll(loaded.created)
+                    chatSessionTitles.putAll(loaded.titles)
                     val activeId = loaded.activeId.takeIf { loaded.sessions.containsKey(it) }
                         ?: loaded.sessions.keys.maxByOrNull { loaded.created[it] ?: 0L }
                     if (activeId != null) {
@@ -383,6 +394,14 @@ class DroidNuxViewModel(
                         chatSessionsRestored = true
                     }
                 }
+            }
+        }
+        // E28 benchmark history: restore the durable run list so trends survive restarts.
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.IO) { container.settingsRepository.loadBenchmarkHistoryText() }
+            val entries = BenchmarkHistoryCodec.decode(text)
+            if (entries.isNotEmpty()) {
+                _uiState.update { it.copy(benchmarkHistory = entries) }
             }
         }
         // E27: debounce-persist chat messages (StateFlow conflation keeps streaming cheap).
@@ -1022,6 +1041,13 @@ class DroidNuxViewModel(
                     _uiState.update { it.copy(lastExport = result, exportPreview = null) }
                     refreshDiagnosticsAndAudit()
                     showBanner("Diagnostic ZIP ready", isError = false)
+                    if (_uiState.value.settings.taskNotificationsEnabled) {
+                        container.notificationHelper.notifyTaskEvent(
+                            io.droidnux.app.platform.AndroidNotificationHelper.NOTIFICATION_ID_DIAGNOSTIC,
+                            "Diagnostic report ready",
+                            result.fileName,
+                        )
+                    }
                     onReady(result)
                 }
                 is AppResult.Failure -> {
@@ -1767,6 +1793,9 @@ class DroidNuxViewModel(
                     llmLanguageProbe = banglaProbe,
                     llmCoherenceProbe = coherenceProbe,
                     graphicsProbe = { _uiState.value.hardwareSnapshot?.graphicsApi?.glesRenderer },
+                    // E28: real OpenGL ES frame workload so gpu_graphics_frame_time verifies
+                    // with an actual render+readback instead of staying NOT_TESTED forever.
+                    graphicsFrameProbe = AndroidGlesGraphicsBenchmark().asFrameProbe(),
                     llmBackendLabelProvider = {
                         if (container.llamaBridge.isGpuOffloadActive()) {
                             val layers = _uiState.value.loadedLlamaSummary
@@ -1820,6 +1849,44 @@ class DroidNuxViewModel(
                     "cancelled=${report.cancellationObserved}",
             )
             val cancelledRun = report.cancellationObserved || cancelFlag.get()
+            if (!cancelledRun) {
+                // E28: durable benchmark history (newest 20) so every build's numbers can be
+                // compared without re-running the suite; persisted via DataStore text.
+                val entry = BenchmarkHistoryEntry(
+                    epochMs = System.currentTimeMillis(),
+                    presetLabel = preset.label,
+                    cases = report.cases.size,
+                    verified = report.verifiedCount,
+                    passed = report.cases.count {
+                        it.status == io.droidnux.core.hardware.BenchmarkStatus.PASSED
+                    },
+                    failed = report.failedCount,
+                    unsupported = report.unsupportedCount,
+                    unavailable = report.unavailableCount,
+                    notTested = report.notTestedCount,
+                    durationMs = report.totalDurationMillis,
+                    thermalBefore = report.environment.thermalBefore,
+                    thermalAfter = report.environment.thermalAfter,
+                )
+                val updatedHistory = BenchmarkHistoryCodec.prepend(_uiState.value.benchmarkHistory, entry)
+                _uiState.update { it.copy(benchmarkHistory = updatedHistory) }
+                viewModelScope.launch {
+                    withContext(Dispatchers.IO) {
+                        container.settingsRepository.saveBenchmarkHistoryText(
+                            BenchmarkHistoryCodec.encode(updatedHistory),
+                        )
+                    }
+                }
+                // E28 owner policy: no in-app ticker — a finished long task posts ONE silent
+                // entry to the notification shade (only when task notifications are enabled).
+                if (_uiState.value.settings.taskNotificationsEnabled) {
+                    container.notificationHelper.notifyTaskEvent(
+                        io.droidnux.app.platform.AndroidNotificationHelper.NOTIFICATION_ID_BENCHMARK,
+                        "Benchmark complete",
+                        "${entry.verified} verified • ${entry.failed} failed • ${entry.cases} cases (${entry.presetLabel})",
+                    )
+                }
+            }
             showBanner(
                 if (cancelledRun) {
                     "Benchmark cancelled (${report.cases.size} case(s) recorded)"
@@ -1830,6 +1897,15 @@ class DroidNuxViewModel(
                 isError = report.failedCount > 0,
             )
         }
+    }
+
+    /** E28: forget the durable benchmark history (runs themselves are unaffected). */
+    fun clearBenchmarkHistory() {
+        _uiState.update { it.copy(benchmarkHistory = emptyList()) }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { container.settingsRepository.saveBenchmarkHistoryText("") }
+        }
+        container.logStore.append(LogLevel.INFO, "runtime", "Benchmark history cleared")
     }
 
     fun cancelExtendedBenchmarks() {
@@ -1882,11 +1958,39 @@ class DroidNuxViewModel(
             }.getOrDefault(false)
             val bundled = container.llamaBridge.isGpuOffloadBundled
             val runtimeSupports = container.llamaBridge.supportsGpuOffload
-            val decision = container.gpuOffloadGuard.evaluate(
+            var decision = container.gpuOffloadGuard.evaluate(
                 userOptIn = optIn,
                 backendBundled = bundled,
                 runtimeSupportsGpuOffload = runtimeSupports,
             )
+            // E28 crash auto-recovery: a marker still IN_FLIGHT at a fresh evaluation means the
+            // previous process died during that exact model's GPU load (owner E27: 1.5B crashed,
+            // 0.5B fine, yet the global latch blocked GPU for everything). Mark THAT model
+            // GPU-unsafe (it will load on CPU from now on), clear the latch so other models can
+            // still offload, and log the recovery — one crash no longer ends GPU for the device.
+            if (decision.state == io.droidnux.core.ai.GpuGuardState.TRIPPED_PREVIOUS_CRASH &&
+                !gpuCrashRecoveredThisProcess && !_uiState.value.isLoadingLlama
+            ) {
+                gpuCrashRecoveredThisProcess = true
+                val crashedFile = decision.latchReason.orEmpty()
+                    .removePrefix("model-load:").trim()
+                    .substringAfterLast('/').substringAfterLast('\\')
+                if (crashedFile.isNotBlank()) {
+                    container.markGpuLoadCrashedFor(crashedFile)
+                    container.gpuOffloadGuard.resetLatch()
+                    container.logStore.append(
+                        LogLevel.WARN,
+                        "ai-llm",
+                        "GPU crash auto-recovery: $crashedFile died during its GPU load on a previous launch; " +
+                            "marked GPU-unsafe for this model only (CPU from now on) and the global latch was cleared.",
+                    )
+                    decision = container.gpuOffloadGuard.evaluate(
+                        userOptIn = optIn,
+                        backendBundled = bundled,
+                        runtimeSupportsGpuOffload = runtimeSupports,
+                    )
+                }
+            }
             _uiState.update {
                 it.copy(
                     gpuOffloadState = decision.state.name,
@@ -1931,7 +2035,9 @@ class DroidNuxViewModel(
     /** Explicit user action after a latched crash: allow one more GPU attempt. */
     fun resetGpuOffloadLatch() {
         container.gpuOffloadGuard.resetLatch()
-        container.setGpuFastModeVerified(false)
+        // E28: a manual reset retries GPU for crash-marked models too, but keeps the proven
+        // per-class fast/safe verdicts (the old setGpuFastModeVerified(false) deleted them all).
+        container.clearGpuLoadCrashMarks()
         container.logStore.append(LogLevel.WARN, "ai-llm", "GPU offload crash latch cleared by user request")
         refreshGpuOffloadState()
         showBanner("GPU offload crash latch cleared — next model load may use ggml-vulkan again.", isError = false)
@@ -1945,7 +2051,18 @@ class DroidNuxViewModel(
     private suspend fun resolveGpuOffloadPlan(
         modelSizeBytes: Long,
         availableRamMb: Long,
+        modelFileName: String = "",
     ): io.droidnux.core.ai.GpuOffloadPlan {
+        // E28: a model that already crashed the GPU driver once (auto-recovered at launch) is
+        // never sent to ggml-vulkan again until the user resets the latch — it loads on CPU
+        // instead of taking the whole process down with it. Other models are unaffected.
+        if (modelFileName.isNotBlank() && container.isGpuLoadCrashedFor(modelFileName)) {
+            return io.droidnux.core.ai.GpuOffloadPlan(
+                gpuLayers = 0,
+                reason = "CPU only: $modelFileName crashed the GPU driver during a previous GPU load " +
+                    "and is marked GPU-unsafe on this device. Reset the GPU latch in AI settings to retry it.",
+            )
+        }
         val optIn = runCatching {
             container.settingsRepository.settings.first().aiGpuOffloadEnabled
         }.getOrDefault(false)
@@ -1967,6 +2084,21 @@ class DroidNuxViewModel(
             availableRamMb = availableRamMb,
         )
     }
+
+    /**
+     * E28 thermal guard (owner: full GPU speed, but block AI work when the phone overheats).
+     * Reads the LIVE platform thermal status instead of the startup snapshot, so a hot device
+     * blocks new local loads/generation at SEVERE+ and stops an in-flight answer — while cool
+     * devices are never throttled by the guard. UNKNOWN (no sensor reading) never blocks.
+     */
+    private fun freshThermalLevel(): ThermalPolicyLevel =
+        ThermalPolicyLevel.fromPlatformLabel(
+            runCatching { container.deviceInfoProvider.captureProfile().thermalStatus }
+                .getOrDefault(_uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN"),
+        )
+
+    private fun thermalBlocksAi(level: ThermalPolicyLevel): Boolean =
+        level.rank >= ThermalPolicyLevel.SEVERE.rank
 
     private fun showBanner(message: String, isError: Boolean) {
         _uiState.update { it.copy(statusMessage = message, isErrorMessage = isError) }
@@ -2288,11 +2420,17 @@ class DroidNuxViewModel(
                 showBanner("llama.cpp native engine is not available in this build.", isError = true)
                 return@launch
             }
-            val thermal = ThermalPolicyLevel.fromPlatformLabel(
-                _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
-            )
-            if (thermal == ThermalPolicyLevel.CRITICAL || thermal == ThermalPolicyLevel.EMERGENCY) {
-                showBanner("Model load deferred due to device thermal state (${thermal.name}).", isError = true)
+            val thermal = freshThermalLevel()
+            if (thermalBlocksAi(thermal)) {
+                container.logStore.append(
+                    LogLevel.WARN, "ai-llm",
+                    "Model load blocked by thermal guard (level=${thermal.name})",
+                )
+                showBanner(
+                    "Model load paused: the phone is too hot (thermal ${thermal.name}). " +
+                        "Let it cool down, then load again.",
+                    isError = true,
+                )
                 return@launch
             }
             _uiState.update { it.copy(isLoadingLlama = true, llamaStatsSummary = "Loading ${model.displayName}…", contextClampNotice = "") }
@@ -2309,7 +2447,7 @@ class DroidNuxViewModel(
                 currentSettings.aiThreads.coerceIn(1, 8)
             }
             val freeRamMb = container.deviceInfoProvider.captureProfile().availableRamMb
-            val gpuPlan = resolveGpuOffloadPlan(model.sizeBytes, freeRamMb)
+            val gpuPlan = resolveGpuOffloadPlan(model.sizeBytes, freeRamMb, model.fileName)
             if (gpuPlan.offloads) {
                 // Crash latch: written before the first GPU touch, cleared only by a healthy session.
                 container.gpuOffloadGuard.onAttemptStarted("model-load:${model.fileName}")
@@ -2326,8 +2464,11 @@ class DroidNuxViewModel(
             // and the probe remains the guard.
             val quantClass = gpuQuantClass(model.fileName)
             val firstLoadInProcess = !container.llamaBridge.anyModelLoadAttempted
-            val fastEligible = gpuPlan.offloads && !container.isGpuFastFailedFor(quantClass) &&
-                (container.isGpuFastVerifiedFor(quantClass) || container.isGpuSafeVerifiedFor(quantClass))
+            // E28 owner direction: use the fastest Vulkan paths FIRST instead of throttling to
+            // precision-safe speed for a whole process. The 48-token coherence probe still guards
+            // every load — a fast failure marks only this class failed and reloads on CPU here,
+            // precision-safe next process; a native crash is caught by the per-model crash mark.
+            val fastEligible = gpuPlan.offloads && !container.isGpuFastFailedFor(quantClass)
             // A CPU-only load must not consume the one pre-enumeration choice: it keeps
             // the Application-seeded mode so a later GPU load this process still gets it.
             val effectivePrecisionSafe = if (firstLoadInProcess && gpuPlan.offloads) {
@@ -2380,7 +2521,7 @@ class DroidNuxViewModel(
                             if (container.isGpuFastFailedFor(quantClass)) {
                                 "GPU $quantClass class verified in precision-safe mode (fast paths previously failed for this class, so it stays safe)."
                             } else {
-                                "GPU $quantClass class verified in precision-safe mode — fast Vulkan paths (fp16/MMVQ/ubatch=32) will be attempted for this class from the next app launch."
+                                "GPU $quantClass class verified in precision-safe mode — fast Vulkan paths (fp16/MMVQ/ubatch=32) are attempted first from the next load of this class."
                             },
                         )
                     } else {
@@ -2644,11 +2785,17 @@ class DroidNuxViewModel(
             showBanner("Load an imported GGUF model first.", isError = true)
             return
         }
-        val thermalBefore = ThermalPolicyLevel.fromPlatformLabel(
-            _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
-        )
-        if (thermalBefore == ThermalPolicyLevel.CRITICAL || thermalBefore == ThermalPolicyLevel.EMERGENCY) {
-            showBanner("Generation deferred due to thermal state (${thermalBefore.name}).", isError = true)
+        val thermalBefore = freshThermalLevel()
+        if (thermalBlocksAi(thermalBefore)) {
+            container.logStore.append(
+                LogLevel.WARN, "ai-llm",
+                "Generation blocked by thermal guard (level=${thermalBefore.name})",
+            )
+            showBanner(
+                "Generation paused: the phone is too hot (thermal ${thermalBefore.name}). " +
+                    "Let it cool down, then try again.",
+                isError = true,
+            )
             return
         }
         // Snapshot prior conversation turns so multi-turn context is preserved seamlessly.
@@ -2696,6 +2843,10 @@ class DroidNuxViewModel(
         val repeatPenalty = samplingSettings.aiRepeatPenalty
         // Stream-level abort flag shared with the token callback below.
         var abortedEarly = false
+        // E28: thermal stop is separate from the quality abort — a heat-stopped answer keeps its
+        // partial text (like a user stop) instead of being judged as token salad.
+        var thermalAborted = false
+        var lastThermalCheckMs = 0L
 
         val userMsg = ChatMessage(id = "u-${System.nanoTime()}", isUser = true, text = cleanPrompt)
         val assistantMsgId = "a-${System.nanoTime()}"
@@ -2734,6 +2885,22 @@ class DroidNuxViewModel(
                                     val snap = acc.toString()
                                     // Stop as soon as the answer is visibly unrecoverable; waiting for the
                                     // full budget wastes 10-25 s and only produces more token salad.
+                                    // E28 thermal guard: re-check the live thermal level about
+                                    // once a second; on SEVERE+ stop the stream cleanly.
+                                    if (!abortedEarly && nowMs - lastThermalCheckMs >= 1000L) {
+                                        lastThermalCheckMs = nowMs
+                                        val liveThermal = freshThermalLevel()
+                                        if (thermalBlocksAi(liveThermal)) {
+                                            abortedEarly = true
+                                            thermalAborted = true
+                                            container.logStore.append(
+                                                LogLevel.WARN,
+                                                "ai-llm",
+                                                "Thermal guard stopped generation mid-stream (level=${liveThermal.name})",
+                                            )
+                                            runCatching { container.llamaBridge.requestCancel() }
+                                        }
+                                    }
                                     if (!abortedEarly && io.droidnux.core.ai.AnswerQualityGuard.shouldAbortEarly(
                                             snap,
                                             answerLanguage,
@@ -2771,7 +2938,7 @@ class DroidNuxViewModel(
             }
             // An early abort is our own cancel, not a user stop: the partial text still has to be judged so
             // it is never shown as an answer.
-            var quality = if (res.ok && (!res.cancelled || abortedEarly)) {
+            var quality = if (res.ok && (!res.cancelled || abortedEarly) && !thermalAborted) {
                 io.droidnux.core.ai.AnswerQualityGuard.evaluate(
                     answerLanguage,
                     synchronized(acc) { acc.toString() },
@@ -2780,7 +2947,7 @@ class DroidNuxViewModel(
                 io.droidnux.core.ai.AnswerQuality.PASS
             }
             var retried = false
-            if (res.ok && (!res.cancelled || abortedEarly) && !quality.ok) {
+            if (res.ok && (!res.cancelled || abortedEarly) && !quality.ok && !thermalAborted) {
                 retried = true
                 container.logStore.append(
                     LogLevel.WARN,
@@ -2813,9 +2980,12 @@ class DroidNuxViewModel(
             // A cancelled stream may be a user stop (keep what they saw) or our own early abort (the text
             // is token salad). Only the user-initiated stop keeps the partial answer.
             val userCancelled = res.cancelled && !abortedEarly
+            val thermalStopped = thermalAborted
             // Never render gibberish: when the guard rejects both attempts the wall of text is replaced by
             // an honest explanation plus the concrete knobs to change, instead of pretending it is an answer.
-            val finalText = if (!quality.ok && !userCancelled) {
+            val finalText = if (thermalStopped) {
+                rawText
+            } else if (!quality.ok && !userCancelled) {
                 qualityFallbackMessage(answerLanguage, quality.detail, abortedEarly)
             } else {
                 rawText
@@ -2826,12 +2996,14 @@ class DroidNuxViewModel(
             if (res.ok) {
                 val tps = String.format(java.util.Locale.US, "%.2f", res.tokensPerSecond)
                 val statusPrefix = when {
+                    thermalStopped -> "Stopped (device too hot)"
                     abortedEarly -> "Stopped early (unintelligible output)"
                     res.cancelled -> "Cancelled"
                     else -> "Generated"
                 }
                 val languageLabel = if (answerLanguage == io.droidnux.core.ai.AnswerLanguage.BANGLA) "বাংলা" else "EN"
                 val stats = buildString {
+                    if (thermalStopped) append("Stopped: too hot • ")
                     if (userCancelled) append("Cancelled • ")
                     append("${res.generatedTokens} tok • ${res.elapsedMs} ms • $tps tok/s • $backendLabel • $languageLabel")
                     if (res.promptTokens > 0) append(" • in=${res.promptTokens}")
@@ -2868,12 +3040,12 @@ class DroidNuxViewModel(
                         chatMessages = state.chatMessages.map { m ->
                             if (m.id == assistantMsgId) {
                                 m.copy(
-                                    text = finalText.ifEmpty { if (userCancelled) "(Stopped)" else "(Empty response)" },
+                                    text = finalText.ifEmpty { if (userCancelled || thermalStopped) "(Stopped)" else "(Empty response)" },
                                     stats = stats,
-                                    cancelled = userCancelled,
+                                    cancelled = userCancelled || thermalStopped,
                                     backend = backendLabel,
-                                    qualityOk = quality.ok || userCancelled,
-                                    qualityIssues = if (quality.ok || userCancelled) {
+                                    qualityOk = quality.ok || userCancelled || thermalStopped,
+                                    qualityIssues = if (quality.ok || userCancelled || thermalStopped) {
                                         null
                                     } else {
                                         quality.issues.joinToString(",").ifEmpty { quality.detail }
@@ -3804,12 +3976,28 @@ class DroidNuxViewModel(
         chatSessionMessages.entries.map { (id, msgs) ->
             ChatSessionMeta(
                 id = id,
-                title = msgs.firstOrNull { it.isUser }?.text.orEmpty()
-                    .replace(Regex("\\s+"), " ").trim().take(48),
+                title = chatSessionTitles[id]
+                    ?: msgs.firstOrNull { it.isUser }?.text.orEmpty()
+                        .replace(Regex("\\s+"), " ").trim().take(48),
                 createdEpochMs = chatSessionCreated[id] ?: 0L,
                 messageCount = msgs.size,
+                preview = msgs.lastOrNull { it.text.isNotBlank() }?.text.orEmpty()
+                    .replace(Regex("\\s+"), " ").trim().take(90),
             )
         }.sortedByDescending { it.createdEpochMs }
+
+    /** E28: user-chosen title for a conversation (blank resets to the first-message title). */
+    fun renameChatSession(sessionId: String, title: String) {
+        if (!chatSessionMessages.containsKey(sessionId)) return
+        val cleaned = title.replace(Regex("\\s+"), " ").trim().take(60)
+        if (cleaned.isBlank()) {
+            chatSessionTitles.remove(sessionId)
+        } else {
+            chatSessionTitles[sessionId] = cleaned
+        }
+        _uiState.update { it.copy(chatSessions = snapshotChatSessionMetas()) }
+        viewModelScope.launch { persistChatSessions() }
+    }
 
     private suspend fun persistChatSessions() {
         val activeId = ensureActiveChatSessionLocked()
@@ -3817,13 +4005,13 @@ class DroidNuxViewModel(
         _uiState.update { it.copy(chatSessions = snapshotChatSessionMetas(), activeChatSessionId = activeId) }
         val snapshot = chatSessionMessages.toMap()
         val json = withContext(Dispatchers.Default) {
-            var out = ChatSessionStore.encode(snapshot, chatSessionCreated, activeId)
+            var out = ChatSessionStore.encode(snapshot, chatSessionCreated, activeId, chatSessionTitles)
             val mutableKept = snapshot.toMutableMap()
             while (out.length > 1_200_000 && mutableKept.size > 1) {
                 val oldest = mutableKept.keys.filter { it != activeId }
                     .minByOrNull { chatSessionCreated[it] ?: 0L } ?: break
                 mutableKept.remove(oldest)
-                out = ChatSessionStore.encode(mutableKept, chatSessionCreated, activeId)
+                out = ChatSessionStore.encode(mutableKept, chatSessionCreated, activeId, chatSessionTitles)
             }
             out
         }
@@ -3880,6 +4068,7 @@ class DroidNuxViewModel(
         if (wasActive && _uiState.value.isGeneratingText) return
         chatSessionMessages.remove(sessionId)
         chatSessionCreated.remove(sessionId)
+        chatSessionTitles.remove(sessionId)
         if (wasActive) {
             val nextId = chatSessionMessages.keys.maxByOrNull { chatSessionCreated[it] ?: 0L }
             if (nextId != null) {
