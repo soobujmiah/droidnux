@@ -465,4 +465,9 @@
     <string name="ai_store_recommended">RECOMMENDED FOR THIS DEVICE</string>
     <string name="ai_store_good_fit">GOOD FIT</string>
     <string name="ai_store_npu_supported">NPU-SUPPORTED</string>
+    <string name="ai_store_compat_gpu">GPU-ready on this device</string>
+    <string name="ai_store_compat_cpu">CPU only on this device</string>
+    <string name="ai_store_compat_large">Too large for this device RAM</string>
+    <string name="ai_store_download_confirm_title">Download this model?</string>
+    <string name="ai_store_download_confirm_message">Download %1$s (%2$s)? It transfers over the network you opted into — a large file can use substantial data.</string>
 </resources>

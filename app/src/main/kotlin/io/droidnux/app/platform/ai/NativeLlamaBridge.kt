@@ -83,6 +83,17 @@ open class NativeLlamaBridge {
         "unbundled (libdroidnux_llama.so not loaded)"
     }
 
+    /**
+     * E21: which of the 16 precision-safe GGML_VK_DISABLE_* vars are set in-process right now,
+     * e.g. `tuningEnvSet=16/16 tuningApplied=1 precisionSafe=on missing=none`. The GPU probe
+     * logs this verbatim so a device export proves whether the envs landed before enumeration.
+     */
+    open fun vulkanTuningStatus(): String = if (isAvailable) {
+        runCatching { nativeVulkanTuningStatus() }.getOrDefault("unavailable")
+    } else {
+        "unavailable"
+    }
+
     open fun isModelLoaded(): Boolean = synchronized(lock) { nativeHandle != 0L }
 
     /** True when the currently loaded handle is running layers on ggml-vulkan. */
@@ -285,6 +296,7 @@ open class NativeLlamaBridge {
     private external fun nativeSetVulkanPrecisionSafe(enabled: Boolean)
     private external fun nativeSupportsGpuOffload(): Boolean
     private external fun nativeGpuOffloadBundled(): Boolean
+    private external fun nativeVulkanTuningStatus(): String
     private external fun nativeSystemInfo(): String
     private external fun nativeGetLastError(): String
     private external fun nativeLoadModel(modelPath: String, nCtx: Int, nThreads: Int, nGpuLayers: Int): Long
