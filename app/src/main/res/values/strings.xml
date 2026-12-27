@@ -294,6 +294,7 @@
     <string name="ai_open_models_button">Browse Models</string>
     <string name="ai_chat_ready_hint">Your model runs privately on CPU via llama.cpp v1.2.0. Prompts are never logged or sent online.</string>
     <string name="ai_llm_prompt_placeholder">Message your offline model…</string>
+    <string name="ai_llm_prompt_placeholder_remote">Message your AI provider…</string>
     <string name="ai_send_button">Send</string>
     <string name="ai_model_storage_label">Model Storage</string>
     <string name="ai_manage_quota">Quota</string>
@@ -324,6 +325,8 @@
     <string name="settings_model_quota_active_mb">Active: %1$d MiB</string>
     <string name="settings_privacy_section">AI &amp; Offline Privacy</string>
     <string name="settings_offline_lock_note">Blocks outbound network tools and keeps all execution local.</string>
+    <string name="settings_offline_mode_title">Offline Mode (whole app)</string>
+    <string name="settings_offline_mode_note">Makes the whole app offline: remote providers and downloads pause and agents stay local. Off by default for testing.</string>
     <string name="settings_advanced_section">Advanced &amp; Developer Tools</string>
     <string name="settings_nav_runtime_sub">CPU, Vulkan GPU, NPU policy &amp; benchmarks</string>
     <string name="settings_nav_caps_sub">Android permissions, risk tiers &amp; audit trail</string>

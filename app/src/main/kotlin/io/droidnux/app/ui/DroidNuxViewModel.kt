@@ -193,7 +193,7 @@ data class MainUiState(
     val lastRankedDocs: List<ScoredDocument> = emptyList(),
     val lastRankedModeLabel: String = "",
     val isRunningNeuralRerank: Boolean = false,
-    val agentOfflineOnly: Boolean = true,
+    val agentOfflineOnly: Boolean = false,
     val agentsPaused: Boolean = false,
     val agentDecisions: List<AgentDecisionRecord> = emptyList(),
     val llamaRuntimeAvailable: Boolean = false,
@@ -342,8 +342,19 @@ class DroidNuxViewModel(
         refreshHardwareSnapshot()
         refreshAiPlatformState()
         viewModelScope.launch {
+            var lastSyncedOfflineMode: Boolean? = null
             container.settingsRepository.settings.collect { settings ->
                 container.logStore.updateMaxEntries(settings.maxLogEntries)
+                // E25: the master Offline Mode is the single sync point for the agent
+                // broker's offlineOnly lock. It defaults OFF (full-access test build), so
+                // agents run under their per-action risk rules rather than an implicit lock.
+                // Synced only when the persisted flag changes, so the manual agent-lock
+                // switch survives unrelated settings edits.
+                if (lastSyncedOfflineMode != settings.offlineMode) {
+                    lastSyncedOfflineMode = settings.offlineMode
+                    container.agentPolicyBroker.setOfflineOnly(settings.offlineMode)
+                    _uiState.update { it.copy(agentOfflineOnly = settings.offlineMode) }
+                }
                 val wsQuotaBytes = withContext(Dispatchers.IO) { resolveEffectiveQuotaBytes(settings) }
                 val mdlQuotaBytes = withContext(Dispatchers.IO) { resolveEffectiveModelQuotaBytes(settings) }
                 _uiState.update {
@@ -1538,7 +1549,11 @@ class DroidNuxViewModel(
                     var cpuLabel: String? = null
                     var cpuText: String? = null
                     var switched = false
-                    if (!currentVerdict.coherent) {
+                    // E25: the CPU parity leg used to run only when the GPU output was
+                    // incoherent, so a healthy GPU could never earn gpu_parity=MATCH (it
+                    // stayed UNKNOWN forever). It now runs whenever the GPU is active; the
+                    // restore logic below decides which backend the session keeps.
+                    if (!currentVerdict.coherent || gpuActive) {
                         llmCoherenceStatus = if (gpuActive) "GPU_NUMERICS_SUSPECTED" else "MODEL_NONWORD"
                         container.logStore.append(
                             LogLevel.WARN,
@@ -1571,7 +1586,7 @@ class DroidNuxViewModel(
                                         "LLM parity (greedy GPU vs CPU prefix): $llmParityStatus",
                                     )
                                     val cpuVerdict = io.droidnux.core.ai.LlmCoherence.evaluate(cpuRun.first)
-                                    if (cpuVerdict.coherent) {
+                                    if (cpuVerdict.coherent && !currentVerdict.coherent) {
                                         // Keep the CPU backend for this session: a coherent answer beats noise.
                                         switched = true
                                         llmCoherenceStatus = "GPU_NUMERICS_SUSPECTED"
@@ -1588,6 +1603,34 @@ class DroidNuxViewModel(
                                         _uiState.update { it.copy(loadedLlamaSummary = reload.summary) }
                                         // Re-evaluates the latch so the UI/export show the offload as blocked.
                                         refreshGpuOffloadState()
+                                    } else if (currentVerdict.coherent) {
+                                        // E25: healthy GPU output — parity is on record above;
+                                        // restore the GPU session for the remaining suite cases.
+                                        llmCoherenceStatus = "OK"
+                                        val originalLayers = _uiState.value.loadedLlamaSummary
+                                            .substringAfter("gpuLayers=", "")
+                                            .substringBefore(")")
+                                            .toIntOrNull() ?: 99
+                                        val restore = container.llamaBridge.loadModel(
+                                            modelPath = path,
+                                            contextSize = coherenceCtx,
+                                            threads = coherenceThreads,
+                                            gpuLayers = originalLayers,
+                                        )
+                                        if (restore.ok) {
+                                            _uiState.update { it.copy(loadedLlamaSummary = restore.summary) }
+                                            container.logStore.append(
+                                                LogLevel.INFO,
+                                                "ai-llm",
+                                                "LLM parity leg done (GPU healthy): restored GPU session gpuLayers=$originalLayers",
+                                            )
+                                        } else {
+                                            container.logStore.append(
+                                                LogLevel.WARN,
+                                                "ai-llm",
+                                                "LLM parity leg: GPU restore reload failed (${restore.error}); model left unloaded for this suite",
+                                            )
+                                        }
                                     } else {
                                         llmCoherenceStatus = "MODEL_NONWORD"
                                         container.logStore.append(
@@ -1597,6 +1640,23 @@ class DroidNuxViewModel(
                                                 "the checkpoint is at fault, not the backend",
                                         )
                                     }
+                                } else if (currentVerdict.coherent) {
+                                    // Parity leg could not sample the CPU (generation failed);
+                                    // restore the healthy GPU session instead of stranding CPU.
+                                    llmCoherenceStatus = "OK"
+                                    val originalLayers = _uiState.value.loadedLlamaSummary
+                                        .substringAfter("gpuLayers=", "")
+                                        .substringBefore(")")
+                                        .toIntOrNull() ?: 99
+                                    val restore = container.llamaBridge.loadModel(
+                                        modelPath = path,
+                                        contextSize = coherenceCtx,
+                                        threads = coherenceThreads,
+                                        gpuLayers = originalLayers,
+                                    )
+                                    if (restore.ok) {
+                                        _uiState.update { it.copy(loadedLlamaSummary = restore.summary) }
+                                    }
                                 }
                             } else {
                                 container.logStore.append(
@@ -1604,6 +1664,22 @@ class DroidNuxViewModel(
                                     "ai-llm",
                                     "LLM coherence: CPU reference reload failed (${reload.error})",
                                 )
+                                if (currentVerdict.coherent) {
+                                    if (gpuActive) llmCoherenceStatus = "OK"
+                                    val originalLayers = _uiState.value.loadedLlamaSummary
+                                        .substringAfter("gpuLayers=", "")
+                                        .substringBefore(")")
+                                        .toIntOrNull() ?: 99
+                                    val restore = container.llamaBridge.loadModel(
+                                        modelPath = path,
+                                        contextSize = coherenceCtx,
+                                        threads = coherenceThreads,
+                                        gpuLayers = originalLayers,
+                                    )
+                                    if (restore.ok) {
+                                        _uiState.update { it.copy(loadedLlamaSummary = restore.summary) }
+                                    }
+                                }
                             }
                         }
                     } else {
@@ -2478,7 +2554,7 @@ class DroidNuxViewModel(
         // E17: with both opt-ins on, chat goes to the configured remote provider and no local
         // model needs to be loaded. The local guards below only apply to the on-device path.
         val settingsNow = _uiState.value.settings
-        if (settingsNow.networkOptIn && settingsNow.remoteChatEnabled) {
+        if (settingsNow.networkOptIn && !settingsNow.offlineMode && settingsNow.remoteChatEnabled) {
             generateViaRemote(cleanPrompt, maxTokens, temperature)
             return
         }
@@ -2950,6 +3026,10 @@ class DroidNuxViewModel(
      */
     fun refreshRemoteModels(providerId: String, baseUrl: String, apiKey: String) {
         val preset = io.droidnux.core.ai.RemoteChatProviders.byId(providerId)
+        if (_uiState.value.settings.offlineMode) {
+            _uiState.update { it.copy(remoteModelsError = "Offline Mode is on — turn it off in Settings to fetch provider models.") }
+            return
+        }
         if (!_uiState.value.settings.networkOptIn) {
             _uiState.update { it.copy(remoteModelsError = "Turn on Online features first (AI chat settings).") }
             return
@@ -3227,6 +3307,10 @@ class DroidNuxViewModel(
         sourceLabel: String,
         license: String,
     ) {
+        if (_uiState.value.settings.offlineMode) {
+            showBanner("Offline Mode is on — turn it off in Settings to download models.", isError = true)
+            return
+        }
         if (!_uiState.value.settings.networkOptIn) {
             showBanner("Turn on Online features in AI chat settings first.", isError = true)
             return
@@ -3505,6 +3589,32 @@ class DroidNuxViewModel(
     fun cancelInferenceSession(sessionId: String) {
         container.inferenceSessionManager.cancelSession(sessionId)
         refreshAiPlatformState()
+    }
+
+    /**
+     * E25 master Offline Mode toggle (AGT-07 user surface). ON parks remote chat, refuses
+     * store downloads, and engages the broker lock; OFF returns to the normal full-access
+     * build. Persisted so the mode survives restarts; the settings collector syncs the
+     * broker from the persisted flag on every emission.
+     */
+    fun setOfflineMode(enabled: Boolean) {
+        viewModelScope.launch {
+            when (val res = container.settingsRepository.updateOfflineMode(enabled)) {
+                is AppResult.Failure -> showBanner(res.error.message, isError = true)
+                is AppResult.Success -> {
+                    container.logStore.append(
+                        LogLevel.INFO,
+                        "agent-broker",
+                        "Master Offline Mode=${if (enabled) "ON (remote chat parked, downloads refused, broker locked)" else "OFF (full-access build)"}",
+                    )
+                    showBanner(
+                        if (enabled) "Offline Mode on — remote providers and downloads are paused; local models and agents stay available"
+                        else "Offline Mode off — remote providers and downloads available again",
+                        isError = false,
+                    )
+                }
+            }
+        }
     }
 
     fun setAgentOfflineOnly(enabled: Boolean) {

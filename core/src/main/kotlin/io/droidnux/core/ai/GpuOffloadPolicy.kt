@@ -61,11 +61,15 @@ object GpuOffloadPolicy {
      * class), yet the 1.5B still never activated the GPU — the stacked cap + 2.25x gate kept
      * refusing it in practice. The multiplier therefore drops to 2.0x + 768 MB (1.5B-Q4_0 needs
      * ~2800 MB free, comfortably inside the ~3900 MB the device actually showed in E18/E19) and
-     * [MAX_UNVERIFIED_OFFLOAD_MODEL_MB] rises to 1536 MiB. The E7 1100 MiB kill shape is no
-     * longer refused by the plan; it is guarded where it belongs — the load-time 48-token
-     * coherence probe, the pre-touch crash latch, and this RAM gate — because a wrong plan now
-     * costs one rejected probe and a CPU reload, not a garbage chat. Models >= 1536 MiB
-     * (3B class) stay on CPU until that size class is device-verified the same way.
+     * [MAX_UNVERIFIED_OFFLOAD_MODEL_MB] rises to 2048 MiB, so the 3B Q4_K_M class (1918 MiB,
+     * owner E23 report showed it refused by the old cap) may also attempt the GPU when the RAM
+     * gate passes — the gate, not the cap, is the binding guard at that size (E5: the 1918 MiB
+     * model died ~20 s after an offload at 4191 MB free; the 2.0x+768 gate demands 4618 MB for
+     * it and would have refused that attempt). The E7 1100 MiB kill shape is likewise no longer
+     * refused by the plan; it is guarded where it belongs — the load-time 48-token coherence
+     * probe, the pre-touch crash latch, and this RAM gate — because a wrong plan now costs one
+     * rejected probe and a CPU reload, not a garbage chat. Models >= 2048 MiB stay on CPU until
+     * that size class is device-verified the same way.
      */
     const val OFFLOAD_PEAK_RAM_MULTIPLIER = 2.0
     const val OFFLOAD_RAM_HEADROOM_MB = 768L
@@ -77,11 +81,11 @@ object GpuOffloadPolicy {
      * produce non-word output on the Adreno 825 while the CPU reference on the same file was
      * coherent, so "it fits in RAM" was not evidence of correctness and the cap started at
      * 1024 MiB. E23 (pin `6530e17a`) then produced coherent GPU output for that sub-1 GiB class
-     * on the reference device, so the cap rises to 1536 MiB: the 1.5B class may offload (still
-     * probe-verified on every load) while the 3B class stays on CPU until it earns the same
-     * on-device verification.
+     * on the reference device, so the cap rises to 2048 MiB: the 1.5B and 3B-Q4_K_M classes
+     * may offload (still probe-verified on every load; the RAM gate is the binding guard at
+     * 3B size) while larger classes stay on CPU until they earn the same verification.
      */
-    const val MAX_UNVERIFIED_OFFLOAD_MODEL_MB = 1_536L
+    const val MAX_UNVERIFIED_OFFLOAD_MODEL_MB = 2_048L
 
     /** Minimum free RAM needed to offload a model of [modelSizeMb] megabytes. */
     fun requiredFreeRamMb(modelSizeMb: Long): Long =
@@ -131,7 +135,7 @@ object GpuOffloadPolicy {
                 gpuLayers = 0,
                 reason = "CPU only: a ${modelSizeMb} MB model is at or above the " +
                     "${MAX_UNVERIFIED_OFFLOAD_MODEL_MB} MB limit for GPU offload until that size class is " +
-                    "verified on this device (3B-class models stay on CPU for now; the load-time probe " +
+                    "verified on this device (larger size classes stay on CPU for now; the load-time probe " +
                     "and crash latch guard everything below the cap).",
             )
         }

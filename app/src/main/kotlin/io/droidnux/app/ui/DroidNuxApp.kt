@@ -419,6 +419,7 @@ fun DroidNuxApp(
                             onToggleTaskNotifications = viewModel::updateTaskNotifications,
                             onSelectTargetFps = viewModel::updateTargetFps,
                             onToggleOfflineOnly = viewModel::setAgentOfflineOnly,
+                            onToggleOfflineMode = viewModel::setOfflineMode,
                             onToggleAgentsPaused = viewModel::setAgentsPaused,
                             onRunSelfTest = viewModel::runFullSelfTest,
                             onCancelSelfTest = viewModel::cancelSelfTest,

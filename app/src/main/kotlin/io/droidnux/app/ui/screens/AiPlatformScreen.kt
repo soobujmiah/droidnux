@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,6 +81,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -418,6 +426,7 @@ private fun AiChatTab(
     }
     val usageLabel = ChatStatusText.usage(roughUsedTokens, effectiveCtx)
     val usageLevel = ChatStatusText.usageLevel(roughUsedTokens, effectiveCtx)
+    val remoteChatActive = state.settings.networkOptIn && !state.settings.offlineMode && state.settings.remoteChatEnabled
     val ctxLabel = ChatMarkdownParser.formatContextLabel(effectiveCtx)
     val outLabel = ChatMarkdownParser.formatContextLabel(state.settings.aiMaxOutputTokens)
 
@@ -429,47 +438,54 @@ private fun AiChatTab(
             .imePadding(),
     ) {
         // Slim single-row status & action strip (zero clutter above the message composer).
+        // E26 tidy-up: each stat sits in its own pill at a fixed anchor (Ctx left, usage
+        // centre, Out right) and the clear-chat slot always occupies its width, so Out
+        // never jumps when the delete action appears/disappears. A hairline usage meter
+        // runs under the strip instead of colouring bare text.
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                // Read-only status strip: Ctx on the left, Out on the right, usage in the middle.
-                // Both labels share one colour and one typeface so the row reads as a single unit;
-                // the numbers animate when they change instead of snapping. Neither is a control —
-                // the settings entry point and Unload live in the settings sheet.
-                AnimatedStatValue(
-                    label = "Ctx",
-                    value = ctxLabel,
-                    modifier = Modifier.testTag("ai_chat_config_caption"),
-                )
-                Spacer(Modifier.weight(1f))
-                if (usageLabel != null && state.chatMessages.isNotEmpty()) {
-                    val usageColor = when (usageLevel) {
-                        ChatUsageLevel.NORMAL -> MaterialTheme.colorScheme.onSurfaceVariant
-                        ChatUsageLevel.WARN -> MaterialTheme.colorScheme.tertiary
-                        ChatUsageLevel.CRITICAL -> MaterialTheme.colorScheme.error
-                    }
-                    AnimatedStatValue(
-                        label = "",
-                        value = usageLabel,
-                        color = usageColor,
-                        fontWeight = if (usageLevel == ChatUsageLevel.NORMAL) FontWeight.Normal else FontWeight.SemiBold,
-                        modifier = Modifier.testTag("ai_chat_usage_caption"),
-                    )
+            Column {
+                val usageColor = when (usageLevel) {
+                    ChatUsageLevel.NORMAL -> MaterialTheme.colorScheme.onSurfaceVariant
+                    ChatUsageLevel.WARN -> MaterialTheme.colorScheme.tertiary
+                    ChatUsageLevel.CRITICAL -> MaterialTheme.colorScheme.error
                 }
-                Spacer(Modifier.weight(1f))
-                AnimatedStatValue(label = "Out", value = outLabel)
-                if (state.chatMessages.isNotEmpty() && !state.isGeneratingText) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatPill {
+                        AnimatedStatValue(
+                            label = "Ctx",
+                            value = ctxLabel,
+                            modifier = Modifier.testTag("ai_chat_config_caption"),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (usageLabel != null && state.chatMessages.isNotEmpty()) {
+                        StatPill {
+                            AnimatedStatValue(
+                                label = "",
+                                value = usageLabel,
+                                color = usageColor,
+                                fontWeight = if (usageLevel == ChatUsageLevel.NORMAL) FontWeight.Normal else FontWeight.SemiBold,
+                                modifier = Modifier.testTag("ai_chat_usage_caption"),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    StatPill {
+                        AnimatedStatValue(label = "Out", value = outLabel)
+                    }
                     IconButton(
                         onClick = onClearChat,
-                        modifier = Modifier.size(30.dp),
+                        enabled = state.chatMessages.isNotEmpty() && !state.isGeneratingText,
+                        modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Delete,
@@ -477,6 +493,14 @@ private fun AiChatTab(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                }
+                if (usageLabel != null && state.chatMessages.isNotEmpty() && effectiveCtx > 0) {
+                    LinearProgressIndicator(
+                        progress = { (roughUsedTokens.toFloat() / effectiveCtx.toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(2.dp),
+                        color = usageColor,
+                        trackColor = Color.Transparent,
+                    )
                 }
             }
         }
@@ -597,7 +621,10 @@ private fun AiChatTab(
                     onValueChange = onPromptChange,
                     placeholder = {
                         Text(
-                            text = stringResource(R.string.ai_llm_prompt_placeholder),
+                            text = stringResource(
+                                if (remoteChatActive) R.string.ai_llm_prompt_placeholder_remote
+                                else R.string.ai_llm_prompt_placeholder,
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -664,7 +691,7 @@ private fun ChatBubble(
     val containerColor = when {
         message.isUser -> MaterialTheme.colorScheme.primaryContainer
         message.cancelled -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
     val contentColor = when {
         message.isUser -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -689,9 +716,10 @@ private fun ChatBubble(
                 color = containerColor,
                 contentColor = contentColor,
                 shape = shape,
+                border = if (message.isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (message.text.isEmpty() && !message.isUser) {
@@ -708,17 +736,41 @@ private fun ChatBubble(
                         }
                     } else {
                         val blocks = remember(message.text) { ChatMarkdownParser.parse(message.text) }
+                        val linkColor = MaterialTheme.colorScheme.primary
                         blocks.forEach { block ->
                             when (block) {
                                 is ChatContentBlock.Prose -> {
-                                    val styled = remember(block.text) { formatInlineMarkdown(block.text) }
+                                    val styled = remember(block.text, linkColor) { formatInlineMarkdown(block.text, linkColor) }
                                     SelectionContainer {
                                         Text(
                                             text = styled,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                                         )
                                     }
                                 }
+                                is ChatContentBlock.Heading -> {
+                                    val styled = remember(block.text, linkColor) { formatInlineMarkdown(block.text, linkColor) }
+                                    SelectionContainer {
+                                        Text(
+                                            text = styled,
+                                            style = when (block.level) {
+                                                1 -> MaterialTheme.typography.titleLarge
+                                                2 -> MaterialTheme.typography.titleMedium
+                                                else -> MaterialTheme.typography.titleSmall
+                                            },
+                                            fontWeight = if (block.level <= 2) FontWeight.Bold else FontWeight.SemiBold,
+                                        )
+                                    }
+                                }
+                                is ChatContentBlock.Divider -> {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                    )
+                                }
+                                is ChatContentBlock.Quote -> QuoteBlock(text = block.text)
+                                is ChatContentBlock.ListItems -> MarkdownListBlock(entries = block.entries)
+                                is ChatContentBlock.Table -> MarkdownTableBlock(table = block)
                                 is ChatContentBlock.Code -> {
                                     CodeBlockCard(
                                         language = block.language,
@@ -797,14 +849,19 @@ private fun ChatBubble(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("ai_chat_backend_badge"),
                     )
                 }
                 if (!message.stats.isNullOrBlank()) {
                     Text(
                         text = message.stats,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
             }
@@ -896,19 +953,151 @@ private fun CodeBlockCard(
     }
 }
 
-private fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedString {
+@Composable
+private fun QuoteBlock(text: String) {
+    val linkColor = MaterialTheme.colorScheme.primary
+    val styled = remember(text, linkColor) { formatInlineMarkdown(text, linkColor) }
+    Row(
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        SelectionContainer(modifier = Modifier.weight(1f)) {
+            Text(
+                text = styled,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp, fontStyle = FontStyle.Italic),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MarkdownListBlock(entries: List<ChatContentBlock.ListEntry>) {
+    val linkColor = MaterialTheme.colorScheme.primary
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        entries.forEach { entry ->
+            val styled = remember(entry.text, linkColor) { formatInlineMarkdown(entry.text, linkColor) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    text = if (entry.ordered) "${entry.number ?: ""}." else "•",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(22.dp),
+                )
+                SelectionContainer(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = styled,
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarkdownTableBlock(table: ChatContentBlock.Table) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            Row(
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                table.header.forEach { cell ->
+                    Text(
+                        text = cell,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.widthIn(min = 72.dp),
+                    )
+                }
+            }
+            table.rows.forEach { row ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    row.forEach { cell ->
+                        Text(
+                            text = cell,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            maxLines = 2,
+                            modifier = Modifier.widthIn(min = 72.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Inline Markdown -> styled text (E26): `***bold-italic***`, `**bold**`, `*italic*`,
+ * `~~strike~~`, `` `code` `` and `[label](url)` links. Nested markers recurse; unclosed
+ * markers render literally so live-streamed text never loses characters.
+ */
+private fun formatInlineMarkdown(raw: String, linkColor: Color): AnnotatedString =
+    buildAnnotatedString { appendInlineMarkdown(raw, linkColor) }
+
+private fun AnnotatedString.Builder.appendInlineMarkdown(raw: String, linkColor: Color) {
     var i = 0
     while (i < raw.length) {
         when {
+            raw.startsWith("***", i) || raw.startsWith("___", i) -> {
+                val marker = raw.substring(i, i + 3)
+                val end = raw.indexOf(marker, i + 3)
+                if (end > i + 3) {
+                    pushStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic))
+                    appendInlineMarkdown(raw.substring(i + 3, end), linkColor)
+                    pop()
+                    i = end + 3
+                } else {
+                    append(marker)
+                    i += 3
+                }
+            }
             raw.startsWith("**", i) -> {
                 val end = raw.indexOf("**", i + 2)
                 if (end > i + 2) {
                     pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold))
-                    append(raw.substring(i + 2, end))
+                    appendInlineMarkdown(raw.substring(i + 2, end), linkColor)
                     pop()
                     i = end + 2
                 } else {
                     append("**")
+                    i += 2
+                }
+            }
+            raw.startsWith("~~", i) -> {
+                val end = raw.indexOf("~~", i + 2)
+                if (end > i + 2) {
+                    pushStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
+                    appendInlineMarkdown(raw.substring(i + 2, end), linkColor)
+                    pop()
+                    i = end + 2
+                } else {
+                    append("~~")
                     i += 2
                 }
             }
@@ -924,10 +1113,56 @@ private fun formatInlineMarkdown(raw: String): AnnotatedString = buildAnnotatedS
                     i++
                 }
             }
+            raw[i] == '*' && i + 1 < raw.length && raw[i + 1] != ' ' && raw[i + 1] != '\n' && raw[i + 1] != '*' -> {
+                var end = -1
+                var j = i + 1
+                while (j < raw.length) {
+                    if (raw[j] == '*' && raw[j - 1] != ' ' && raw[j - 1] != '\n' && !raw.startsWith("**", j)) {
+                        end = j
+                        break
+                    }
+                    j++
+                }
+                if (end > i + 1) {
+                    pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
+                    appendInlineMarkdown(raw.substring(i + 1, end), linkColor)
+                    pop()
+                    i = end + 1
+                } else {
+                    append('*')
+                    i++
+                }
+            }
+            raw[i] == '[' -> {
+                val close = raw.indexOf("](", i + 1)
+                val endParen = if (close > i + 1) raw.indexOf(')', close + 2) else -1
+                if (close > i + 1 && endParen > close + 2) {
+                    pushStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+                    append(raw.substring(i + 1, close))
+                    pop()
+                    i = endParen + 1
+                } else {
+                    append('[')
+                    i++
+                }
+            }
             else -> {
                 append(raw[i])
                 i++
             }
+        }
+    }
+}
+
+/** E26: fixed-anchor pill shell for one status-strip stat (stable width, no jumping). */
+@Composable
+private fun StatPill(content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ) {
+        Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)) {
+            content()
         }
     }
 }

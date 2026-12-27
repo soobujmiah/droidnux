@@ -245,6 +245,14 @@ data class AppSettings(
      * INTERNET permission is declared in the manifest but unused while this is false.
      */
     val networkOptIn: Boolean = false,
+    /**
+     * E25 master Offline Mode (user surface of AGT-07): when ON, every network feature is
+     * inert regardless of [networkOptIn] — remote chat, provider model-list fetches and
+     * store downloads are refused, and the agent broker's offline-only lock engages.
+     * Default OFF: the app currently ships as a normal full-access build for testing;
+     * restrictions/policy defaults are a later owner decision.
+     */
+    val offlineMode: Boolean = false,
     /** Send chat messages to the configured remote provider instead of the on-device GGUF model. */
     val remoteChatEnabled: Boolean = false,
     /** Preset id from `RemoteChatProviders` (or "custom"). */

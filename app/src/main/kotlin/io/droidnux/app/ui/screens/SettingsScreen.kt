@@ -1,9 +1,13 @@
 package io.droidnux.app.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,6 +76,7 @@ fun SettingsScreen(
     onToggleTaskNotifications: (Boolean) -> Unit,
     onSelectTargetFps: (Int) -> Unit,
     onToggleOfflineOnly: (Boolean) -> Unit = {},
+    onToggleOfflineMode: (Boolean) -> Unit = {},
     onToggleAgentsPaused: (Boolean) -> Unit = {},
     onRunSelfTest: () -> Unit = {},
     onCancelSelfTest: () -> Unit = {},
@@ -95,6 +100,23 @@ fun SettingsScreen(
     ) { uri ->
         if (uri != null) onSaveSelfTestReportUri(uri, SelfTestReportFormat.PLAIN_TEXT)
     }
+    // E25: Android 13+ needs the runtime POST_NOTIFICATIONS grant before task-status
+    // notifications can post; enabling the toggle requests it and persists the outcome.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted -> onToggleTaskNotifications(granted) }
+    fun handleTaskNotificationsToggle(enabled: Boolean) {
+        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onToggleTaskNotifications(enabled)
+        }
+    }
+
     val saveJsonLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -563,6 +585,30 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_offline_mode_title),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.testTag("settings_offline_mode_title"),
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_offline_mode_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = settings.offlineMode,
+                        onCheckedChange = onToggleOfflineMode,
+                        modifier = Modifier.testTag("settings_offline_mode_switch"),
+                    )
+                }
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.ai_agent_offline_lock), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             text = stringResource(R.string.settings_offline_lock_note),
@@ -651,7 +697,7 @@ fun SettingsScreen(
                     )
                     Switch(
                         checked = settings.taskNotificationsEnabled,
-                        onCheckedChange = onToggleTaskNotifications,
+                        onCheckedChange = ::handleTaskNotificationsToggle,
                     )
                 }
                 OutlinedButton(onClick = onResetOnboarding) {

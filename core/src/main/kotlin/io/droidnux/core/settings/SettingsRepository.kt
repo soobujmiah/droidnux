@@ -56,6 +56,9 @@ interface SettingsRepository {
     ) {}
 
     /** GPU-04 opt-in toggle. Persisted separately from chat config so it survives context edits. */
+    /** E25 master Offline Mode (AGT-07). Default no-op for implementations without storage. */
+    suspend fun updateOfflineMode(enabled: Boolean): AppResult<Unit> = AppResult.Success(Unit)
+
     suspend fun updateAiGpuOffloadEnabled(enabled: Boolean): AppResult<Unit>
     suspend fun updateAiChatConfig(
         contextSize: Int,

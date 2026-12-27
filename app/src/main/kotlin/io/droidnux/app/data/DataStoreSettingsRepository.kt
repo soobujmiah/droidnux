@@ -70,6 +70,7 @@ class DataStoreSettingsRepository(
         val AI_PROMPT_POLICY = stringPreferencesKey("ai_prompt_policy")
         val TERMINAL_CUSTOM_KEYS = stringPreferencesKey("terminal_custom_keys")
         val NETWORK_OPT_IN = booleanPreferencesKey("network_opt_in")
+        val OFFLINE_MODE = booleanPreferencesKey("offline_mode")
         val REMOTE_CHAT_ENABLED = booleanPreferencesKey("remote_chat_enabled")
         val REMOTE_PROVIDER_ID = stringPreferencesKey("remote_provider_id")
         val REMOTE_MODEL_NAME = stringPreferencesKey("remote_model_name")
@@ -161,6 +162,7 @@ class DataStoreSettingsRepository(
                 aiGpuOffloadEnabled = prefs[Keys.AI_GPU_OFFLOAD_ENABLED] ?: defaultGpuOffloadEnabled,
                 terminalCustomKeys = TerminalExtraKeys.decodeCustomKeys(prefs[Keys.TERMINAL_CUSTOM_KEYS]),
                 networkOptIn = prefs[Keys.NETWORK_OPT_IN] ?: false,
+                offlineMode = prefs[Keys.OFFLINE_MODE] ?: false,
                 remoteChatEnabled = prefs[Keys.REMOTE_CHAT_ENABLED] ?: false,
                 remoteProviderId = prefs[Keys.REMOTE_PROVIDER_ID]?.takeIf { it.isNotBlank() } ?: "openai",
                 remoteModelName = prefs[Keys.REMOTE_MODEL_NAME]?.take(120) ?: "",
@@ -297,6 +299,10 @@ class DataStoreSettingsRepository(
                 }
             }
         }
+    }
+
+    override suspend fun updateOfflineMode(enabled: Boolean): AppResult<Unit> = editSafely {
+        it[Keys.OFFLINE_MODE] = enabled
     }
 
     override suspend fun updateAiGpuOffloadEnabled(enabled: Boolean): AppResult<Unit> = editSafely {

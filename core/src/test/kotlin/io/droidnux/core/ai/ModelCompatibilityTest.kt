@@ -55,8 +55,9 @@ class ModelCompatibilityTest {
 
     @Test
     fun overTheSizeCapStaysCpuOnly() {
-        // The E7-killed 1100 MiB checkpoint class: >= 1024 MiB stays size-blocked for GPU.
-        val report = estimate(mib = 1100L)
+        // E25: cap is 2048 MiB (the E7-killed 1100 MiB class passes it now and is guarded by
+        // the RAM gate + load probe instead); >= 2048 MiB stays size-blocked for GPU.
+        val report = estimate(mib = 2100L)
         assertEquals(CompatibilityVerdict.CPU_ONLY, report.verdict)
         assertEquals("CPU", report.recommendedBackend)
         assertTrue(report.reasons.contains(CompatibilityReason.GPU_SIZE_OVER_CAP))
@@ -64,7 +65,7 @@ class ModelCompatibilityTest {
 
     @Test
     fun lowHeadroomKeepsCpuButLoadable() {
-        // 900 MiB fits the cap and loads on CPU (est 1554 MB), but the GPU gate (2793 MB)
+        // 900 MiB fits the cap and loads on CPU (est 1554 MB), but the GPU gate (2568 MB)
         // exceeds the 2000 MB free snapshot.
         val report = estimate(mib = 900L, availableRamMb = 2_000L)
         assertEquals(CompatibilityVerdict.CPU_ONLY, report.verdict)

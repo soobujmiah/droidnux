@@ -108,9 +108,9 @@ class GpuOffloadPolicyTest {
     fun `E7 1_5b shape is planned onto GPU under the E24 gates`() {
         // E24 revision: E23 (pin 6530e17a) produced coherent GPU output on the reference device
         // for the sub-1 GiB class, and the owner directed that the 1.5B class must attempt the
-        // GPU. The E7 1100 MiB shape now passes the raised 1536 MiB cap and the 2.0x+768 RAM
+        // GPU. The E7 1100 MiB shape now passes the raised 2048 MiB cap and the 2.0x+768 RAM
         // gate (2968 MB required vs 3938 MB free). The 48-token probe + crash latch — not the
-        // plan — are the guards that stop a bad session; >= 1536 MiB still stays on CPU.
+        // plan — are the guards that stop a bad session; >= 2048 MiB still stays on CPU.
         val plan = GpuOffloadPolicy.plan(
             userOptIn = true,
             guardAllowed = true,
@@ -124,10 +124,22 @@ class GpuOffloadPolicyTest {
     }
 
     @Test
-    fun `3b class is refused at the raised unverified offload limit`() {
-        // 1918 MiB (llama-3.2-3b-q4_k_m) is above the 1536 MiB cap, so it stays on CPU until
-        // that size class is device-verified, no matter how much RAM is free.
-        val plan = GpuOffloadPolicy.plan(
+    fun `3b class passes the cap but the RAM gate stays binding`() {
+        // E25: cap is 2048 MiB, so the 1918 MiB llama-3.2-3b-q4_k_m may attempt the GPU — but
+        // only when the 2.0x+768 gate passes (4618 MB). E5 measured this exact shape dying
+        // ~20 s after an offload at 4191 MB free, which this gate refuses.
+        val refused = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 3_000L,
+            modelSizeMb = 1_918L,
+            availableRamMb = 4_500L,
+        )
+        assertFalse(refused.offloads)
+        assertEquals(0, refused.gpuLayers)
+        assertTrue(refused.reason.contains("4618 MB"))
+        val allowed = GpuOffloadPolicy.plan(
             userOptIn = true,
             guardAllowed = true,
             runtimeSupportsGpuOffload = true,
@@ -135,9 +147,23 @@ class GpuOffloadPolicyTest {
             modelSizeMb = 1_918L,
             availableRamMb = 6_000L,
         )
+        assertTrue(allowed.offloads)
+        assertEquals(GpuOffloadPolicy.FULL_OFFLOAD_LAYERS, allowed.gpuLayers)
+    }
+
+    @Test
+    fun `models at or above the 2048 MiB cap stay on CPU`() {
+        val plan = GpuOffloadPolicy.plan(
+            userOptIn = true,
+            guardAllowed = true,
+            runtimeSupportsGpuOffload = true,
+            modelParamsMillions = 3_500L,
+            modelSizeMb = 2_100L,
+            availableRamMb = 6_000L,
+        )
         assertFalse(plan.offloads)
         assertEquals(0, plan.gpuLayers)
-        assertTrue(plan.reason.contains("1536 MB"))
+        assertTrue(plan.reason.contains("2048 MB"))
     }
 
     @Test
