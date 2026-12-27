@@ -152,7 +152,21 @@ jobs:
       - name: Run unit tests (:core and :app including Robolectric & Compose UI)
         run: |
           set -o pipefail
-          if ! ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/unit-tests.log; then
+          # Maven Central intermittently answers HTTP 429 when PR + main runs land back to
+          # back (main runs 52123249534 and 52143094323 both died downloading Robolectric's
+          # nativeruntime jar while the identical PR runs were green). Retry the whole
+          # invocation up to 3 times before treating failure as real; genuine test
+          # failures still fall through to the JUnit XML report below.
+          gradle_ok=0
+          for attempt in 1 2 3; do
+            if ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/unit-tests.log; then
+              gradle_ok=1
+              break
+            fi
+            echo "::warning title=Gradle retry::Unit-test attempt $attempt failed; retrying in 45s (possible Maven Central 429)"
+            sleep 45
+          done
+          if [ "$gradle_ok" != "1" ]; then
             python3 - <<'PYEOF'
           import xml.etree.ElementTree as ET
           from pathlib import Path
@@ -200,7 +214,17 @@ jobs:
       - name: Run Android Lint (debug)
         run: |
           set -o pipefail
-          if ! ./gradlew :app:lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint.log; then
+          # Same Maven Central 429 hardening as the unit-test step above.
+          gradle_ok=0
+          for attempt in 1 2 3; do
+            if ./gradlew :app:lintDebug --no-daemon --stacktrace 2>&1 | tee /tmp/lint.log; then
+              gradle_ok=1
+              break
+            fi
+            echo "::warning title=Gradle retry::Lint attempt $attempt failed; retrying in 45s (possible Maven Central 429)"
+            sleep 45
+          done
+          if [ "$gradle_ok" != "1" ]; then
             python3 - <<'PYEOF'
           import xml.etree.ElementTree as ET
           from pathlib import Path
