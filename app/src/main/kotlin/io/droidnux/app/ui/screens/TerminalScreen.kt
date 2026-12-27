@@ -99,6 +99,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -306,7 +307,9 @@ fun TerminalScreen(
         // One pointer handler serves both gestures: a long press that ends without movement opens the
         // options, a long press that moves becomes a drag, and a plain tap selects the tab.
         if (state.terminalSessions.isNotEmpty()) {
-            val tabSlotPx = with(density) { 132.dp.toPx() }
+            // E23: chips are fixed-width (156dp incl. padding) + 6dp spacing, so the drag
+            // pitch is 162dp locked or unlocked — the maths no longer drifts with name length.
+            val tabSlotPx = with(density) { 162.dp.toPx() }
             val lastIndex = state.terminalSessions.lastIndex
             Row(
                 modifier = Modifier
@@ -370,9 +373,13 @@ fun TerminalScreen(
                                     text = "$tag ${session.title}",
                                     maxLines = 1,
                                     style = MaterialTheme.typography.labelLarge,
-                                    // A long tab name must not stretch the strip: the drag maths assumes
-                                    // roughly one tab slot per 132 dp.
-                                    modifier = Modifier.widthIn(max = 120.dp),
+                                    // E23: the name owns a FIXED 96dp slot (ellipsized when long).
+                                    // Before, it sized intrinsically up to 120dp, so locking a tab
+                                    // (close button leaves) let the name stretch the chip and the
+                                    // lock state visibly reshaped the tab. Name first, lock button
+                                    // right after it, same geometry in both states.
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.width(96.dp),
                                 )
                                 // E17: ONE lock button that visibly transforms in place. Locked =
                                 // filled primary disc with a white lock; unlocked = dim lock on a
@@ -410,6 +417,8 @@ fun TerminalScreen(
                                 }
                                 // E17: a locked tab has no close button at all — closing is only
                                 // possible after unlocking (the ViewModel refuses too).
+                                // E23: its slot stays reserved (invisible spacer) so locking never
+                                // changes the chip width or squeezes the name next to the lock.
                                 if (!session.locked) {
                                     IconButton(
                                         onClick = { onCloseSession(session.sessionId) },
@@ -424,6 +433,8 @@ fun TerminalScreen(
                                             modifier = Modifier.height(16.dp).width(16.dp),
                                         )
                                     }
+                                } else {
+                                    Spacer(Modifier.width(24.dp).height(24.dp))
                                 }
                             }
                         }
