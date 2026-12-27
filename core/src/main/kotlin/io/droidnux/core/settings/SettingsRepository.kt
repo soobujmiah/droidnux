@@ -39,7 +39,26 @@ interface SettingsRepository {
         apiKey: String,
         enabled: Boolean,
     ): AppResult<Unit>
+    /**
+     * E24 per-provider API key ring (failsafe rotation): several keys per provider, used in
+     * order; a key that hits its limit (HTTP 429/401/402/403) is parked until its cooldown
+     * expires and the next usable key takes over. The default (no ring) keeps the single
+     * legacy key from [updateRemoteChatConfig] as the only credential, so every existing
+     * implementation keeps compiling and behaving exactly as before.
+     */
+    suspend fun remoteKeyRingEntries(
+        providerId: String,
+    ): List<io.droidnux.core.ai.RemoteKeyEntry> = emptyList()
+
+    suspend fun saveRemoteKeyRingEntries(
+        providerId: String,
+        entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+    ) {}
+
     /** GPU-04 opt-in toggle. Persisted separately from chat config so it survives context edits. */
+    /** E25 master Offline Mode (AGT-07). Default no-op for implementations without storage. */
+    suspend fun updateOfflineMode(enabled: Boolean): AppResult<Unit> = AppResult.Success(Unit)
+
     suspend fun updateAiGpuOffloadEnabled(enabled: Boolean): AppResult<Unit>
     suspend fun updateAiChatConfig(
         contextSize: Int,

@@ -700,8 +700,8 @@ fun TerminalScreen(
                         chips.forEach { chip ->
                             ExtraKeyChip(
                                 label = chip.label,
-                                // E19: sticky Ctrl/Alt finally LOOK held — the chip fills with the
-                                // primary container while its modifier is armed (was always false).
+                                // E19/E24: sticky Ctrl/Alt LOOK held — solid primary fill while
+                                // armed (owner E23: the softer container tint was indistinguishable).
                                 selected = (chip.id == "CTRL" && ctrlSticky) || (chip.id == "ALT" && altSticky),
                                 height = keyHeight,
                                 fontSize = keyFontSize,
@@ -1316,13 +1316,15 @@ private fun ExtraKeyChip(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(7.dp),
+        // E24: an armed modifier/key must be unmistakable at a glance (owner E23) — solid
+        // primary fill with on-primary text, never a tint of the resting container color.
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
         contentColor = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.onPrimary
         } else {
             MaterialTheme.colorScheme.onSurface
         },
@@ -1344,7 +1346,7 @@ private fun ExtraKeyChip(
                 text = label,
                 fontSize = fontSize,
                 fontFamily = FontFamily.Monospace,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
             )
         }

@@ -50,8 +50,8 @@ val ciRunUrl = run {
 val buildOrigin = if (System.getenv("GITHUB_ACTIONS") == "true") "github-actions" else "local"
 val buildTimestamp = System.getenv("DROIDNUX_BUILD_TIMESTAMP")?.takeIf { it.isNotBlank() }
     ?: Instant.now().toString()
-val appVersionCode = (System.getenv("DROIDNUX_VERSION_CODE")?.toIntOrNull()?.takeIf { it > 0 }) ?: 27
-val appVersionBase = System.getenv("DROIDNUX_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.6.8-m5"
+val appVersionCode = (System.getenv("DROIDNUX_VERSION_CODE")?.toIntOrNull()?.takeIf { it > 0 }) ?: 29
+val appVersionBase = System.getenv("DROIDNUX_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "0.6.10-m5"
 
 // GPU-04: opt-in ggml-vulkan build. Off by default so every release/debug artifact shipped by the
 // main CI job stays a CPU-only binary. Enable with `./gradlew :app:assembleDebug -PdroidnuxGpuOffload=true`

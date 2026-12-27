@@ -106,6 +106,15 @@ interface AppContainer {
         get() = NativeLlamaBridge()
     val gpuOffloadGuard: GpuOffloadGuard
         get() = GpuOffloadGuard(InMemoryGpuLatchStoreAdapter())
+
+    /**
+     * E24: device-verified GPU fast-mode flag. Set once a precision-safe GPU load passes the
+     * coherence probe on this device; cleared again if a fast-mode load ever fails the probe.
+     * The flag only steers the *next* process (ggml-vulkan freezes its env-gated feature flags
+     * at first enumeration). Interface/preview default: false (precision-safe).
+     */
+    fun isGpuFastModeVerified(): Boolean = false
+    fun setGpuFastModeVerified(verified: Boolean) {}
     val remoteChatHttpClient: RemoteChatHttpClient
         get() = RemoteChatHttpClient()
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
@@ -330,6 +339,22 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val gpuOffloadGuard: GpuOffloadGuard = GpuOffloadGuard(
         store = FileGpuLatchStore(java.io.File(appContext.noBackupFilesDir, "gpu_offload_latch.txt")),
     )
+
+    private val gpuFastModeFile = java.io.File(appContext.noBackupFilesDir, "gpu_fast_mode.txt")
+
+    override fun isGpuFastModeVerified(): Boolean = runCatching {
+        gpuFastModeFile.readText().trim() == "fast"
+    }.getOrDefault(false)
+
+    override fun setGpuFastModeVerified(verified: Boolean) {
+        runCatching {
+            if (verified) {
+                gpuFastModeFile.writeText("fast")
+            } else {
+                gpuFastModeFile.delete()
+            }
+        }
+    }
 
     private val m3ComputeBrokerProbe = StaticCapabilityProbe {
         val cpuDesc = cpuComputeBackend.descriptor()

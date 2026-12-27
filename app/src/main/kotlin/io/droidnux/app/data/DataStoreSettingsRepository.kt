@@ -20,7 +20,10 @@ import io.droidnux.core.settings.DefaultSettingsValidator
 import io.droidnux.core.settings.SettingsRepository
 import io.droidnux.core.terminal.TerminalExtraKeys
 import java.io.IOException
+import java.net.URLDecoder
+import java.net.URLEncoder
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
@@ -67,6 +70,7 @@ class DataStoreSettingsRepository(
         val AI_PROMPT_POLICY = stringPreferencesKey("ai_prompt_policy")
         val TERMINAL_CUSTOM_KEYS = stringPreferencesKey("terminal_custom_keys")
         val NETWORK_OPT_IN = booleanPreferencesKey("network_opt_in")
+        val OFFLINE_MODE = booleanPreferencesKey("offline_mode")
         val REMOTE_CHAT_ENABLED = booleanPreferencesKey("remote_chat_enabled")
         val REMOTE_PROVIDER_ID = stringPreferencesKey("remote_provider_id")
         val REMOTE_MODEL_NAME = stringPreferencesKey("remote_model_name")
@@ -158,6 +162,7 @@ class DataStoreSettingsRepository(
                 aiGpuOffloadEnabled = prefs[Keys.AI_GPU_OFFLOAD_ENABLED] ?: defaultGpuOffloadEnabled,
                 terminalCustomKeys = TerminalExtraKeys.decodeCustomKeys(prefs[Keys.TERMINAL_CUSTOM_KEYS]),
                 networkOptIn = prefs[Keys.NETWORK_OPT_IN] ?: false,
+                offlineMode = prefs[Keys.OFFLINE_MODE] ?: false,
                 remoteChatEnabled = prefs[Keys.REMOTE_CHAT_ENABLED] ?: false,
                 remoteProviderId = prefs[Keys.REMOTE_PROVIDER_ID]?.takeIf { it.isNotBlank() } ?: "openai",
                 remoteModelName = prefs[Keys.REMOTE_MODEL_NAME]?.take(120) ?: "",
@@ -251,6 +256,53 @@ class DataStoreSettingsRepository(
         it[Keys.REMOTE_BASE_URL] = baseUrl.trim().take(300)
         it[Keys.REMOTE_API_KEY] = apiKey.trim().take(512)
         it[Keys.REMOTE_CHAT_ENABLED] = enabled
+    }
+
+    // E24 key ring storage: one preferences string per provider ("remote_keys_<id>"), one
+    // line per key as "<url-encoded key>|<cooldownUntilEpochMs>". URL-encoding keeps the
+    // separator safe for arbitrary key characters; malformed lines are skipped, never fatal.
+    private fun remoteKeysKey(providerId: String) =
+        stringPreferencesKey(
+            "remote_keys_" + providerId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(40),
+        )
+
+    override suspend fun remoteKeyRingEntries(
+        providerId: String,
+    ): List<io.droidnux.core.ai.RemoteKeyEntry> {
+        val raw = dataStore.data.first()[remoteKeysKey(providerId)].orEmpty()
+        return raw.lines().mapNotNull { line ->
+            val parts = line.split("|", limit = 2)
+            if (parts.size != 2) {
+                null
+            } else {
+                val key = runCatching { URLDecoder.decode(parts[0], "UTF-8") }.getOrNull()
+                val cooldown = parts[1].toLongOrNull()
+                if (key.isNullOrBlank() || cooldown == null) {
+                    null
+                } else {
+                    io.droidnux.core.ai.RemoteKeyEntry(key = key, cooldownUntilEpochMs = cooldown)
+                }
+            }
+        }
+    }
+
+    override suspend fun saveRemoteKeyRingEntries(
+        providerId: String,
+        entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+    ) {
+        editSafely {
+            if (entries.isEmpty()) {
+                it.remove(remoteKeysKey(providerId))
+            } else {
+                it[remoteKeysKey(providerId)] = entries.joinToString("\n") { entry ->
+                    URLEncoder.encode(entry.key, "UTF-8") + "|" + entry.cooldownUntilEpochMs
+                }
+            }
+        }
+    }
+
+    override suspend fun updateOfflineMode(enabled: Boolean): AppResult<Unit> = editSafely {
+        it[Keys.OFFLINE_MODE] = enabled
     }
 
     override suspend fun updateAiGpuOffloadEnabled(enabled: Boolean): AppResult<Unit> = editSafely {

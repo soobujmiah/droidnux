@@ -294,6 +294,7 @@
     <string name="ai_open_models_button">মডেল দেখুন</string>
     <string name="ai_chat_ready_hint">আপনার মডেল llama.cpp v1.2.0 দিয়ে সম্পূর্ণ অফলাইনে CPU-তে চলছে। প্রম্পট কখনো লগ বা অনলাইনে পাঠানো হয় না।</string>
     <string name="ai_llm_prompt_placeholder">অফলাইন মডেলকে লিখুন…</string>
+    <string name="ai_llm_prompt_placeholder_remote">আপনার AI প্রোভাইডারকে লিখুন…</string>
     <string name="ai_send_button">পাঠান</string>
     <string name="ai_model_storage_label">মডেল স্টোরেজ</string>
     <string name="ai_manage_quota">কোটা</string>
@@ -323,6 +324,8 @@
     <string name="settings_model_quota_auto">সক্রিয়: অটো (ফ্রি স্পেস বিয়োগ 512 MiB রিজার্ভ)</string>
     <string name="settings_model_quota_active_mb">সক্রিয়: %1$d MiB</string>
     <string name="settings_privacy_section">AI ও অফলাইন গোপনীয়তা</string>
+    <string name="settings_offline_mode_title">অফলাইন মোড (পুরো অ্যাপ)</string>
+    <string name="settings_offline_mode_note">পুরো অ্যাপ অফলাইন করে: রিমোট প্রোভাইডার ও ডাউনলোড বন্ধ থাকে এবং এজেন্ট লোকাল থাকে। টেস্টিংয়ের জন্য ডিফল্ট বন্ধ।</string>
     <string name="settings_offline_lock_note">বাইরের নেটওয়ার্ক টুল ব্লক করে এবং সব কাজ লোকালি রাখে।</string>
     <string name="settings_advanced_section">অ্যাডভান্সড ও ডেভেলপার টুলস</string>
     <string name="settings_nav_runtime_sub">CPU, Vulkan GPU, NPU নীতি ও বেঞ্চমার্ক</string>
@@ -460,6 +463,14 @@
     <string name="ai_remote_model_optional_label">মডেলের নাম (ঐচ্ছিক — আনা তালিকা এটি পূরণ করে)</string>
     <string name="ai_remote_model_optional_helper">প্রোভাইডারের ডিফল্ট ব্যবহার করতে খালি রাখুন, যেকোনো নাম লিখুন, অথবা আনা তালিকা থেকে বেছে নিন। সেভ করলে আপনার পছন্দ সংরক্ষিত হয়।</string>
     <string name="ai_remote_detected">এই কীটি %1$s-এর কী মনে হচ্ছে — প্রোভাইডার বদলান</string>
+    <string name="ai_remote_keys_title">%1$s-এর জন্য API key-সমূহ</string>
+    <string name="ai_remote_keys_helper">এই provider-এর জন্য একাধিক key যোগ করুন। একটা key-এর limit শেষ হলে পরের key-টি স্বয়ংক্রিয়ভাবে ব্যবহৃত হবে।</string>
+    <string name="ai_remote_keys_none">এখনো কোনো key সংরক্ষিত নেই — নিচে প্রথম key-টি যোগ করুন।</string>
+    <string name="ai_remote_key_add_label">API key যোগ করুন</string>
+    <string name="ai_remote_key_add_button">Key যোগ করুন</string>
+    <string name="ai_remote_key_ready">প্রস্তুত</string>
+    <string name="ai_remote_key_cooldown">Limit শেষ — %1$d মিনিট পর আবার চলবে</string>
+    <string name="ai_remote_key_remove">Key মুছুন</string>
     <string name="ai_store_cat_recommended">প্রস্তাবিত</string>
     <string name="ai_store_cat_npu">NPU-সমর্থিত</string>
     <string name="ai_store_recommended">এই ডিভাইসের জন্য প্রস্তাবিত</string>

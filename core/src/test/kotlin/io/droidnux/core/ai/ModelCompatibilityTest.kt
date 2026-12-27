@@ -47,7 +47,7 @@ class ModelCompatibilityTest {
     @Test
     fun onePointFiveBNowPassesTheGate() {
         // Eighteen-era blocker: 1011 MiB needed 4072 MB under the old 3x+1024 gate. Under
-        // 2.25x+768 it needs ~3043 MB, which fits the E20 free-RAM snapshot.
+        // 2.0x+768 it needs ~2790 MB, which fits the E20 free-RAM snapshot.
         val report = estimate(mib = 1011L)
         assertEquals(CompatibilityVerdict.GPU_RECOMMENDED, report.verdict)
         assertEquals("GPU", report.recommendedBackend)
@@ -55,8 +55,9 @@ class ModelCompatibilityTest {
 
     @Test
     fun overTheSizeCapStaysCpuOnly() {
-        // The E7-killed 1100 MiB checkpoint class: >= 1024 MiB stays size-blocked for GPU.
-        val report = estimate(mib = 1100L)
+        // E25: cap is 2048 MiB (the E7-killed 1100 MiB class passes it now and is guarded by
+        // the RAM gate + load probe instead); >= 2048 MiB stays size-blocked for GPU.
+        val report = estimate(mib = 2100L)
         assertEquals(CompatibilityVerdict.CPU_ONLY, report.verdict)
         assertEquals("CPU", report.recommendedBackend)
         assertTrue(report.reasons.contains(CompatibilityReason.GPU_SIZE_OVER_CAP))
@@ -64,7 +65,7 @@ class ModelCompatibilityTest {
 
     @Test
     fun lowHeadroomKeepsCpuButLoadable() {
-        // 900 MiB fits the cap and loads on CPU (est 1554 MB), but the GPU gate (2793 MB)
+        // 900 MiB fits the cap and loads on CPU (est 1554 MB), but the GPU gate (2568 MB)
         // exceeds the 2000 MB free snapshot.
         val report = estimate(mib = 900L, availableRamMb = 2_000L)
         assertEquals(CompatibilityVerdict.CPU_ONLY, report.verdict)

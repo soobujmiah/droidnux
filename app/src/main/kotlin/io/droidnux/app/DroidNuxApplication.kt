@@ -31,6 +31,19 @@ class DroidNuxApplication : Application() {
             "bootstrap",
             "DroidNux started v${buildInfo.versionName} (${buildInfo.versionCode}) variant=${buildInfo.buildVariant} commit=${buildInfo.sourceCommit.take(12)}",
         )
+        // E24: seed the Vulkan tuning mode before anything can load a model — ggml-vulkan
+        // reads its GGML_VK_DISABLE_* envs exactly once, at device enumeration (first backend
+        // init). A device whose precision-safe GPU load already passed the coherence probe
+        // starts in fast mode (fp16/MMVQ/dot-product/ubatch32); everyone else precision-safe.
+        runCatching {
+            val fastVerified = container.isGpuFastModeVerified()
+            container.llamaBridge.setVulkanPrecisionSafe(!fastVerified)
+            container.logStore.append(
+                LogLevel.INFO,
+                "bootstrap",
+                "Vulkan tuning mode seeded: ${if (fastVerified) "fast (device-verified)" else "precision-safe"}",
+            )
+        }
         appScope.launch {
             container.workspaceRepository.initialize()
         }
