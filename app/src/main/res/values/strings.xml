@@ -295,6 +295,11 @@
     <string name="ai_chat_ready_hint">Your model runs privately on CPU via llama.cpp v1.2.0. Prompts are never logged or sent online.</string>
     <string name="ai_llm_prompt_placeholder">Message your offline model…</string>
     <string name="ai_llm_prompt_placeholder_remote">Message your AI provider…</string>
+    <string name="ai_local_sections_header">Local model settings</string>
+    <string name="ai_chat_sessions_title">Chats</string>
+    <string name="ai_chat_new_session">New chat</string>
+    <string name="ai_chat_delete_session">Delete chat</string>
+    <string name="ai_chat_sessions_empty">No chats yet. Send a message to start one.</string>
     <string name="ai_send_button">Send</string>
     <string name="ai_model_storage_label">Model Storage</string>
     <string name="ai_manage_quota">Quota</string>

@@ -112,7 +112,16 @@ open class NativeLlamaBridge {
      * the next [loadModel], which is why callers must set it *before* the load, never mid-session.
      * Costs throughput; correctness is the point of the experiment.
      */
+    /** E27: last tuning mode requested from Kotlin (JNI envs freeze at first enumeration). */
+    var vulkanPrecisionSafe: Boolean = true
+        private set
+
+    /** E27: true once any model load ran this process (Vulkan envs are frozen by then). */
+    var anyModelLoadAttempted: Boolean = false
+        private set
+
     open fun setVulkanPrecisionSafe(enabled: Boolean) {
+        vulkanPrecisionSafe = enabled
         if (!isAvailable) return
         runCatching { nativeSetVulkanPrecisionSafe(enabled) }
     }
@@ -126,6 +135,7 @@ open class NativeLlamaBridge {
         if (!isAvailable) {
             return LlamaLoadResult(ok = false, error = "llama.cpp native engine is not available in this build.")
         }
+        anyModelLoadAttempted = true
         synchronized(lock) {
             unloadLocked()
             val safeCtx = contextSize.coerceIn(256, MAX_CONTEXT_TOKENS)

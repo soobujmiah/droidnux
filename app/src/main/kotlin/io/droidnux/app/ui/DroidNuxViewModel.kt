@@ -102,7 +102,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -139,6 +141,14 @@ data class ChatMessage(
     val qualityOk: Boolean = true,
     /** Guard issues, e.g. `LANGUAGE_MISMATCH`. */
     val qualityIssues: String? = null,
+)
+
+/** E27: one row of the chat-session picker (title derived from the first user turn). */
+data class ChatSessionMeta(
+    val id: String,
+    val title: String = "",
+    val createdEpochMs: Long = 0L,
+    val messageCount: Int = 0,
 )
 
 /** Live model-store download state shown on the Store tab card (E17). */
@@ -194,6 +204,10 @@ data class MainUiState(
     val lastRankedModeLabel: String = "",
     val isRunningNeuralRerank: Boolean = false,
     val agentOfflineOnly: Boolean = false,
+    /** E27 multiple chat sessions: metadata list (newest first) for the session picker. */
+    val chatSessions: List<ChatSessionMeta> = emptyList(),
+    /** E27: id of the session currently shown in [chatMessages]. */
+    val activeChatSessionId: String = "",
     val agentsPaused: Boolean = false,
     val agentDecisions: List<AgentDecisionRecord> = emptyList(),
     val llamaRuntimeAvailable: Boolean = false,
@@ -267,6 +281,12 @@ class DroidNuxViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
 
+    // E27 multi-chat: every session's messages + creation stamps; the active session is
+    // mirrored into UiState.chatMessages for rendering and generation.
+    private val chatSessionMessages = mutableMapOf<String, List<ChatMessage>>()
+    private val chatSessionCreated = mutableMapOf<String, Long>()
+    private var chatSessionsRestored = false
+
     private val _uiState = MutableStateFlow(
         MainUiState(
             buildInfo = container.buildInfoProvider.getBuildInfo(),
@@ -337,6 +357,39 @@ class DroidNuxViewModel(
                         activeTerminalSessionId = activeId,
                     )
                 }
+            }
+        }
+        // E27 chat sessions: restore persisted conversations, unless the user already
+        // started in the fresh default session before the load landed.
+        viewModelScope.launch {
+            val json = withContext(Dispatchers.IO) { container.settingsRepository.loadChatSessionsJson() }
+            if (!json.isNullOrBlank() && !chatSessionsRestored) {
+                val loaded = ChatSessionStore.decode(json)
+                if (loaded != null && _uiState.value.chatMessages.isEmpty() &&
+                    _uiState.value.activeChatSessionId.isBlank()
+                ) {
+                    chatSessionMessages.putAll(loaded.sessions)
+                    chatSessionCreated.putAll(loaded.created)
+                    val activeId = loaded.activeId.takeIf { loaded.sessions.containsKey(it) }
+                        ?: loaded.sessions.keys.maxByOrNull { loaded.created[it] ?: 0L }
+                    if (activeId != null) {
+                        _uiState.update {
+                            it.copy(
+                                chatSessions = snapshotChatSessionMetas(),
+                                activeChatSessionId = activeId,
+                                chatMessages = loaded.sessions[activeId].orEmpty(),
+                            )
+                        }
+                        chatSessionsRestored = true
+                    }
+                }
+            }
+        }
+        // E27: debounce-persist chat messages (StateFlow conflation keeps streaming cheap).
+        viewModelScope.launch {
+            _uiState.map { it.chatMessages }.distinctUntilChanged().collect {
+                delay(1500L)
+                persistChatSessions()
             }
         }
         refreshHardwareSnapshot()
@@ -2265,16 +2318,32 @@ class DroidNuxViewModel(
             // (a safe-mode probe PASS sets the persisted fast flag for the NEXT process; this
             // process keeps whatever mode its enumeration used). The flag is seeded correctly
             // even for a CPU-first load, so a later GPU load in this process is never poisoned.
-            val gpuFastVerified = container.isGpuFastModeVerified()
-            container.llamaBridge.setVulkanPrecisionSafe(!gpuFastVerified)
+            // E27 per-quant tuning: fast mode is verified per quantization class, not
+            // globally. Owner E25: a fast-mode failure on the 1.5B Q4_K_M revoked fast
+            // mode for the proven 0.5B Q4_0 too, so GPU speed never survived a round
+            // trip. Before the first load of this process (envs freeze at enumeration)
+            // the mode can still be chosen per class; afterwards the seeded mode stands
+            // and the probe remains the guard.
+            val quantClass = gpuQuantClass(model.fileName)
+            val firstLoadInProcess = !container.llamaBridge.anyModelLoadAttempted
+            val fastEligible = gpuPlan.offloads && !container.isGpuFastFailedFor(quantClass) &&
+                (container.isGpuFastVerifiedFor(quantClass) || container.isGpuSafeVerifiedFor(quantClass))
+            // A CPU-only load must not consume the one pre-enumeration choice: it keeps
+            // the Application-seeded mode so a later GPU load this process still gets it.
+            val effectivePrecisionSafe = if (firstLoadInProcess && gpuPlan.offloads) {
+                !fastEligible
+            } else {
+                container.llamaBridge.vulkanPrecisionSafe
+            }
+            container.llamaBridge.setVulkanPrecisionSafe(effectivePrecisionSafe)
             container.logStore.append(
                 LogLevel.INFO,
                 "ai-llm",
                 "GPU offload plan: ${gpuPlan.reason}" + if (gpuPlan.offloads) {
-                    if (gpuFastVerified) {
-                        " Vulkan fast mode (device-verified: fp16/MMVQ/dot-product on, ubatch=32; probe still runs)."
+                    if (!effectivePrecisionSafe) {
+                        " Vulkan fast mode ($quantClass class device-verified: fp16/MMVQ/dot-product on, ubatch=32; probe still runs)."
                     } else {
-                        " Vulkan precision-safe mode ON (fp16/coopmat/MMVQ/dot-product/graph-fusion disabled)."
+                        " Vulkan precision-safe mode ON ($quantClass class; fp16/coopmat/MMVQ/dot-product/graph-fusion disabled)."
                     }
                 } else {
                     ""
@@ -2300,15 +2369,26 @@ class DroidNuxViewModel(
                         "gpuProbe=PASS word-like answer on ggml-vulkan (gpuLayers=${gpuPlan.gpuLayers})",
                     )
                     container.gpuOffloadGuard.onSessionHealthy()
-                    if (!gpuFastVerified) {
-                        // E24: numerics proven on this device. Persist fast mode for the next
-                        // process (envs are frozen at enumeration, so this process cannot
-                        // speed up mid-flight — the log line says so honestly).
-                        container.setGpuFastModeVerified(true)
+                    if (effectivePrecisionSafe) {
+                        // E27: record the quant class verified in precision-safe mode. A
+                        // later process may attempt fast paths for THIS class only; other
+                        // classes keep their own ladder (owner E25 fast-failure lesson).
+                        container.markGpuSafeVerified(quantClass)
                         container.logStore.append(
                             LogLevel.INFO,
                             "ai-llm",
-                            "GPU device verified in precision-safe mode — fast Vulkan paths (fp16/MMVQ/ubatch=32) will apply from the next app launch.",
+                            if (container.isGpuFastFailedFor(quantClass)) {
+                                "GPU $quantClass class verified in precision-safe mode (fast paths previously failed for this class, so it stays safe)."
+                            } else {
+                                "GPU $quantClass class verified in precision-safe mode — fast Vulkan paths (fp16/MMVQ/ubatch=32) will be attempted for this class from the next app launch."
+                            },
+                        )
+                    } else {
+                        container.markGpuFastVerified(quantClass)
+                        container.logStore.append(
+                            LogLevel.INFO,
+                            "ai-llm",
+                            "GPU fast mode verified for the $quantClass class on this device.",
                         )
                     }
                 } else {
@@ -2319,15 +2399,17 @@ class DroidNuxViewModel(
                         "gpuProbe=FAILED reason=$probeFailure → unloading Vulkan and reloading on CPU",
                     )
                     withContext(Dispatchers.IO) { container.llamaBridge.unloadModel() }
-                    if (gpuFastVerified) {
-                        // E24: fast mode produced garbage here — revoke it (next process
-                        // enumerates precision-safe again). This process already enumerated
-                        // with fast envs, which is exactly why the reload goes to CPU.
-                        container.setGpuFastModeVerified(false)
+                    if (!effectivePrecisionSafe) {
+                        // E27: fast mode failed for THIS quant class only — mark it so the
+                        // next process loads it precision-safe instead of repeating the
+                        // failure, while other classes keep their verified fast paths.
+                        // (This process already enumerated with fast envs, which is
+                        // exactly why the reload below goes to CPU.)
+                        container.markGpuFastFailed(quantClass)
                         container.logStore.append(
                             LogLevel.WARN,
                             "ai-llm",
-                            "GPU fast mode REVOKED after probe failure — next launch returns to precision-safe tuning.",
+                            "GPU fast mode failed for the $quantClass class — class marked fast-unverified; other classes unaffected. Reloading on CPU.",
                         )
                     }
                     container.llamaBridge.setVulkanPrecisionSafe(true)
@@ -2831,6 +2913,7 @@ class DroidNuxViewModel(
                 lastDroppedTurns = 0,
             )
         }
+        viewModelScope.launch { persistChatSessions() }
     }
 
     fun cancelLlamaGeneration() {
@@ -2909,7 +2992,20 @@ class DroidNuxViewModel(
                         "ai-network",
                         "Remote chat config saved provider=${preset.id} model=${modelName.trim().ifEmpty { preset.defaultModel }} enabled=$enabled keyPresent=${apiKey.isNotBlank()}",
                     )
-                    showBanner("Remote chat settings saved", isError = false)
+                    val parkedReason = when {
+                        !enabled -> null
+                        _uiState.value.settings.offlineMode -> "Offline Mode is on"
+                        !_uiState.value.settings.networkOptIn -> "Online features are off"
+                        else -> null
+                    }
+                    showBanner(
+                        if (parkedReason != null) {
+                            "Remote chat saved but parked while $parkedReason — it will not call the network until that changes"
+                        } else {
+                            "Remote chat settings saved"
+                        },
+                        isError = parkedReason != null,
+                    )
                 }
             }
         }
@@ -3685,6 +3781,152 @@ class DroidNuxViewModel(
      * Parameter count of the loaded checkpoint, read from the native summary (`params=630M`).
      * 0 means unknown, which keeps the full prompt and the caller's token budget.
      */
+    // ---- E27 multiple chat sessions -------------------------------------------------
+
+    private fun newChatSessionId(): String =
+        "chat-${System.currentTimeMillis()}-${(Math.random() * 100_000).toInt()}"
+
+    private fun ensureActiveChatSessionLocked(): String {
+        val current = _uiState.value.activeChatSessionId
+        if (current.isNotBlank()) return current
+        val id = newChatSessionId()
+        chatSessionMessages[id] = _uiState.value.chatMessages
+        chatSessionCreated[id] = System.currentTimeMillis()
+        return id
+    }
+
+    private fun stashActiveChatLocked() {
+        val id = _uiState.value.activeChatSessionId
+        if (id.isNotBlank()) chatSessionMessages[id] = _uiState.value.chatMessages
+    }
+
+    private fun snapshotChatSessionMetas(): List<ChatSessionMeta> =
+        chatSessionMessages.entries.map { (id, msgs) ->
+            ChatSessionMeta(
+                id = id,
+                title = msgs.firstOrNull { it.isUser }?.text.orEmpty()
+                    .replace(Regex("\\s+"), " ").trim().take(48),
+                createdEpochMs = chatSessionCreated[id] ?: 0L,
+                messageCount = msgs.size,
+            )
+        }.sortedByDescending { it.createdEpochMs }
+
+    private suspend fun persistChatSessions() {
+        val activeId = ensureActiveChatSessionLocked()
+        stashActiveChatLocked()
+        _uiState.update { it.copy(chatSessions = snapshotChatSessionMetas(), activeChatSessionId = activeId) }
+        val snapshot = chatSessionMessages.toMap()
+        val json = withContext(Dispatchers.Default) {
+            var out = ChatSessionStore.encode(snapshot, chatSessionCreated, activeId)
+            val mutableKept = snapshot.toMutableMap()
+            while (out.length > 1_200_000 && mutableKept.size > 1) {
+                val oldest = mutableKept.keys.filter { it != activeId }
+                    .minByOrNull { chatSessionCreated[it] ?: 0L } ?: break
+                mutableKept.remove(oldest)
+                out = ChatSessionStore.encode(mutableKept, chatSessionCreated, activeId)
+            }
+            out
+        }
+        withContext(Dispatchers.IO) { container.settingsRepository.saveChatSessionsJson(json) }
+    }
+
+    /** E27: start a fresh conversation (chat is never switched mid-generation). */
+    fun newChatSession() {
+        if (_uiState.value.isGeneratingText) {
+            showBanner("Stop the current answer before starting a new chat.", isError = true)
+            return
+        }
+        stashActiveChatLocked()
+        val id = newChatSessionId()
+        chatSessionMessages[id] = emptyList()
+        chatSessionCreated[id] = System.currentTimeMillis()
+        _uiState.update {
+            it.copy(
+                activeChatSessionId = id,
+                chatMessages = emptyList(),
+                chatSessions = snapshotChatSessionMetas(),
+                lastPromptTokens = 0,
+                llamaOutputText = "",
+                llamaStatsSummary = "",
+            )
+        }
+        viewModelScope.launch { persistChatSessions() }
+    }
+
+    /** E27: open an existing conversation. */
+    fun switchChatSession(sessionId: String) {
+        if (sessionId == _uiState.value.activeChatSessionId) return
+        if (_uiState.value.isGeneratingText) {
+            showBanner("Stop the current answer before switching chats.", isError = true)
+            return
+        }
+        val target = chatSessionMessages[sessionId] ?: return
+        stashActiveChatLocked()
+        _uiState.update {
+            it.copy(
+                activeChatSessionId = sessionId,
+                chatMessages = target,
+                chatSessions = snapshotChatSessionMetas(),
+                lastPromptTokens = 0,
+            )
+        }
+        viewModelScope.launch { persistChatSessions() }
+    }
+
+    /** E27: delete a conversation; deleting the active one falls back to the newest rest. */
+    fun deleteChatSession(sessionId: String) {
+        if (!chatSessionMessages.containsKey(sessionId)) return
+        val wasActive = sessionId == _uiState.value.activeChatSessionId
+        if (wasActive && _uiState.value.isGeneratingText) return
+        chatSessionMessages.remove(sessionId)
+        chatSessionCreated.remove(sessionId)
+        if (wasActive) {
+            val nextId = chatSessionMessages.keys.maxByOrNull { chatSessionCreated[it] ?: 0L }
+            if (nextId != null) {
+                _uiState.update {
+                    it.copy(
+                        activeChatSessionId = nextId,
+                        chatMessages = chatSessionMessages[nextId].orEmpty(),
+                        chatSessions = snapshotChatSessionMetas(),
+                        lastPromptTokens = 0,
+                    )
+                }
+            } else {
+                val fresh = newChatSessionId()
+                chatSessionMessages[fresh] = emptyList()
+                chatSessionCreated[fresh] = System.currentTimeMillis()
+                _uiState.update {
+                    it.copy(
+                        activeChatSessionId = fresh,
+                        chatMessages = emptyList(),
+                        chatSessions = snapshotChatSessionMetas(),
+                        lastPromptTokens = 0,
+                    )
+                }
+            }
+        } else {
+            _uiState.update { it.copy(chatSessions = snapshotChatSessionMetas()) }
+        }
+        viewModelScope.launch { persistChatSessions() }
+    }
+
+    /** E27: quantization class of a checkpoint file name, for per-class GPU tuning verdicts. */
+    private fun gpuQuantClass(fileName: String): String {
+        val n = fileName.lowercase()
+        return when {
+            "q4_k" in n -> "q4_k"
+            "q5_k" in n -> "q5_k"
+            "q6_k" in n -> "q6_k"
+            "q8_0" in n -> "q8_0"
+            "q4_0" in n -> "q4_0"
+            "q3_k" in n -> "q3_k"
+            "q2_k" in n -> "q2_k"
+            "iq" in n -> "iq"
+            "f16" in n -> "f16"
+            else -> "other"
+        }
+    }
+
     private fun loadedModelParamsMillions(): Long {
         val summary = _uiState.value.loadedLlamaSummary
         val raw = summary.substringAfter("params=", "").substringBefore('M').trim()

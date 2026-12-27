@@ -116,6 +116,20 @@ class ChatMarkdownParserTest {
     }
 
     @Test
+    fun fencedCodeCarriesOptionalFileTitle() {
+        val titled = ChatMarkdownParser.parse("```kotlin:Main.kt\nfun x() {}\n```")
+        val code = titled.single() as ChatContentBlock.Code
+        assertEquals("kotlin", code.language)
+        assertEquals("Main.kt", code.title)
+        assertTrue(code.isClosed)
+
+        val spaced = ChatMarkdownParser.parse("```python tools/run.py\nprint(1)\n```")
+        val code2 = spaced.single() as ChatContentBlock.Code
+        assertEquals("python", code2.language)
+        assertEquals("tools/run.py", code2.title)
+    }
+
+    @Test
     fun shortDividerInsideProseDoesNotSwallowText() {
         val blocks = ChatMarkdownParser.parse("alpha\n\n---\n\nbeta")
         assertEquals("alpha", (blocks[0] as ChatContentBlock.Prose).text)

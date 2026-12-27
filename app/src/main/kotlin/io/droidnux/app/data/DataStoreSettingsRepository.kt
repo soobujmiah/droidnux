@@ -72,6 +72,7 @@ class DataStoreSettingsRepository(
         val NETWORK_OPT_IN = booleanPreferencesKey("network_opt_in")
         val OFFLINE_MODE = booleanPreferencesKey("offline_mode")
         val REMOTE_CHAT_ENABLED = booleanPreferencesKey("remote_chat_enabled")
+        val CHAT_SESSIONS_JSON = stringPreferencesKey("chat_sessions_json_v1")
         val REMOTE_PROVIDER_ID = stringPreferencesKey("remote_provider_id")
         val REMOTE_MODEL_NAME = stringPreferencesKey("remote_model_name")
         val REMOTE_BASE_URL = stringPreferencesKey("remote_base_url")
@@ -239,9 +240,12 @@ class DataStoreSettingsRepository(
 
     override suspend fun updateNetworkOptIn(enabled: Boolean): AppResult<Unit> = editSafely {
         it[Keys.NETWORK_OPT_IN] = enabled
-        // Turning the master switch off also parks remote chat, so re-enabling the master
-        // switch never silently resumes paid calls.
-        if (!enabled) it[Keys.REMOTE_CHAT_ENABLED] = false
+        // E27: do NOT park remoteChatEnabled here. The old behaviour permanently cleared
+        // the user's remote-chat preference when the master switch was toggled off, so
+        // turning Online features back on left remote chat silently disabled (owner E25
+        // report: "I keep turning it on but it does not work"). Every network launch path
+        // already re-checks networkOptIn (and Offline Mode) at call time, so the saved
+        // preference alone can never trigger a call while opted out.
     }
 
     override suspend fun updateRemoteChatConfig(
@@ -299,6 +303,13 @@ class DataStoreSettingsRepository(
                 }
             }
         }
+    }
+
+    override suspend fun loadChatSessionsJson(): String? =
+        dataStore.data.first()[Keys.CHAT_SESSIONS_JSON]
+
+    override suspend fun saveChatSessionsJson(json: String) {
+        editSafely { it[Keys.CHAT_SESSIONS_JSON] = json }
     }
 
     override suspend fun updateOfflineMode(enabled: Boolean): AppResult<Unit> = editSafely {

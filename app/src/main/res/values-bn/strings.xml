@@ -295,6 +295,11 @@
     <string name="ai_chat_ready_hint">আপনার মডেল llama.cpp v1.2.0 দিয়ে সম্পূর্ণ অফলাইনে CPU-তে চলছে। প্রম্পট কখনো লগ বা অনলাইনে পাঠানো হয় না।</string>
     <string name="ai_llm_prompt_placeholder">অফলাইন মডেলকে লিখুন…</string>
     <string name="ai_llm_prompt_placeholder_remote">আপনার AI প্রোভাইডারকে লিখুন…</string>
+    <string name="ai_local_sections_header">লোকাল মডেল সেটিংস</string>
+    <string name="ai_chat_sessions_title">চ্যাট</string>
+    <string name="ai_chat_new_session">নতুন চ্যাট</string>
+    <string name="ai_chat_delete_session">চ্যাট মুছুন</string>
+    <string name="ai_chat_sessions_empty">এখনো কোনো চ্যাট নেই। শুরু করতে একটি বার্তা পাঠান।</string>
     <string name="ai_send_button">পাঠান</string>
     <string name="ai_model_storage_label">মডেল স্টোরেজ</string>
     <string name="ai_manage_quota">কোটা</string>

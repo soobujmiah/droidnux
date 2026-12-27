@@ -39,7 +39,11 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
@@ -129,6 +133,9 @@ fun AiPlatformScreen(
     onGenerateLlamaText: (String) -> Unit,
     onCancelLlamaGeneration: () -> Unit,
     onClearChat: () -> Unit = {},
+    onNewChatSession: () -> Unit = {},
+    onSwitchChatSession: (String) -> Unit = {},
+    onDeleteChatSession: (String) -> Unit = {},
     onUpdateChatConfig: (Int, Int, Float, Int, String, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateAiSampling: (Int, Float, Float) -> Unit = { _, _, _ -> },
     onUpdateAiPromptPolicy: (io.droidnux.core.ai.AssistantPrompt.Policy) -> Unit = {},
@@ -282,6 +289,9 @@ fun AiPlatformScreen(
                 },
                 onStop = onCancelLlamaGeneration,
                 onClearChat = onClearChat,
+                onNewChatSession = onNewChatSession,
+                onSwitchChatSession = onSwitchChatSession,
+                onDeleteChatSession = onDeleteChatSession,
                 onOpenModelsTab = { selectedTab = 1 },
                 onOpenChatSettings = { showChatSettingsSheet = true },
                 onCopyText = onCopyText,
@@ -397,10 +407,14 @@ private fun AiChatTab(
     onSend: () -> Unit,
     onStop: () -> Unit,
     onClearChat: () -> Unit,
+    onNewChatSession: () -> Unit = {},
+    onSwitchChatSession: (String) -> Unit = {},
+    onDeleteChatSession: (String) -> Unit = {},
     onOpenModelsTab: () -> Unit,
     onOpenChatSettings: () -> Unit,
     onCopyText: (String, String) -> Unit,
 ) {
+    var showChatSessions by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(state.chatMessages.size, state.llamaOutputText.length) {
         if (state.chatMessages.isNotEmpty()) {
@@ -483,6 +497,16 @@ private fun AiChatTab(
                         AnimatedStatValue(label = "Out", value = outLabel)
                     }
                     IconButton(
+                        onClick = { showChatSessions = true },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.List,
+                            contentDescription = stringResource(R.string.ai_chat_sessions_title),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    IconButton(
                         onClick = onClearChat,
                         enabled = state.chatMessages.isNotEmpty() && !state.isGeneratingText,
                         modifier = Modifier.size(32.dp),
@@ -503,6 +527,22 @@ private fun AiChatTab(
                     )
                 }
             }
+        }
+
+        if (showChatSessions) {
+            ChatSessionsDialog(
+                state = state,
+                onDismiss = { showChatSessions = false },
+                onNew = {
+                    onNewChatSession()
+                    showChatSessions = false
+                },
+                onSwitch = { sessionId ->
+                    onSwitchChatSession(sessionId)
+                    showChatSessions = false
+                },
+                onDelete = onDeleteChatSession,
+            )
         }
 
         if (state.contextClampNotice.isNotEmpty()) {
@@ -674,6 +714,106 @@ private fun AiChatTab(
     }
 }
 
+private fun formatEpochMinute(epochMs: Long): String {
+    if (epochMs <= 0L) return ""
+    return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(epochMs))
+}
+
+/** E27: multiple-conversation picker (new / open / delete), newest first. */
+@Composable
+private fun ChatSessionsDialog(
+    state: MainUiState,
+    onDismiss: () -> Unit,
+    onNew: () -> Unit,
+    onSwitch: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ai_chat_sessions_title)) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onNew,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_chat_new_button"),
+                ) {
+                    Text(stringResource(R.string.ai_chat_new_session))
+                }
+                Spacer(Modifier.height(10.dp))
+                if (state.chatSessions.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.ai_chat_sessions_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        state.chatSessions.forEach { meta ->
+                            val isActive = meta.id == state.activeChatSessionId
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isActive) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSwitch(meta.id) }
+                                    .testTag("ai_chat_session_row_${meta.id}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = meta.title.ifBlank { stringResource(R.string.ai_chat_new_session) },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${meta.messageCount} · ${formatEpochMinute(meta.createdEpochMs)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDelete(meta.id) },
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .testTag("ai_chat_session_delete_${meta.id}"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = stringResource(R.string.ai_chat_delete_session),
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_close))
+            }
+        },
+    )
+}
+
 @Composable
 private fun ChatBubble(
     message: ChatMessage,
@@ -775,6 +915,7 @@ private fun ChatBubble(
                                     CodeBlockCard(
                                         language = block.language,
                                         code = block.code,
+                                        title = block.title,
                                         onCopy = { code -> onCopyText("DroidNux Code", code) },
                                     )
                                 }
@@ -843,26 +984,58 @@ private fun ChatBubble(
                         }
                     }
                 }
+                // E27: backend + generation stats as tidy pills (dot colour = compute path),
+                // matching the copy chip so the whole metadata row reads as one unit.
                 if (!message.isUser && message.backend != null) {
-                    Text(
-                        text = message.backend,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    val backendText = message.backend
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.testTag("ai_chat_backend_badge"),
-                    )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            backendText.contains("GPU") -> MaterialTheme.colorScheme.primary
+                                            backendText.contains("API") -> MaterialTheme.colorScheme.tertiary
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    ),
+                            )
+                            Text(
+                                text = backendText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
                 if (!message.stats.isNullOrBlank()) {
-                    Text(
-                        text = message.stats,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Text(
+                            text = message.stats,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
                 }
             }
         }
@@ -874,6 +1047,7 @@ private fun CodeBlockCard(
     language: String,
     code: String,
     onCopy: (String) -> Unit,
+    title: String = "",
 ) {
     var copied by remember(code) { mutableStateOf(false) }
     LaunchedEffect(copied) {
@@ -901,10 +1075,19 @@ private fun CodeBlockCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (language.isNotBlank()) language.uppercase(Locale.US) else "CODE",
+                        // E27: a fence title (usually a file name from an agent-style answer)
+                        // leads the header; otherwise the language label as before.
+                        text = when {
+                            title.isNotBlank() -> title
+                            language.isNotBlank() -> language.uppercase(Locale.US)
+                            else -> "CODE"
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Surface(
                         onClick = {
@@ -1263,12 +1446,12 @@ private fun AiChatSettingsSheetContent(
     var sysPrompt by remember { mutableStateOf(state.settings.aiSystemPrompt) }
     // E17 remote-provider drafts (saved by their own button; the key field starts from the
     // stored value so saving without typing keeps it, and an empty field clears it).
-    var remoteProviderId by remember { mutableStateOf(state.settings.remoteProviderId) }
-    var remoteModelDraft by remember { mutableStateOf(state.settings.remoteModelName) }
-    var remoteBaseUrlDraft by remember { mutableStateOf(state.settings.remoteBaseUrl) }
-    var remoteApiKeyDraft by remember { mutableStateOf(state.settings.remoteApiKey) }
+    var remoteProviderId by remember(state.settings.remoteProviderId) { mutableStateOf(state.settings.remoteProviderId) }
+    var remoteModelDraft by remember(state.settings.remoteModelName) { mutableStateOf(state.settings.remoteModelName) }
+    var remoteBaseUrlDraft by remember(state.settings.remoteBaseUrl) { mutableStateOf(state.settings.remoteBaseUrl) }
+    var remoteApiKeyDraft by remember(state.settings.remoteApiKey) { mutableStateOf(state.settings.remoteApiKey) }
     var newRemoteKeyDraft by remember { mutableStateOf("") }
-    var remoteEnabledDraft by remember { mutableStateOf(state.settings.remoteChatEnabled) }
+    var remoteEnabledDraft by remember(state.settings.remoteChatEnabled) { mutableStateOf(state.settings.remoteChatEnabled) }
     val remotePresetDraft = remember(remoteProviderId) { RemoteChatProviders.byId(remoteProviderId) }
     // E19: providers and fetched models live behind single-line selectors (the old wall of
     // provider chips was the complaint) — the chosen value stays collapsed on one line.
@@ -1768,6 +1951,26 @@ private fun AiChatSettingsSheetContent(
             )
         }
 
+        // E27 (owner): with remote (API) chat drafted on, the local-model sections
+        // collapse behind this one row so the sheet stays short; tap to expand again.
+        var localSectionsExpanded by remember(remoteEnabledDraft) { mutableStateOf(!remoteEnabledDraft) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = stringResource(R.string.ai_local_sections_header),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            IconButton(onClick = { localSectionsExpanded = !localSectionsExpanded }) {
+                Icon(
+                    imageVector = if (localSectionsExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.ai_local_sections_header),
+                )
+            }
+        }
+        if (localSectionsExpanded) {
         SettingsSectionHeader(
             title = stringResource(R.string.ai_output_section),
             subtitle = null,
@@ -2198,6 +2401,7 @@ private fun AiChatSettingsSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2210,6 +2414,16 @@ private fun AiChatSettingsSheetContent(
             }
             Button(
                 onClick = {
+                    // E27 (owner E25 report): the primary button persists the remote draft
+                    // too — toggling "Use remote chat" and tapping Apply/Save must be
+                    // enough; previously only the remote section's own small Save did.
+                    onUpdateRemoteChat(
+                        remoteProviderId,
+                        remoteModelDraft,
+                        remoteBaseUrlDraft,
+                        remoteApiKeyDraft,
+                        remoteEnabledDraft,
+                    )
                     onApply(
                         AiChatSettingsDraft(
                             contextSize = parsedCtx,
