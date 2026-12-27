@@ -197,7 +197,7 @@ class RemoteChatAndStoreTest {
     @Test
     fun storeE19ExpansionAndRecommendations() {
         // 16 curated entries across the original 8 plus 7 LLMs and 1 ONNX/NPU embedding.
-        assertEquals(16, ModelStoreCatalog.entries.size)
+        assertEquals(20, ModelStoreCatalog.entries.size)
         val brands = ModelStoreCatalog.entries.map { it.publisher }.distinct()
         assertTrue(brands.any { it.startsWith("Google") })
         assertTrue(brands.any { it.startsWith("DeepSeek") })

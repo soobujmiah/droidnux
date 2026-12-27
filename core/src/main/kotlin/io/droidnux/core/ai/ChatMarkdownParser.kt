@@ -11,7 +11,7 @@ package io.droidnux.core.ai
  */
 sealed interface ChatContentBlock {
     data class Prose(val text: String) : ChatContentBlock
-    data class Code(val language: String, val code: String, val isClosed: Boolean) : ChatContentBlock
+    data class Code(val language: String, val code: String, val isClosed: Boolean, val title: String = "") : ChatContentBlock
     data class Heading(val level: Int, val text: String) : ChatContentBlock
     data object Divider : ChatContentBlock
     data class Quote(val text: String) : ChatContentBlock
@@ -21,7 +21,7 @@ sealed interface ChatContentBlock {
 }
 
 object ChatMarkdownParser {
-    private val FENCE_REGEX = Regex("^\\s*```\\s*([A-Za-z0-9_+#.-]*)\\s*$")
+    private val FENCE_REGEX = Regex("^\\s*```\\s*([A-Za-z0-9_+#.-]*)\\s*(.*?)\\s*$")
     private val HEADING_REGEX = Regex("^\\s{0,3}(#{1,6})\\s+(.+?)\\s*$")
     private val DIVIDER_REGEX = Regex("^\\s{0,3}(-{3,}|_{3,}|\\*{3,})\\s*$")
     private val QUOTE_REGEX = Regex("^\\s{0,3}>\\s?(.*)$")
@@ -39,6 +39,7 @@ object ChatMarkdownParser {
         val tableLines = mutableListOf<String>()
         var inCode = false
         var codeLang = ""
+        var codeTitle = ""
         val codeBuf = StringBuilder()
 
         fun flushProse() {
@@ -92,9 +93,11 @@ object ChatMarkdownParser {
                         language = codeLang,
                         code = codeBuf.toString(),
                         isClosed = true,
+                        title = codeTitle,
                     )
                     inCode = false
                     codeLang = ""
+                    codeTitle = ""
                     codeBuf.clear()
                 } else {
                     if (codeBuf.isNotEmpty()) codeBuf.append('\n')
@@ -108,6 +111,7 @@ object ChatMarkdownParser {
                 flushAll()
                 inCode = true
                 codeLang = fence.groupValues[1].lowercase()
+                codeTitle = fence.groupValues[2].trim().removePrefix(":").trim()
                 codeBuf.clear()
                 continue
             }
@@ -192,6 +196,7 @@ object ChatMarkdownParser {
                 language = codeLang,
                 code = codeBuf.toString(),
                 isClosed = false,
+                title = codeTitle,
             )
         } else {
             flushAll()

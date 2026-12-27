@@ -55,6 +55,12 @@ interface SettingsRepository {
         entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
     ) {}
 
+    /** E27: persisted multi-chat sessions JSON document (ChatSessionStore format). */
+    suspend fun loadChatSessionsJson(): String? = null
+
+    /** E27: persist the multi-chat sessions document. Default no-op. */
+    suspend fun saveChatSessionsJson(json: String) {}
+
     /** GPU-04 opt-in toggle. Persisted separately from chat config so it survives context edits. */
     /** E25 master Offline Mode (AGT-07). Default no-op for implementations without storage. */
     suspend fun updateOfflineMode(enabled: Boolean): AppResult<Unit> = AppResult.Success(Unit)

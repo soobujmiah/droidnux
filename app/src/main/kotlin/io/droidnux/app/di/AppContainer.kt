@@ -115,6 +115,20 @@ interface AppContainer {
      */
     fun isGpuFastModeVerified(): Boolean = false
     fun setGpuFastModeVerified(verified: Boolean) {}
+
+    /**
+     * E27: per-quantization-class GPU tuning verdicts, persisted as lines
+     * (`fast:<class>` / `safe:<class>` / `failed:<class>`). A fast-mode failure for one
+     * class (owner E25: 1.5B Q4_K_M) must not revoke fast mode for classes already
+     * proven (0.5B Q4_0), and a failed class loads precision-safe next time instead of
+     * repeating the failure every launch.
+     */
+    fun isGpuFastVerifiedFor(quant: String): Boolean = false
+    fun isGpuSafeVerifiedFor(quant: String): Boolean = false
+    fun isGpuFastFailedFor(quant: String): Boolean = false
+    fun markGpuSafeVerified(quant: String) {}
+    fun markGpuFastVerified(quant: String) {}
+    fun markGpuFastFailed(quant: String) {}
     val remoteChatHttpClient: RemoteChatHttpClient
         get() = RemoteChatHttpClient()
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
@@ -343,7 +357,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
     private val gpuFastModeFile = java.io.File(appContext.noBackupFilesDir, "gpu_fast_mode.txt")
 
     override fun isGpuFastModeVerified(): Boolean = runCatching {
-        gpuFastModeFile.readText().trim() == "fast"
+        gpuFastModeFile.readLines().any { line ->
+            val t = line.trim()
+            t == "fast" || t.startsWith("fast:")
+        }
     }.getOrDefault(false)
 
     override fun setGpuFastModeVerified(verified: Boolean) {
@@ -354,6 +371,58 @@ class DefaultAppContainer(context: Context) : AppContainer {
                 gpuFastModeFile.delete()
             }
         }
+    }
+
+    private fun gpuFastModeLines(): MutableList<String> = runCatching {
+        if (gpuFastModeFile.exists()) {
+            gpuFastModeFile.readLines().map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        } else {
+            mutableListOf()
+        }
+    }.getOrDefault(mutableListOf())
+
+    private fun writeGpuFastModeLines(lines: List<String>) {
+        runCatching {
+            if (lines.isEmpty()) gpuFastModeFile.delete() else gpuFastModeFile.writeText(lines.joinToString("\n"))
+        }
+    }
+
+    private fun gpuQuantLineMatches(prefix: String, quant: String): Boolean =
+        gpuFastModeLines().any { line ->
+            line == "$prefix:$quant" || line == "$prefix:*" || (prefix == "fast" && line == "fast")
+        }
+
+    override fun isGpuFastVerifiedFor(quant: String): Boolean = gpuQuantLineMatches("fast", quant)
+
+    override fun isGpuSafeVerifiedFor(quant: String): Boolean = gpuQuantLineMatches("safe", quant)
+
+    override fun isGpuFastFailedFor(quant: String): Boolean = gpuQuantLineMatches("failed", quant)
+
+    override fun markGpuSafeVerified(quant: String) {
+        val lines = gpuFastModeLines()
+        if (!lines.contains("safe:$quant")) {
+            lines += "safe:$quant"
+            writeGpuFastModeLines(lines)
+        }
+    }
+
+    override fun markGpuFastVerified(quant: String) {
+        val lines = gpuFastModeLines()
+        lines.removeAll { it == "failed:$quant" }
+        if (!lines.contains("fast:$quant")) lines += "fast:$quant"
+        writeGpuFastModeLines(lines)
+    }
+
+    override fun markGpuFastFailed(quant: String) {
+        val lines = gpuFastModeLines()
+        // Drop this class from both verified sets; a legacy bare "fast"/"fast:*" wildcard
+        // also goes, so the same class is not fast-attempted again next launch.
+        lines.removeAll {
+            it == "fast:$quant" || it == "safe:$quant" ||
+                (it == "fast" && quant != "*") || it == "fast:*"
+        }
+        if (!lines.contains("failed:$quant")) lines += "failed:$quant"
+        writeGpuFastModeLines(lines)
     }
 
     private val m3ComputeBrokerProbe = StaticCapabilityProbe {

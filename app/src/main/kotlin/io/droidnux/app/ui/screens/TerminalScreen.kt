@@ -307,8 +307,8 @@ fun TerminalScreen(
         // One pointer handler serves both gestures: a long press that ends without movement opens the
         // options, a long press that moves becomes a drag, and a plain tap selects the tab.
         if (state.terminalSessions.isNotEmpty()) {
-            // E23: chips are fixed-width (156dp incl. padding) + 6dp spacing, so the drag
-            // pitch is 162dp locked or unlocked — the maths no longer drifts with name length.
+            // E27: chips are 156dp unlocked / 132dp locked (name+lock) + 6dp spacing; the drag
+            // pitch stays a nominal 162dp — single-step reorders stay accurate either way.
             val tabSlotPx = with(density) { 162.dp.toPx() }
             val lastIndex = state.terminalSessions.lastIndex
             Row(
@@ -365,7 +365,7 @@ fun TerminalScreen(
                                 },
                         ) {
                             Row(
-                                modifier = Modifier.padding(start = 10.dp, top = 2.dp, bottom = 2.dp, end = 2.dp),
+                                modifier = Modifier.padding(start = 10.dp, top = 2.dp, bottom = 2.dp, end = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 val tag = if (session.state == ProcessState.RUNNING) "●" else "○"
@@ -417,8 +417,9 @@ fun TerminalScreen(
                                 }
                                 // E17: a locked tab has no close button at all — closing is only
                                 // possible after unlocking (the ViewModel refuses too).
-                                // E23: its slot stays reserved (invisible spacer) so locking never
-                                // changes the chip width or squeezes the name next to the lock.
+                                // E27 (owner): the locked chip ENDS at the filled lock disc — no
+                                // reserved empty slot trailing it. Unlocked chips carry close
+                                // right after the lock, so both states end cleanly at an edge.
                                 if (!session.locked) {
                                     IconButton(
                                         onClick = { onCloseSession(session.sessionId) },
@@ -433,8 +434,6 @@ fun TerminalScreen(
                                             modifier = Modifier.height(16.dp).width(16.dp),
                                         )
                                     }
-                                } else {
-                                    Spacer(Modifier.width(24.dp).height(24.dp))
                                 }
                             }
                         }
@@ -713,11 +712,18 @@ fun TerminalScreen(
                         }
                     }
                 } else {
+                    // E27 (owner): every row keeps the ONE-line chip size (min 40dp wide,
+                    // horizontally scrollable) instead of weight-squeezing all keys onto
+                    // the screen. Each line therefore shows the same comfortable ~10
+                    // buttons as the single-line bar; longer rows scroll sideways.
                     val perRow = (chips.size + rowsToDraw - 1) / rowsToDraw
                     chips.chunked(perRow).forEach { rowChips ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             rowChips.forEach { chip ->
                                 ExtraKeyChip(
@@ -726,12 +732,11 @@ fun TerminalScreen(
                                     height = keyHeight,
                                     fontSize = keyFontSize,
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .widthIn(min = 40.dp)
                                         .testTag("terminal_key_${chip.id}"),
                                     onClick = chip.action,
                                 )
                             }
-                            repeat(perRow - rowChips.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
