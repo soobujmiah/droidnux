@@ -41,6 +41,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -136,6 +137,7 @@ fun AiPlatformScreen(
     onNewChatSession: () -> Unit = {},
     onSwitchChatSession: (String) -> Unit = {},
     onDeleteChatSession: (String) -> Unit = {},
+    onRenameChatSession: (String, String) -> Unit = { _, _ -> },
     onUpdateChatConfig: (Int, Int, Float, Int, String, Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateAiSampling: (Int, Float, Float) -> Unit = { _, _, _ -> },
     onUpdateAiPromptPolicy: (io.droidnux.core.ai.AssistantPrompt.Policy) -> Unit = {},
@@ -292,6 +294,7 @@ fun AiPlatformScreen(
                 onNewChatSession = onNewChatSession,
                 onSwitchChatSession = onSwitchChatSession,
                 onDeleteChatSession = onDeleteChatSession,
+                onRenameChatSession = onRenameChatSession,
                 onOpenModelsTab = { selectedTab = 1 },
                 onOpenChatSettings = { showChatSettingsSheet = true },
                 onCopyText = onCopyText,
@@ -410,6 +413,7 @@ private fun AiChatTab(
     onNewChatSession: () -> Unit = {},
     onSwitchChatSession: (String) -> Unit = {},
     onDeleteChatSession: (String) -> Unit = {},
+    onRenameChatSession: (String, String) -> Unit = { _, _ -> },
     onOpenModelsTab: () -> Unit,
     onOpenChatSettings: () -> Unit,
     onCopyText: (String, String) -> Unit,
@@ -542,6 +546,7 @@ private fun AiChatTab(
                     showChatSessions = false
                 },
                 onDelete = onDeleteChatSession,
+                onRename = onRenameChatSession,
             )
         }
 
@@ -719,7 +724,8 @@ private fun formatEpochMinute(epochMs: Long): String {
     return java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date(epochMs))
 }
 
-/** E27: multiple-conversation picker (new / open / delete), newest first. */
+/** E27/E28: multiple-conversation picker — newest first, with title, last-message preview,
+ *  message count + date, a "Current" badge on the open chat, and rename/delete actions. */
 @Composable
 private fun ChatSessionsDialog(
     state: MainUiState,
@@ -727,7 +733,11 @@ private fun ChatSessionsDialog(
     onNew: () -> Unit,
     onSwitch: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onRename: (String, String) -> Unit = { _, _ -> },
 ) {
+    var renamingId by remember { mutableStateOf<String?>(null) }
+    var renameText by remember { mutableStateOf("") }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ai_chat_sessions_title)) },
@@ -751,40 +761,90 @@ private fun ChatSessionsDialog(
                 } else {
                     Column(
                         modifier = Modifier
-                            .heightIn(max = 420.dp)
+                            .heightIn(max = 460.dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         state.chatSessions.forEach { meta ->
                             val isActive = meta.id == state.activeChatSessionId
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 color = if (isActive) {
                                     MaterialTheme.colorScheme.primaryContainer
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerLow
                                 },
+                                tonalElevation = if (isActive) 2.dp else 0.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSwitch(meta.id) }
                                     .testTag("ai_chat_session_row_${meta.id}"),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Text(
+                                                text = meta.title.ifBlank { stringResource(R.string.ai_chat_new_session) },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            if (isActive) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(50),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.ai_chat_session_current),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (meta.preview.isNotBlank()) {
+                                            Text(
+                                                text = meta.preview,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.testTag("ai_chat_session_preview_${meta.id}"),
+                                            )
+                                        }
                                         Text(
-                                            text = meta.title.ifBlank { stringResource(R.string.ai_chat_new_session) },
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            text = "${meta.messageCount} · ${formatEpochMinute(meta.createdEpochMs)}",
+                                            text = stringResource(
+                                                R.string.ai_chat_session_meta,
+                                                meta.messageCount,
+                                                formatEpochMinute(meta.createdEpochMs),
+                                            ),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            renamingId = meta.id
+                                            renameText = meta.title
+                                        },
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .testTag("ai_chat_session_rename_${meta.id}"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Edit,
+                                            contentDescription = stringResource(R.string.ai_chat_rename_session),
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     }
                                     IconButton(
@@ -812,6 +872,39 @@ private fun ChatSessionsDialog(
             }
         },
     )
+
+    renamingId?.let { sessionId ->
+        AlertDialog(
+            onDismissRequest = { renamingId = null },
+            title = { Text(stringResource(R.string.ai_chat_rename_session)) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it.take(60) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_chat_rename_field"),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onRename(sessionId, renameText)
+                        renamingId = null
+                    },
+                    modifier = Modifier.testTag("ai_chat_rename_save"),
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renamingId = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
 }
 
 @Composable

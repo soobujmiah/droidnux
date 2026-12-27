@@ -61,6 +61,12 @@ interface SettingsRepository {
     /** E27: persist the multi-chat sessions document. Default no-op. */
     suspend fun saveChatSessionsJson(json: String) {}
 
+    /** E28: durable extended-benchmark history (BenchmarkHistoryCodec lines). Default no-op. */
+    suspend fun loadBenchmarkHistoryText(): String? = null
+
+    /** E28: persist the benchmark-history document. Default no-op. */
+    suspend fun saveBenchmarkHistoryText(text: String) {}
+
     /** GPU-04 opt-in toggle. Persisted separately from chat config so it survives context edits. */
     /** E25 master Offline Mode (AGT-07). Default no-op for implementations without storage. */
     suspend fun updateOfflineMode(enabled: Boolean): AppResult<Unit> = AppResult.Success(Unit)

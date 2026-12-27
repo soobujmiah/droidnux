@@ -27,6 +27,30 @@ class TerminalKeysOrderAndZoomTest {
     }
 
     @Test
+    fun e28TwoRowLayoutPlacesArrowCluster() {
+        val defaults = TerminalExtraKeys.DEFAULT_KEY_IDS
+        // 37 catalog keys + 3 utility chips (Copy/Paste/Clear, appended by the bar) = 40 chips,
+        // chunked 20 per row in the default 2-row bar.
+        assertEquals(37, defaults.size)
+        // Row 1 starts Esc Ctrl Alt Tab, then cursor-up, Home, End, ^C on the first screen.
+        assertEquals(listOf("ESC", "CTRL", "ALT", "TAB", "UP", "HOME", "END", "CTRL_C"), defaults.take(8))
+        // Row 2 starts PgUp PgDn Ins, then Left Down Right at positions 4-5-6 of the row.
+        assertEquals(listOf("PGUP", "PGDN", "INS"), defaults.subList(20, 23))
+        assertEquals(listOf("LEFT", "DOWN", "RIGHT"), defaults.subList(23, 26))
+        // Down sits exactly one row (20 chips) below Up: the inverted-T arrow cluster.
+        assertEquals(20, defaults.indexOf("DOWN") - defaults.indexOf("UP"))
+        assertTrue(TerminalExtraKeys.navBlockAfterModifiers(defaults))
+    }
+
+    @Test
+    fun e27DefaultRowMigratesToE28Layout() {
+        val e27 = "ESC,CTRL,ALT,TAB,UP,DOWN,LEFT,RIGHT,HOME,END,PGUP,PGDN,INS,DEL,CTRL_C,CTRL_D,CTRL_L," +
+            "PIPE,AMP,SEMI,SLASH,DASH,TILDE,BACKTICK,QUOTE,APOS,LPAREN,RPAREN,LBRACE,RBRACE," +
+            "LT,GT,EQ,DOLLAR,STAR,QUEST,HASH"
+        assertEquals(TerminalExtraKeys.DEFAULT_KEY_IDS, TerminalExtraKeys.decodeIds(e27))
+    }
+
+    @Test
     fun moveIdReordersAndClamps() {
         val row = listOf("ESC", "CTRL", "ALT", "TAB")
         assertEquals(listOf("TAB", "ESC", "CTRL", "ALT"), TerminalExtraKeys.moveId(row, "TAB", 0))

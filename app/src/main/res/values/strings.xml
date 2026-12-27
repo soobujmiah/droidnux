@@ -486,4 +486,11 @@
     <string name="ai_store_compat_large">Too large for this device RAM</string>
     <string name="ai_store_download_confirm_title">Download this model?</string>
     <string name="ai_store_download_confirm_message">Download %1$s (%2$s)? It transfers over the network you opted into — a large file can use substantial data.</string>
+    <string name="home_notice_title">Notice</string>
+    <string name="ai_chat_session_current">Current</string>
+    <string name="ai_chat_rename_session">Rename chat</string>
+    <string name="ai_chat_session_meta">%1$d messages · %2$s</string>
+    <string name="runtime_benchmark_history_title">Benchmark history</string>
+    <string name="runtime_benchmark_history_empty">Finished extended benchmarks will be listed here (newest 20, kept on this device).</string>
+    <string name="runtime_benchmark_history_clear">Clear history</string>
 </resources>

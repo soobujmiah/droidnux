@@ -3,7 +3,6 @@ package io.droidnux.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -105,13 +104,9 @@ fun DroidNuxApp(
         cm?.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
-    // Auto-dismissing non-blocking top banner (never obstructs chat composer or terminal input).
-    LaunchedEffect(state.statusMessage, state.isErrorMessage) {
-        if (state.statusMessage != null) {
-            delay(if (state.isErrorMessage) 4200L else 2200L)
-            viewModel.clearBannerMessage()
-        }
-    }
+    // E28: the floating top ticker pill is gone for good (owner direction). Status text now
+    // renders as an inline, dismissible card on Home; finished long tasks post to the system
+    // notification shade instead of sliding over the screen.
 
     val navigateTo: (DroidNuxDestination) -> Unit = { dest ->
         when {
@@ -263,6 +258,7 @@ fun DroidNuxApp(
                     composable(DroidNuxDestination.HOME.route) {
                         HomeScreen(
                             state = state,
+                            onDismissNotice = viewModel::clearBannerMessage,
                             onDismissOnboarding = viewModel::dismissOnboarding,
                             onRunIntegrityCheck = viewModel::runIntegrityCheck,
                             onCancelIntegrityCheck = viewModel::cancelIntegrityCheck,
@@ -331,6 +327,7 @@ fun DroidNuxApp(
                             onRunSyntheticFallbackDrill = viewModel::runSyntheticGpuFallbackDrill,
                             onRunExtendedBenchmarks = viewModel::runExtendedBenchmarks,
                             onCancelExtendedBenchmarks = viewModel::cancelExtendedBenchmarks,
+                            onClearBenchmarkHistory = viewModel::clearBenchmarkHistory,
                         )
                     }
                     composable(DroidNuxDestination.AI.route) {
@@ -349,6 +346,7 @@ fun DroidNuxApp(
                             onNewChatSession = viewModel::newChatSession,
                             onSwitchChatSession = viewModel::switchChatSession,
                             onDeleteChatSession = viewModel::deleteChatSession,
+                            onRenameChatSession = viewModel::renameChatSession,
                             onUpdateChatConfig = viewModel::updateAiChatConfig,
                             onUpdateAiSampling = viewModel::updateAiSampling,
                             onUpdateAiPromptPolicy = viewModel::updateAiPromptPolicy,
@@ -449,71 +447,6 @@ fun DroidNuxApp(
                     }
                     }
 
-                    // Compact non-blocking floating top notification pill (never covers input composers).
-                    val bannerText = state.statusMessage
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = bannerText != null,
-                        enter = slideInVertically { -it } + fadeIn(),
-                        exit = slideOutVertically { -it } + fadeOut(),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        if (bannerText != null) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                tonalElevation = 4.dp,
-                                shadowElevation = 6.dp,
-                                color = if (state.isErrorMessage) {
-                                    MaterialTheme.colorScheme.errorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.inverseSurface
-                                },
-                                contentColor = if (state.isErrorMessage) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.inverseOnSurface
-                                },
-                                modifier = Modifier
-                                    .widthIn(max = 520.dp)
-                                    .fillMaxWidth()
-                                    .testTag("top_status_banner"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (state.isErrorMessage) {
-                                            Icons.Filled.Warning
-                                        } else {
-                                            Icons.Filled.CheckCircle
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = bannerText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    IconButton(
-                                        onClick = viewModel::clearBannerMessage,
-                                        modifier = Modifier.size(28.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Close,
-                                            contentDescription = stringResource(R.string.action_close),
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }

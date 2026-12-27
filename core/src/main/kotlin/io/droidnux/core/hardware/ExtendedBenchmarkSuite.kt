@@ -26,6 +26,27 @@ fun interface LlmTimingProbe {
 }
 
 /**
+ * One real OpenGL ES graphics workload run (E28): [frameTimesMs] holds one measured render+finish
+ * time per frame, [checksum] is a cheap readback checksum proving the GPU actually rasterised the
+ * animated pattern, and [verified] is true only when every GL call succeeded, the pattern changed
+ * between the first and last sampled frame, and the readback pixels are sane. The app supplies the
+ * EGL/GLES implementation; the core suite stays Android-free and unit-testable.
+ */
+data class GraphicsFrameSample(
+    val renderer: String,
+    val width: Int,
+    val height: Int,
+    val frameTimesMs: List<Double>,
+    val checksum: Long,
+    val verified: Boolean,
+    val error: String? = null,
+)
+
+fun interface GraphicsFrameProbe {
+    fun run(cancelled: AtomicBoolean): GraphicsFrameSample?
+}
+
+/**
  * Answer-language sample from the loaded local model: the on-device evidence for the reported
  * "Bangla question, English or garbled answer" defect (QUAL-01). The app supplies it only when a
  * model is loaded, and it must run the real assistant path (prompt + script guard + retry).
@@ -132,6 +153,7 @@ class ExtendedBenchmarkSuite(
     private val llmLanguageProbe: LlmLanguageProbe? = null,
     private val llmCoherenceProbe: LlmCoherenceProbe? = null,
     private val graphicsProbe: () -> String? = { null },
+    private val graphicsFrameProbe: GraphicsFrameProbe? = null,
     /**
      * GPU-04: label of the llama.cpp compute path for this run, e.g. `CPU` or
      * `GPU(vulkan,gpuLayers=99)`. Supplied by the app from the native handle, never assumed, so an
@@ -205,7 +227,7 @@ class ExtendedBenchmarkSuite(
             runCategory("storage") { storageCases(config, cancelled) }
         }
         if (BenchmarkCategory.GPU_COMPUTE in config.categories) runCategory("gpu_compute") { gpuCases(config, cancelled) }
-        if (BenchmarkCategory.GPU_GRAPHICS in config.categories) runCategory("gpu_graphics") { graphicsCases() }
+        if (BenchmarkCategory.GPU_GRAPHICS in config.categories) runCategory("gpu_graphics") { graphicsCases(cancelled) }
         if (BenchmarkCategory.AI_INFERENCE in config.categories) runCategory("ai") { aiCases(config, cancelled) }
         if (BenchmarkCategory.THERMAL in config.categories) runCategory("thermal") { thermalCases(config, cancelled) }
         if (BenchmarkCategory.RELIABILITY in config.categories) runCategory("reliability") { reliabilityCases(cancelled) }
@@ -865,17 +887,106 @@ class ExtendedBenchmarkSuite(
 
     // -------------------------------------------------------- GPU GRAPHICS
 
-    private fun graphicsCases(): List<BenchmarkCaseResult> {
+    private fun graphicsCases(cancelled: AtomicBoolean): List<BenchmarkCaseResult> {
         val renderer = graphicsProbe() ?: ""
+        val probe = graphicsFrameProbe
+        if (probe == null) {
+            return listOf(
+                blockedCase(
+                    caseId = "gpu_graphics_frame_time",
+                    category = BenchmarkCategory.GPU_GRAPHICS,
+                    title = "Graphics frame time",
+                    status = BenchmarkStatus.NOT_TESTED,
+                    reason = "No graphics frame workload is available in this build, so no FPS number is reported" +
+                        (if (renderer.isBlank()) "." else " (renderer: $renderer)."),
+                    limitation = "A graphics benchmark must not be inferred from compute results or vice versa.",
+                ),
+            )
+        }
+        val sample = try {
+            probe.run(cancelled)
+        } catch (t: Throwable) {
+            return listOf(
+                BenchmarkCaseResult(
+                    caseId = "gpu_graphics_frame_time",
+                    category = BenchmarkCategory.GPU_GRAPHICS,
+                    title = "Graphics frame time",
+                    status = BenchmarkStatus.FAILED,
+                    backendId = "gles-graphics",
+                    provider = renderer.ifBlank { "OpenGL ES" },
+                    workload = "fullscreen animated quad (OpenGL ES, offscreen pbuffer)",
+                    metric = BenchmarkMetric.LATENCY_MS,
+                    value = 0.0,
+                    formattedValue = "error",
+                    correct = false,
+                    reason = "${t::class.java.simpleName}: ${t.message ?: "graphics workload failed"}",
+                    limitation = GRAPHICS_LIMITATION,
+                ),
+            )
+        }
+        if (cancelled.get()) return emptyList()
+        if (sample == null) {
+            return listOf(
+                blockedCase(
+                    caseId = "gpu_graphics_frame_time",
+                    category = BenchmarkCategory.GPU_GRAPHICS,
+                    title = "Graphics frame time",
+                    status = BenchmarkStatus.NOT_TESTED,
+                    reason = "The graphics workload produced no sample in this environment" +
+                        (if (renderer.isBlank()) "." else " (renderer: $renderer)."),
+                    limitation = GRAPHICS_LIMITATION,
+                ),
+            )
+        }
+        if (!sample.verified || sample.frameTimesMs.isEmpty()) {
+            return listOf(
+                BenchmarkCaseResult(
+                    caseId = "gpu_graphics_frame_time",
+                    category = BenchmarkCategory.GPU_GRAPHICS,
+                    title = "Graphics frame time",
+                    status = BenchmarkStatus.FAILED,
+                    backendId = "gles-graphics",
+                    provider = sample.renderer.ifBlank { renderer }.ifBlank { "OpenGL ES" },
+                    workload = "${sample.width}x${sample.height} fullscreen animated quad (OpenGL ES, offscreen pbuffer)",
+                    metric = BenchmarkMetric.LATENCY_MS,
+                    value = 0.0,
+                    formattedValue = "validation failed",
+                    correct = false,
+                    reason = sample.error ?: "Graphics output failed validation (no frames, GL error, or static readback).",
+                    limitation = GRAPHICS_LIMITATION,
+                    metadata = mapOf("checksum" to sample.checksum.toString()),
+                ),
+            )
+        }
+        val stats = BenchmarkStatistics.summarize(sample.frameTimesMs, 0)
+        val medianMs = stats.medianMs.coerceAtLeast(1e-9)
+        val fps = 1000.0 / medianMs
         return listOf(
-            blockedCase(
+            BenchmarkCaseResult(
                 caseId = "gpu_graphics_frame_time",
                 category = BenchmarkCategory.GPU_GRAPHICS,
                 title = "Graphics frame time",
-                status = BenchmarkStatus.NOT_TESTED,
-                reason = "No frame workload is implemented, so no FPS number is reported" +
-                    (if (renderer.isBlank()) "." else " (renderer: $renderer)."),
-                limitation = "A graphics benchmark must not be inferred from compute results or vice versa.",
+                status = BenchmarkStatus.VERIFIED,
+                backendId = "gles-graphics",
+                provider = sample.renderer.ifBlank { renderer }.ifBlank { "OpenGL ES" },
+                workload = "${sample.width}x${sample.height} fullscreen animated quad, ${sample.frameTimesMs.size} frames (OpenGL ES, offscreen pbuffer)",
+                metric = BenchmarkMetric.LATENCY_MS,
+                value = medianMs,
+                formattedValue = BenchmarkFormat.latency(medianMs) + "/frame (" +
+                    String.format(java.util.Locale.US, "%.1f", fps) + " fps, " +
+                    "${sample.width}x${sample.height}, ${sample.frameTimesMs.size} frames)",
+                statistics = stats,
+                correct = true,
+                verifiedExecution = true,
+                limitation = GRAPHICS_LIMITATION,
+                metadata = mapOf(
+                    "renderer" to sample.renderer,
+                    "width" to sample.width.toString(),
+                    "height" to sample.height.toString(),
+                    "frames" to sample.frameTimesMs.size.toString(),
+                    "checksum" to sample.checksum.toString(),
+                    "fps" to String.format(java.util.Locale.US, "%.2f", fps),
+                ),
             ),
         )
     }
@@ -1635,6 +1746,12 @@ class ExtendedBenchmarkSuite(
 
     companion object {
         const val CANCEL_MARKER = "__cancelled__"
+
+        const val GRAPHICS_LIMITATION =
+            "Offscreen OpenGL ES render (no display present): each frame is a fullscreen animated quad " +
+                "followed by glFinish, with a small readback every 30 frames to prove the pixels changed. " +
+                "This measures sustained GPU rasterisation honestly, but a windowed present without the " +
+                "per-frame finish/readback checks would run faster; the number is a floor, not a ceiling."
 
         const val GPU_KERNEL_LIMITATION =
             "One precompiled kernel (vec_transform_i32, LocalSize=64) runs one workgroup per 64 elements; the " +

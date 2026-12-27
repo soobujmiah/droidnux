@@ -73,6 +73,7 @@ class DataStoreSettingsRepository(
         val OFFLINE_MODE = booleanPreferencesKey("offline_mode")
         val REMOTE_CHAT_ENABLED = booleanPreferencesKey("remote_chat_enabled")
         val CHAT_SESSIONS_JSON = stringPreferencesKey("chat_sessions_json_v1")
+        val BENCHMARK_HISTORY = stringPreferencesKey("benchmark_history_v1")
         val REMOTE_PROVIDER_ID = stringPreferencesKey("remote_provider_id")
         val REMOTE_MODEL_NAME = stringPreferencesKey("remote_model_name")
         val REMOTE_BASE_URL = stringPreferencesKey("remote_base_url")
@@ -310,6 +311,13 @@ class DataStoreSettingsRepository(
 
     override suspend fun saveChatSessionsJson(json: String) {
         editSafely { it[Keys.CHAT_SESSIONS_JSON] = json }
+    }
+
+    override suspend fun loadBenchmarkHistoryText(): String? =
+        dataStore.data.first()[Keys.BENCHMARK_HISTORY]
+
+    override suspend fun saveBenchmarkHistoryText(text: String) {
+        editSafely { it[Keys.BENCHMARK_HISTORY] = text }
     }
 
     override suspend fun updateOfflineMode(enabled: Boolean): AppResult<Unit> = editSafely {

@@ -1,6 +1,8 @@
 package io.droidnux.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -635,7 +637,18 @@ fun TerminalScreen(
             val activeExtraKeys = remember(state.settings.terminalExtraKeys, state.settings.terminalCustomKeys) {
                 TerminalExtraKeys.resolve(state.settings.terminalExtraKeys, state.settings.terminalCustomKeys)
             }
+            // E28: the last tapped key stays lit briefly (plus its live pressed state inside
+            // the chip), so the user can SEe which button was pressed — owner E27 report said
+            // the armed-modifier fill alone was not enough feedback for momentary keys.
+            var pressedChipId by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(pressedChipId) {
+                if (pressedChipId != null) {
+                    kotlinx.coroutines.delay(700L)
+                    pressedChipId = null
+                }
+            }
             val onPressExtraKey: (TerminalExtraKeySpec) -> Unit = { spec ->
+                pressedChipId = spec.id
                 when (spec.kind) {
                     TerminalKeyKind.MODIFIER_CTRL -> ctrlSticky = !ctrlSticky
                     TerminalKeyKind.MODIFIER_ALT -> altSticky = !altSticky
@@ -656,8 +669,9 @@ fun TerminalScreen(
                     }
                 }
             }
-            // Key rows: ONE line by default (as before), 2-3 lines from the Keys dialog. Every row
-            // is evenly divided so all buttons come out the same width and nothing looks scattered.
+            // Key rows: TWO lines by default (E28 owner layout), 1 or 3 from the Keys dialog.
+            // Rows keep the one-line chip size and scroll sideways, so the first screen of each
+            // row shows the owner's arrangement (see TerminalExtraKeys.DEFAULT_KEY_IDS).
             data class TerminalChip(val id: String, val label: String, val action: () -> Unit)
 
             // E15 bar composition, per the owner's list:
@@ -670,15 +684,18 @@ fun TerminalScreen(
             //    an open decision with the owner.
             val utilityChips = listOf(
                 TerminalChip("copy", stringResource(R.string.terminal_copy)) {
+                    pressedChipId = "copy"
                     onCopyText(activeSession.terminalText)
                 },
                 TerminalChip("paste", stringResource(R.string.terminal_paste)) {
+                    pressedChipId = "paste"
                     val pasted = clipboardManager.getText()?.text.orEmpty()
                     if (pasted.isNotEmpty()) {
                         onSendRaw(activeSession.sessionId, pasted.toByteArray(Charsets.UTF_8))
                     }
                 },
                 TerminalChip("clear", stringResource(R.string.terminal_clear)) {
+                    pressedChipId = "clear"
                     onClearBuffer(activeSession.sessionId)
                 },
             )
@@ -699,9 +716,12 @@ fun TerminalScreen(
                         chips.forEach { chip ->
                             ExtraKeyChip(
                                 label = chip.label,
-                                // E19/E24: sticky Ctrl/Alt LOOK held — solid primary fill while
-                                // armed (owner E23: the softer container tint was indistinguishable).
-                                selected = (chip.id == "CTRL" && ctrlSticky) || (chip.id == "ALT" && altSticky),
+                                // E19/E24/E28: sticky Ctrl/Alt look held (solid primary fill),
+                                // and the just-pressed key flashes the same fill for ~0.7s so
+                                // momentary keys (arrows, ^C, symbols) visibly register too.
+                                selected = (chip.id == "CTRL" && ctrlSticky) ||
+                                    (chip.id == "ALT" && altSticky) ||
+                                    chip.id == pressedChipId,
                                 height = keyHeight,
                                 fontSize = keyFontSize,
                                 modifier = Modifier
@@ -728,7 +748,9 @@ fun TerminalScreen(
                             rowChips.forEach { chip ->
                                 ExtraKeyChip(
                                     label = chip.label,
-                                    selected = (chip.id == "CTRL" && ctrlSticky) || (chip.id == "ALT" && altSticky),
+                                    selected = (chip.id == "CTRL" && ctrlSticky) ||
+                                        (chip.id == "ALT" && altSticky) ||
+                                        chip.id == pressedChipId,
                                     height = keyHeight,
                                     fontSize = keyFontSize,
                                     modifier = Modifier
@@ -1318,24 +1340,28 @@ private fun ExtraKeyChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val active = selected || isPressed
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(7.dp),
-        // E24: an armed modifier/key must be unmistakable at a glance (owner E23) — solid
-        // primary fill with on-primary text, never a tint of the resting container color.
-        color = if (selected) {
+        // E24/E28: an armed or pressed key must be unmistakable at a glance — solid primary
+        // fill with on-primary text while held/sticky/just-tapped, never a resting tint.
+        color = if (active) {
             MaterialTheme.colorScheme.primary
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
-        contentColor = if (selected) {
+        contentColor = if (active) {
             MaterialTheme.colorScheme.onPrimary
         } else {
             MaterialTheme.colorScheme.onSurface
         },
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) {
+            color = if (active) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.outlineVariant
@@ -1351,7 +1377,7 @@ private fun ExtraKeyChip(
                 text = label,
                 fontSize = fontSize,
                 fontFamily = FontFamily.Monospace,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
             )
         }

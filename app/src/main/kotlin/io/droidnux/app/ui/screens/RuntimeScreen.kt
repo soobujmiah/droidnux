@@ -55,6 +55,7 @@ fun RuntimeScreen(
     @Suppress("UNUSED_PARAMETER") onRunSyntheticFallbackDrill: () -> Unit = {},
     onRunExtendedBenchmarks: (DroidNuxViewModel.ExtendedBenchmarkPreset) -> Unit = {},
     onCancelExtendedBenchmarks: () -> Unit = {},
+    onClearBenchmarkHistory: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var selectedPreset by remember { mutableStateOf(DroidNuxViewModel.ExtendedBenchmarkPreset.QUICK) }
@@ -328,6 +329,60 @@ fun RuntimeScreen(
 
         items(state.extendedBenchmarkCases, key = { it.caseId }) { case ->
             BenchmarkCaseCard(case)
+        }
+
+        // E28: durable history of completed extended runs (newest 20, survives restarts), so
+        // per-build numbers can be compared without re-running the full suite every time.
+        item {
+            SectionHeader(stringResource(R.string.runtime_benchmark_history_title))
+            DroidNuxCard {
+                if (state.benchmarkHistory.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.runtime_benchmark_history_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.benchmarkHistory.forEach { entry ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = entry.presetLabel,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+                                            .format(java.util.Date(entry.epochMs)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Text(
+                                    text = entry.headline,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text(
+                                    text = "${entry.durationMs / 1000}s • thermal ${entry.thermalBefore} -> ${entry.thermalAfter}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = onClearBenchmarkHistory,
+                            modifier = Modifier.testTag("runtime_benchmark_history_clear"),
+                        ) {
+                            Text(stringResource(R.string.runtime_benchmark_history_clear))
+                        }
+                    }
+                }
+            }
         }
 
         item {

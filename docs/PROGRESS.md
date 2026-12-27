@@ -130,3 +130,20 @@ Owner requirement after E11: *"আমাদের সফটওয়্যার
 - CI pass proves **buildability only** — never device acceptance.
 - Always update docs in lockstep via [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md).
 - Never hand-edit generated `.repo/` state while SKB membership remains `SYNC_NOT_REQUIRED`.
+
+## `0.6.12-m5` scope (E28 — owner E27 export follow-up)
+
+Owner export E27 (`0.6.11-m5`, `bd266adc`, 2026-12-27T18:59Z) proved the E27 remote-save fix (Nara chat `ok=true` twice) and a passing GPU safe probe, but left five defects: graphics case NOT_TESTED, GPU still precision-safe-slow (0.47 tok/s vs CPU 7.8), the 1.5B Q4_K_M native GPU-load crash blocking all GPU via the global latch, terminal pressed keys with no visible state, and the in-app floating ticker pill. `0.6.12-m5` (code 31) addresses each and adds durable benchmark history:
+
+| Area | Change | Evidence |
+|---|---|---|
+| GPU Graphics verified | Real OpenGL ES workload for `gpu_graphics_frame_time`: offscreen pbuffer, animated fullscreen quad, 120 frames (`glFinish` timing), readback checksum must change; VERIFIED with ms/frame + FPS or FAILED with the GL reason | `AndroidGlesGraphicsBenchmark`, `GraphicsFrameProbe` core contract, 2 new `ExtendedBenchmarkSuiteTest` cases |
+| GPU max speed first | Fast Vulkan paths attempted on the first GPU load of a class (probe still guards; per-class `failed:` demotes to safe next process) instead of needing a prior-process safe PASS | VM load path; E28 export must show `tuningMode=fast` + tok/s |
+| Per-model crash isolation | Previous-process IN_FLIGHT latch auto-recovers: that exact model gets a `crash:<file>` mark and loads on CPU thereafter, global latch clears, other models keep offloading; manual reset clears marks but keeps per-class verdicts | `AppContainer` crash lines, VM `refreshGpuOffloadState` recovery (once/process, never mid-load) |
+| Thermal guard (AI) | Live thermal reads: SEVERE+ blocks local model load and generation, stops an in-flight answer cleanly (partial kept, "Stopped: too hot"); cool devices never throttled | `freshThermalLevel`/`thermalBlocksAi` in VM load + generate + stream paths |
+| Terminal layout + press feedback | Default 2 rows in the owner arrangement (row 1 Esc Ctrl Alt Tab ↑ Home End ^C…; row 2 PgUp PgDn Ins ← ↓ →…, ↑ exactly above ↓); E24/E27 stored defaults migrate; tapped key flashes solid-primary ~0.7s + live pressed fill | `TerminalExtraKeys` E28 default + migration, `DEFAULT_KEY_ROW_COUNT = 2`, `TerminalKeysOrderAndZoomTest` |
+| No ticker | Floating top pill removed; statuses are an inline dismissible Home card; benchmark/diagnostic/integrity completions post one silent LOW-importance shade notification (task notifications toggle) | `DroidNuxApp` banner deleted, `AndroidNotificationHelper.notifyTaskEvent` |
+| Benchmark history (new) | Completed Extended runs persisted (newest 20, DataStore) and listed on Runtime with clear; first durable slice toward CPU-04 | `BenchmarkHistoryCodec` + tests, VM record/restore, Runtime section |
+| Multi-chat polish | Session rows: title + preview + count/date + Current badge; rename (persisted) | `ChatSessionStore` titles, `ChatSessionsDialog` E28 rows |
+| Version | `versionCode = 31`, `versionName = 0.6.12-m5` (strings 464/464 EN/BN) | `app/build.gradle.kts` |
+| Evidence | E27 owner export archived in the E28 evidence README with the E28 device test script | [`evidence/0.6.12-m5-e28-2026-12-27/`](testing/evidence/0.6.12-m5-e28-2026-12-27/README.md) |
