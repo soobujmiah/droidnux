@@ -623,13 +623,13 @@ void apply_vulkan_tuning_env(bool precision_safe) {
     size_t var_count = 0;
     const char * const * vars = vulkan_tuning_var_names(var_count);
     if (!precision_safe) {
-        for (const char * var : vars) {
-            unsetenv(var);
+        for (size_t i = 0; i < var_count; ++i) {
+            unsetenv(vars[i]);
         }
         return;
     }
-    for (const char * var : vars) {
-        setenv(var, "1", 1);
+    for (size_t i = 0; i < var_count; ++i) {
+        setenv(vars[i], "1", 1);
     }
     LOGI("Vulkan precision-safe mode ON: %zu ggml-vulkan fast paths disabled", var_count);
 }
