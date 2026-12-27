@@ -85,7 +85,7 @@ open class NativeLlamaBridge {
 
     /**
      * E21: which of the 16 precision-safe GGML_VK_DISABLE_* vars are set in-process right now,
-     * e.g. `tuningEnvSet=16/16 tuningApplied=1 precisionSafe=on missing=none`. The GPU probe
+     * e.g. `tuningEnvSet=21/21 tuningApplied=1 precisionSafe=on missing=none`. The GPU probe
      * logs this verbatim so a device export proves whether the envs landed before enumeration.
      */
     open fun vulkanTuningStatus(): String = if (isAvailable) {

@@ -588,7 +588,7 @@ int32_t run_generation_core(
  * Disables every ggml-vulkan knob that trades precision for speed. Names are runtime lookups inside
  * ggml-vulkan, so an unknown one is a no-op rather than a build error.
  */
-/** The 16 precision-safe env names, shared by the applier and the tuning-status probe. */
+/** The 21 precision-safe env names, shared by the applier and the tuning-status probe. */
 static const char * const * vulkan_tuning_var_names(size_t & count) {
     static const char * const vars[] = {
         "GGML_VK_DISABLE_F16",
@@ -607,13 +607,24 @@ static const char * const * vulkan_tuning_var_names(size_t & count) {
         "GGML_VK_DISABLE_STREAM_K",
         "GGML_VK_DISABLE_DESCRIPTOR_REUSE",
         "GGML_VK_DISABLE_FA_FLIP",
+        // E23 (pin 6530e17a): paths added upstream after the Dec-16 pin. Graph replay and
+        // async submission are the family behind the Dec-23 Qualcomm submit-frequency fix
+        // (#35596); shader-clock and host-visible vidmem avoid mobile-driver fast paths.
+        "GGML_VK_DISABLE_GRAPH_REPLAY",
+        "GGML_VK_DISABLE_ASYNC",
+        "GGML_VK_DISABLE_SHADER_CLOCK",
+        "GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM",
+        "GGML_VK_DISABLE_BF16_NATIVE",
     };
     count = sizeof(vars) / sizeof(vars[0]);
     return vars;
 }
 
 void apply_vulkan_tuning_env(bool precision_safe) {
-    // Every name below was checked against the pinned ggml-vulkan.cpp (7b923e60) env reads.
+    // Every name below was checked against the pinned ggml-vulkan.cpp (6530e17a) env reads.
+    // E23: pin bumped 7b923e60 -> 6530e17a (v1.2.0 + upstream Qualcomm Adreno fixes, chiefly
+    // #30821 "avoid 8-bit vector pack/unpack, which miscompiles on multiple Qualcomm Adreno
+    // GPUs" — the 8-bit dequant path behind Q4_0 decode salad even at n_ubatch=1, see E22).
     // E19 expansion: E18 still produced salad with the E14/E17 seven-knob list active, so the
     // remaining correctness-relevant paths are closed too — fused multi-add and narrow
     // mul_mat (bug-prone fused kernels), Stream-K splitting (prefill tiling), descriptor
@@ -745,7 +756,7 @@ Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeVulkanTuningStatus(JNIE
 JNIEXPORT jstring JNICALL
 Java_io_droidnux_app_platform_ai_NativeLlamaBridge_nativeSystemInfo(JNIEnv * env, jobject) {
     const char * raw = llama_print_system_info();
-    std::string info = std::string("llama.cpp v1.2.0 (7b923e60) | gpuOffload=") +
+    std::string info = std::string("llama.cpp v1.2.0+qcom (6530e17a) | gpuOffload=") +
         (llama_supports_gpu_offload() ? "true" : "false");
 #if defined(DROIDNUX_GPU_OFFLOAD_BUNDLED) && DROIDNUX_GPU_OFFLOAD_BUNDLED
     info += " (ggml-vulkan bundled)";
