@@ -144,19 +144,22 @@ object ChatMarkdownParser {
                 flushProse()
                 flushQuote()
                 flushTable()
-                if (bullet != null) {
-                    listBuf += ChatContentBlock.ListEntry(
+                val entry = if (bullet != null) {
+                    ChatContentBlock.ListEntry(
                         text = bullet.groupValues[1].trim(),
                         ordered = false,
                         number = null,
                     )
                 } else {
-                    listBuf += ChatContentBlock.ListEntry(
+                    ChatContentBlock.ListEntry(
                         text = ordered!!.groupValues[2].trim(),
                         ordered = true,
                         number = ordered.groupValues[1].toIntOrNull(),
                     )
                 }
+                // A bullet run and a numbered run are two distinct lists.
+                if (listBuf.isNotEmpty() && listBuf.last().ordered != entry.ordered) flushList()
+                listBuf += entry
                 continue
             }
 

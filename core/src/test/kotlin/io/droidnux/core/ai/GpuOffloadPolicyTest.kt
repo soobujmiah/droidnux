@@ -126,7 +126,7 @@ class GpuOffloadPolicyTest {
     @Test
     fun `3b class passes the cap but the RAM gate stays binding`() {
         // E25: cap is 2048 MiB, so the 1918 MiB llama-3.2-3b-q4_k_m may attempt the GPU — but
-        // only when the 2.0x+768 gate passes (4618 MB). E5 measured this exact shape dying
+        // only when the 2.0x+768 gate passes (4604 MB for 1918 MiB). E5 measured this exact shape dying
         // ~20 s after an offload at 4191 MB free, which this gate refuses.
         val refused = GpuOffloadPolicy.plan(
             userOptIn = true,
@@ -138,7 +138,7 @@ class GpuOffloadPolicyTest {
         )
         assertFalse(refused.offloads)
         assertEquals(0, refused.gpuLayers)
-        assertTrue(refused.reason.contains("4618 MB"))
+        assertTrue(refused.reason.contains("4604 MB"))
         val allowed = GpuOffloadPolicy.plan(
             userOptIn = true,
             guardAllowed = true,
