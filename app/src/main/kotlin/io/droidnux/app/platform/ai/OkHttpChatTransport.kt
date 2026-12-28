@@ -54,9 +54,11 @@ internal class OkHttpChatTransport {
             if (code !in 200..299) {
                 return RemoteChatHttpResult(ok = false, httpCode = code, error = "HTTP $code")
             }
+            val responseBody = response.body
+                ?: throw IllegalStateException("Provider response body is missing")
             val accumulated = StringBuilder()
             if (stream) {
-                response.body.byteStream().bufferedReader(StandardCharsets.UTF_8).use { reader ->
+                responseBody.byteStream().bufferedReader(StandardCharsets.UTF_8).use { reader ->
                     while (true) {
                         if (isCancelled() || session.isCancelled) {
                             return RemoteChatHttpResult(
@@ -85,7 +87,7 @@ internal class OkHttpChatTransport {
                     }
                 }
             } else {
-                val body = response.body.byteStream().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                val body = responseBody.byteStream().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
                 val text = try {
                     RemoteChatCodec.extractTextOrThrow(preset.shape, body)
                 } catch (_: Exception) {
@@ -150,7 +152,9 @@ internal class OkHttpChatTransport {
             if (code !in 200..299) {
                 return RemoteModelsHttpResult(ok = false, httpCode = code, error = "HTTP $code")
             }
-            val body = response.body.byteStream().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            val responseBody = response.body
+                ?: throw IllegalStateException("Provider response body is missing")
+            val body = responseBody.byteStream().bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
             val models = RemoteChatCodec.parseModelsList(preset.shape, body)
             if (models.isEmpty()) {
                 RemoteModelsHttpResult(
