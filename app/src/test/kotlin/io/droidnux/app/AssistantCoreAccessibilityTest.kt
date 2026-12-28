@@ -1,10 +1,13 @@
 package io.droidnux.app
 
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.components.AssistantCore
 import io.droidnux.app.ui.theme.DroidNuxTheme
@@ -45,5 +48,54 @@ class AssistantCoreAccessibilityTest {
         composeRule.waitForIdle()
 
         assertTrue(opened)
+    }
+
+    @Test
+    fun cancelActionHasTalkBackLabelAndRemainsClickable() {
+        var cancelled = false
+        composeRule.setContent {
+            DroidNuxTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+                AssistantCore(
+                    state = MainUiState(),
+                    onCancelGeneration = { cancelled = true },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription("Stop generation").assertIsDisplayed()
+        composeRule.onNodeWithTag("assistant_cancel_button")
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun reducedMotionSettingUsesStaticAssistantVisual() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val resolver = context.contentResolver
+        val originalScale = Settings.Global.getFloat(
+            resolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        )
+        try {
+            Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+            composeRule.setContent {
+                DroidNuxTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
+                    AssistantCore(state = MainUiState(isLoadingLlama = true))
+                }
+            }
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("assistant_core_visual_reduced_motion").assertIsDisplayed()
+            composeRule.onNodeWithTag("assistant_core_visual_motion").assertDoesNotExist()
+        } finally {
+            // Dispose the observer before restoring the process-wide test setting.
+            composeRule.setContent {}
+            Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, originalScale)
+        }
     }
 }

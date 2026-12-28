@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,7 +42,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -59,6 +57,7 @@ import io.droidnux.app.ui.components.SettingsNavRow
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTrailingRow
 import io.droidnux.core.diagnostics.SelfTestReportFormat
 import io.droidnux.core.diagnostics.SelfTestStatus
 import io.droidnux.core.model.AppLanguage
@@ -240,39 +239,41 @@ fun SettingsScreen(
                     }
                     if (showStepDetails) {
                         report.steps.forEach { step ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = step.title,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium,
+                            ResponsiveTrailingRow(
+                                minLeadingWidth = 170.dp,
+                                minTrailingWidth = 100.dp,
+                                leading = {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            text = step.title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        Text(
+                                            text = step.summary,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                },
+                                trailing = {
+                                    StatusBadge(
+                                        label = step.status.name,
+                                        containerColor = when (step.status) {
+                                            SelfTestStatus.PASS -> MaterialTheme.colorScheme.primaryContainer
+                                            SelfTestStatus.WARN -> MaterialTheme.colorScheme.tertiaryContainer
+                                            SelfTestStatus.FAIL -> MaterialTheme.colorScheme.errorContainer
+                                            SelfTestStatus.SKIPPED -> MaterialTheme.colorScheme.surfaceVariant
+                                        },
+                                        contentColor = when (step.status) {
+                                            SelfTestStatus.PASS -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            SelfTestStatus.WARN -> MaterialTheme.colorScheme.onTertiaryContainer
+                                            SelfTestStatus.FAIL -> MaterialTheme.colorScheme.onErrorContainer
+                                            SelfTestStatus.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                     )
-                                    Text(
-                                        text = step.summary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                StatusBadge(
-                                    label = step.status.name,
-                                    containerColor = when (step.status) {
-                                        SelfTestStatus.PASS -> MaterialTheme.colorScheme.primaryContainer
-                                        SelfTestStatus.WARN -> MaterialTheme.colorScheme.tertiaryContainer
-                                        SelfTestStatus.FAIL -> MaterialTheme.colorScheme.errorContainer
-                                        SelfTestStatus.SKIPPED -> MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                    contentColor = when (step.status) {
-                                        SelfTestStatus.PASS -> MaterialTheme.colorScheme.onPrimaryContainer
-                                        SelfTestStatus.WARN -> MaterialTheme.colorScheme.onTertiaryContainer
-                                        SelfTestStatus.FAIL -> MaterialTheme.colorScheme.onErrorContainer
-                                        SelfTestStatus.SKIPPED -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
+                                },
+                            )
                         }
                     }
 
@@ -370,27 +371,29 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.settings_dynamic_color),
-                            style = MaterialTheme.typography.bodyMedium,
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 180.dp,
+                    minTrailingWidth = 56.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = stringResource(R.string.settings_dynamic_color),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_dynamic_color_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailing = {
+                        Switch(
+                            checked = settings.dynamicColorEnabled,
+                            onCheckedChange = onToggleDynamicColor,
                         )
-                        Text(
-                            text = stringResource(R.string.settings_dynamic_color_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = settings.dynamicColorEnabled,
-                        onCheckedChange = onToggleDynamicColor,
-                    )
-                }
+                    },
+                )
                 HorizontalDivider()
                 Text(stringResource(R.string.settings_language_label), style = MaterialTheme.typography.labelLarge)
                 ResponsiveActionRow {
@@ -479,31 +482,33 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = customQuotaText,
-                        onValueChange = { raw -> customQuotaText = raw.filter { it.isDigit() }.take(7) },
-                        label = { Text(stringResource(R.string.settings_quota_custom_label)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Button(
-                        onClick = {
-                            val parsed = customQuotaText.toLongOrNull()
-                            if (parsed != null) onSelectQuotaMb(parsed)
-                        },
-                        enabled = customQuotaText.toLongOrNull()?.let {
-                            it in AppSettings.MIN_WORKSPACE_QUOTA_MB..AppSettings.MAX_WORKSPACE_QUOTA_MB
-                        } == true,
-                    ) {
-                        Text(stringResource(R.string.settings_quota_apply))
-                    }
-                }
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 160.dp,
+                    minTrailingWidth = 110.dp,
+                    leading = {
+                        OutlinedTextField(
+                            value = customQuotaText,
+                            onValueChange = { raw -> customQuotaText = raw.filter { it.isDigit() }.take(7) },
+                            label = { Text(stringResource(R.string.settings_quota_custom_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    trailing = {
+                        Button(
+                            onClick = {
+                                val parsed = customQuotaText.toLongOrNull()
+                                if (parsed != null) onSelectQuotaMb(parsed)
+                            },
+                            enabled = customQuotaText.toLongOrNull()?.let {
+                                it in AppSettings.MIN_WORKSPACE_QUOTA_MB..AppSettings.MAX_WORKSPACE_QUOTA_MB
+                            } == true,
+                        ) {
+                            Text(stringResource(R.string.settings_quota_apply))
+                        }
+                    },
+                )
 
                 HorizontalDivider()
                 Text(stringResource(R.string.settings_model_quota_label), style = MaterialTheme.typography.labelLarge)
@@ -540,64 +545,70 @@ fun SettingsScreen(
         item {
             SectionHeader(stringResource(R.string.settings_privacy_section))
             DroidNuxCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 180.dp,
+                    minTrailingWidth = 56.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                stringResource(R.string.settings_offline_mode_title),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.testTag("settings_offline_mode_title"),
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_offline_mode_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailing = {
+                        Switch(
+                            checked = settings.offlineMode,
+                            onCheckedChange = onToggleOfflineMode,
+                            modifier = Modifier.testTag("settings_offline_mode_switch"),
+                        )
+                    },
+                )
+                HorizontalDivider()
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 180.dp,
+                    minTrailingWidth = 56.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.ai_agent_offline_lock), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = stringResource(R.string.settings_offline_lock_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailing = {
+                        Switch(
+                            checked = state.agentOfflineOnly,
+                            onCheckedChange = onToggleOfflineOnly,
+                        )
+                    },
+                )
+                HorizontalDivider()
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 180.dp,
+                    minTrailingWidth = 56.dp,
+                    leading = {
                         Text(
-                            stringResource(R.string.settings_offline_mode_title),
+                            text = stringResource(R.string.ai_agent_pause_all),
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.testTag("settings_offline_mode_title"),
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        Text(
-                            text = stringResource(R.string.settings_offline_mode_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    },
+                    trailing = {
+                        Switch(
+                            checked = state.agentsPaused,
+                            onCheckedChange = onToggleAgentsPaused,
                         )
-                    }
-                    Switch(
-                        checked = settings.offlineMode,
-                        onCheckedChange = onToggleOfflineMode,
-                        modifier = Modifier.testTag("settings_offline_mode_switch"),
-                    )
-                }
-                HorizontalDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.ai_agent_offline_lock), style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            text = stringResource(R.string.settings_offline_lock_note),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = state.agentOfflineOnly,
-                        onCheckedChange = onToggleOfflineOnly,
-                    )
-                }
-                HorizontalDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.ai_agent_pause_all),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = state.agentsPaused,
-                        onCheckedChange = onToggleAgentsPaused,
-                    )
-                }
+                    },
+                )
             }
         }
 
@@ -643,21 +654,23 @@ fun SettingsScreen(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_task_notify),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = settings.taskNotificationsEnabled,
-                        onCheckedChange = ::handleTaskNotificationsToggle,
-                    )
-                }
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 180.dp,
+                    minTrailingWidth = 56.dp,
+                    leading = {
+                        Text(
+                            text = stringResource(R.string.settings_task_notify),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    trailing = {
+                        Switch(
+                            checked = settings.taskNotificationsEnabled,
+                            onCheckedChange = ::handleTaskNotificationsToggle,
+                        )
+                    },
+                )
                 OutlinedButton(onClick = onResetOnboarding) {
                     Text(stringResource(R.string.settings_reset_onboarding))
                 }

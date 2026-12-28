@@ -110,6 +110,7 @@ import io.droidnux.app.ui.components.DroidNuxIcons
 import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTrailingRow
 import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.app.ui.components.StatusBadge
@@ -1712,49 +1713,55 @@ private fun AiChatSettingsSheetContent(
             title = stringResource(R.string.ai_online_section),
             subtitle = null,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.ai_online_master_label),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    text = stringResource(R.string.ai_online_master_helper),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = state.settings.networkOptIn,
-                onCheckedChange = onSetNetworkOptIn,
-                modifier = Modifier.testTag("ai_network_optin_switch"),
-            )
-        }
-        if (state.settings.networkOptIn) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+        ResponsiveTrailingRow(
+            minLeadingWidth = 180.dp,
+            minTrailingWidth = 56.dp,
+            leading = {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = stringResource(R.string.ai_remote_enabled_label),
+                        text = stringResource(R.string.ai_online_master_label),
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(
-                        text = stringResource(R.string.ai_remote_enabled_helper),
+                        text = stringResource(R.string.ai_online_master_helper),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            },
+            trailing = {
                 Switch(
-                    checked = remoteEnabledDraft,
-                    onCheckedChange = { remoteEnabledDraft = it },
-                    modifier = Modifier.testTag("ai_remote_enabled_switch"),
+                    checked = state.settings.networkOptIn,
+                    onCheckedChange = onSetNetworkOptIn,
+                    modifier = Modifier.testTag("ai_network_optin_switch"),
                 )
-            }
+            },
+        )
+        if (state.settings.networkOptIn) {
+            ResponsiveTrailingRow(
+                minLeadingWidth = 180.dp,
+                minTrailingWidth = 56.dp,
+                leading = {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.ai_remote_enabled_label),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Text(
+                            text = stringResource(R.string.ai_remote_enabled_helper),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                trailing = {
+                    Switch(
+                        checked = remoteEnabledDraft,
+                        onCheckedChange = { remoteEnabledDraft = it },
+                        modifier = Modifier.testTag("ai_remote_enabled_switch"),
+                    )
+                },
+            )
             Text(
                 text = stringResource(R.string.ai_remote_provider_label),
                 style = MaterialTheme.typography.labelLarge,
@@ -1848,40 +1855,44 @@ private fun AiChatSettingsSheetContent(
             } else {
                 ringEntries.forEachIndexed { index, entry ->
                     val coolingMinutes = ((entry.cooldownUntilEpochMs - System.currentTimeMillis() + 59_999L) / 60_000L).coerceAtLeast(0L)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().testTag("ai_remote_key_row_$index"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = entry.maskedLabel(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = if (coolingMinutes > 0L) {
-                                stringResource(R.string.ai_remote_key_cooldown, coolingMinutes)
-                            } else {
-                                stringResource(R.string.ai_remote_key_ready)
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (coolingMinutes > 0L) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                        IconButton(
-                            onClick = { onRemoveRemoteKey(remoteProviderId, index) },
-                            modifier = Modifier.testTag("ai_remote_key_remove_$index"),
-                        ) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.ai_remote_key_remove),
-                            )
-                        }
-                    }
+                    ResponsiveTrailingRow(
+                        modifier = Modifier.testTag("ai_remote_key_row_$index"),
+                        minLeadingWidth = 140.dp,
+                        minTrailingWidth = 48.dp,
+                        leading = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = entry.maskedLabel(),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                                Text(
+                                    text = if (coolingMinutes > 0L) {
+                                        stringResource(R.string.ai_remote_key_cooldown, coolingMinutes)
+                                    } else {
+                                        stringResource(R.string.ai_remote_key_ready)
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (coolingMinutes > 0L) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                        },
+                        trailing = {
+                            IconButton(
+                                onClick = { onRemoveRemoteKey(remoteProviderId, index) },
+                                modifier = Modifier.testTag("ai_remote_key_remove_$index"),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.ai_remote_key_remove),
+                                )
+                            }
+                        },
+                    )
                 }
             }
             ResponsiveTwoColumn(
@@ -2083,6 +2094,7 @@ private fun AiChatSettingsSheetContent(
             Text(
                 text = stringResource(R.string.ai_local_sections_header),
                 style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f),
             )
             IconButton(onClick = { localSectionsExpanded = !localSectionsExpanded }) {
                 Icon(
@@ -2366,93 +2378,102 @@ private fun AiChatSettingsSheetContent(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
+                ResponsiveTrailingRow(
                     modifier = Modifier.padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("CPU • llama.cpp v1.2.0", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            when {
-                                accelLoadedOnGpu -> "Fallback engine — CPU takes over automatically if GPU fails."
-                                accelLoadedOnCpu -> "Active on-device engine (NEON/DotProd)"
-                                else -> "Local engine — a loaded model runs here or on GPU per the auto priority below."
-                            },
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLeadingWidth = 160.dp,
+                    minTrailingWidth = 110.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("CPU • llama.cpp v1.2.0", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                when {
+                                    accelLoadedOnGpu -> "Fallback engine — CPU takes over automatically if GPU fails."
+                                    accelLoadedOnCpu -> "Active on-device engine (NEON/DotProd)"
+                                    else -> "Local engine — a loaded model runs here or on GPU per the auto priority below."
+                                },
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailing = {
+                        StatusBadge(
+                            label = accelCpuBadge,
+                            containerColor = if (accelCpuBadge == "ACTIVE") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (accelCpuBadge == "ACTIVE") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                    StatusBadge(
-                        label = accelCpuBadge,
-                        containerColor = if (accelCpuBadge == "ACTIVE") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (accelCpuBadge == "ACTIVE") MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                    },
+                )
             }
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
+                ResponsiveTrailingRow(
                     modifier = Modifier.padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("GPU • Vulkan (ggml-vulkan)", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            if (state.llamaGpuOffloadBundled) {
-                                "ggml-vulkan is bundled in this build. Offload is opt-in per model load and guarded by a crash latch."
-                            } else {
-                                stringResource(R.string.ai_gpu_not_bundled_note)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (state.gpuOffloadReason.isNotBlank()) {
+                    minLeadingWidth = 160.dp,
+                    minTrailingWidth = 110.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("GPU • Vulkan (ggml-vulkan)", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                text = state.gpuOffloadReason,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (state.llamaGpuOffloadBundled) {
-                            Text(
-                                when {
-                                    accelLoadedOnGpu -> "ACTIVE — the loaded model is running on ggml-vulkan right now."
-                                    accelGpuTripped && accelLoadedOnCpu -> "Previous GPU attempt failed its coherence check — this session fell back to CPU."
-                                    state.aiGpuOffloadEnabled -> "Auto-acceleration ON (AI → Models): GPU is tried first, CPU on failure."
-                                    else -> "Auto-acceleration OFF — generation runs on CPU."
+                                if (state.llamaGpuOffloadBundled) {
+                                    "ggml-vulkan is bundled in this build. Offload is opt-in per model load and guarded by a crash latch."
+                                } else {
+                                    stringResource(R.string.ai_gpu_not_bundled_note)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (state.gpuOffloadReason.isNotBlank()) {
+                                Text(
+                                    text = state.gpuOffloadReason,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (state.llamaGpuOffloadBundled) {
+                                Text(
+                                    when {
+                                        accelLoadedOnGpu -> "ACTIVE — the loaded model is running on ggml-vulkan right now."
+                                        accelGpuTripped && accelLoadedOnCpu -> "Previous GPU attempt failed its coherence check — this session fell back to CPU."
+                                        state.aiGpuOffloadEnabled -> "Auto-acceleration ON (AI → Models): GPU is tried first, CPU on failure."
+                                        else -> "Auto-acceleration OFF — generation runs on CPU."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                    }
-                    StatusBadge(
-                        label = accelGpuBadge,
-                        containerColor = accelGpuBadgeColor.first,
-                        contentColor = accelGpuBadgeColor.second,
-                    )
-                }
+                    },
+                    trailing = {
+                        StatusBadge(
+                            label = accelGpuBadge,
+                            containerColor = accelGpuBadgeColor.first,
+                            contentColor = accelGpuBadgeColor.second,
+                        )
+                    },
+                )
             }
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
+                ResponsiveTrailingRow(
                     modifier = Modifier.padding(10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("NPU • Qualcomm QNN / LiteRT", style = MaterialTheme.typography.bodyMedium)
-                        Text("Vendor SDK unbundled • NNAPI excluded", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    StatusBadge("UNAVAILABLE", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                    minLeadingWidth = 160.dp,
+                    minTrailingWidth = 110.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("NPU • Qualcomm QNN / LiteRT", style = MaterialTheme.typography.bodyMedium)
+                            Text("Vendor SDK unbundled • NNAPI excluded", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    trailing = {
+                        StatusBadge("UNAVAILABLE", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                    },
+                )
             }
             Text(
                 text = stringResource(R.string.ai_accel_priority_note),
@@ -2794,68 +2815,72 @@ private fun AiModelsTab(
             }
             SectionHeader(stringResource(R.string.ai_runtime_selector_title))
             DroidNuxCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("llama.cpp v1.2.0 (CPU)", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            when {
-                                accelLoadedOnGpu -> "Fallback engine — taken over automatically when GPU fails. Local LLM & embeddings (multi-turn, up to 1M ctx clamped to model)."
-                                accelLoadedOnCpu -> "Active local LLM & neural embeddings engine (multi-turn, up to 1M ctx clamped to model)."
-                                else -> "Local LLM & neural embeddings engine — used directly, or as the fallback when GPU fails."
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 180.dp,
+                    minTrailingWidth = 110.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("llama.cpp v1.2.0 (CPU)", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                when {
+                                    accelLoadedOnGpu -> "Fallback engine — taken over automatically when GPU fails. Local LLM & embeddings (multi-turn, up to 1M ctx clamped to model)."
+                                    accelLoadedOnCpu -> "Active local LLM & neural embeddings engine (multi-turn, up to 1M ctx clamped to model)."
+                                    else -> "Local LLM & neural embeddings engine — used directly, or as the fallback when GPU fails."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailing = {
+                        StatusBadge(
+                            label = accelCpuBadge,
+                            containerColor = if (accelCpuBadge == "ACTIVE") {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else if (accelCpuBadge == "MISSING") {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
                             },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            contentColor = if (accelCpuBadge == "ACTIVE") {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else if (accelCpuBadge == "MISSING") {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                         )
-                    }
-                    StatusBadge(
-                        label = accelCpuBadge,
-                        containerColor = if (accelCpuBadge == "ACTIVE") {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else if (accelCpuBadge == "MISSING") {
-                            MaterialTheme.colorScheme.errorContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        contentColor = if (accelCpuBadge == "ACTIVE") {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else if (accelCpuBadge == "MISSING") {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
-                }
+                    },
+                )
                 HorizontalDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("GPU Vulkan (ggml-vulkan)", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            when {
-                                !state.llamaGpuOffloadBundled -> stringResource(R.string.ai_gpu_not_bundled_note)
-                                !state.llamaGpuOffload -> "Backend compiled, but no Vulkan device was registered by ggml."
-                                accelLoadedOnGpu -> "ACTIVE — the loaded model's layers are running on ggml-vulkan right now."
-                                accelGpuTripped && accelLoadedOnCpu -> "Last GPU attempt failed its coherence check; this session is answering on CPU."
-                                state.aiGpuOffloadEnabled -> "Ready — auto-acceleration tries the GPU first on the next model load, CPU on failure."
-                                else -> "Backend compiled and a Vulkan device is registered, but auto-acceleration is off."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 180.dp,
+                    minTrailingWidth = 110.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("GPU Vulkan (ggml-vulkan)", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                when {
+                                    !state.llamaGpuOffloadBundled -> stringResource(R.string.ai_gpu_not_bundled_note)
+                                    !state.llamaGpuOffload -> "Backend compiled, but no Vulkan device was registered by ggml."
+                                    accelLoadedOnGpu -> "ACTIVE — the loaded model's layers are running on ggml-vulkan right now."
+                                    accelGpuTripped && accelLoadedOnCpu -> "Last GPU attempt failed its coherence check; this session is answering on CPU."
+                                    state.aiGpuOffloadEnabled -> "Ready — auto-acceleration tries the GPU first on the next model load, CPU on failure."
+                                    else -> "Backend compiled and a Vulkan device is registered, but auto-acceleration is off."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailing = {
+                        StatusBadge(
+                            label = accelGpuBadge,
+                            containerColor = accelGpuBadgeColor.first,
+                            contentColor = accelGpuBadgeColor.second,
                         )
-                    }
-                    StatusBadge(
-                        label = accelGpuBadge,
-                        containerColor = accelGpuBadgeColor.first,
-                        contentColor = accelGpuBadgeColor.second,
-                    )
-                }
+                    },
+                )
                 if (state.llamaGpuOffloadBundled) {
                     if (state.gpuOffloadReason.isNotBlank()) {
                         Text(
@@ -2864,27 +2889,29 @@ private fun AiModelsTab(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (state.aiGpuOffloadEnabled) {
-                                "Auto-acceleration: GPU first, CPU fallback (experimental)"
-                            } else {
-                                "Auto-acceleration off — generation runs on CPU"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Switch(
-                            checked = state.aiGpuOffloadEnabled,
-                            onCheckedChange = onToggleGpuOffload,
-                            enabled = state.gpuOffloadState == "ALLOWED" ||
-                                state.gpuOffloadState == "DISABLED_BY_USER",
-                        )
-                    }
+                    ResponsiveTrailingRow(
+                        minLeadingWidth = 180.dp,
+                        minTrailingWidth = 56.dp,
+                        leading = {
+                            Text(
+                                if (state.aiGpuOffloadEnabled) {
+                                    "Auto-acceleration: GPU first, CPU fallback (experimental)"
+                                } else {
+                                    "Auto-acceleration off — generation runs on CPU"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        trailing = {
+                            Switch(
+                                checked = state.aiGpuOffloadEnabled,
+                                onCheckedChange = onToggleGpuOffload,
+                                enabled = state.gpuOffloadState == "ALLOWED" ||
+                                    state.gpuOffloadState == "DISABLED_BY_USER",
+                            )
+                        },
+                    )
                     if (state.gpuOffloadState == "TRIPPED_PREVIOUS_CRASH" ||
                         state.gpuOffloadState == "TRIPPED_PREVIOUS_FAILURE"
                     ) {
@@ -2894,25 +2921,27 @@ private fun AiModelsTab(
                     }
                 }
                 HorizontalDivider()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("NPU (Qualcomm QNN / LiteRT)", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Vendor NPU SDK is not bundled; Android NNAPI is excluded.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ResponsiveTrailingRow(
+                    minLeadingWidth = 180.dp,
+                    minTrailingWidth = 110.dp,
+                    leading = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text("NPU (Qualcomm QNN / LiteRT)", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Vendor NPU SDK is not bundled; Android NNAPI is excluded.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    trailing = {
+                        StatusBadge(
+                            label = "UNAVAILABLE",
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                    StatusBadge(
-                        label = "UNAVAILABLE",
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                    },
+                )
                 Text(
                     text = stringResource(R.string.ai_accel_priority_note),
                     style = MaterialTheme.typography.bodySmall,
@@ -2929,33 +2958,35 @@ private fun AiModelsTab(
             DroidNuxCard {
                 state.inferenceAdapters.forEachIndexed { idx, adapter ->
                     if (idx > 0) HorizontalDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(adapter.modality.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = adapter.providerLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ResponsiveTrailingRow(
+                        minLeadingWidth = 180.dp,
+                        minTrailingWidth = 110.dp,
+                        leading = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(adapter.modality.name, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = adapter.providerLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        trailing = {
+                            StatusBadge(
+                                label = if (adapter.available) "READY" else "PLANNED",
+                                containerColor = if (adapter.available) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                contentColor = if (adapter.available) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
-                        }
-                        StatusBadge(
-                            label = if (adapter.available) "READY" else "PLANNED",
-                            containerColor = if (adapter.available) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                            contentColor = if (adapter.available) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
+                        },
+                    )
                 }
             }
         }

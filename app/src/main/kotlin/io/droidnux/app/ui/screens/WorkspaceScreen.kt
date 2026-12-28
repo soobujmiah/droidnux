@@ -5,7 +5,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +37,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -50,6 +48,7 @@ import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTrailingRow
 import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
@@ -245,32 +244,34 @@ fun WorkspaceScreen(
                 DroidNuxCard(
                     modifier = Modifier.clickable(enabled = !entry.isDirectory) { onOpenPreview(entry) },
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = entry.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                text = "${entry.relativePath} • ${formatBytes(entry.sizeBytes)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (!WorkspaceLayout.isProtectedPath(entry.relativePath)) {
-                            IconButton(onClick = { pendingDelete = entry }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Delete,
-                                    contentDescription = stringResource(R.string.action_delete),
-                                    tint = MaterialTheme.colorScheme.error,
+                    ResponsiveTrailingRow(
+                        minLeadingWidth = 150.dp,
+                        minTrailingWidth = 48.dp,
+                        leading = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = entry.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = "${entry.relativePath} • ${formatBytes(entry.sizeBytes)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        }
-                    }
+                        },
+                        trailing = {
+                            if (!WorkspaceLayout.isProtectedPath(entry.relativePath)) {
+                                IconButton(onClick = { pendingDelete = entry }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = stringResource(R.string.action_delete),
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -292,25 +293,27 @@ fun WorkspaceScreen(
         } else {
             items(state.safGrants, key = { it.id }) { grant ->
                 DroidNuxCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(grant.displayName, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = "${grant.mimeType} • ${if (grant.active) "ACTIVE" else "REVOKED"}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (grant.active) {
-                            TextButton(onClick = { onRevokeSafGrant(grant) }) {
-                                Text(stringResource(R.string.action_revoke))
+                    ResponsiveTrailingRow(
+                        minLeadingWidth = 150.dp,
+                        minTrailingWidth = 96.dp,
+                        leading = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(grant.displayName, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = "${grant.mimeType} • ${if (grant.active) "ACTIVE" else "REVOKED"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        }
-                    }
+                        },
+                        trailing = {
+                            if (grant.active) {
+                                TextButton(onClick = { onRevokeSafGrant(grant) }) {
+                                    Text(stringResource(R.string.action_revoke))
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
