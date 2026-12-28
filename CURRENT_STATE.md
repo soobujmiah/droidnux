@@ -72,7 +72,7 @@ owner_device_pending: "The E28/0.6.12-m5 checklist is a pending device test plan
 prompt_policy: "Existing product decision preserved: AssistantPrompt Policy.OPEN is the default; the agent broker gates actions, not the user's content. Security and permission invariants still apply."
 security_invariants: "Offline-first operation; opt-in/disclosed networking; no hidden telemetry; no secrets in logs/exports/backups/unencrypted storage; no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action; SAF for authorized external documents; preserved Android sandbox boundaries"
 evidence_level: "PR #43 is merged historical evidence: real Gradle/JUnit/Robolectric/lint/APK CI plus compiled real-device instrumentation coverage (E1/E2), with emulator/physical-device execution still separate. The new M2 design slice has static XML/hygiene checks only so far; its Gradle/Compose/CI/device evidence is pending"
-current_design_evidence: "PENDING — no design Gradle, unit, Compose, lint, APK, emulator or physical-device result claimed; static EN/BN parity (501 keys each), XML parsing, git diff --check and repository hygiene passed"
+current_design_evidence: "PENDING — initial PR #44 CI run 52282271853 at 20f4248 failed Kotlin compilation; fixes are pending a new CI result. Static EN/BN parity (501 keys each), XML parsing, git diff --check and repository hygiene passed; no design unit/Compose/lint/APK/emulator/physical-device success claimed"
 ```
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **211 unique IDs, 1 master table, 0 duplicates**)

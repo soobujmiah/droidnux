@@ -206,7 +206,6 @@ fun DroidNuxApp(
                 if (showBottomBar) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        tonalElevation = 0.dp,
                         windowInsets = systemAndCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                     ) {
                         topLevelDestinations.forEach { dest ->
@@ -240,7 +239,6 @@ fun DroidNuxApp(
                 if (useNavigationRail && currentRoute != DroidNuxDestination.ABOUT.route) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        tonalElevation = 0.dp,
                         windowInsets = WindowInsets(0, 0, 0, 0),
                     ) {
                         topLevelDestinations.forEach { dest ->
