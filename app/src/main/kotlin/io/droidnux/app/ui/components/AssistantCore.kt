@@ -51,7 +51,8 @@ import io.droidnux.app.ui.assistant.toAssistantRuntimeInput
 import io.droidnux.app.ui.theme.DroidNuxDesignTokens
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.toFloat
+
+private const val DegreesToRadians = 0.017453292519943295f
 
 /**
  * Original geometric assistant presence. It visualizes existing UI state only; it is not a voice
@@ -231,7 +232,7 @@ private fun DrawScope.drawAssistantCore(accent: Color, angle: Float) {
 
     // Four precise ticks make the core feel engineered rather than like a generic loading spinner.
     repeat(4) { index ->
-        val radians = (angle + index * 90f) * (Math.PI / 180.0).toFloat()
+        val radians = (angle + index * 90f) * DegreesToRadians
         val inner = Offset(
             center.x + cos(radians) * radius * 0.72f,
             center.y + sin(radians) * radius * 0.72f,
@@ -258,7 +259,7 @@ private fun DrawScope.drawAssistantCore(accent: Color, angle: Float) {
         strokeWidth = stroke,
     )
 
-    val dotRadians = angle * (Math.PI / 180.0).toFloat()
+    val dotRadians = angle * DegreesToRadians
     drawCircle(
         color = DroidNuxDesignTokens.Ice,
         radius = 2.5.dp.toPx(),

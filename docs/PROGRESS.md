@@ -51,7 +51,7 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 
 - **Source slice present:** centralized tokens/theme, shared components, responsive Command Center, real-state assistant core, compact AI presence, EN/BN strings, state resolver tests and Compose navigation assertions.
 - **Static checks passed:** EN/BN XML parsing (**501 strings per locale**), zero duplicate/missing keys, zero placeholder mismatches, `git diff --check`, and `scripts/verify_repo_hygiene.sh`.
-- **Initial PR #44 CI at `20f4248` failed during `:app:compileDebugKotlin`:** CI annotations identified Double/Float mismatches in orbital drawing and unsupported Material3 `tonalElevation` parameters. Follow-up source fixes are pending CI; that attempt executed no unit tests and produced no lint/APK result.
+- **Initial PR #44 CI at `20f4248` failed during `:app:compileDebugKotlin`:** CI annotations identified Double/Float mismatches in orbital drawing and unsupported Material3 `tonalElevation` parameters. Follow-up `7d785bc` also failed because an invalid `kotlin.math.toFloat` import was introduced; that import is removed and radians conversion now uses an explicit Float constant. Neither attempt executed unit tests or produced lint/APK results.
 - **Not yet evidenced:** successful Gradle compilation, unit/Robolectric execution, Compose test execution, lint, APK/CPU/GPU CI, emulator/physical-device visual checks, large-font, reduced-motion and TalkBack. The slice remains `IN_PROGRESS`; no catalog status promotion is claimed.
 
 ### PR #42 CI Evidence (merged; source commit `445c4f6`)
