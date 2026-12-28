@@ -1,6 +1,6 @@
 # DroidNux Assistant, Navigation, Voice & Sound Experience
 
-- **Status:** design contract complete; limited source integration is committed in PR #44 and CI-green at `9258793`, including shared subsystem headers and the captured-value Command Center snapshot; emulator/physical-device accessibility/visual acceptance remains pending; voice/audio implementation `NOT_STARTED`. Graphics labels do not claim inferred Vulkan compute capability.
+- **Status:** design contract complete; limited source integration is committed in PR #44 and CI-green at `941ca8e`, including shared subsystem headers and the captured-value Command Center snapshot; emulator/physical-device accessibility/visual acceptance remains pending; voice/audio implementation `NOT_STARTED`. Graphics labels do not claim inferred Vulkan compute capability.
 - **Date:** 2026-12-27 (UTC)
 - **Authoritative companions:** [DroidNux Design System](DROIDNUX_DESIGN_SYSTEM.md), [Product Blueprint](../PRODUCT_BLUEPRINT.md).
 

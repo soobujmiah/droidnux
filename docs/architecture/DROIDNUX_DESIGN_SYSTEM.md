@@ -1,6 +1,6 @@
 # DroidNux Design System
 
-- **Status:** `IN_PROGRESS` — transformation **M2 — Design System** source slice is committed in PR #44 at `9258793`; Gradle/Compose/lint/APK/GPU CI passed, while emulator/physical-device visual/accessibility acceptance remains pending.
+- **Status:** `IN_PROGRESS` — transformation **M2 — Design System** source slice is committed in PR #44 at `941ca8e`; Gradle/Compose/lint/APK/GPU CI passed, while emulator/physical-device visual/accessibility acceptance remains pending.
 - **Date:** 2026-12-27 (UTC)
 - **Baseline:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged), version `0.6.12-m5`, `versionCode = 31`.
 - **Branch:** `arena/17035b9a-droidnux`.
@@ -132,7 +132,7 @@ Screens may add feature-specific content, but must use these shared surfaces, ty
 
 ## 7. Verification and evidence boundary
 
-This document records design/source evidence, not a device-verified redesign. PR #44 at `9258793` passed pull-request run `52306938242` (main job `161767581779`) and push run `52306928670` (main job `161767551551`; GPU job `161767551130`): app/core unit and Robolectric/Compose tests (**core 270/270; app 57/57**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. Static EN/BN parity also passes with **515 keys per locale**. The snapshot reports captured graphics/RAM/thermal/power-save/low-memory state only; checking/unavailable values are explicit and GPU/Vulkan presence does not infer compute capability.
+This document records design/source evidence, not a device-verified redesign. PR #44 at `941ca8e` passed pull-request run `52325503804` (main job `161830836238`) and push run `52325492217` (main job `161830796323`; GPU job `161830796827`): app/core unit and Robolectric/Compose tests (**core 270/270; app 62/62**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. Static EN/BN parity also passes with **523 keys per locale**. The snapshot reports captured graphics/RAM/thermal/power-save/low-memory state only; checking/unavailable values are explicit and GPU/Vulkan presence does not infer compute capability.
 
 The remaining required evidence is:
 
