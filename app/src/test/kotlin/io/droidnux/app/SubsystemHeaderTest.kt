@@ -1,7 +1,8 @@
 package io.droidnux.app
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalFontScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -27,7 +28,7 @@ class SubsystemHeaderTest {
     fun narrowLargeFontHeaderKeepsTitleAndActionAccessible() {
         var refreshed = false
         composeRule.setContent {
-            CompositionLocalProvider(LocalFontScale provides 2f) {
+            CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 2f)) {
                 DroidNuxTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
                     SubsystemHeader(
                         title = "Runtime and hardware controls",
