@@ -23,7 +23,7 @@ README.md (public overview & quick links)
  │    └── M0_*.md / M3_FINAL_HANDOFF_REPORT.md (historical point-in-time records)
  ├── docs/BUILD_RELEASE_DIAGNOSTICS.md (CI artifacts, Schema v5 ZIP & Self-Test v1 spec)
  ├── docs/testing/
- │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── current PR #42 CI results + supplemental host results + consolidated historical digest
+ │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── current PR #43 CI results + compiled real-device instrumentation coverage + supplemental host results + consolidated historical digest
  │    ├── evidence/README.md                  <── complete raw archive index
  │    ├── evidence/<version>-<date>/          <── verbatim redacted owner exports / change evidence
  │    ├── M{1,2}_OWNER_ACCEPTANCE_CHECKLIST.md (historical milestone checklists)

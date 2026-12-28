@@ -2,30 +2,29 @@
 
 **Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, physical-device outcomes, and current host checks. The historical release matrix is preserved below; the [raw archive index](evidence/README.md) links every existing evidence directory. Current PR results are reported separately and are never substituted for device evidence.
 
-## Current PR #42 Evidence
+## Current PR #43 Evidence
 
-- **Branch:** `arena/c196d606-droidnux`
-- **Baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485` (`0.6.12-m5`, code 31)
-- **State:** source remediation and documentation are committed for **PR #42**. Real Gradle/CI checks are green; emulator instrumentation execution and physical-device qualification remain pending.
-- **CI evidence commit:** `445c4f665c1aa444066c721cfd82ebe36953f1ff`; the documentation-only reconciliation does not change that source evidence scope.
+- **Branch:** `arena/102a1969-droidnux`
+- **Session base:** `d5ae9dfbd8db838625fe0b5fd623ffad208da534` (PR #42 merged); **original audit baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485` (`0.6.12-m5`, code 31)
+- **State:** source remediation, documentation, and real-device credential instrumentation coverage are committed for **PR #43**. CI is green; emulator instrumentation execution and physical-device qualification remain pending.
+- **CI evidence commit:** `5ea5abc237c5331227dd694234ae00424d7e47aa`; the documentation-only follow-up does not change that source evidence scope.
 
 | Check | Result | Evidence tier / limitation |
 |---|---|---|
-| PR #42 main CI [`52256698892`](https://github.com/soobujmiah/droidnux/actions/runs/52256698892) | **SUCCESS** — unit tests, Robolectric, lint, instrumentation compilation, debug/release APK assembly, 16 KiB ELF alignment and packaging | Real GitHub Actions/Gradle result; no emulator or physical-device execution |
-| Push CI [`52256692849`](https://github.com/soobujmiah/droidnux/actions/runs/52256692849) | **SUCCESS** — main CPU job and GPU job | Required Khronos `spirv-val` and Vulkan linkage passed; no physical-GPU claim |
-| Core JVM | **270/270 passed, 0 failed, 0 skipped** | Real Gradle/JUnit; the earlier temporary host runner is supplemental only |
-| App JVM/Robolectric | **49/49 passed, 0 failed, 0 skipped** | Includes AndroidX DataStore/Robolectric credential and backup-rule regressions with the fake cipher; not real Android Keystore |
-| Android lint | **0 errors, 89 warnings** | Debug lint passed; warnings remain visible in CI |
-| APK artifacts | Debug **61,401,259 B**; unsigned release **20,537,807 B** | Release is unsigned/not installable; no production signing claim |
+| PR #43 pull request CI [`52262245205`](https://github.com/soobujmiah/droidnux/actions/runs/52262245205) | **SUCCESS** — unit tests, lint, instrumentation compilation, debug/release APK tasks | Real GitHub Actions/Gradle result; no emulator or physical-device execution |
+| PR #43 push CI [`52262236214`](https://github.com/soobujmiah/droidnux/actions/runs/52262236214) | **SUCCESS** — main CPU job and GPU job | Required Khronos `spirv-val` and Vulkan linkage passed; no physical-GPU claim |
+| Real Android credential instrumentation | `RemoteCredentialAndroidTest.kt`: **3 tests compiled; device execution pending** | Production cipher/DataStore test sources compiled; no real Keystore/device runtime claim |
 | Supplemental host/stub checks | Credential storage **4/4**, HTTP **11/11**, Bionic **1/1**, focused compiles RC=0, encrypted fake-DataStore harness passed | E1 host/stub evidence; does not replace real Keystore/device tests |
-| Baseline CI run `52161132595` | **Historical green**, 42 JVM tests | Baseline commit only; not evidence for PR #42 |
+| Previous PR #42 CI (merged) | [`52256698892`](https://github.com/soobujmiah/droidnux/actions/runs/52256698892) / [`52256692849`](https://github.com/soobujmiah/droidnux/actions/runs/52256692849): core **270/270**, app/Robolectric **49/49**, lint **0 errors / 89 warnings** | Historical source evidence at `445c4f6`; not current device qualification |
+| Baseline CI run `52161132595` | **Historical green**, 42 JVM tests | Baseline commit only; not evidence for PR #43 |
 
 ### Remaining Runtime/Device Checklist
 
-- [x] Run real Gradle core/app tests, lint, instrumentation compilation, CPU debug/release assembly, and current CI.
+- [x] Run real Gradle core/app tests, lint, instrumentation compilation, CPU debug/release assembly, and current PR #43 CI.
+- [x] Compile `RemoteCredentialAndroidTest.kt` (3 real Android credential tests).
 - [x] Run the push-triggered GPU APK build with required Khronos `spirv-val` and Vulkan linkage verification.
-- [ ] Run real Android Keystore/GCM and device DataStore legacy upgrade, corruption, explicit recovery, ciphertext-at-rest, and blank-credential preservation drills.
-- [ ] Execute emulator instrumentation; CI compilation is not device execution.
+- [ ] Execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device; CI compilation is not device execution.
+- [ ] Complete real Android Keystore/GCM and device DataStore legacy upgrade, corruption, explicit recovery, ciphertext-at-rest, and blank-credential preservation drills.
 - [ ] On a physical device, test two or more keys per provider, 401/429 cooldown/rotation, explicit recovery, and no anonymous fallback for unknown pre-marker state.
 - [ ] Export diagnostics containing canary prompt/token/API-key values and verify no plaintext appears in logs, ZIP/JSON/text exports, cloud backup, or device transfer.
 - [ ] Run real JNI/native unload/generation and PTY allocation/wait stress, plus physical-GPU correctness/thermal tests.

@@ -4,15 +4,15 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 
 ## Current State (`2026-12-27`)
 
-- **Branch:** `arena/c196d606-droidnux`; **baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`.
-- **Baseline version:** `0.6.12-m5`, `versionCode = 31`. M1/E24 source remediation and documentation are committed on `arena/c196d606-droidnux` for **PR #42**; no new release or version bump is claimed.
+- **Branch:** `arena/102a1969-droidnux`; **session base:** `d5ae9dfbd8db838625fe0b5fd623ffad208da534` (PR #42 merged); **original audit baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`.
+- **Baseline version:** `0.6.12-m5`, `versionCode = 31`. M1/E24 source remediation, documentation, and real-device instrumentation coverage are committed on `arena/102a1969-droidnux` for **PR #43**; no new release or version bump is claimed.
 - **Current selected scope:** scoped M0 repository audit is delivered; M1 security/reliability remediation is **IN_PROGRESS**. The latest request does not select a specific M2–M8 transformation milestone.
 - **Canonical catalog:** **211 unique IDs, 0 duplicates** in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md).
 
 | Status | Count | Current meaning |
 |---|---:|---|
 | `VERIFIED` | **39** | Historical, explicitly scoped CI/device evidence only; not current-patch qualification. |
-| `IN_PROGRESS` | **4** | `AND-06`, `QUAL-01`, `GPU-07`, `AI-16` (M1-SEC-06 source remediation; runtime pending). |
+| `IN_PROGRESS` | **4** | `AND-06`, `QUAL-01`, `GPU-07`, `AI-16` (M1-SEC-06 source remediation + real-device instrumentation compiled; execution pending). |
 | `IMPLEMENTED_UNVERIFIED` | **18** | `NPU-01`, `AI-12`, `AI-17`, `AI-18`, `NET-02`, `NET-05`, `BENCH-01..12`. |
 | `NOT_STARTED` | **150** | Includes contract-only `AI-06`, `AI-07`, `AI-08`; no working media pipeline is claimed. |
 | **Total** | **211** | **39 + 4 + 18 + 150 = 211.** |
@@ -23,30 +23,30 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 
 | Milestone | Status | Done | Not done / exit gate |
 |---|---|---|---|
-| **M0 — Repository Audit** | **DONE — scoped audit record** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` | Audit completion does not mean all findings are fixed; PR #42 CI is green, while device/runtime gates remain separate. |
-| **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests; encrypted credential write/recovery slice; real Gradle core **270/270**, app/Robolectric **49/49**, lint/APK and CPU/GPU CI checks passed | `M1-SEC-06` real Android Keystore/GCM and device DataStore upgrade/corruption tests; canary export/backup; emulator/physical-device and native stress. M1 is not complete. |
+| **M0 — Repository Audit** | **DONE — scoped audit record** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` | Audit completion does not mean all findings are fixed; PR #43 CI is green, while device/runtime gates remain separate. |
+| **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests; encrypted credential write/recovery slice; real Gradle/lint/APK and CPU/GPU CI checks passed; **3 real Android credential instrumentation tests compiled in PR #43** | Execute those tests on emulator/physical device; real Android Keystore/GCM and device DataStore upgrade/corruption drills; canary export/backup; native stress. M1 is not complete. |
 | **M2–M8 — Broader Transformation** | **NOT_STARTED / NOT SELECTED** | — | No later milestone is selected by the latest request. |
 
 ### Current M1 Finding Disposition
 
 | Finding | Source work done | Still not done / evidence boundary |
 |---|---|---|
-| `SEC-01` private prompt/token diagnostics | Native payload fields removed; restored-log sanitizer regression present; PR #42 CI built the native APKs | Canary diagnostics export/device test pending |
-| `SEC-02` DataStore backup exclusion | Allowlist-only backup/extraction XML; static XML and Robolectric backup-rule regression passed in app **49/49** | Actual cloud-backup/device-transfer canary test pending; `M1-SEC-06` encrypted-credential source remediation is separately `IN_PROGRESS` |
-| `REL-01` native handle lifetime | Lock across native use; reentrant/concurrent guards | PR #42 CI built the NDK; historical JNI-stub harness only; real JNI/Android stress pending |
-| `SEC-03` key-ring migration/rotation/recovery | Fail-closed ring policy, migration guards, explicit recovery, checked writes | Real Gradle core **270/270**, app/Robolectric **49/49**, and temporary encrypted DataStore harness passed; real Android/device 401/429 drills pending |
+| `SEC-01` private prompt/token diagnostics | Native payload fields removed; restored-log sanitizer regression present; PR #43 CI built the native APKs | Canary diagnostics export/device test pending |
+| `SEC-02` DataStore backup exclusion | Allowlist-only backup/extraction XML; static XML and Robolectric backup-rule regression passed in PR #42 app **49/49** (historical); PR #43 unit-test task passed | Actual cloud-backup/device-transfer canary test pending; `M1-SEC-06` encrypted-credential source remediation is separately `IN_PROGRESS` |
+| `REL-01` native handle lifetime | Lock across native use; reentrant/concurrent guards | PR #43 CI built the NDK; historical JNI-stub harness only; real JNI/Android stress pending |
+| `SEC-03` key-ring migration/rotation/recovery | Fail-closed ring policy, migration guards, explicit recovery, checked writes | PR #42 exact core **270/270** and app/Robolectric **49/49** results plus temporary encrypted DataStore harness passed; PR #43 unit-test tasks passed; real Android/device 401/429 drills pending |
 | `SEC-04` model-store integrity | 20 unique SHA-256 pins; corrupt-registry refusal; strict custom hashes | Independent pin provenance, real download/mismatch/quota UI tests pending |
-| `REL-02` Vulkan cleanup | Uncertain completion retains objects/library | PR #42 CI built the Android NDK/APK and ran Khronos `spirv-val`; real driver fault injection and physical-GPU tests pending |
-| `REL-03` malformed remote responses | Strict codecs; empty/malformed streams fail; query/model-fetch hardening; OkHttp call cancellation | Real Gradle app/Robolectric **49/49** and HTTP **11/11** host pass; real provider/Android/device tests pending |
+| `REL-02` Vulkan cleanup | Uncertain completion retains objects/library | PR #43 CI built the Android NDK/APK and ran Khronos `spirv-val`; real driver fault injection and physical-GPU tests pending |
+| `REL-03` malformed remote responses | Strict codecs; empty/malformed streams fail; query/model-fetch hardening; OkHttp call cancellation | PR #42 exact app/Robolectric **49/49** result and HTTP **11/11** host pass; PR #43 unit-test task passed; real provider/Android/device tests pending |
 | `REL-04` Bionic output/wait errors | Replay tail, honest failures, cancellation cleanup | Bionic **1/1** host pass; real JNI/Android process tests pending |
-| `REL-05` supervisor reservation/spawn race | Reservation through spawn, lifecycle epoch, cancellation cleanup | Core **270/270**; device stress pending |
-| `SEC-05` workspace metadata deletion | Protected metadata tree enforced by manager and UI | Core **270/270**; UI/SAF device coverage pending |
-| `PTY-01` JNI spawn allocation failure | Cleanup kills/reaps child on allocation/region failure | Historical C11 syntax/host checks and PR #42 Android NDK build passed; JNI fault injection/device test pending |
-| `CI-01` validation strength | Removed warning-only SPIR-V step; GPU job requires validator | PR #42 push/PR CI passed required `spirv-val`, unit tests, lint, instrumentation compilation and APK checks; emulator/device execution remains pending |
+| `REL-05` supervisor reservation/spawn race | Reservation through spawn, lifecycle epoch, cancellation cleanup | PR #42 exact core **270/270**; PR #43 core unit-test task passed; device stress pending |
+| `SEC-05` workspace metadata deletion | Protected metadata tree enforced by manager and UI | PR #42 exact core **270/270**; PR #43 core unit-test task passed; UI/SAF device coverage pending |
+| `PTY-01` JNI spawn allocation failure | Cleanup kills/reaps child on allocation/region failure | Historical C11 syntax/host checks and PR #43 Android NDK build passed; JNI fault injection/device test pending |
+| `CI-01` validation strength | Removed warning-only SPIR-V step; GPU job requires validator | PR #43 push/PR CI passed required `spirv-val`, unit tests, lint, instrumentation compilation and APK checks; emulator/device execution remains pending |
 | `DOC-01` stale/historical claims | **DONE:** documentation-first reconciliation; catalog counts/links/whitespace, XML/string parity, archive index, and hygiene checks passed | Repeat lockstep checks after every later slice; no runtime claim |
-| **`M1-SEC-06` remote credential storage** | **SOURCE SLICE DONE:** versioned Android Keystore AES/GCM envelope; synchronized first-use key creation and non-secret-alias refusal; encrypted legacy/ring writes; strict legacy/unknown snapshots; explicit replacement; blank-recovery safeguards; fake-cipher ciphertext-at-rest/recovery harness; Robolectric credential tests and PR #42 CI passed | **IN_PROGRESS / RUNTIME PENDING:** legacy plaintext is not auto-migrated and requires explicit re-entry; real Android Keystore/GCM, device DataStore upgrade/corruption, canary log/export/backup, emulator and physical-device evidence remain open; maps to `SEC-02`/`AI-16`/`NET-05` |
+| **`M1-SEC-06` remote credential storage** | **SOURCE SLICE DONE:** versioned Android Keystore AES/GCM envelope; synchronized first-use key creation and non-secret-alias refusal; encrypted legacy/ring writes; strict legacy/unknown snapshots; explicit replacement; blank-recovery safeguards; fake-cipher ciphertext-at-rest/recovery harness; Robolectric credential tests, PR #42 CI, and PR #43 real-device instrumentation compilation passed | **IN_PROGRESS / RUNTIME PENDING:** legacy plaintext is not auto-migrated and requires explicit re-entry; real Android Keystore/GCM/device DataStore execution, canary log/export/backup, emulator and physical-device execution remain open; the three new androidTest cases are compiled but not executed; maps to `SEC-02`/`AI-16`/`NET-05` |
 
-### Current PR #42 CI Evidence
+### PR #42 CI Evidence (merged; source commit `445c4f6`)
 
 Both runs below executed source commit `445c4f665c1aa444066c721cfd82ebe36953f1ff`; the documentation-only reconciliation does not change that evidence scope.
 
@@ -58,6 +58,16 @@ Both runs below executed source commit `445c4f665c1aa444066c721cfd82ebe36953f1ff
 | App JVM/Robolectric | **49/49 passed, 0 failed, 0 skipped** | Includes real AndroidX DataStore/Robolectric credential and backup-rule regressions with the fake cipher; not real Android Keystore |
 | Android lint | **0 errors, 89 warnings** | Debug lint passed; warnings remain documented by CI |
 | APK artifacts | Debug **61,401,259 B**; unsigned release **20,537,807 B** | Release is unsigned/not installable; no production signing claim |
+
+### Current PR #43 CI Evidence
+
+Both runs below executed source commit `5ea5abc237c5331227dd694234ae00424d7e47aa`; the documentation-only follow-up does not change that source evidence scope.
+
+| Check | Exact result | Evidence boundary |
+|---|---|---|
+| PR #43 pull request run [`52262245205`](https://github.com/soobujmiah/droidnux/actions/runs/52262245205) | **SUCCESS** — unit tests, lint, instrumentation compilation, debug/release APK tasks | Real GitHub Actions/Gradle result; no emulator or physical-device execution |
+| PR #43 push run [`52262236214`](https://github.com/soobujmiah/droidnux/actions/runs/52262236214) | **SUCCESS** — main CPU and GPU jobs | Required Khronos `spirv-val` and Vulkan linkage passed; no physical-GPU claim |
+| Real Android credential instrumentation | `RemoteCredentialAndroidTest.kt`: **3 tests compiled; device execution pending** | Production cipher/DataStore test sources compiled; no real Keystore/device runtime claim |
 
 ### Supplemental Host Evidence (Not Android Qualification)
 
@@ -71,13 +81,13 @@ Both runs below executed source commit `445c4f665c1aa444066c721cfd82ebe36953f1ff
 | Focused ViewModel compile | **RC=0, warnings only** | Temporary Android/app stubs; not a full app build |
 | Remote HTTP loopback tests | **11/11 passed** | Host loopback; not real provider/device networking |
 | Bionic cancellation regression | **1/1 passed** | Temporary descriptor stub; not real JNI/Android |
-| Baseline CI | Historical run `52161132595` green with **42 JVM tests** | Baseline commit only; not evidence for PR #42 |
+| Baseline CI | Historical run `52161132595` green with **42 JVM tests** | Baseline commit only; not evidence for PR #43 |
 
 ### Ordered Next-Step Queue
 
 1. **DONE — documentation-first reconciliation:** this report, transformation report, roadmap, full catalog, current-state snapshot, README, documentation map, and evidence digest are synchronized with explicit done/not-done status.
-2. **DONE — `M1-SEC-06` source slice and PR #42 CI:** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, host ciphertext-at-rest tests, real Gradle/Robolectric tests, lint, and CPU/GPU APK checks are present. **NOT DONE:** real Android Keystore/GCM, device DataStore upgrade/corruption, canary export/backup, emulator, and physical-device qualification.
-3. **NEXT — M1 device/runtime validation:** run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, emulator instrumentation, physical-device tests, and native stress. Preserve the distinction between CI/Robolectric evidence and device evidence.
+2. **DONE — `M1-SEC-06` source slice, PR #43 CI, and real-device test coverage:** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, host ciphertext-at-rest tests, real Gradle/Robolectric tests, lint, CPU/GPU APK checks, and **3 compiled androidTest cases** are present. **NOT DONE:** emulator/physical-device execution and real Android Keystore/GCM/device DataStore qualification.
+3. **NEXT — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Preserve the distinction between CI/Robolectric evidence and device evidence.
 4. **LATER — M2–M8:** not selected by the latest request; remain unfinished.
 
 ## Historical Release Ledger (`2026-12-25` onward; superseded for current status)
