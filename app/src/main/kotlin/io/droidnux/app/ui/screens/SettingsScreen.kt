@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,6 +58,7 @@ import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.SettingsNavRow
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.ResponsiveActionRow
 import io.droidnux.core.diagnostics.SelfTestReportFormat
 import io.droidnux.core.diagnostics.SelfTestStatus
 import io.droidnux.core.model.AppLanguage
@@ -135,6 +135,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(4.dp))
             SubsystemHeader(
                 title = stringResource(R.string.settings_title),
+                subtitle = stringResource(R.string.settings_subtitle),
             )
         }
 
@@ -169,16 +170,11 @@ fun SettingsScreen(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                ResponsiveActionRow {
                     Button(
                         onClick = onRunSelfTest,
                         enabled = !state.isRunningSelfTest && !state.isGeneratingText && !state.isLoadingLlama,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("settings_run_selftest_button"),
+                        modifier = Modifier.testTag("settings_run_selftest_button"),
                     ) {
                         Text(
                             if (state.isRunningSelfTest) {
@@ -197,12 +193,7 @@ fun SettingsScreen(
 
                 state.lastSelfTestReport?.let { report ->
                     HorizontalDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                    ResponsiveActionRow(spacing = 6.dp) {
                         StatusBadge(
                             label = "PASS ${report.passedCount}",
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -286,11 +277,7 @@ fun SettingsScreen(
                     }
 
                     HorizontalDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    ResponsiveActionRow {
                         FilterChip(
                             selected = selfTestFormat == SelfTestReportFormat.PLAIN_TEXT,
                             onClick = { onSelectSelfTestFormat(SelfTestReportFormat.PLAIN_TEXT) },
@@ -326,12 +313,7 @@ fun SettingsScreen(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    ResponsiveActionRow {
                         FilledTonalButton(
                             onClick = { onCopySelfTestReport(activePayload) },
                             modifier = Modifier.testTag("settings_selftest_copy"),
@@ -371,10 +353,7 @@ fun SettingsScreen(
             SectionHeader(stringResource(R.string.settings_section_appearance))
             DroidNuxCard {
                 Text(stringResource(R.string.settings_theme_label), style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                ResponsiveActionRow {
                     ThemeMode.entries.forEach { mode ->
                         FilterChip(
                             selected = settings.themeMode == mode,
@@ -414,10 +393,7 @@ fun SettingsScreen(
                 }
                 HorizontalDivider()
                 Text(stringResource(R.string.settings_language_label), style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                ResponsiveActionRow {
                     AppLanguage.entries.forEach { lang ->
                         FilterChip(
                             selected = settings.language == lang,
@@ -453,12 +429,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                ResponsiveActionRow(spacing = 6.dp) {
                     availablePresets.forEach { preset ->
                         FilterChip(
                             selected = settings.targetFps == preset,
@@ -491,12 +462,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                ResponsiveActionRow(spacing = 6.dp) {
                     AppSettings.ALLOWED_QUOTA_OPTIONS_MB.forEach { optionMb ->
                         FilterChip(
                             selected = settings.workspaceQuotaMb == optionMb,
@@ -550,12 +516,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                ResponsiveActionRow(spacing = 6.dp) {
                     AppSettings.ALLOWED_MODEL_QUOTA_OPTIONS_MB.forEach { optionMb ->
                         FilterChip(
                             selected = settings.modelStorageQuotaMb == optionMb,
@@ -673,10 +634,7 @@ fun SettingsScreen(
                 )
                 HorizontalDivider()
                 Text(stringResource(R.string.settings_logs_label), style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                ResponsiveActionRow {
                     AppSettings.ALLOWED_LOG_OPTIONS.forEach { count ->
                         FilterChip(
                             selected = settings.maxLogEntries == count,

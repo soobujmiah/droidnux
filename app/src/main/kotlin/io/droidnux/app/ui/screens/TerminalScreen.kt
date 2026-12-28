@@ -114,6 +114,8 @@ import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.KeyValueRow
+import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.core.execution.EngineAvailability
 import io.droidnux.core.execution.ManagedSessionSnapshot
 import io.droidnux.core.execution.ProcessSignal
@@ -249,54 +251,49 @@ fun TerminalScreen(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Header row: title + environment info + stop-all
-        Row(
+        SubsystemHeader(
+            title = stringResource(R.string.terminal_title),
+            subtitle = if (activeSession != null) {
+                stringResource(
+                    R.string.terminal_subtitle_active,
+                    activeSession.engineId,
+                    activeSession.isolationLevel.name,
+                    activeSession.rows,
+                    activeSession.cols,
+                )
+            } else {
+                stringResource(R.string.terminal_subtitle_idle, state.ptyPageSizeBytes)
+            },
+        )
+        ResponsiveActionRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            spacing = 4.dp,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.terminal_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Text(
-                    text = if (activeSession != null) {
-                        "${activeSession.engineId} • ${activeSession.isolationLevel.name} • ${activeSession.rows}×${activeSession.cols}"
-                    } else {
-                        "L0 Bionic • APP_SANDBOX_ONLY • page ${state.ptyPageSizeBytes} B"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            IconButton(
+                onClick = { showKeyConfigDialog = true },
+                modifier = Modifier.testTag("terminal_keys_button"),
+            ) {
+                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.terminal_keys_button))
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = { showKeyConfigDialog = true },
-                    modifier = Modifier.testTag("terminal_keys_button"),
-                ) {
-                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.terminal_keys_button))
+            IconButton(
+                onClick = {
+                    onRefreshEnvironments()
+                    showEnvDialog = true
+                },
+                modifier = Modifier.testTag("terminal_env_button"),
+            ) {
+                Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.terminal_env_button))
+            }
+            if (state.terminalSessions.any { it.state == ProcessState.RUNNING }) {
+                IconButton(onClick = { showStopAllConfirm = true }) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.terminal_stop_all))
                 }
-                IconButton(
-                    onClick = {
-                        onRefreshEnvironments()
-                        showEnvDialog = true
-                    },
-                    modifier = Modifier.testTag("terminal_env_button"),
-                ) {
-                    Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.terminal_env_button))
-                }
-                if (state.terminalSessions.any { it.state == ProcessState.RUNNING }) {
-                    IconButton(onClick = { showStopAllConfirm = true }) {
-                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.terminal_stop_all))
-                    }
-                }
-                SmallFloatingActionButton(
-                    onClick = onStartSession,
-                    modifier = Modifier.testTag("terminal_new_session"),
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.terminal_new_session))
-                }
+            }
+            SmallFloatingActionButton(
+                onClick = onStartSession,
+                modifier = Modifier.testTag("terminal_new_session"),
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.terminal_new_session))
             }
         }
 

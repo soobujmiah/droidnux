@@ -3,7 +3,6 @@ package io.droidnux.app.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +49,8 @@ import io.droidnux.app.ui.components.ConfirmActionDialog
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.SectionHeader
+import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.app.ui.components.formatBytes
@@ -121,45 +122,41 @@ fun WorkspaceScreen(
                             .fillMaxWidth()
                             .height(6.dp),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = { showCreateDialog = true },
-                            enabled = canWriteHere,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.workspace_create_note))
-                        }
-                        OutlinedButton(
-                            onClick = { safLauncher.launch(arrayOf("*/*")) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.workspace_import_saf))
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = onRunIntegrityCheck,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.workspace_run_check))
-                        }
-                        OutlinedButton(
-                            onClick = onClearCache,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.workspace_clear_cache))
-                        }
-                    }
+                    ResponsiveTwoColumn(
+                        spacing = 8.dp,
+                        first = {
+                            Button(
+                                onClick = { showCreateDialog = true },
+                                enabled = canWriteHere,
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.workspace_create_note))
+                            }
+                        },
+                        second = {
+                            OutlinedButton(
+                                onClick = { safLauncher.launch(arrayOf("*/*")) },
+                            ) {
+                                Text(stringResource(R.string.workspace_import_saf))
+                            }
+                        },
+                    )
+                    ResponsiveTwoColumn(
+                        spacing = 8.dp,
+                        first = {
+                            OutlinedButton(onClick = onRunIntegrityCheck) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.workspace_run_check))
+                            }
+                        },
+                        second = {
+                            OutlinedButton(onClick = onClearCache) {
+                                Text(stringResource(R.string.workspace_clear_cache))
+                            }
+                        },
+                    )
                 }
             }
 
@@ -190,12 +187,7 @@ fun WorkspaceScreen(
         }
 
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            ResponsiveActionRow {
                 WorkspaceStorageClass.entries.forEach { storageClass ->
                     FilterChip(
                         selected = storageClass == selected,
@@ -205,28 +197,28 @@ fun WorkspaceScreen(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = selected.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                StatusBadge(
-                    label = if (selected.backupIncluded) {
-                        stringResource(R.string.workspace_backup_included)
-                    } else {
-                        stringResource(R.string.workspace_backup_excluded)
-                    },
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            ResponsiveTwoColumn(
+                spacing = 8.dp,
+                first = {
+                    Text(
+                        text = selected.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                second = {
+                    StatusBadge(
+                        label = if (selected.backupIncluded) {
+                            stringResource(R.string.workspace_backup_included)
+                        } else {
+                            stringResource(R.string.workspace_backup_excluded)
+                        },
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
         }
 
         if (selected == WorkspaceStorageClass.RUNTIME_RESERVED) {

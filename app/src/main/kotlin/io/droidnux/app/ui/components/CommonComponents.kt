@@ -5,11 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -70,8 +68,6 @@ fun StatusBadge(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
@@ -160,31 +156,34 @@ fun KeyValueRow(
     label: String,
     value: String,
     monospaceValue: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
+    ResponsiveTwoColumn(
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = DroidNuxDesignTokens.Spacing.Xs),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.42f),
-        )
-        Spacer(Modifier.width(DroidNuxDesignTokens.Spacing.S))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = if (monospaceValue) FontFamily.Monospace else FontFamily.SansSerif,
-                fontWeight = FontWeight.Medium,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(0.58f),
-        )
-    }
+        minColumnWidth = 170.dp,
+        spacing = DroidNuxDesignTokens.Spacing.S,
+        first = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        second = {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = if (monospaceValue) FontFamily.Monospace else FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    )
 }
 
 @Composable
@@ -221,7 +220,7 @@ fun ActionTileCard(
         shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Large),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         border = BorderStroke(DroidNuxDesignTokens.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
     ) {
         Column(
             modifier = Modifier.padding(DroidNuxDesignTokens.Spacing.M),

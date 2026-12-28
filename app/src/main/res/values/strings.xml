@@ -546,4 +546,12 @@
     <string name="home_local_first_badge">LOCAL FIRST</string>
     <string name="home_network_opt_in_badge">NETWORK OPT-IN</string>
     <string name="home_offline_mode_badge">OFFLINE MODE</string>
+    <string name="terminal_subtitle_active">%1$s • %2$s • %3$d×%4$d</string>
+    <string name="terminal_subtitle_idle">L0 Bionic • APP_SANDBOX_ONLY • page %1$d B</string>
+    <string name="ai_subtitle">Local and opt-in remote text, models, retrieval and privacy controls</string>
+    <string name="runtime_subtitle">Captured hardware state, backend policy and benchmark evidence</string>
+    <string name="capabilities_subtitle">Permission and capability state by domain</string>
+    <string name="diagnostics_subtitle">Redacted logs, qualification checks and local exports</string>
+    <string name="settings_subtitle">Appearance, storage, privacy and system checks</string>
+    <string name="about_subtitle">Build provenance, SDK pins and security invariants</string>
 </resources>

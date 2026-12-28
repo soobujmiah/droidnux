@@ -2,7 +2,6 @@ package io.droidnux.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -51,22 +50,17 @@ fun CommandCenterHeader(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            ResponsiveActionRow(spacing = 6.dp) {
                 StatusBadge(
                     label = connectivityLabel,
                     containerColor = connectivityContainer,
                     contentColor = connectivityContent,
-                    modifier = Modifier.weight(1f),
                 )
                 state.buildInfo?.let { build ->
                     StatusBadge(
                         label = "v${build.versionName}",
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
                     )
                 }
             }

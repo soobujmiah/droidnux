@@ -41,6 +41,7 @@ fun AboutScreen(
             Spacer(Modifier.height(4.dp))
             SubsystemHeader(
                 title = stringResource(R.string.about_title),
+                subtitle = stringResource(R.string.about_subtitle),
                 leading = {
                     IconButton(onClick = onBack) {
                         Icon(

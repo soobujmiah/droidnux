@@ -2,7 +2,6 @@ package io.droidnux.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -35,6 +33,8 @@ import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.KeyValueRow
+import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
@@ -72,6 +72,7 @@ fun RuntimeScreen(
             Spacer(Modifier.height(4.dp))
             SubsystemHeader(
                 title = stringResource(R.string.runtime_title),
+                subtitle = stringResource(R.string.runtime_subtitle),
                 actionLabel = stringResource(R.string.action_refresh),
                 onAction = onRefresh,
             )
@@ -84,10 +85,7 @@ fun RuntimeScreen(
         item {
             SectionHeader(stringResource(R.string.runtime_controls_title))
             DroidNuxCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                ResponsiveActionRow {
                     BackendPreference.entries.forEach { pref ->
                         FilterChip(
                             selected = state.selectedBackendPreference == pref,
@@ -107,25 +105,25 @@ fun RuntimeScreen(
                 if (state.isRunningRuntimeTask) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = onVerifyCompute,
-                        enabled = !state.isRunningRuntimeTask,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.runtime_verify_compute))
-                    }
-                    OutlinedButton(
-                        onClick = onRunBenchmarks,
-                        enabled = !state.isRunningRuntimeTask,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.runtime_run_benchmarks))
-                    }
-                }
+                ResponsiveTwoColumn(
+                    spacing = 8.dp,
+                    first = {
+                        Button(
+                            onClick = onVerifyCompute,
+                            enabled = !state.isRunningRuntimeTask,
+                        ) {
+                            Text(stringResource(R.string.runtime_verify_compute))
+                        }
+                    },
+                    second = {
+                        OutlinedButton(
+                            onClick = onRunBenchmarks,
+                            enabled = !state.isRunningRuntimeTask,
+                        ) {
+                            Text(stringResource(R.string.runtime_run_benchmarks))
+                        }
+                    },
+                )
                 Text(
                     text = stringResource(R.string.runtime_selftest_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -169,26 +167,31 @@ fun RuntimeScreen(
             item {
                 SectionHeader(stringResource(R.string.runtime_trace_title))
                 DroidNuxCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(trace.backendId, style = MaterialTheme.typography.titleSmall)
-                        StatusBadge(
-                            label = if (trace.verified) "VERIFIED" else "CHECK",
-                            containerColor = if (trace.verified) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.errorContainer
-                            },
-                            contentColor = if (trace.verified) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onErrorContainer
-                            },
-                        )
-                    }
+                    ResponsiveTwoColumn(
+                        spacing = 8.dp,
+                        first = {
+                            Text(
+                                text = trace.backendId,
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        second = {
+                            StatusBadge(
+                                label = if (trace.verified) "VERIFIED" else "CHECK",
+                                containerColor = if (trace.verified) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.errorContainer
+                                },
+                                contentColor = if (trace.verified) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                },
+                            )
+                        },
+                    )
                     KeyValueRow("Evidence", trace.evidenceTier.name)
                     KeyValueRow("Latency", "${trace.elapsedNanos / 1000L} µs")
                     trace.selectionReason?.let { KeyValueRow("Routing", it, monospaceValue = false) }
@@ -223,10 +226,7 @@ fun RuntimeScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                ResponsiveActionRow(spacing = 6.dp) {
                     DroidNuxViewModel.ExtendedBenchmarkPreset.entries.take(2).forEach { preset ->
                         FilterChip(
                             selected = selectedPreset == preset,
@@ -236,10 +236,7 @@ fun RuntimeScreen(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                ResponsiveActionRow(spacing = 6.dp) {
                     DroidNuxViewModel.ExtendedBenchmarkPreset.entries.drop(2).forEach { preset ->
                         FilterChip(
                             selected = selectedPreset == preset,
@@ -265,25 +262,27 @@ fun RuntimeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(
-                        onClick = { onRunExtendedBenchmarks(selectedPreset) },
-                        enabled = !state.isRunningExtendedBenchmark && !state.isRunningRuntimeTask,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.bench_run_button))
-                    }
-                    OutlinedButton(
-                        onClick = onCancelExtendedBenchmarks,
-                        enabled = state.isRunningExtendedBenchmark,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.bench_cancel_button))
-                    }
-                }
+                ResponsiveTwoColumn(
+                    spacing = 8.dp,
+                    first = {
+                        Button(
+                            onClick = { onRunExtendedBenchmarks(selectedPreset) },
+                            enabled = !state.isRunningExtendedBenchmark && !state.isRunningRuntimeTask,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.bench_run_button))
+                        }
+                    },
+                    second = {
+                        OutlinedButton(
+                            onClick = onCancelExtendedBenchmarks,
+                            enabled = state.isRunningExtendedBenchmark,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.bench_cancel_button))
+                        }
+                    },
+                )
                 state.lastExtendedBenchmark?.let { report ->
                     HorizontalDivider()
                     Text(
@@ -294,22 +293,28 @@ fun RuntimeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     report.categories.forEach { summary ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(summary.category.name, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    text = summary.formattedHeadline,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            val colors = benchmarkStatusColors(summary.status)
-                            StatusBadge(summary.status.name, colors.first, colors.second)
-                        }
+                        ResponsiveTwoColumn(
+                            spacing = 8.dp,
+                            first = {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = summary.category.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Text(
+                                        text = summary.formattedHeadline,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            },
+                            second = {
+                                val colors = benchmarkStatusColors(summary.status)
+                                StatusBadge(summary.status.name, colors.first, colors.second)
+                            },
+                        )
                     }
                     Text(
                         text = report.scoringPolicy,
@@ -339,23 +344,25 @@ fun RuntimeScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.benchmarkHistory.forEach { entry ->
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = entry.presetLabel,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        text = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
-                                            .format(java.util.Date(entry.epochMs)),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                                ResponsiveTwoColumn(
+                                    spacing = 6.dp,
+                                    first = {
+                                        Text(
+                                            text = entry.presetLabel,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    },
+                                    second = {
+                                        Text(
+                                            text = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US)
+                                                .format(java.util.Date(entry.epochMs)),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    },
+                                )
                                 Text(
                                     text = entry.headline,
                                     style = MaterialTheme.typography.bodySmall,
@@ -412,19 +419,20 @@ private fun benchmarkStatusColors(status: BenchmarkStatus): Pair<Color, Color> {
 @Composable
 private fun BenchmarkCaseCard(case: BenchmarkCaseResult) {
     DroidNuxCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = case.title,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
-            )
-            val colors = benchmarkStatusColors(case.status)
-            StatusBadge(case.status.name, colors.first, colors.second)
-        }
+        ResponsiveTwoColumn(
+            spacing = 8.dp,
+            first = {
+                Text(
+                    text = case.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            second = {
+                val colors = benchmarkStatusColors(case.status)
+                StatusBadge(case.status.name, colors.first, colors.second)
+            },
+        )
         Text(
             text = case.workload,
             style = MaterialTheme.typography.bodySmall,

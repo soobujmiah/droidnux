@@ -109,6 +109,9 @@ import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.DroidNuxIcons
 import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.SectionHeader
+import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTwoColumn
+import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.ai.ChatContentBlock
@@ -211,47 +214,62 @@ fun AiPlatformScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
+        SubsystemHeader(
+            title = stringResource(R.string.ai_title),
+            subtitle = stringResource(R.string.ai_subtitle),
+            actionLabel = stringResource(R.string.action_open_settings),
+            onAction = onOpenSettings,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+
         // Compact, unambiguous model header (replaces confusing bare OFFLINE badge).
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                imageVector = Icons.Filled.Star,
-                contentDescription = null,
-                tint = if (chatReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = headerTitle,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            StatusBadge(
-                label = statusBadgeText,
-                containerColor = when {
-                    state.isGeneratingText || state.isLoadingLlama -> MaterialTheme.colorScheme.tertiaryContainer
-                    isModelLoaded -> MaterialTheme.colorScheme.primaryContainer
-                    else -> MaterialTheme.colorScheme.surfaceVariant
-                },
-                contentColor = when {
-                    state.isGeneratingText || state.isLoadingLlama -> MaterialTheme.colorScheme.onTertiaryContainer
-                    isModelLoaded -> MaterialTheme.colorScheme.onPrimaryContainer
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-            if (state.agentsPaused) {
-                StatusBadge(
-                    label = "PAUSED",
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = if (chatReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
+                Text(
+                    text = headerTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            ResponsiveActionRow {
+                StatusBadge(
+                    label = statusBadgeText,
+                    containerColor = when {
+                        state.isGeneratingText || state.isLoadingLlama -> MaterialTheme.colorScheme.tertiaryContainer
+                        isModelLoaded -> MaterialTheme.colorScheme.primaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    contentColor = when {
+                        state.isGeneratingText || state.isLoadingLlama -> MaterialTheme.colorScheme.onTertiaryContainer
+                        isModelLoaded -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                if (state.agentsPaused) {
+                    StatusBadge(
+                        label = stringResource(R.string.assistant_state_paused),
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    )
+                }
             }
         }
 
@@ -466,11 +484,9 @@ private fun AiChatTab(
                 .testTag("ai_assistant_presence"),
         )
 
-        // Slim single-row status & action strip (zero clutter above the message composer).
-        // E26 tidy-up: each stat sits in its own pill at a fixed anchor (Ctx left, usage
-        // centre, Out right) and the clear-chat slot always occupies its width, so Out
-        // never jumps when the delete action appears/disappears. A hairline usage meter
-        // runs under the strip instead of colouring bare text.
+        // Compact status & action strip above the message composer. Stats and actions wrap as
+        // a group on narrow screens instead of forcing a fixed row to overflow. A hairline usage
+        // meter runs under the strip instead of colouring bare text.
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.fillMaxWidth(),
@@ -481,12 +497,11 @@ private fun AiChatTab(
                     ChatUsageLevel.WARN -> MaterialTheme.colorScheme.tertiary
                     ChatUsageLevel.CRITICAL -> MaterialTheme.colorScheme.error
                 }
-                Row(
+                ResponsiveActionRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    spacing = 8.dp,
                 ) {
                     StatPill {
                         AnimatedStatValue(
@@ -495,7 +510,6 @@ private fun AiChatTab(
                             modifier = Modifier.testTag("ai_chat_config_caption"),
                         )
                     }
-                    Spacer(Modifier.weight(1f))
                     if (usageLabel != null && state.chatMessages.isNotEmpty()) {
                         StatPill {
                             AnimatedStatValue(
@@ -507,7 +521,6 @@ private fun AiChatTab(
                             )
                         }
                     }
-                    Spacer(Modifier.weight(1f))
                     StatPill {
                         AnimatedStatValue(label = "Out", value = outLabel)
                     }
@@ -1049,10 +1062,9 @@ private fun ChatBubble(
                 }
             }
 
-            // Message metadata + quick copy action bar
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            // Message metadata + quick copy action bar; long backend/stat pills wrap safely.
+            ResponsiveActionRow(
+                spacing = 6.dp,
                 modifier = Modifier.padding(horizontal = 4.dp),
             ) {
                 if (message.text.isNotEmpty() && (!message.isUser || message.text.length > 18)) {
@@ -1872,30 +1884,35 @@ private fun AiChatSettingsSheetContent(
                     }
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = newRemoteKeyDraft,
-                    onValueChange = { newRemoteKeyDraft = it.take(512) },
-                    label = { Text(stringResource(R.string.ai_remote_key_add_label)) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f).testTag("ai_remote_key_add_field"),
-                )
-                Button(
-                    onClick = {
-                        onAddRemoteKey(remoteProviderId, newRemoteKeyDraft)
-                        newRemoteKeyDraft = ""
-                    },
-                    enabled = newRemoteKeyDraft.isNotBlank(),
-                    modifier = Modifier.testTag("ai_remote_key_add_button"),
-                ) {
-                    Text(stringResource(R.string.ai_remote_key_add_button))
-                }
-            }
+            ResponsiveTwoColumn(
+                spacing = 8.dp,
+                first = {
+                    OutlinedTextField(
+                        value = newRemoteKeyDraft,
+                        onValueChange = { newRemoteKeyDraft = it.take(512) },
+                        label = { Text(stringResource(R.string.ai_remote_key_add_label)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_remote_key_add_field"),
+                    )
+                },
+                second = {
+                    Button(
+                        onClick = {
+                            onAddRemoteKey(remoteProviderId, newRemoteKeyDraft)
+                            newRemoteKeyDraft = ""
+                        },
+                        enabled = newRemoteKeyDraft.isNotBlank(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_remote_key_add_button"),
+                    ) {
+                        Text(stringResource(R.string.ai_remote_key_add_button))
+                    }
+                },
+            )
             OutlinedButton(
                 onClick = { onFetchRemoteModels(remoteProviderId, remoteBaseUrlDraft, remoteApiKeyDraft) },
                 enabled = !state.remoteModelsLoading,
@@ -2459,7 +2476,7 @@ private fun AiChatSettingsSheetContent(
                 text = stringResource(R.string.ai_prompt_policy_label),
                 style = MaterialTheme.typography.labelLarge,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ResponsiveActionRow(spacing = 6.dp) {
                 FilterChip(
                     selected = state.settings.aiPromptPolicy ==
                         io.droidnux.core.ai.AssistantPrompt.Policy.OPEN,
@@ -2506,13 +2523,9 @@ private fun AiChatSettingsSheetContent(
         )
 
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        ResponsiveActionRow {
             OutlinedButton(
                 onClick = onDismiss,
-                modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.action_cancel))
             }
@@ -2542,7 +2555,6 @@ private fun AiChatSettingsSheetContent(
                         ),
                     )
                 },
-                modifier = Modifier.weight(1f),
             ) {
                 Text(
                     if (needsReload) {
@@ -2621,10 +2633,9 @@ private fun AiModelsTab(
         item {
             Spacer(Modifier.height(6.dp))
             DroidNuxCard {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.ai_model_storage_label),
@@ -2646,12 +2657,7 @@ private fun AiModelsTab(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                ResponsiveActionRow(spacing = 6.dp) {
                     ModelModality.entries.forEach { mod ->
                         FilterChip(
                             selected = selectedModality == mod,
@@ -2685,16 +2691,15 @@ private fun AiModelsTab(
                 val canLoadInLlama = model.format == ModelFormat.GGUF &&
                     (hdr == null || hdr.isLlamaLoadable)
                 DroidNuxCard {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
                             text = model.displayName,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                         )
                         StatusBadge(
                             label = when (hdr?.category) {
@@ -2731,7 +2736,7 @@ private fun AiModelsTab(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ResponsiveActionRow {
                         if (isLoaded) {
                             OutlinedButton(onClick = onUnloadModel) {
                                 Text(stringResource(R.string.ai_llm_unload_button))
@@ -2992,26 +2997,28 @@ private fun AiSearchTab(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FilledTonalButton(
-                        onClick = onRunHash,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("ai_run_rerank_button"),
-                    ) {
-                        Text(stringResource(R.string.ai_run_rerank_button))
-                    }
-                    Button(
-                        onClick = onRunNeural,
-                        enabled = state.loadedLlamaModelId != null && !state.isRunningNeuralRerank && !state.isGeneratingText,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(R.string.ai_run_neural_rerank_button))
-                    }
-                }
+                ResponsiveTwoColumn(
+                    spacing = 8.dp,
+                    first = {
+                        FilledTonalButton(
+                            onClick = onRunHash,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_run_rerank_button"),
+                        ) {
+                            Text(stringResource(R.string.ai_run_rerank_button))
+                        }
+                    },
+                    second = {
+                        Button(
+                            onClick = onRunNeural,
+                            enabled = state.loadedLlamaModelId != null && !state.isRunningNeuralRerank && !state.isGeneratingText,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.ai_run_neural_rerank_button))
+                        }
+                    },
+                )
                 if (state.isRunningNeuralRerank) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
@@ -3060,16 +3067,22 @@ private fun SettingsSectionHeader(title: String, subtitle: String?) {
 /** "Label            value" row used above every slider so the current number is always readable. */
 @Composable
 private fun SettingsValueRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = label, style = MaterialTheme.typography.labelLarge)
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
+    ResponsiveTwoColumn(
+        spacing = 8.dp,
+        first = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        second = {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    )
 }

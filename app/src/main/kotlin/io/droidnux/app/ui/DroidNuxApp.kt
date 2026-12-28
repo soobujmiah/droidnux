@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -266,6 +267,13 @@ fun DroidNuxApp(
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = 1200.dp)
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .align(Alignment.Center),
+                    ) {
                     NavHost(
                         navController = navController,
                         startDestination = DroidNuxDestination.HOME.route,
@@ -461,6 +469,7 @@ fun DroidNuxApp(
                             state = state,
                             onBack = { navController.popBackStack() },
                         )
+                    }
                     }
                     }
 

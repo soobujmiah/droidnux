@@ -546,4 +546,12 @@
     <string name="home_local_first_badge">প্রথমে লোকাল</string>
     <string name="home_network_opt_in_badge">নেটওয়ার্ক অপ্ট-ইন</string>
     <string name="home_offline_mode_badge">অফলাইন মোড</string>
+    <string name="terminal_subtitle_active">%1$s • %2$s • %3$d×%4$d</string>
+    <string name="terminal_subtitle_idle">L0 Bionic • APP_SANDBOX_ONLY • পৃষ্ঠার আকার %1$d B</string>
+    <string name="ai_subtitle">লোকাল ও অপ্ট-ইন রিমোট টেক্সট, মডেল, রিট্রিভাল ও প্রাইভেসি নিয়ন্ত্রণ</string>
+    <string name="runtime_subtitle">ধারণকৃত হার্ডওয়্যার অবস্থা, ব্যাকএন্ড নীতি ও বেঞ্চমার্ক প্রমাণ</string>
+    <string name="capabilities_subtitle">ডোমেইন অনুযায়ী অনুমতি ও capability-এর অবস্থা</string>
+    <string name="diagnostics_subtitle">রেড্যাক্টেড লগ, যোগ্যতা যাচাই ও লোকাল এক্সপোর্ট</string>
+    <string name="settings_subtitle">থিম, স্টোরেজ, প্রাইভেসি ও সিস্টেম যাচাই</string>
+    <string name="about_subtitle">বিল্ড প্রোভেন্যান্স, SDK পিন ও সিকিউরিটি invariant</string>
 </resources>

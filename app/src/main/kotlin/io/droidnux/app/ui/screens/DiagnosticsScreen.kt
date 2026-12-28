@@ -3,10 +3,8 @@ package io.droidnux.app.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -49,6 +46,8 @@ import io.droidnux.app.ui.components.LogLevelBadge
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.diagnostics.QualificationCheckItem
 import io.droidnux.core.diagnostics.QualificationCheckStatus
@@ -130,6 +129,7 @@ fun DiagnosticsScreen(
             Spacer(Modifier.height(4.dp))
             SubsystemHeader(
                 title = stringResource(R.string.diagnostics_title),
+                subtitle = stringResource(R.string.diagnostics_subtitle),
                 actionLabel = stringResource(R.string.action_refresh),
                 onAction = onRefresh,
             )
@@ -149,12 +149,7 @@ fun DiagnosticsScreen(
                 Text(stringResource(R.string.diagnostics_copy_full_report))
             }
             Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            ResponsiveActionRow {
                 OutlinedButton(onClick = onPreparePreview) {
                     Text(stringResource(R.string.diagnostics_preview_export))
                 }
@@ -174,12 +169,11 @@ fun DiagnosticsScreen(
             val pending = state.checklistItems.count { it.status == QualificationCheckStatus.PENDING }
             item {
                 DroidNuxCard {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = stringResource(R.string.diagnostics_checklist_title),
                                 style = MaterialTheme.typography.titleMedium,
@@ -191,7 +185,7 @@ fun DiagnosticsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Row {
+                        ResponsiveActionRow {
                             TextButton(onClick = onResetChecklist) {
                                 Text(stringResource(R.string.diagnostics_checklist_reset))
                             }
@@ -224,23 +218,23 @@ fun DiagnosticsScreen(
                                     .padding(vertical = 6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "${item.definition.id} • ${item.definition.title}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    StatusBadge(
-                                        label = item.status.name,
-                                        containerColor = badgeBg,
-                                        contentColor = badgeFg,
-                                    )
-                                }
+                                ResponsiveTwoColumn(
+                                    spacing = 6.dp,
+                                    first = {
+                                        Text(
+                                            text = "${item.definition.id} • ${item.definition.title}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    },
+                                    second = {
+                                        StatusBadge(
+                                            label = item.status.name,
+                                            containerColor = badgeBg,
+                                            contentColor = badgeFg,
+                                        )
+                                    },
+                                )
                                 Text(
                                     text = item.definition.instructions,
                                     style = MaterialTheme.typography.bodySmall,
@@ -259,12 +253,7 @@ fun DiagnosticsScreen(
                                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                                     )
                                 }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
+                                ResponsiveActionRow(spacing = 6.dp) {
                                     FilterChip(
                                         selected = item.status == QualificationCheckStatus.PASS,
                                         onClick = { onUpdateChecklistItem(item.definition.id, QualificationCheckStatus.PASS, null) },
@@ -322,33 +311,30 @@ fun DiagnosticsScreen(
                     KeyValueRow("File", exported.fileName)
                     KeyValueRow("Size", formatBytes(exported.byteSize))
                     KeyValueRow("SHA-256", exported.sha256)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { saveLauncher.launch(exported.fileName) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.action_save))
-                        }
-                        Button(
-                            onClick = onLaunchShare,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Filled.Share, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.action_share))
-                        }
-                    }
+                    ResponsiveTwoColumn(
+                        spacing = 8.dp,
+                        first = {
+                            OutlinedButton(
+                                onClick = { saveLauncher.launch(exported.fileName) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(R.string.action_save))
+                            }
+                        },
+                        second = {
+                            Button(
+                                onClick = onLaunchShare,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(Icons.Filled.Share, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.action_share))
+                            }
+                        },
+                    )
                     if (exported.plainTextSummary.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                        ResponsiveActionRow {
                             OutlinedButton(onClick = { onCopySummary(exported.plainTextSummary) }) {
                                 Text(stringResource(R.string.diagnostics_copy_summary))
                             }
@@ -369,12 +355,7 @@ fun DiagnosticsScreen(
 
         item {
             SectionHeader(stringResource(R.string.diagnostics_logs_title, state.logEntries.size))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            ResponsiveActionRow {
                 FilterChip(
                     selected = state.logFilter == null,
                     onClick = { onSelectLogFilter(null) },
@@ -403,18 +384,20 @@ fun DiagnosticsScreen(
         } else {
             itemsIndexed(state.logEntries.take(200)) { _, entry ->
                 DroidNuxCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        LogLevelBadge(entry.level)
-                        Text(
-                            text = "${entry.tag} • ${entry.timestampIso}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    ResponsiveTwoColumn(
+                        spacing = 6.dp,
+                        first = {
+                            LogLevelBadge(entry.level)
+                        },
+                        second = {
+                            Text(
+                                text = "${entry.tag} • ${entry.timestampIso}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                    )
                     Text(
                         text = entry.message,
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
