@@ -1,7 +1,6 @@
 package io.droidnux.app
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.containsText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -37,8 +36,9 @@ class AssistantCoreAccessibilityTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithContentDescription(containsText("IDLE — READY"))
-            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            "IDLE — READY. Choose a local model or configure an opt-in provider.",
+        ).assertIsDisplayed()
         composeRule.onNodeWithTag("assistant_open_button")
             .assertIsDisplayed()
             .performClick()
