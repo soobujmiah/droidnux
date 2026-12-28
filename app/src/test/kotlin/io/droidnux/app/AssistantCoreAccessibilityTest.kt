@@ -93,8 +93,6 @@ class AssistantCoreAccessibilityTest {
             composeRule.onNodeWithTag("assistant_core_visual_reduced_motion").assertIsDisplayed()
             composeRule.onNodeWithTag("assistant_core_visual_motion").assertDoesNotExist()
         } finally {
-            // Dispose the observer before restoring the process-wide test setting.
-            composeRule.setContent {}
             Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, originalScale)
         }
     }
