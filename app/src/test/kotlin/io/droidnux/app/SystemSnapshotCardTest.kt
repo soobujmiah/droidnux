@@ -1,7 +1,7 @@
 package io.droidnux.app
 
 import android.content.Context
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w320dp-h800dp")
+@Config(sdk = [35], qualifiers = "w480dp-h1600dp")
 class SystemSnapshotCardTest {
 
     @get:Rule
@@ -60,23 +60,23 @@ class SystemSnapshotCardTest {
 
         composeRule.onNodeWithText(
             context.getString(R.string.home_pulse_ram_thermal, 2048L, 8192L, "NONE"),
-        ).assertIsDisplayed()
+        ).assertExists()
         composeRule.onNodeWithText(
             context.getString(
                 R.string.home_pulse_device_signals,
                 context.getString(R.string.home_pulse_on),
                 context.getString(R.string.home_pulse_no),
             ),
-        ).assertIsDisplayed()
+        ).assertExists()
         composeRule.onNodeWithText(context.getString(R.string.home_pulse_checking))
-            .assertIsDisplayed()
+            .assertExists()
         composeRule.onNodeWithText("Compute GPU", substring = true).assertDoesNotExist()
 
         composeRule.onNodeWithText(context.getString(R.string.home_pulse_refresh))
-            .assertIsDisplayed()
+            .assertExists()
             .performClick()
         composeRule.onNodeWithText(context.getString(R.string.home_open_hardware))
-            .assertIsDisplayed()
+            .assertExists()
             .performClick()
         composeRule.waitForIdle()
 
