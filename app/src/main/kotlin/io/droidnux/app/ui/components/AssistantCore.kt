@@ -80,6 +80,7 @@ fun AssistantCore(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .testTag("assistant_core")
                 .semantics(mergeDescendants = true) {
                     contentDescription = stateLabel + ". " + detail
                 },
@@ -164,8 +165,7 @@ private fun AssistantCoreVisual(
             .size(size)
             .clip(CircleShape)
             .background(accent.copy(alpha = 0.08f))
-            .border(BorderStroke(1.dp, accent.copy(alpha = 0.38f)), CircleShape)
-            .testTag("assistant_core"),
+            .border(BorderStroke(1.dp, accent.copy(alpha = 0.38f)), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (presentation.animate && !reducedMotion) {
