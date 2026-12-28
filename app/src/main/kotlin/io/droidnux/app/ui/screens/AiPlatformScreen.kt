@@ -662,84 +662,93 @@ private fun AiChatTab(
 
         HorizontalDivider()
 
-        // Clean single-row composer (Settings button + rounded input + Send/Stop button).
+        // Responsive composer: the input keeps its full width when the action group moves below it.
         Surface(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 1.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
+            ResponsiveTrailingRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilledTonalIconButton(
-                    onClick = onOpenChatSettings,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .testTag("ai_chat_tune_button"),
-                ) {
-                    Icon(
-                        imageVector = DroidNuxIcons.Tune,
-                        contentDescription = stringResource(R.string.ai_chat_settings_title),
+                minLeadingWidth = 160.dp,
+                minTrailingWidth = 96.dp,
+                spacing = 8.dp,
+                leading = {
+                    OutlinedTextField(
+                        value = promptInput,
+                        onValueChange = onPromptChange,
+                        placeholder = {
+                            Text(
+                                text = stringResource(
+                                    if (remoteChatActive) R.string.ai_llm_prompt_placeholder_remote
+                                    else R.string.ai_llm_prompt_placeholder,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        maxLines = 4,
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_llm_prompt_input"),
                     )
-                }
-                OutlinedTextField(
-                    value = promptInput,
-                    onValueChange = onPromptChange,
-                    placeholder = {
-                        Text(
-                            text = stringResource(
-                                if (remoteChatActive) R.string.ai_llm_prompt_placeholder_remote
-                                else R.string.ai_llm_prompt_placeholder,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    maxLines = 4,
-                    shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("ai_llm_prompt_input"),
-                )
-                if (state.isGeneratingText) {
-                    FilledIconButton(
-                        onClick = onStop,
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        ),
-                        modifier = Modifier
-                            .size(44.dp)
-                            .testTag("ai_llm_stop_button"),
+                },
+                trailing = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            imageVector = DroidNuxIcons.Stop,
-                            contentDescription = stringResource(R.string.ai_llm_stop_button),
-                        )
+                        FilledTonalIconButton(
+                            onClick = onOpenChatSettings,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .testTag("ai_chat_tune_button"),
+                        ) {
+                            Icon(
+                                imageVector = DroidNuxIcons.Tune,
+                                contentDescription = stringResource(R.string.ai_chat_settings_title),
+                            )
+                        }
+                        if (state.isGeneratingText) {
+                            FilledIconButton(
+                                onClick = onStop,
+                                shape = CircleShape,
+                                colors = IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                ),
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("ai_llm_stop_button"),
+                            ) {
+                                Icon(
+                                    imageVector = DroidNuxIcons.Stop,
+                                    contentDescription = stringResource(R.string.ai_llm_stop_button),
+                                )
+                            }
+                        } else {
+                            FilledIconButton(
+                                onClick = onSend,
+                                enabled = (state.loadedLlamaModelId != null ||
+                                    (state.settings.networkOptIn && state.settings.remoteChatEnabled)) &&
+                                    !state.isLoadingLlama && promptInput.isNotBlank(),
+                                shape = CircleShape,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("ai_llm_send_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = stringResource(R.string.ai_send_button),
+                                )
+                            }
+                        }
                     }
-                } else {
-                    FilledIconButton(
-                        onClick = onSend,
-                        enabled = (state.loadedLlamaModelId != null ||
-                            (state.settings.networkOptIn && state.settings.remoteChatEnabled)) &&
-                            !state.isLoadingLlama && promptInput.isNotBlank(),
-                        shape = CircleShape,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .testTag("ai_llm_send_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(R.string.ai_send_button),
-                        )
-                    }
-                }
-            }
+                },
+            )
         }
     }
 }
@@ -805,86 +814,96 @@ private fun ChatSessionsDialog(
                                     .clickable { onSwitch(meta.id) }
                                     .testTag("ai_chat_session_row_${meta.id}"),
                             ) {
-                                Row(
+                                ResponsiveTrailingRow(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Text(
-                                                text = meta.title.ifBlank { stringResource(R.string.ai_chat_new_session) },
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false),
-                                            )
-                                            if (isActive) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(50),
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(R.string.ai_chat_session_current),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                    )
+                                    minLeadingWidth = 180.dp,
+                                    minTrailingWidth = 72.dp,
+                                    spacing = 8.dp,
+                                    leading = {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Text(
+                                                    text = meta.title.ifBlank { stringResource(R.string.ai_chat_new_session) },
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false),
+                                                )
+                                                if (isActive) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(50),
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                    ) {
+                                                        Text(
+                                                            text = stringResource(R.string.ai_chat_session_current),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                        )
+                                                    }
                                                 }
                                             }
-                                        }
-                                        if (meta.preview.isNotBlank()) {
+                                            if (meta.preview.isNotBlank()) {
+                                                Text(
+                                                    text = meta.preview,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.testTag("ai_chat_session_preview_${meta.id}"),
+                                                )
+                                            }
                                             Text(
-                                                text = meta.preview,
-                                                style = MaterialTheme.typography.bodySmall,
+                                                text = stringResource(
+                                                    R.string.ai_chat_session_meta,
+                                                    meta.messageCount,
+                                                    formatEpochMinute(meta.createdEpochMs),
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.testTag("ai_chat_session_preview_${meta.id}"),
                                             )
                                         }
-                                        Text(
-                                            text = stringResource(
-                                                R.string.ai_chat_session_meta,
-                                                meta.messageCount,
-                                                formatEpochMinute(meta.createdEpochMs),
-                                            ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            renamingId = meta.id
-                                            renameText = meta.title
-                                        },
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .testTag("ai_chat_session_rename_${meta.id}"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Edit,
-                                            contentDescription = stringResource(R.string.ai_chat_rename_session),
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { onDelete(meta.id) },
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .testTag("ai_chat_session_delete_${meta.id}"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Delete,
-                                            contentDescription = stringResource(R.string.ai_chat_delete_session),
-                                            modifier = Modifier.size(17.dp),
-                                        )
-                                    }
-                                }
+                                    },
+                                    trailing = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    renamingId = meta.id
+                                                    renameText = meta.title
+                                                },
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .testTag("ai_chat_session_rename_${meta.id}"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Edit,
+                                                    contentDescription = stringResource(R.string.ai_chat_rename_session),
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { onDelete(meta.id) },
+                                                modifier = Modifier
+                                                    .size(32.dp)
+                                                    .testTag("ai_chat_session_delete_${meta.id}"),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Delete,
+                                                    contentDescription = stringResource(R.string.ai_chat_delete_session),
+                                                    modifier = Modifier.size(17.dp),
+                                                )
+                                            }
+                                        }
+                                    },
+                                )
                             }
                         }
                     }

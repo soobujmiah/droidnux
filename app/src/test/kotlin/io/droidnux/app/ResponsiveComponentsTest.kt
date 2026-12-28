@@ -1,6 +1,8 @@
 package io.droidnux.app
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -68,8 +70,9 @@ class ResponsiveComponentsTest {
     }
 
     @Test
-    fun stackedTrailingActionRemainsVisibleAndClickable() {
-        var clicked = false
+    fun stackedTrailingActionsRemainVisibleAndClickable() {
+        var firstClicked = false
+        var secondClicked = false
         composeRule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(density = 1f, fontScale = 2f)) {
                 DroidNuxTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
@@ -85,11 +88,19 @@ class ResponsiveComponentsTest {
                             )
                         },
                         trailing = {
-                            Button(
-                                onClick = { clicked = true },
-                                modifier = Modifier.testTag("responsive_trailing_action"),
-                            ) {
-                                Text("Apply")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { firstClicked = true },
+                                    modifier = Modifier.testTag("responsive_trailing_action"),
+                                ) {
+                                    Text("A")
+                                }
+                                Button(
+                                    onClick = { secondClicked = true },
+                                    modifier = Modifier.testTag("responsive_second_trailing_action"),
+                                ) {
+                                    Text("B")
+                                }
                             }
                         },
                     )
@@ -99,12 +110,17 @@ class ResponsiveComponentsTest {
         composeRule.waitForIdle()
 
         val leading = composeRule.onNodeWithTag("responsive_leading_content").getBoundsInRoot()
-        val action = composeRule.onNodeWithTag("responsive_trailing_action")
-        val actionBounds = action.getBoundsInRoot()
-        assertTrue("The trailing action should move below the leading content", actionBounds.top >= leading.bottom)
-        action.assertIsDisplayed().performClick()
+        val firstAction = composeRule.onNodeWithTag("responsive_trailing_action")
+        val secondAction = composeRule.onNodeWithTag("responsive_second_trailing_action")
+        val firstBounds = firstAction.getBoundsInRoot()
+        val secondBounds = secondAction.getBoundsInRoot()
+        assertTrue("Trailing actions should move below the leading content", firstBounds.top >= leading.bottom)
+        assertTrue("Both trailing actions should remain in the stacked group", secondBounds.top >= leading.bottom)
+        firstAction.assertIsDisplayed().performClick()
+        secondAction.assertIsDisplayed().performClick()
         composeRule.waitForIdle()
-        assertTrue(clicked)
+        assertTrue(firstClicked)
+        assertTrue(secondClicked)
     }
 
     @Test
