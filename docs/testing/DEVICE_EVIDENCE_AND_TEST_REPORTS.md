@@ -1,31 +1,31 @@
 # Consolidated Device Evidence & Test Reports
 
-**Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, physical-device outcomes, and current host checks. The historical release matrix is preserved below; the [raw archive index](evidence/README.md) links every existing evidence directory. Current uncommitted-patch results are reported separately and are never substituted for device evidence.
+**Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, physical-device outcomes, and current host checks. The historical release matrix is preserved below; the [raw archive index](evidence/README.md) links every existing evidence directory. Current PR results are reported separately and are never substituted for device evidence.
 
-## Current Uncommitted Patch Evidence (`2026-12-27`)
+## Current PR #42 Evidence
 
 - **Branch:** `arena/c196d606-droidnux`
 - **Baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485` (`0.6.12-m5`, code 31)
-- **State:** M1/E24 source remediation and documentation edits are uncommitted. No current Gradle, CI, emulator, or physical-device result is claimed.
+- **State:** source remediation and documentation are committed for **PR #42**. Real Gradle/CI checks are green; emulator instrumentation execution and physical-device qualification remain pending.
+- **CI evidence commit:** `445c4f665c1aa444066c721cfd82ebe36953f1ff`; the documentation-only reconciliation does not change that source evidence scope.
 
 | Check | Result | Evidence tier / limitation |
 |---|---|---|
-| Core main/test compilation + host runner | **270/270 passed, 0 failed across 37 classes** | **E1 host/static:** temporary JUnit-compatible runner and source-built dependencies; not Gradle or real JUnit |
-| Temporary encrypted DataStore harness | **PASSED** | **E1 stub:** fake cipher + in-memory AndroidX-compatible stubs; ciphertext-at-rest, round-trip, absent/empty/malformed snapshots, provider isolation, strict reads/writes, corrupt-ring refusal, explicit replacement, blank-recovery preservation, cipher failure, injected save failure, silent-no-op verification; not real Keystore/DataStore/Robolectric |
-| Remote credential cipher host compile | **RC=0** | **E1 stub compile:** temporary Android API stubs; real Android Keystore/GCM was not executed |
-| Credential storage host-stub tests | **4/4 passed** | **E1 stub:** production test sources compiled and ran with temporary Android/Robolectric/DataStore stubs; not real Robolectric or Keystore |
-| Keystore capability probe host compile | **RC=0** | **E1 stub compile:** temporary Android API stubs; not provider/encryption runtime proof |
-| Focused ViewModel compile | **RC=0, warnings only** | **E1 stub compile:** temporary Android/app stubs; not a full app build |
-| Remote HTTP loopback tests | **11/11 passed** | **E1 host:** malformed/empty responses, redirects, credential-safe behavior, cancellation; not real provider/device networking |
-| Bionic cancellation regression | **1/1 passed** | **E1 stub:** fake PTY bridge/descriptor; not real JNI/Android |
-| Baseline CI run `52161132595` | **Historical green**, 42 JVM tests | Baseline commit only; not the current uncommitted patch |
+| PR #42 main CI [`52256698892`](https://github.com/soobujmiah/droidnux/actions/runs/52256698892) | **SUCCESS** — unit tests, Robolectric, lint, instrumentation compilation, debug/release APK assembly, 16 KiB ELF alignment and packaging | Real GitHub Actions/Gradle result; no emulator or physical-device execution |
+| Push CI [`52256692849`](https://github.com/soobujmiah/droidnux/actions/runs/52256692849) | **SUCCESS** — main CPU job and GPU job | Required Khronos `spirv-val` and Vulkan linkage passed; no physical-GPU claim |
+| Core JVM | **270/270 passed, 0 failed, 0 skipped** | Real Gradle/JUnit; the earlier temporary host runner is supplemental only |
+| App JVM/Robolectric | **49/49 passed, 0 failed, 0 skipped** | Includes AndroidX DataStore/Robolectric credential and backup-rule regressions with the fake cipher; not real Android Keystore |
+| Android lint | **0 errors, 89 warnings** | Debug lint passed; warnings remain visible in CI |
+| APK artifacts | Debug **61,401,259 B**; unsigned release **20,537,807 B** | Release is unsigned/not installable; no production signing claim |
+| Supplemental host/stub checks | Credential storage **4/4**, HTTP **11/11**, Bionic **1/1**, focused compiles RC=0, encrypted fake-DataStore harness passed | E1 host/stub evidence; does not replace real Keystore/device tests |
+| Baseline CI run `52161132595` | **Historical green**, 42 JVM tests | Baseline commit only; not evidence for PR #42 |
 
-### Current Pending Checklist — All Unchecked
+### Remaining Runtime/Device Checklist
 
-- [ ] **M1-SEC-06 runtime qualification:** encrypted-write/recovery source work and fake-cipher host tests are done; real Keystore/DataStore legacy re-entry, upgrade/corruption, ciphertext-at-rest, canary export/backup, CI, emulator, and physical-device tests remain unchecked.
-- [ ] Restore Gradle/Android SDK access and run `./gradlew :core:test :app:testDebugUnitTest`; the earlier wrapper download failed with TLS handshake EOF.
-- [ ] Run current CI, lint, CPU/GPU APK assembly, and the edited SPIR-V validation step.
-- [ ] Run emulator instrumentation and real AndroidX DataStore/Keystore tests, including upgrade, corruption, and recovery drills.
+- [x] Run real Gradle core/app tests, lint, instrumentation compilation, CPU debug/release assembly, and current CI.
+- [x] Run the push-triggered GPU APK build with required Khronos `spirv-val` and Vulkan linkage verification.
+- [ ] Run real Android Keystore/GCM and device DataStore legacy upgrade, corruption, explicit recovery, ciphertext-at-rest, and blank-credential preservation drills.
+- [ ] Execute emulator instrumentation; CI compilation is not device execution.
 - [ ] On a physical device, test two or more keys per provider, 401/429 cooldown/rotation, explicit recovery, and no anonymous fallback for unknown pre-marker state.
 - [ ] Export diagnostics containing canary prompt/token/API-key values and verify no plaintext appears in logs, ZIP/JSON/text exports, cloud backup, or device transfer.
 - [ ] Run real JNI/native unload/generation and PTY allocation/wait stress, plus physical-GPU correctness/thermal tests.

@@ -8,15 +8,15 @@ Step-by-step engineering blueprint for the owner’s transformation request, wit
 
 | Milestone | Status | Done / evidenced | Exit gate / not done |
 |---|---|---|---|
-| **M0 — Repository Audit** | **DONE — scoped audit record delivered** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` recorded with evidence tiers | Audit completion is not remediation. Current-patch CI remains a separate M1 validation gate. |
-| **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests; encrypted credential write/recovery slice; current host core **270/270**, HTTP **11/11**, Bionic **1/1**, focused ViewModel compile, temporary encrypted DataStore harness | `M1-SEC-06` real Keystore/DataStore upgrade/corruption tests; real Gradle/Android/Robolectric/device validation; canary export/backup and native stress. M1 is not complete. |
+| **M0 — Repository Audit** | **DONE — scoped audit record delivered** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` recorded with evidence tiers | Audit completion is not remediation. PR #42 CI is green; device/runtime gates remain separate. |
+| **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests; encrypted credential write/recovery slice; real Gradle core **270/270**, app/Robolectric **49/49**, lint/APK and CPU/GPU CI checks passed | `M1-SEC-06` real Android Keystore/GCM and device DataStore upgrade/corruption tests; canary export/backup; emulator/physical-device and native stress. M1 is not complete. |
 | **M2–M8 — Broader Transformation** | **NOT_STARTED / NOT SELECTED** | — | The latest request does not select a specific later milestone. Do not infer a later redesign, voice, Linux, hosting, or release slice. |
 
 ### Ordered Current Work
 
 1. **DONE — documentation-first reconciliation:** update the transformation report, progress, roadmap, full catalog, current-state snapshot, README, documentation map, and evidence digest; explicitly mark done/not done.
-2. **DONE — M1-SEC-06 source slice (not runtime verified):** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, and host ciphertext-at-rest tests are present. **NOT DONE:** real Keystore/DataStore, canary export/backup, CI, emulator, and physical-device qualification.
-3. **NEXT — M1 runtime validation:** restore Gradle/Android SDK access; run core/app tests, lint, CPU/GPU builds, CI, emulator, and physical-device checks, including legacy upgrade/corruption and canary tests. Keep host/stub evidence distinct.
+2. **DONE — M1-SEC-06 source slice and PR #42 CI:** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, host ciphertext-at-rest tests, real Gradle/Robolectric tests, lint, and CPU/GPU APK checks are present. **NOT DONE:** real Android Keystore/GCM, device DataStore upgrade/corruption, canary export/backup, emulator, and physical-device qualification.
+3. **NEXT — M1 device/runtime validation:** run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, emulator instrumentation, physical-device tests, and native stress. Keep CI/Robolectric evidence distinct from device evidence.
 4. **LATER — M2–M8:** not selected by the latest request; remain unfinished.
 
 For every slice, follow [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md), update [`PROGRESS.md`](PROGRESS.md), and link exact evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).

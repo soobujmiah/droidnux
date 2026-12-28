@@ -3,19 +3,19 @@
 - **Assessment date:** 2026-12-27 (UTC)
 - **Baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485` on `main`
 - **Working branch:** `arena/c196d606-droidnux`
-- **Working-tree state:** M1 source and regression-test edits are present but **uncommitted**. The baseline was clean before this work.
+- **Working-tree state:** M1 source, regression tests, and documentation are committed for **PR #42**. The baseline was clean before this work.
 - **Scope:** security/reliability findings and the active model-store remediation. This is an audit and source-remediation record, not a device qualification report.
 
 ## 1. Status definitions and bottom line
 
 | Status | Meaning in this report |
 |---|---|
-| **CONFIRMED** | A check was executed in this session, or a previously recorded CI result is explicitly identified as historical. It is not a claim about the current uncommitted patch unless stated otherwise. |
+| **CONFIRMED** | A check was executed in this session, or a previously recorded CI result is explicitly identified as historical. It is not a claim about the current PR #42 patch unless stated otherwise. |
 | **SOURCE-CONFIRMED** | Direct source/data inspection establishes the finding or remediation. It does not mean the defect was reproduced on Android or a device. |
-| **PENDING-RUNTIME** | A fix or regression test is present, but Kotlin/Android compilation, CI execution, emulator tests, physical-device tests, or fault injection is still required. |
+| **PENDING-RUNTIME** | Source/CI evidence may be present, but the specifically named emulator test, physical-device test, real Keystore/device DataStore drill, or native/fault injection is still required. |
 | **UNVERIFIED** | Evidence is insufficient, an upstream source is unavailable, or a specific runtime claim has not been tested. |
 
-**Bottom line:** the scoped M0 audit is delivered and M1 remediation is applied in source, but M1 is **not complete**. The documentation-first pass records **M1-SEC-06**: the baseline stored remote API keys and rings as plaintext preference strings. The current source slice adds a versioned Android Keystore AES/GCM envelope, encrypted legacy/ring writes, explicit legacy recovery, and blank-recovery safeguards; legacy plaintext remains unknown until explicit re-entry. Fresh current-source host checks pass for the core JVM suite (**270/270 across 37 classes**), focused ViewModel type-checking, HTTP transport (**11/11**), Bionic cancellation (**1/1**), cipher host compilation, and the temporary encrypted DataStore harness (fake cipher + in-memory stubs), including ciphertext-at-rest, malformed-state refusal, recovery, injected save failure, blank-preservation, and silent-no-op verification. Earlier pure app GPU/Vulkan (9/9), native, and JNI/Vulkan stub results predate the latest ring edits and are historical evidence, not current-source qualification. None of these host/stub checks are Android/device qualification or real Keystore validation. A full Gradle build, Android unit/instrumentation tests, CI, emulator, physical-device validation, and canary log/export/backup checks remain **PENDING-RUNTIME**; the Gradle wrapper attempt was blocked by a TLS failure while downloading Gradle 9.6.0.
+**Bottom line:** the scoped M0 audit is delivered and M1 remediation is applied in source, but M1 is **not complete**. **M1-SEC-06** records the baseline plaintext credential finding; the current source slice adds a versioned Android Keystore AES/GCM envelope, encrypted legacy/ring writes, explicit legacy recovery, and blank-recovery safeguards. **PR #42 real CI is green:** Gradle core **270/270**, app/Robolectric **49/49**, lint **0 errors**, instrumentation compilation, CPU debug/release APK checks, and push-run GPU APK/`spirv-val` checks passed (runs `52256698892` and `52256692849`). Supplemental host/stub checks also passed, including HTTP **11/11**, Bionic **1/1**, credential storage **4/4**, and the fake-cipher DataStore harness. These CI/host results do not prove real Android Keystore/GCM or device behavior. Real Android Keystore/device DataStore upgrade/corruption drills, canary log/export/backup checks, emulator instrumentation execution, physical-device validation, and native stress remain **PENDING-RUNTIME**.
 
 ## 2. Baseline and executed evidence
 
@@ -23,7 +23,16 @@
 
 - App version at baseline: `0.6.12-m5`, versionCode `31`; minSdk 29, targetSdk 36, compileSdk 37.2.
 - Toolchain declared by the project: Gradle 9.6.0, AGP 9.5.3, Kotlin 2.5.0.
-- Historical GitHub run `52161132595` had both `Build, Test, Lint & Package APKs` and `GPU LLM offload APK` successful at commit `9ecfe29b73e880872200bb7994328fb8418e6485`. This is a **baseline** result, not a result for the current working tree.
+- Historical GitHub run `52161132595` had both `Build, Test, Lint & Package APKs` and `GPU LLM offload APK` successful at commit `9ecfe29b73e880872200bb7994328fb8418e6485`. This is a **baseline** result, not a result for PR #42; current PR results are listed separately above.
+
+### Current PR #42 CI evidence
+
+Both runs targeted source commit `445c4f665c1aa444066c721cfd82ebe36953f1ff`; the documentation-only reconciliation does not change that source evidence scope.
+
+| Run | Result | Scope / boundary |
+|---|---|---|
+| [`52256698892`](https://github.com/soobujmiah/droidnux/actions/runs/52256698892) (pull request) | **SUCCESS** | Real Gradle core **270/270**, app/Robolectric **49/49**, lint **0 errors**, instrumentation compilation, debug/release APKs, 16 KiB alignment and packaging; no emulator/device execution |
+| [`52256692849`](https://github.com/soobujmiah/droidnux/actions/runs/52256692849) (push) | **SUCCESS** | Main CPU job and GPU job; required Khronos `spirv-val` and Vulkan linkage passed; no physical-GPU claim |
 
 ### Checks executed for this audit
 
@@ -60,13 +69,13 @@ No large model files were downloaded to obtain hashes. Hub recursive-tree/revisi
 - **Baseline status: SOURCE-CONFIRMED.** `app/src/main/cpp/llama_jni.cpp` built diagnostics containing a rendered prompt preview and first-token pieces; `DroidNuxViewModel.kt` appended the complete diagnostic string to the app log. Regex-based log redaction does not make arbitrary prompt content safe.
 - **M1 source disposition:** native diagnostics now contain template/count/BOS metadata and numerical distribution health only (`promptChars` and `top1Probability`); prompt text, token pieces, and top-token text are no longer added. ViewModel comments and the bridge contract were updated. Restored log history is also sanitized, and legacy `ai-llm` entries containing the old prompt/token payload fields are dropped before they can be exported again.
 - **Executed static evidence:** the committed historical `logs.jsonl` scan found zero legacy private-diagnostic entries. This does not prove that arbitrary old Markdown examples or device-held files are safe.
-- **Validation:** the fresh core JVM suite (270/270) includes the restored-log sanitizer regression, and the production native diagnostics static scan found no legacy prompt/token payload fields. **PENDING-RUNTIME:** a real native build and diagnostics-export test containing a canary prompt/token must still confirm neither appears in logs or exports. Upstream llama.cpp lifecycle behavior remains **UNVERIFIED** because `third_party/llama.cpp` is absent in this checkout.
+- **Validation:** the fresh core JVM suite (270/270) includes the restored-log sanitizer regression, PR #42 CI built the native APKs, and the production native diagnostics static scan found no legacy prompt/token payload fields. **PENDING-RUNTIME:** a diagnostics-export test on Android containing a canary prompt/token must still confirm neither appears in logs or exports. Upstream llama.cpp lifecycle behavior remains **UNVERIFIED** because `third_party/llama.cpp` is absent in this checkout.
 
 ### SEC-02 — DataStore credentials/chat sessions in Android backup
 
 - **Baseline status: SOURCE-CONFIRMED.** Both `app/src/main/res/xml/backup_rules.xml` and `data_extraction_rules.xml` included the whole `datastore/` file domain. `DataStoreSettingsRepository.kt` stores `REMOTE_API_KEY`, key-ring material, and chat-session JSON in that file.
 - **M1 source disposition:** cloud backup, device transfer, and legacy full-backup rules now include only `workspace/metadata/`; the DataStore is excluded by omission. English and Bengali privacy text was corrected to stop claiming DataStore settings are backed up.
-- **Validation:** XML parsing and the backup include-rule static check pass; `DroidNuxPlatformTest` contains the backup-rule regression. **PENDING-RUNTIME:** the Robolectric test and Android cloud-backup/device-transfer behavior still require an emulator/device test, including confirmation that no API key or chat-session canary is exported.
+- **Validation:** XML parsing and the backup include-rule static check pass; `DroidNuxPlatformTest` contains the backup-rule regression. The Robolectric backup-rule regression passed in PR #42 app **49/49**. **PENDING-RUNTIME:** actual Android cloud-backup/device-transfer behavior still requires an emulator/device test, including confirmation that no API key or chat-session canary is exported.
 
 ### REL-01 — Native llama handle can be freed during use
 
@@ -79,27 +88,27 @@ No large model files were downloaded to obtain hashes. Hub recursive-tree/revisi
 - **Baseline status: SOURCE-CONFIRMED.** `syncLegacyRemoteKey` fell back to `entries.first()` when every ring key was cooling. Remote generation also appended the legacy key unconditionally and could add the first cooled ring entry. An empty ring could remigrate the legacy key after its last entry was removed.
 - **M1 source disposition:** an explicit empty-ring marker distinguishes an initialized ring from an explicitly emptied ring; legacy synchronization clears rather than resurrects removed/cooled keys and now checks the configuration-update result. `RemoteKeyRingPolicy.candidatesForRequest` is the single candidate-selection path: complete-ring validation, usable ring keys only for authenticated requests, matching legacy fallback only for a proven-never-initialized empty ring, and no credential from another provider for no-auth requests. Missing pre-marker, inconsistent, malformed, and entries-only states are unknown and fail closed; ordinary add/remove mutations also refuse unknown snapshots. Checked compatibility writes verify the persisted snapshot; ordinary DataStore writes atomically refuse corrupt values, while a deliberate full-settings Save can explicitly replace them. Migration re-reads and the stale-UI pre-gate removal prevent failed saves from being treated as success, and legacy migration validates the exact untrimmed credential. Full-settings Save preflights ring capacity, persists the ring before the legacy config, and explicitly reports a later config-write failure as a partial update.
 - **Migration limitation:** a pre-marker DataStore install whose ring was already emptied by the old implementation is indistinguishable from a legacy-only install when both the ring value and marker are absent. Such state is now `initialized=null`, so it is not automatically migrated or used anonymously; the user must explicitly re-enter a key to initialize the ring. This is intentionally fail-closed, not a claim that every historical state is safe to migrate.
-- **Validation:** the fresh core suite includes null/unknown, malformed legacy/ring, inconsistent initialization, removed/cooled, optional-Bearer, migration-candidate, and repository-default regressions (270/270). The current temporary DataStore harness passed absent/empty/malformed snapshots, provider-ID isolation, strict entries-only reads, invalid writes, atomic corrupt-ring refusal, explicit recovery, injected save failure, and silent-no-op write verification; Robolectric regressions were added for real DataStore behavior. **PENDING-RUNTIME:** strict 401/429/cooldown/recovery and legacy-upgrade behavior still needs real Android transport/device tests.
+- **Validation:** the fresh core suite includes null/unknown, malformed legacy/ring, inconsistent initialization, removed/cooled, optional-Bearer, migration-candidate, and repository-default regressions (270/270). The temporary DataStore harness passed absent/empty/malformed snapshots, provider-ID isolation, strict entries-only reads, invalid writes, atomic corrupt-ring refusal, explicit recovery, injected save failure, and silent-no-op write verification; real Gradle/Robolectric regressions for DataStore behavior passed in PR #42 app **49/49**. **PENDING-RUNTIME:** strict 401/429/cooldown/recovery and legacy-upgrade behavior still needs real Android transport/device tests.
 
 ### SEC-04 — Model-store integrity and registry fail-open behavior
 
 - **Baseline status: SOURCE-CONFIRMED.** Curated entries had no publisher-provided expected hash; custom URLs had no required expected hash; `importFromStream` received `expectedSha256 = null` on the store path. Registry JSON decode failure was converted to an empty list, allowing later writes to replace a corrupt registry.
 - **M1 source disposition:** all 20 curated entries now carry expected SHA-256 values obtained from Hub LFS metadata. Curated and custom downloads normalize the value, refuse missing/malformed values, and pass it to `importFromStream`; the custom URL UI collects SHA-256. Registry mutations refuse unreadable/corrupt state, `listModels` fails explicitly, and `listModelsOrNull` lets UI/diagnostic callers report unavailable state instead of silently displaying an empty registry.
 - **Confirmed static checks:** 20/20 pins have the required format and are unique; no `expectedSha256 = null` remains in the ViewModel store path. Existing quota handling and the curated 256 MiB confirmation were not changed.
-- **Validation:** the fresh core JVM suite includes malformed-digest and corrupt-registry regressions (270/270), and the catalog static check passes 20/20 unique 64-hex pins. **PENDING-RUNTIME:** independent pin revalidation, full Kotlin/Gradle compilation, mismatch/malformed-hash download tests, and quota/confirmation UI tests remain. Hub LFS metadata is not a cryptographic publisher signature; custom users must supply a hash from a trusted publisher source.
+- **Validation:** the fresh core JVM suite includes malformed-digest and corrupt-registry regressions (270/270), and the catalog static check passes 20/20 unique 64-hex pins. PR #42 real Gradle compilation passed. **PENDING-RUNTIME:** independent pin revalidation, mismatch/malformed-hash download tests, and quota/confirmation UI tests remain. Hub LFS metadata is not a cryptographic publisher signature; custom users must supply a hash from a trusted publisher source.
 
 ### REL-02 — Vulkan post-submit cleanup
 
 - **Baseline status: SOURCE-CONFIRMED lead.** `runtime_vulkan.c` could reach cleanup after `vkQueueSubmit` succeeded but `vkWaitForFences` failed or timed out, then destroy the fence, command pool, buffers, memory, and device while GPU work might still be active.
 - **M1 source disposition:** cleanup is conditional on a successful wait or a successful `vkDeviceWaitIdle` drain. If completion cannot be confirmed, the function retains the Vulkan objects and loaded library rather than risking destruction under active GPU work. A mapping failure after a successful fence wait remains a separate path; the earlier claim that it was unsafe was **UNVERIFIED**.
-- **Validation:** historical host checks passed a strict Android-branch C11 syntax check with public Vulkan headers and a temporary driver fault-injection harness covering normal cleanup, timeout+drain cleanup, and uncertain-completion retention for wait/submit failures. **PENDING-RUNTIME:** Android NDK compilation, real driver/device-lost fault injection, and physical-GPU testing remain required; host stub results do not qualify the Android cleanup path.
+- **Validation:** historical host checks passed a strict Android-branch C11 syntax check with public Vulkan headers and a temporary driver fault-injection harness covering normal cleanup, timeout+drain cleanup, and uncertain-completion retention for wait/submit failures. Android NDK compilation passed in PR #42 CI. **PENDING-RUNTIME:** real driver/device-lost fault injection and physical-GPU testing remain required; host stub results do not qualify the Android cleanup path.
 
 ### REL-03 — Malformed remote responses become empty success
 
 - **Baseline status: SOURCE-CONFIRMED.** `RemoteChatHttpClient` ignored malformed SSE deltas and returned `ok=true` for empty/malformed streams; malformed non-stream bodies could also become empty success. Cancellation was checked between blocking reads with 180-second timeouts.
 - **M1 source disposition:** strict codec variants are used by the HTTP transport. Malformed JSON, empty assistant text, and empty/malformed streams return key-free failures. Valid role-only events and `[DONE]` remain accepted; a valid text delta still streams.
 - **Model discovery hardening:** Gemini query credentials are URL-encoded, pasted endpoint query strings are removed when a known endpoint suffix is normalized, and model-list fetches use per-request identities so superseded responses cannot publish stale results.
-- **Validation:** fresh `RemoteChatHttpClientTest` host run passed **11/11**, including malformed/empty responses, credential-safe redirects, and cancellation during an active blocking stream read. The core suite also covers query encoding and endpoint normalization. **PENDING-RUNTIME:** real Android network stacks, provider behavior, model-discovery races, and device cancellation remain to be tested.
+- **Validation:** fresh `RemoteChatHttpClientTest` host run passed **11/11**, including malformed/empty responses, credential-safe redirects, and cancellation during an active blocking stream read. PR #42 real Gradle app/Robolectric suite passed **49/49** with the OkHttp cancellation transport; the core suite also covers query encoding and endpoint normalization. **PENDING-RUNTIME:** real Android network stacks, provider behavior, model-discovery races, and device cancellation remain to be tested.
 
 ### REL-04 — Bionic process output and wait errors
 
@@ -124,19 +133,19 @@ No large model files were downloaded to obtain hashes. Hub recursive-tree/revisi
 - **Baseline status: SOURCE-CONFIRMED.** `DataStoreSettingsRepository.kt` stored the legacy credential in `Keys.REMOTE_API_KEY` and each provider ring in a `remote_keys_*` `stringPreferencesKey`. The inspected baseline write/read paths did not apply an Android Keystore encryption envelope. Backup exclusion does not encrypt data in the app-private DataStore file.
 - **M1 source disposition:** **IN_PROGRESS / SOURCE IMPLEMENTED, RUNTIME PENDING.** `RemoteCredentialCipher.kt` adds a versioned Android Keystore AES/GCM envelope with fresh IVs, authenticated decryption, synchronized first-use key creation, and refusal of a non-secret alias instead of replacement. New legacy and ring writes use encrypted values; malformed, unreadable, and legacy plaintext rings are fail-closed and require explicit Save/re-entry. Ordinary writes refuse unknown/corrupt rings; explicit replacement is separate; blank recovery cannot erase the only legacy/unknown credential. This is not covered by the earlier ring-migration fixes in `SEC-03` alone. The existing catalog IDs `SEC-06` (Linux workload isolation), `SEC-02` (secret vault), `AI-16` (provider key vault), and `NET-05` (network gate) must not be conflated. `AI-16` is now `IN_PROGRESS`; the broader `SEC-02` vault remains open.
 - **Remaining remediation:** prove authenticated Keystore-backed encryption for legacy and ring credentials, explicit legacy-plaintext migration/recovery, fail-closed unreadable-ciphertext handling, and tests proving ciphertext-at-rest and no plaintext in logs, exports, or backups. Preserve an explicit recovery path rather than deleting the only credential during migration.
-- **Validation:** the production cipher source compiled with temporary Android API stubs (RC=0), the updated Keystore capability probe compiled (RC=0), `RemoteCredentialStorageTest` passed **4/4** with temporary host stubs, and the fake-cipher in-memory harness passed ciphertext-at-rest, round-trip, legacy/corrupt recovery, blank-preservation, cipher-failure, and silent-no-op checks. The probe now reports provider availability separately from encryption/runtime qualification. **PENDING-RUNTIME:** real Android Keystore/GCM, real DataStore/Robolectric, emulator/physical-device upgrade, corruption, ciphertext-at-rest, canary export/backup, and CI/device drills.
+- **Validation:** the production cipher source compiled with temporary Android API stubs (RC=0), the updated Keystore capability probe compiled (RC=0), `RemoteCredentialStorageTest` passed **4/4** with temporary host stubs and as part of PR #42 real Robolectric app **49/49** (fake cipher), and the fake-cipher in-memory harness passed ciphertext-at-rest, round-trip, legacy/corrupt recovery, blank-preservation, cipher-failure, and silent-no-op checks. PR #42 CI also passed lint and CPU/GPU APK checks. The probe reports provider availability separately from encryption/runtime qualification. **PENDING-RUNTIME:** real Android Keystore/GCM, device DataStore upgrade/corruption, ciphertext-at-rest, canary export/backup, emulator, and physical-device drills.
 
 ### PTY-01 — JNI spawn-result allocation failure leaks child
 
 - **Baseline status: SOURCE-CONFIRMED.** `pty_jni.c` closed the master descriptor when `NewIntArray` failed but did not kill/reap the already spawned child. A later array-region exception had the same ownership problem.
 - **M1 source disposition:** a cleanup helper closes the descriptor, sends `SIGKILL`, and performs a bounded non-blocking reap loop; array-region exceptions use the same path.
-- **Validation:** historical host PTY core tests passed, and `pty_jni.c` passed a strict C11 JNI syntax check. **PENDING-RUNTIME:** the JNI allocation-failure path still needs fault injection; Android NDK compilation and device process/reap testing remain required.
+- **Validation:** historical host PTY core tests passed, `pty_jni.c` passed a strict C11 JNI syntax check, and PR #42 CI built the Android NDK/APK artifacts. **PENDING-RUNTIME:** the JNI allocation-failure path still needs fault injection and device process/reap testing.
 
 ### CI-01 — Validation can be weaker than its name implies
 
 - **Baseline status: SOURCE-CONFIRMED.** The main workflow warned instead of failing when Khronos `spirv-val` was missing, and instrumentation tests were compiled but not executed.
 - **M1 source disposition:** the warning-only CPU step was removed. The GPU job now requires an executable `spirv-val` and fails if it cannot validate the checked-in kernel. The structural C11 validator remains a separate host check.
-- **Validation: PENDING-RUNTIME:** the edited workflow has not run. Instrumentation compilation is still not device execution; an emulator/device job is required before claiming instrumentation pass.
+- **Validation: CI CONFIRMED:** PR #42 push/PR runs passed the edited workflow, required Khronos `spirv-val`, unit tests, lint, instrumentation compilation, and APK checks. **PENDING-RUNTIME:** instrumentation compilation is still not device execution; an emulator/device job is required before claiming instrumentation pass.
 
 ### DOC-01 — Historical claims are not current evidence
 
@@ -153,20 +162,20 @@ The following were present in the inspected source and should not be mistaken fo
 - Rootfs digest and zip-slip checks exist, and workspace symlink/path checks exist.
 - Release signing is conditional on secrets; unsigned release APKs remain possible.
 
-**Status for all of the above: SOURCE-CONFIRMED; runtime verification is PENDING-RUNTIME.**
+**Status for all of the above: SOURCE-CONFIRMED; PR #42 CI results are recorded separately; runtime/device verification remains PENDING-RUNTIME.**
 
-## 5. Regression tests added in this working tree
+## 5. Regression tests added for PR #42
 
 | Area | Test/evidence added | Execution state |
 |---|---|---|
-| Model registry/store | `ModelAndAiPlatformTest`: malformed expected digest and corrupt-registry refusal; `RemoteChatAndStoreTest`: all pins and a known Qwen2-VL pin | **CONFIRMED HOST PASS** in the fresh 270/270 core run; full Gradle remains pending |
-| Remote chat policy/repository | `RemoteKeyRingTest`: malformed legacy/ring, inconsistent initialization, removed/cooled, no-auth, optional-Bearer and migration candidates; `SettingsRepositoryKeyRingTest`: fail-closed defaults and verified compatibility writes; `RemoteChatAndStoreTest`: URL encoding and pasted-endpoint normalization | **CONFIRMED HOST PASS**: fresh core 270/270; Android transport pending |
-| Remote HTTP/Bionic | `RemoteChatHttpClientTest`: loopback malformed/empty/valid responses and redirects; `BionicExecutionEngineTest`: cancellation cleanup | **CURRENT HOST PASS**: HTTP 11/11 and Bionic 1/1; real Android/JNI/device runs pending |
+| Model registry/store | `ModelAndAiPlatformTest`: malformed expected digest and corrupt-registry refusal; `RemoteChatAndStoreTest`: all pins and a known Qwen2-VL pin | **CONFIRMED HOST PASS** in the fresh 270/270 core run; real Gradle CI passed in PR #42 |
+| Remote chat policy/repository | `RemoteKeyRingTest`: malformed legacy/ring, inconsistent initialization, removed/cooled, no-auth, optional-Bearer and migration candidates; `SettingsRepositoryKeyRingTest`: fail-closed defaults and verified compatibility writes; `RemoteChatAndStoreTest`: URL encoding and pasted-endpoint normalization | **CONFIRMED HOST + CI PASS**: fresh core 270/270 and PR #42 app/Robolectric 49/49; provider/device transport pending |
+| Remote HTTP/Bionic | `RemoteChatHttpClientTest`: loopback malformed/empty/valid responses and redirects; `BionicExecutionEngineTest`: cancellation cleanup | **CURRENT HOST + PR #42 CI PASS**: HTTP 11/11 host and app/Robolectric 49/49; real Android/JNI/device runs pending |
 | Process supervision | `ProcessSupervisorTest`: gated concurrent starts, cancellation after spawn, and stop-all during pending spawn | **CONFIRMED HOST PASS**: fresh core 270/270; device stress pending |
 | Restored diagnostics | `LogRedactorAndStoreTest`: legacy private payload removal and sanitized persistence on seed | **CONFIRMED HOST PASS** in core 270/270; historical JSONL static scan passed separately |
 | Workspace | `LocalWorkspaceManagerTest`: complete metadata deletion guard and invalid-segment handling | **CONFIRMED HOST PASS** in core 270/270; UI/SAF device coverage pending |
-| Backup/DataStore and remote credentials | `DroidNuxPlatformTest`: backup XML exclusions, empty marker, malformed value, invalid write, corrupt-ring refusal/recovery, provider-ID isolation; `RemoteCredentialStorageTest` + fake-cipher harness: ciphertext-at-rest, round-trip, legacy/blank recovery, cipher failure | **CURRENT HOST STUB PASS**: encrypted harness passed and `RemoteCredentialStorageTest` **4/4**; real Keystore/DataStore/Robolectric execution and canary export/backup remain **PENDING-RUNTIME** |
-| Native/Vulkan/JNI | Historical host PTY/CPU/SPIR-V/dispatch tests, JNI syntax check, temporary bridge race harness, and Vulkan driver cleanup fault injection | **HISTORICAL HOST PASS** for those stubs; real JNI/NDK/Android/physical-GPU paths remain **PENDING-RUNTIME / UNVERIFIED** |
+| Backup/DataStore and remote credentials | `DroidNuxPlatformTest`: backup XML exclusions, empty marker, malformed value, invalid write, corrupt-ring refusal/recovery, provider-ID isolation; `RemoteCredentialStorageTest` + fake-cipher harness: ciphertext-at-rest, round-trip, legacy/blank recovery, cipher failure | **CURRENT HOST STUB + PR #42 CI PASS**: encrypted harness passed, `RemoteCredentialStorageTest` **4/4** host-stub and app/Robolectric **49/49**; real Android Keystore/device DataStore and canary export/backup remain **PENDING-RUNTIME** |
+| Native/Vulkan/JNI | Historical host PTY/CPU/SPIR-V/dispatch tests, JNI syntax check, temporary bridge race harness, and Vulkan driver cleanup fault injection; PR #42 CI built NDK/APK artifacts and ran Khronos `spirv-val` | **HISTORICAL HOST + CURRENT CI PASS**; real JNI/Android stress and physical-GPU fault injection remain **PENDING-RUNTIME / UNVERIFIED** |
 
 ## 6. Explicitly unverified or still-pending leads
 
@@ -176,15 +185,14 @@ The following were present in the inspected source and should not be mistaken fo
 - Main-dispatcher blocking refreshes and full-terminal-snapshot performance leads.
 - Real legacy pre-marker DataStore upgrade behavior, including an already-emptied ring whose old value is indistinguishable from a legacy-only installation; the new fail-closed behavior must be exercised on a device upgrade.
 - Physical GPU/Vulkan correctness, NPU access, emulator instrumentation, and device-only PTY/process behavior.
-- Full current-patch Gradle/Android compilation, Android unit tests, lint, APK assembly, CI, and release signing. Focused host compilation does not close these items.
+- PR #42 real Gradle/Android compilation, unit tests, lint, APK assembly, and CI passed. Production release signing and emulator/physical-device execution remain separate pending items.
 - Independent publisher-pin revalidation and a trusted custom-hash provenance workflow.
-- **M1-SEC-06:** the encrypted-write/recovery source slice and fake-cipher host tests are present, but real Android Keystore/DataStore, legacy-upgrade, corruption, canary export/backup, CI, emulator, and physical-device drills remain **PENDING-RUNTIME**.
+- **M1-SEC-06:** the encrypted-write/recovery source slice, fake-cipher host tests, Robolectric credential tests, and PR #42 CI passed. Real Android Keystore/GCM, device DataStore legacy-upgrade/corruption, canary export/backup, emulator, and physical-device drills remain **PENDING-RUNTIME**.
 
 ## 7. Required next verification
 
-1. Restore Gradle/Android SDK access and run `./gradlew :core:test :app:testDebugUnitTest`; inspect every new regression test before claiming M1 complete. The attempted wrapper download of Gradle 9.6.0 failed with a TLS handshake error, so no full Gradle result is claimed.
-2. Run Android lint and assemble CPU/GPU APKs in CI; execute the edited GPU `spirv-val` step and confirm whether the NDK provides the required binary.
-3. Run emulator instrumentation and physical-device tests for backup exclusion, model download mismatch/quota/256 MiB confirmation, remote 401/429 recovery, PTY output/wait failures, workspace deletion, and native unload/generation stress.
-4. Revalidate every curated pin against publisher metadata without downloading large model bytes, and document the trust/provenance process for custom SHA-256 values.
-5. Complete `M1-SEC-06` real Android Keystore/DataStore validation before calling M1 complete; test legacy re-entry/migration, corruption refusal, explicit recovery, blank-credential preservation, ciphertext-at-rest, and canary export/backup.
-6. Update stale historical documentation only with evidence tied to the exact commit and test run; repeat the documentation lockstep after every subsequent slice.
+1. **DONE — PR #42 host/stub and real CI checks:** core **270/270**, app/Robolectric **49/49**, Android lint, CPU/GPU APK assembly/packaging, and required Khronos `spirv-val` passed. Do not treat these as device execution.
+2. **NEXT — M1 device/runtime validation:** run emulator instrumentation and physical-device tests for backup exclusion, model download mismatch/quota/256 MiB confirmation, remote 401/429 recovery, PTY output/wait failures, workspace deletion, and native unload/generation stress.
+3. Revalidate every curated pin against publisher metadata without downloading large model bytes, and document the trust/provenance process for custom SHA-256 values.
+4. Complete `M1-SEC-06` real Android Keystore/GCM and device DataStore validation before calling M1 complete; test legacy re-entry/migration, corruption refusal, explicit recovery, blank-credential preservation, ciphertext-at-rest, and canary export/backup.
+5. Update stale historical documentation only with evidence tied to the exact commit and test run; repeat the documentation lockstep after every subsequent slice.

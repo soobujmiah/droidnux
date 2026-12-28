@@ -28,11 +28,12 @@
 
 - **Branch:** `arena/c196d606-droidnux`; **baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`; **baseline version:** `0.6.12-m5` (`versionCode = 31`).
 - **Current selected scope:** scoped M0 repository audit is delivered; **M1 security/reliability remediation is IN_PROGRESS**. The latest request does not select a specific M2–M8 transformation milestone.
-- **Working tree:** M1/E24 source remediation and documentation edits are uncommitted. No new release or version bump is claimed.
+- **Working tree:** M1/E24 source remediation and documentation are committed on `arena/c196d606-droidnux` for **PR #42**. No new release or version bump is claimed.
 - **Catalog:** **211 unique feature IDs**; **39 VERIFIED / 4 IN_PROGRESS / 18 IMPLEMENTED_UNVERIFIED / 150 NOT_STARTED**. `AI-16` is active M1-SEC-06 source work, not verified; the 39 verified rows are historical, explicitly scoped evidence, not qualification of this patch.
-- **Current host evidence:** core **270/270**, credential storage host-stub tests **4/4**, HTTP **11/11**, Bionic **1/1**, focused ViewModel/cipher/probe compiles RC=0, and a temporary encrypted DataStore harness passed. These are not Gradle, real DataStore/Keystore/Robolectric, CI, emulator, or physical-device results.
+- **Current PR #42 CI at source commit `445c4f6`:** real Gradle/JUnit core **270/270**, app/Robolectric **49/49**, lint **0 errors**, CPU debug/release APK checks, and push-run GPU APK/`spirv-val` checks passed ([PR run `52256698892`](https://github.com/soobujmiah/droidnux/actions/runs/52256698892), [push run `52256692849`](https://github.com/soobujmiah/droidnux/actions/runs/52256692849)). The subsequent documentation reconciliation does not alter that source evidence scope.
+- **Supplemental host/stub evidence:** credential storage **4/4**, HTTP **11/11**, Bionic **1/1**, focused ViewModel/cipher/probe compiles RC=0, and a temporary encrypted DataStore harness passed. These do not replace real Android Keystore or physical-device validation.
 
-> **Security status — M1 is not complete:** `M1-SEC-06` confirmed plaintext legacy/per-provider remote API keys and rings in the baseline. The current source slice adds encrypted Keystore/GCM writes and explicit legacy recovery, but legacy plaintext remains until re-entry and real Keystore/DataStore, canary export/backup, CI, emulator, and physical-device validation are pending. Backup exclusion alone does not encrypt values.
+> **Security status — M1 is not complete:** `M1-SEC-06` confirmed plaintext legacy/per-provider remote API keys and rings in the baseline. The current source slice adds encrypted Keystore/GCM writes and explicit legacy recovery, and PR #42 CI is green. Legacy plaintext still requires explicit re-entry; real Android Keystore/GCM, device DataStore upgrade/corruption, canary export/backup, emulator, and physical-device validation remain pending. Backup exclusion alone does not encrypt values.
 
 ## Verified on Historical Hardware (Not Current-Patch Qualification)
 
@@ -44,13 +45,13 @@ Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)** 
 | **Hardware runtime** | C11 CPU kernels, Vulkan SPIR-V compute with bit-exact checks, broker routing, benchmarks, synthetic fallback drill, and safe NPU refusal | [M3 report](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md) |
 | **Local AI (CPU)** | Pinned `ggml-org/llama.cpp v1.2.0+qcom` (`6530e17a`, MIT) offline CPU inference, user-supplied GGUF import, lexical hash + neural embeddings, and Agent Policy Broker | [M4 report](docs/testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md) · [`0.4.2-m4`](docs/testing/evidence/0.4.2-m4-2026-12-24/) · [`0.4.3-m4`](docs/testing/evidence/0.4.3-m4-2026-12-24/) |
 | **GPU LLM offload (historical scope)** | `ggml-vulkan` build/runtime and selected owner device runs are recorded; `GPU-07` numerics/parity/fast-path speed and current device acceptance remain open | [E5 archive](docs/testing/evidence/0.5.5-m4-device-2026-12-25/README.md) · [E6 archive](docs/testing/evidence/0.5.6-m4-device-2026-12-25/README.md) · [E28 pending checklist](docs/testing/evidence/0.6.12-m5-e28-2026-12-27/README.md) |
-| **Remote chat & model store** | Opt-in remote provider chat, key rotation, model fetching, and categorized direct-file store exist in source; required current CI/device acceptance is incomplete | [`AI-17` / `AI-18` / `NET-05`](docs/FEATURE_CATALOG.md) · [E27 evidence](docs/testing/evidence/0.6.11-m5-e27-2026-12-27/README.md) |
+| **Remote chat & model store** | Opt-in remote provider chat, key rotation, model fetching, and categorized direct-file store exist in source; PR #42 CI passed, while provider/device acceptance remains incomplete | [`AI-17` / `AI-18` / `NET-05`](docs/FEATURE_CATALOG.md) · [E27 evidence](docs/testing/evidence/0.6.11-m5-e27-2026-12-27/README.md) |
 
 ## Honest Open Gaps (Not Yet Built / Qualified)
 
 | Capability | Status | Where Scheduled |
 |---|---|---|
-| **Encrypted remote-credential storage (`M1-SEC-06`, `SEC-02`, `AI-16`)** | **IN_PROGRESS / RUNTIME PENDING:** encrypted-write and explicit-recovery source slice and host tests exist; legacy plaintext requires re-entry, and real Keystore/DataStore, canary, CI, emulator, and device validation remain open | **Current M1** |
+| **Encrypted remote-credential storage (`M1-SEC-06`, `SEC-02`, `AI-16`)** | **IN_PROGRESS / RUNTIME PENDING:** encrypted-write and explicit-recovery source slice, Robolectric credential tests, and PR #42 CI are green; legacy plaintext requires re-entry, and real Android Keystore/GCM, device DataStore upgrade/corruption, canary, emulator, and physical-device validation remain open | **Current M1** |
 | **GPU LLM numerics/parity/speed (`GPU-07`)** | `IN_PROGRESS`; historical GPU evidence does not close current parity, speed, or device gates | Existing GPU work / M1 runtime validation |
 | **Vision/OCR (`AI-06`), Speech/Audio (`AI-07`), Image/Multimodal (`AI-08`)** | `NOT_STARTED`; only unavailable typed descriptors exist, no working pipelines | **Not selected by the latest request** |
 | **Stable Diffusion (`AI-13`) and other media runtimes** | `NOT_STARTED`; unbundled | Later product planning, not selected here |
@@ -74,6 +75,6 @@ Start at **[`docs/DOCUMENTATION_MAP.md`](docs/DOCUMENTATION_MAP.md)** for the fu
 
 - Target invariants: offline-first operation, opt-in/disclosed networking, no hidden telemetry, no secrets in logs/exports/backups/unencrypted storage, no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action, SAF for authorized external documents, and preserved Android sandbox boundaries.
 - **Current exception:** `M1-SEC-06` source remediation is `IN_PROGRESS`. New remote credential writes use a Keystore/GCM envelope in source, but legacy plaintext values remain until explicit re-entry and real Android Keystore/DataStore/canary/device validation is pending. M1 remains open; the invariant is not claimed as satisfied.
-- The baseline manifest declares `INTERNET` exactly once behind the runtime opt-in. Source policy forbids broad storage, `SCHEDULE_EXACT_ALARM`, `SYSTEM_ALERT_WINDOW`, and `BIND_ACCESSIBILITY_SERVICE`; current CI must revalidate the edited workflow and APK manifest.
-- All native `.so` libraries are intended to remain `0x4000` (16 KiB) ELF `LOAD` aligned; historical CI checks are not current-patch results.
+- The baseline manifest declares `INTERNET` exactly once behind the runtime opt-in. Source policy forbids broad storage, `SCHEDULE_EXACT_ALARM`, `SYSTEM_ALERT_WINDOW`, and `BIND_ACCESSIBILITY_SERVICE`; PR #42 CI built the APKs and recorded their merged permissions, while device manifest review remains pending.
+- PR #42 CI verified all packaged native `.so` libraries remain `0x4000` (16 KiB) ELF `LOAD` aligned; physical-device native stress remains pending.
 - CI artifact names in `.github/workflows/android-ci.yml`: `droidnux-debug-apk`, `droidnux-release-apk` (unsigned unless protected signing secrets are configured), and `droidnux-reports`.

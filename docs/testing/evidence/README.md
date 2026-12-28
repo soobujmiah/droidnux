@@ -2,7 +2,7 @@
 
 Canonical index of owner-submitted, redacted diagnostic exports and change-evidence rounds for physical Android devices. Each directory remains the source of truth for its own files and evidence tier. Consult the archive README before making a capability claim; Markdown examples are not automatically raw current diagnostic output.
 
-> **Looking for the single consolidated report?** Read **[`../DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](../DEVICE_EVIDENCE_AND_TEST_REPORTS.md)**. Current uncommitted-patch host results are in that report; they do not have a fake device archive here.
+> **Looking for the single consolidated report?** Read **[`../DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](../DEVICE_EVIDENCE_AND_TEST_REPORTS.md)**. Current PR #42 CI and supplemental host results are in that report; they do not have a fake device archive here.
 
 | Archive | Record |
 |---|---|
@@ -36,4 +36,4 @@ Canonical index of owner-submitted, redacted diagnostic exports and change-evide
 - Keep owner-submitted exports verbatim and redacted; record original SHA-256 checksums where available.
 - Do not erase a historical failure or downgrade when a later fix lands. Add the later evidence round and update the consolidated digest instead.
 - A directory titled with a change or a planned verification is **not** proof that the device test passed. Read its checklist and evidence tier.
-- The current uncommitted M1/E24 patch has host/stub evidence only; see the [consolidated report](../DEVICE_EVIDENCE_AND_TEST_REPORTS.md) for exact results and pending Android/device tests.
+- The current M1/E24 PR #42 patch has real Gradle/Robolectric/lint/APK CI evidence plus supplemental host/stub checks; see the [consolidated report](../DEVICE_EVIDENCE_AND_TEST_REPORTS.md) for exact results and pending Android Keystore/device tests.
