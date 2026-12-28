@@ -53,6 +53,7 @@ class SystemSnapshotCardTest {
         composeRule.onNodeWithTag("system_snapshot_refresh_button")
             .assertIsDisplayed()
             .performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("system_snapshot_hardware_button")
             .assertIsDisplayed()
             .performClick()
