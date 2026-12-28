@@ -10,7 +10,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.ui.theme.DroidNuxDesignTokens
@@ -29,7 +28,6 @@ fun SubsystemHeader(
     subtitle: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    actionTestTag: String? = null,
     leading: (@Composable () -> Unit)? = null,
 ) {
     Column(
@@ -65,12 +63,9 @@ fun SubsystemHeader(
             }
         }
         if (actionLabel != null && onAction != null) {
-            val actionModifier = Modifier.fillMaxWidth().let { current ->
-                if (actionTestTag != null) current.testTag(actionTestTag) else current
-            }
             TextButton(
                 onClick = onAction,
-                modifier = actionModifier,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(text = actionLabel)
             }

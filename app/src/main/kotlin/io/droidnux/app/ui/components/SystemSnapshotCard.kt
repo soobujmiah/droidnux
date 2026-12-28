@@ -5,7 +5,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import io.droidnux.app.R
 import io.droidnux.core.model.DeviceProfile
@@ -57,7 +56,6 @@ fun SystemSnapshotCard(
         title = stringResource(R.string.home_pulse_title),
         actionLabel = stringResource(R.string.home_pulse_refresh),
         onAction = onRefresh,
-        actionTestTag = "system_snapshot_refresh_button",
         modifier = modifier,
     )
     DroidNuxCard {
@@ -96,9 +94,7 @@ fun SystemSnapshotCard(
         )
         FilledTonalButton(
             onClick = onOpenRuntime,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("system_snapshot_hardware_button"),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.home_open_hardware))
         }
