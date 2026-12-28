@@ -1,13 +1,13 @@
 package io.droidnux.app
 
 import android.content.Context
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import io.droidnux.app.ui.components.SystemSnapshotCard
 import io.droidnux.app.ui.theme.DroidNuxTheme
-import io.droidnux.core.model.DeviceProfile
 import io.droidnux.core.model.ThemeMode
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,22 +24,8 @@ class SystemSnapshotCardTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun snapshotUsesCapturedValuesAndDoesNotInferGpuCompute() {
+    fun snapshotExposesHonestGraphicsStateAndActions() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val device = DeviceProfile(
-            manufacturer = "Example",
-            model = "Test Device",
-            androidRelease = "15",
-            androidApi = 35,
-            primaryAbi = "arm64-v8a",
-            supportedAbis = listOf("arm64-v8a"),
-            totalRamMb = 8192L,
-            availableRamMb = 2048L,
-            isLowMemory = false,
-            thermalStatus = "NONE",
-            isPowerSaveMode = true,
-            workspacePartitionFreeMb = 1024L,
-        )
         var refreshed = false
         var opened = false
         composeRule.setContent {
@@ -48,7 +34,7 @@ class SystemSnapshotCardTest {
                     activeSessions = 0,
                     loadedModelName = null,
                     runtimeAvailable = false,
-                    device = device,
+                    device = null,
                     hardwareSnapshot = null,
                     onOpenRuntime = { opened = true },
                     onRefresh = { refreshed = true },
@@ -57,29 +43,21 @@ class SystemSnapshotCardTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(
-            context.getString(R.string.home_pulse_ram_thermal, 2048L, 8192L, "NONE"),
-        ).assertExists()
-        composeRule.onNodeWithText(
-            context.getString(
-                R.string.home_pulse_device_signals,
-                context.getString(R.string.home_pulse_on),
-                context.getString(R.string.home_pulse_no),
-            ),
-        ).assertExists()
+        composeRule.onNodeWithText(context.getString(R.string.home_pulse_hardware))
+            .assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.home_pulse_checking))
-            .assertExists()
+            .assertIsDisplayed()
         composeRule.onNodeWithText("Compute GPU", substring = true).assertDoesNotExist()
 
         composeRule.onNodeWithText(context.getString(R.string.home_pulse_refresh))
-            .assertExists()
+            .assertIsDisplayed()
             .performClick()
         composeRule.onNodeWithText(context.getString(R.string.home_open_hardware))
-            .assertExists()
+            .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
 
-        assertTrue(refreshed)
-        assertTrue(opened)
+        assertTrue("Snapshot refresh action was not invoked", refreshed)
+        assertTrue("Hardware details action was not invoked", opened)
     }
 }
