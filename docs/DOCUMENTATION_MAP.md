@@ -3,6 +3,8 @@
 Single navigation hub connecting every authoritative document in `soobujmiah/droidnux`. **One topic = one authoritative home.** Secondary docs summarize and link back rather than duplicating full tables.
 
 > **Current reconciliation (2026-12-27):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`**. `AI-16` is active M1-SEC-06 source work, not verified. The full application-wide futuristic design, assistant, navigation, telemetry, accessibility and documentation request remains active; **M2 Design System** is the current first slice, while later requirements remain pending rather than rejected. PR #44 is open with CI-green source evidence at `941ca8e`, including shared subsystem headers and the captured-value Command Center snapshot; emulator/physical-device qualification is still separate. EN/BN contains **523 keys per locale**. The old product roadmap is retained as a labelled legacy appendix.
+>
+> **Separate design review overlay (2026-12-28):** [`architecture/EXTRATERRESTRIAL_UI_UX.md`](architecture/EXTRATERRESTRIAL_UI_UX.md) records the proposed **X0–X7** extraterrestrial design track, and [`design/extraterrestrial-command-center-prototype.html`](design/extraterrestrial-command-center-prototype.html) is the self-contained X2 design prototype. X0–X2 are design artifacts awaiting owner review; X3–X7 remain `NOT_STARTED`. This overlay does not replace the historical M0–M8 roadmap, promote feature statuses, wire live Android routes, or provide CI/emulator/physical-device evidence.
 
 ## Document Graph (Single Source of Truth)
 
@@ -14,7 +16,10 @@ README.md (public overview & quick links)
  ├── docs/PRODUCT_BLUEPRINT.md (vision, boundaries, invariants)
  ├── docs/architecture/
  │    ├── DROIDNUX_DESIGN_SYSTEM.md <── authoritative tokens, visual language, motion & accessibility
- │    └── ASSISTANT_EXPERIENCE.md <── navigation, real assistant states, voice/sound design-only contracts
+ │    ├── ASSISTANT_EXPERIENCE.md <── navigation, real assistant states, voice/sound design-only contracts
+ │    └── EXTRATERRESTRIAL_UI_UX.md <── separate X0–X7 audit/architecture/roadmap overlay (2026-12-28)
+ ├── docs/design/
+ │    └── extraterrestrial-command-center-prototype.html <── self-contained X2 design prototype; not live app state
  ├── docs/FEATURE_CATALOG.md  <── SINGLE canonical table (211 unique IDs, 0 duplicates)
  ├── docs/ROADMAP.md          <── current M0/M1 transformation overlay + labelled legacy M0–M8 plan
  ├── docs/PROGRESS.md         <── live counts, current findings, done/not-done queue
@@ -53,6 +58,7 @@ README.md (public overview & quick links)
 |---|---|
 | **Any implementation slice** | Before coding: update the relevant roadmap/report and ordered queue. After coding: `docs/PROGRESS.md` → relevant audit/report → `CURRENT_STATE.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` with exact executed results and pending gates. |
 | **Design tokens, navigation, assistant presence, motion or sound contract** | `docs/architecture/DROIDNUX_DESIGN_SYSTEM.md` and/or `ASSISTANT_EXPERIENCE.md` → `docs/ROADMAP.md` → `docs/PROGRESS.md` → `CURRENT_STATE.md` → `README.md` → EN/BN string parity and Compose/navigation tests → evidence digest with exact CI/device limits. Voice/audio remains design-only unless its own implementation slice is authorized. |
+| **X0–X2 extraterrestrial design artifact changes** | `architecture/EXTRATERRESTRIAL_UI_UX.md` and `design/extraterrestrial-command-center-prototype.html` → this map → `docs/ROADMAP.md` X-overlay → `docs/PROGRESS.md` and `CURRENT_STATE.md` design-review status → repeat HTML/SVG, EN/BN/ARIA and interaction checks. Keep X3–X7 `NOT_STARTED`; do not substitute static/JSDOM checks for CI, emulator or physical-device evidence. |
 | **Feature added, split, downgraded, or status changed** | `docs/FEATURE_CATALOG.md` (single master table only!) → `docs/PROGRESS.md` (exact counts) → `CURRENT_STATE.md` → `README.md` (if headline verified count changes) → transformation report if a milestone is affected. Downgrades must cite source evidence; promotions require CI + physical-device evidence. |
 | **Milestone code / app version bump (`versionName` / `versionCode`)** | `app/build.gradle.kts` → `docs/PROGRESS.md` → `CURRENT_STATE.md` → `docs/BUILD_RELEASE_DIAGNOSTICS.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` (add pending row + checklist) → `README.md` → transformation report if the milestone changes. |
 | **Owner device diagnostic export received** | Save verbatim redacted files under `docs/testing/evidence/<version>-<date>/` with `checksums.sha256` & `README.md` → `docs/testing/evidence/README.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` → promote eligible IDs in `docs/FEATURE_CATALOG.md` → `docs/PROGRESS.md` → `CURRENT_STATE.md`. |

@@ -2,7 +2,7 @@
 
 Human-maintained live ledger of milestone, feature, audit, and build progress. Canonical IDs live in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), step-by-step plans in [`ROADMAP.md`](ROADMAP.md), and build/device proof in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
 
-## Current State (`2026-12-27`)
+## Current State (`2026-12-28`)
 
 - **Branch:** `arena/17035b9a-droidnux`; **session base:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged); **original audit baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`.
 - **Baseline version:** `0.6.12-m5`, `versionCode = 31`. PR #43 source/documentation CI is green and merged; no new release or version bump is claimed.
@@ -18,6 +18,12 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 | **Total** | **211** | **39 + 4 + 18 + 150 = 211.** |
 
 `GPU-04` is normalized from `VERIFIED (device)` to `VERIFIED` with its historical E6 device scope stated explicitly. `AI-06/07/08` were downgraded to `NOT_STARTED` because source inspection found only unavailable typed descriptors. `AI-16` moved to `IN_PROGRESS` for the active M1-SEC-06 source slice; no feature was promoted to `VERIFIED`.
+
+### Extraterrestrial X0–X2 Design Review (`2026-12-28`)
+
+- **X0 audit / X1 architecture:** [EXTRATERRESTRIAL_UI_UX.md](architecture/EXTRATERRESTRIAL_UI_UX.md) records the proposed application-wide design track and real-state/rendering constraints. This is a design artifact, not an Android implementation claim.
+- **X2 prototype:** [extraterrestrial-command-center-prototype.html](design/extraterrestrial-command-center-prototype.html) is ready for owner review. Static HTML/SVG, 88 EN/BN text pairs, 9 ARIA pairs, JavaScript syntax and temporary JSDOM interaction checks passed; no real browser render, Android build, emulator, physical-device or performance claim is made.
+- **X3–X7:** `NOT_STARTED`. Owner review of X2 is the next gate; PR #44 remains open and no feature-catalog status changes are made by this overlay.
 
 ### Transformation Milestone Ledger
 
@@ -95,9 +101,10 @@ Both runs below executed source commit `5ea5abc237c5331227dd694234ae00424d7e47aa
 
 1. **DONE — documentation-first reconciliation:** this report, transformation report, roadmap, full catalog, current-state snapshot, README, documentation map, and evidence digest are synchronized with explicit done/not-done status.
 2. **DONE — `M1-SEC-06` source slice, PR #43 CI, and real-device test coverage:** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, host ciphertext-at-rest tests, real Gradle/Robolectric tests, lint, CPU/GPU APK checks, and **3 compiled androidTest cases** are present. **NOT DONE:** emulator/physical-device execution and real Android Keystore/GCM/device DataStore qualification.
-3. **IN PROGRESS — transformation M2 design slice:** PR #44 source and CI are complete for the current slice; obtain emulator/physical-device visual and accessibility evidence, then continue the application-wide subsystem implementation rather than stopping at Home. Voice/audio remains design-only until its own authorized slice.
-4. **AFTER THE DESIGN GATE — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Preserve the distinction between CI/Robolectric evidence and device evidence.
-5. **PENDING — transformation M3–M8 and remaining application-wide requirements:** continue as authorized implementation slices; they are unfinished, not rejected or implied complete by M2.
+3. **IN REVIEW — X2 extraterrestrial design prototype:** obtain owner review of the audit, architecture and self-contained prototype before X3 broad implementation. Do not treat static/JSDOM checks as visual device acceptance.
+4. **IN PROGRESS — transformation M2 design slice:** PR #44 source and CI are complete for the current slice; obtain emulator/physical-device visual and accessibility evidence, then continue the application-wide subsystem implementation rather than stopping at Home. Voice/audio remains design-only until its own authorized slice.
+5. **AFTER THE DESIGN GATE — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Preserve the distinction between CI/Robolectric evidence and device evidence.
+6. **PENDING — transformation M3–M8 and remaining application-wide requirements:** continue as authorized implementation slices; they are unfinished, not rejected or implied complete by M2.
 
 ## Historical Release Ledger (`2026-12-25` onward; superseded for current status)
 

@@ -11,6 +11,13 @@
 - **Required next evidence:** emulator/physical-device visual checks at compact/large sizes and large font scale, reduced-motion and TalkBack checks, plus continued application-wide subsystem implementation and capability-specific tests. No emulator or physical-device execution is claimed for PR #44.
 - **Voice/audio:** design-only; no microphone, STT/TTS, wake-word, playback or sound engine is implemented or claimed.
 
+## Extraterrestrial X2 Design Artifact Checks (`2026-12-28`; not device evidence)
+
+- **Artifacts:** [`../architecture/EXTRATERRESTRIAL_UI_UX.md`](../architecture/EXTRATERRESTRIAL_UI_UX.md) and [`../design/extraterrestrial-command-center-prototype.html`](../design/extraterrestrial-command-center-prototype.html). X0–X2 are design artifacts awaiting owner review; X3–X7 remain `NOT_STARTED`.
+- **Static checks passed:** HTML parsing, SVG path-data validation, JavaScript `node --check`, **88 EN/BN text pairs**, **9 EN/BN ARIA pairs**, `git diff --check`, and `scripts/verify_repo_hygiene.sh`.
+- **Interaction smoke passed:** a temporary JSDOM harness outside the repository exercised EN/BN text and ARIA switching, theme, compact layout, design-only assistant actions and OS reduced-motion changes.
+- **Evidence boundary:** no real browser engine, Android build, emulator, physical-device render, accessibility qualification or performance result was produced for this design artifact. These checks do not replace or alter the PR #44 CI evidence above.
+
 ## PR #43 Historical Evidence (Merged)
 
 - **Branch:** `arena/102a1969-droidnux`

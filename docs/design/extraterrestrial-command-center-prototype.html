@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-motion="full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title data-en="DroidNux Xeno Workstation — X2 Design Prototype" data-bn="DroidNux Xeno ওয়ার্কস্টেশন — X2 ডিজাইন প্রোটোটাইপ">DroidNux Xeno Workstation — X2 Design Prototype</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05070b;
+      --bg-deep: #020407;
+      --surface: rgba(13, 20, 30, .82);
+      --surface-strong: rgba(20, 29, 42, .94);
+      --surface-soft: rgba(20, 31, 43, .52);
+      --ink: #eaf4f2;
+      --muted: #a7b8c2;
+      --faint: #8296a3;
+      --teal: #63f5d2;
+      --cyan: #72d9ff;
+      --violet: #a78bfa;
+      --green: #b6f36a;
+      --amber: #f2c14e;
+      --danger: #ff8a80;
+      --line: rgba(114, 217, 255, .18);
+      --line-strong: rgba(99, 245, 210, .38);
+      --shadow: 0 24px 80px rgba(0, 0, 0, .34);
+      --radius: 28px;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif, "Noto Sans Bengali";
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f3f6f4;
+      --bg-deep: #e7eeeb;
+      --surface: rgba(255, 255, 255, .82);
+      --surface-strong: rgba(255, 255, 255, .96);
+      --surface-soft: rgba(231, 238, 235, .72);
+      --ink: #10252a;
+      --muted: #3f5558;
+      --faint: #526865;
+      --teal: #06614f;
+      --cyan: #0e6f88;
+      --violet: #5d3aa8;
+      --green: #3f6300;
+      --amber: #765000;
+      --danger: #a11d18;
+      --line: rgba(20, 122, 150, .2);
+      --line-strong: rgba(8, 116, 95, .42);
+      --shadow: 0 24px 70px rgba(16, 37, 42, .12);
+    }
+    * { box-sizing: border-box; }
+    html { min-width: 320px; background: var(--bg-deep); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: var(--sans);
+      background: var(--bg);
+      transition: color 180ms ease;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .22;
+      background-image:
+        linear-gradient(var(--line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--line) 1px, transparent 1px);
+      background-size: 72px 72px;
+      mask-image: linear-gradient(to bottom, black, transparent 82%);
+    }
+    button, summary { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, summary:focus-visible, a:focus-visible {
+      outline: 2px solid var(--teal);
+      outline-offset: 4px;
+    }
+    .shell {
+      position: relative;
+      width: min(1480px, 100%);
+      margin: 0 auto;
+      padding: 22px clamp(14px, 3vw, 42px) 34px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .brand-sigil { width: 42px; height: 42px; flex: 0 0 auto; }
+    .brand-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .18em;
+    }
+    .brand-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .control {
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .06em;
+      cursor: pointer;
+      transition: border-color 180ms ease, color 180ms ease, background 180ms ease;
+    }
+    .control:hover { color: var(--ink); border-color: var(--line-strong); }
+    .control[aria-pressed="true"] { color: var(--teal); border-color: var(--line-strong); }
+    .notice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 11px 15px;
+      border: 1px solid color-mix(in srgb, var(--amber) 28%, transparent);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--amber) 7%, var(--surface-soft));
+      color: var(--amber);
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.6;
+      letter-spacing: .04em;
+    }
+    .notice strong { font-weight: 700; }
+    .workspace {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr) minmax(260px, 310px);
+      gap: 16px;
+      align-items: start;
+    }
+    .spine {
+      position: sticky;
+      top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 12px 8px;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--surface-soft);
+      box-shadow: var(--shadow);
+    }
+    .spine-item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      min-height: 66px;
+      padding: 8px 3px;
+      border: 0;
+      border-radius: 17px;
+      background: transparent;
+      color: var(--faint);
+      cursor: pointer;
+      font-family: var(--mono);
+      font-size: 8px;
+      line-height: 1.35;
+      text-align: center;
+    }
+    .spine-item:hover, .spine-item[aria-current="true"] { color: var(--teal); background: color-mix(in srgb, var(--teal) 8%, transparent); }
+    .spine-dot {
+      display: block;
+      width: 17px;
+      height: 17px;
+      border: 1px solid currentColor;
+      border-radius: 45% 55% 62% 38%;
+      transform: rotate(28deg);
+      box-shadow: inset 0 0 0 4px var(--bg);
+    }
+    .spine-item[aria-current="true"] .spine-dot { background: currentColor; box-shadow: inset 0 0 0 4px var(--bg), 0 0 18px color-mix(in srgb, currentColor 35%, transparent); }
+    .main-column, .telemetry-column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .panel {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .panel::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 24px;
+      width: 72px;
+      height: 1px;
+      pointer-events: none;
+      background: var(--line-strong);
+    }
+    .panel > * { position: relative; z-index: 1; }
+    .panel-pad { padding: clamp(17px, 2.4vw, 28px); }
+    .eyebrow {
+      color: var(--teal);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .micro {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.65;
+      letter-spacing: .04em;
+    }
+    .assistant-stage {
+      min-height: 520px;
+      background: var(--surface);
+    }
+    .stage-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 24px 0;
+    }
+    .stage-head h1 {
+      margin: 7px 0 0;
+      max-width: 440px;
+      font-size: clamp(22px, 3vw, 34px);
+      font-weight: 560;
+      letter-spacing: -.04em;
+      line-height: 1.12;
+    }
+    .stage-head h1 .title-accent { color: var(--teal); }
+    .stage-badge {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .08em;
+    }
+    .entity-wrap {
+      position: relative;
+      width: min(100%, 570px);
+      margin: -4px auto -12px;
+      aspect-ratio: 1.08;
+    }
+    .entity-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .parallax-back { transform: translate(var(--parallax-x, 0px), var(--parallax-y, 0px)); transition: transform 180ms ease-out; }
+    .parallax-front { transform: translate(calc(var(--parallax-x, 0px) * -0.55), calc(var(--parallax-y, 0px) * -0.55)); transition: transform 180ms ease-out; }
+    .entity-caption {
+      position: absolute;
+      left: 50%;
+      bottom: 15px;
+      width: min(90%, 420px);
+      transform: translateX(-50%);
+      text-align: center;
+      pointer-events: none;
+    }
+    .entity-state {
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .1em;
+    }
+    .entity-detail { margin-top: 7px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .stage-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 24px 22px;
+    }
+    .stage-foot .micro { max-width: 65%; }
+    .text-action {
+      min-height: 44px;
+      padding: 9px 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--teal) 9%, transparent);
+      color: var(--teal);
+      font-family: var(--mono);
+      font-size: 10px;
+      cursor: pointer;
+    }
+    .operation-ribbon { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .operation {
+      min-width: 0;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 18px 18px 18px 5px;
+      background: var(--surface-soft);
+    }
+    .operation:nth-child(2) { border-radius: 18px 18px 5px 18px; }
+    .operation-label { color: var(--muted); font-family: var(--mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+    .operation-value { margin-top: 8px; color: var(--ink); font-size: 13px; line-height: 1.4; }
+    .operation-value.empty { color: var(--faint); font-family: var(--mono); font-size: 11px; }
+    .section-title { margin: 0; font-size: 15px; font-weight: 560; letter-spacing: -.01em; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 15px; }
+    .quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .quick-action {
+      position: relative;
+      min-height: 116px;
+      padding: 15px 13px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 22px 22px 22px 7px;
+      background: var(--surface-soft);
+      text-align: left;
+      cursor: pointer;
+      transition: transform 180ms ease, border-color 180ms ease;
+    }
+    .quick-action:nth-child(even) { border-radius: 22px 22px 7px 22px; }
+    .quick-action:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+    .quick-glyph { display: block; width: 25px; height: 25px; margin-bottom: 17px; color: var(--teal); }
+    .quick-title { display: block; font-size: 12px; font-weight: 600; }
+    .quick-sub { display: block; margin-top: 5px; color: var(--muted); font-family: var(--mono); font-size: 9px; line-height: 1.45; }
+    .constellation { padding: 20px; }
+    .constellation-map {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 17px;
+    }
+    .constellation-map::before {
+      content: "";
+      position: absolute;
+      inset: 18% 18%;
+      border: 1px dashed var(--line-strong);
+      border-radius: 50%;
+      transform: rotate(-18deg);
+      pointer-events: none;
+    }
+    .cap-node {
+      position: relative;
+      z-index: 1;
+      min-height: 92px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 18px 18px 18px 5px;
+      background: var(--surface-strong);
+    }
+    .cap-node:nth-child(even) { border-radius: 18px 18px 5px 18px; }
+    .cap-name { color: var(--cyan); font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+    .cap-state { margin-top: 9px; color: var(--muted); font-family: var(--mono); font-size: 9px; line-height: 1.5; }
+    .cap-evidence { margin-top: 8px; color: var(--faint); font-size: 10px; line-height: 1.4; }
+    .runtime-strip { display: grid; gap: 9px; margin-top: 16px; }
+    .runtime-row { display: flex; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 11px; }
+    .runtime-row span:first-child { color: var(--muted); }
+    .runtime-row span:last-child { color: var(--ink); font-family: var(--mono); font-size: 10px; text-align: right; }
+    .storage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 17px; }
+    .radial {
+      display: grid;
+      place-items: center;
+      aspect-ratio: 1;
+      padding: 12px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 47% 53% 58% 42%;
+      background: var(--surface-soft);
+      text-align: center;
+    }
+    .radial:nth-child(2) { border-radius: 53% 47% 42% 58%; }
+    .radial-value { color: var(--ink); font-family: var(--mono); font-size: 22px; }
+    .radial-label { margin-top: 5px; color: var(--muted); font-family: var(--mono); font-size: 9px; line-height: 1.45; }
+    .alert-list { display: grid; gap: 9px; margin-top: 15px; }
+    .alert-item { padding: 12px; border-left: 2px solid var(--line-strong); background: var(--surface-soft); color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .alert-item strong { display: block; margin-bottom: 4px; color: var(--ink); font-family: var(--mono); font-size: 10px; }
+    .lower-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+    details.panel { padding: 0; }
+    details.panel summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 19px 20px;
+      color: var(--ink);
+      cursor: pointer;
+      list-style: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    details.panel summary::-webkit-details-marker { display: none; }
+    details.panel summary::after { content: "+"; color: var(--teal); font-family: var(--mono); font-size: 18px; }
+    details.panel[open] summary::after { content: "−"; }
+    .details-body { padding: 0 20px 20px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+    .details-body p { margin: 0 0 10px; }
+    .details-body ul { margin: 0; padding-left: 17px; }
+    .details-body li + li { margin-top: 6px; }
+    .state-contract { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 9px; }
+    .state-contract th, .state-contract td { padding: 7px 5px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .state-contract th { color: var(--faint); font-weight: 500; }
+    .state-contract td:first-child { color: var(--cyan); white-space: nowrap; }
+    .state-contract td:last-child { color: var(--muted); }
+    .footer { display: flex; justify-content: space-between; gap: 15px; margin-top: 22px; color: var(--faint); font-family: var(--mono); font-size: 9px; line-height: 1.6; }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 10;
+      max-width: min(390px, calc(100vw - 40px));
+      padding: 13px 16px;
+      border: 1px solid var(--line-strong);
+      border-radius: 15px;
+      background: var(--surface-strong);
+      box-shadow: var(--shadow);
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1.5;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms ease;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .compact .workspace { grid-template-columns: 64px minmax(0, 1fr); }
+    .compact .telemetry-column { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compact .lower-grid { grid-template-columns: 1fr; }
+    html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after { animation: none !important; transition: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+    @media (max-width: 1120px) {
+      .workspace { grid-template-columns: 70px minmax(0, 1fr); }
+      .telemetry-column { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .lower-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 720px) {
+      .shell { padding: 14px 12px 24px; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .controls { justify-content: flex-start; }
+      .notice { align-items: flex-start; flex-direction: column; }
+      .workspace { display: flex; flex-direction: column; }
+      .spine { position: static; width: 100%; flex-direction: row; overflow-x: auto; padding: 8px; }
+      .spine-item { min-width: 66px; min-height: 58px; }
+      .main-column, .telemetry-column { width: 100%; }
+      .telemetry-column { display: flex; }
+      .assistant-stage { min-height: 470px; }
+      .stage-head { flex-direction: column; padding: 18px 18px 0; }
+      .stage-head h1 { font-size: 25px; }
+      .stage-foot { align-items: flex-start; flex-direction: column; padding: 0 18px 18px; }
+      .stage-foot .micro { max-width: 100%; }
+      .operation-ribbon, .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .entity-wrap { width: 100%; }
+      .entity-caption { bottom: 5px; }
+      .footer { flex-direction: column; }
+    }
+    @media (max-width: 420px) {
+      .operation-ribbon, .quick-grid, .storage-grid, .constellation-map { grid-template-columns: 1fr; }
+      .quick-action { min-height: 98px; }
+      .quick-glyph { margin-bottom: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell" id="prototype">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-sigil" viewBox="0 0 48 48" aria-hidden="true">
+          <defs><linearGradient id="sigilGradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--teal)"/><stop offset="1" stop-color="var(--violet)"/></linearGradient></defs>
+          <path d="M24 3C34 5 43 13 44 24c1 12-8 21-20 21C12 45 4 36 4 24 4 13 13 5 24 3Z" fill="none" stroke="url(#sigilGradient)" stroke-width="1.5"/>
+          <path d="M24 10c7 2 12 7 13 14-1 7-6 12-13 13-7-1-12-6-13-13 1-7 6-12 13-14Z" fill="none" stroke="var(--cyan)" stroke-width="1" transform="rotate(24 24 24)"/>
+          <circle cx="24" cy="24" r="4" fill="var(--teal)"/>
+          <circle cx="37" cy="12" r="2" fill="var(--violet)"/>
+        </svg>
+        <div>
+          <div class="brand-name">DROIDNUX <span style="color:var(--teal)">/ XENO</span></div>
+          <div class="brand-sub" data-en="Assistant workstation · X2 design prototype" data-bn="অ্যাসিস্ট্যান্ট ওয়ার্কস্টেশন · X2 ডিজাইন প্রোটোটাইপ">Assistant workstation · X2 design prototype</div>
+        </div>
+      </div>
+      <div class="controls" aria-label="Prototype controls" data-en-aria="Prototype controls" data-bn-aria="প্রোটোটাইপ নিয়ন্ত্রণ">
+        <button class="control" id="languageButton" type="button" aria-pressed="false" data-en="EN / বাং" data-bn="ইং / বাং" aria-label="Switch interface language to Bengali" data-en-aria="Switch interface language to Bengali" data-bn-aria="ইন্টারফেসের ভাষা ইংরেজিতে পরিবর্তন করুন">EN / বাং</button>
+        <button class="control" id="themeButton" type="button" aria-pressed="false" aria-label="Switch color theme" data-en-aria="Switch color theme" data-bn-aria="রঙের থিম পরিবর্তন করুন">LIGHT</button>
+        <button class="control" id="motionButton" type="button" aria-pressed="false" aria-label="Toggle reduced motion" data-en-aria="Toggle reduced motion" data-bn-aria="হ্রাসকৃত চলাচল নিয়ন্ত্রণ করুন">MOTION: FULL</button>
+        <button class="control" id="layoutButton" type="button" aria-pressed="false" aria-label="Toggle compact layout" data-en-aria="Toggle compact layout" data-bn-aria="সংক্ষিপ্ত বিন্যাস পরিবর্তন করুন">COMPACT</button>
+      </div>
+    </header>
+
+    <div class="notice" role="note">
+      <span><strong data-en="DESIGN PROTOTYPE — NOT A DEVICE SCREENSHOT" data-bn="ডিজাইন প্রোটোটাইপ — ডিভাইস স্ক্রিনশট নয়">DESIGN PROTOTYPE — NOT A DEVICE SCREENSHOT</strong><br><span data-en="No live telemetry, voice, permission or Android navigation is connected." data-bn="লাইভ তথ্য, ভয়েস, অনুমতি বা অ্যান্ড্রয়েড নেভিগেশন সংযুক্ত নেই।">No live telemetry, voice, permission or Android navigation is connected.</span></span>
+      <span class="micro" data-en="X0 audit · X1 architecture · X2 prototype" data-bn="X0 নিরীক্ষা · X1 স্থাপত্য · X2 প্রোটোটাইপ">X0 audit · X1 architecture · X2 prototype</span>
+    </div>
+
+    <div class="workspace">
+      <nav class="spine" aria-label="Workstation sections" data-en-aria="Workstation sections" data-bn-aria="ওয়ার্কস্টেশন বিভাগ">
+        <button class="spine-item" type="button" aria-current="true" data-section="assistant"><span class="spine-dot"></span><span data-en="Command" data-bn="কমান্ড">Command</span></button>
+        <button class="spine-item" type="button" data-section="assistant"><span class="spine-dot"></span><span data-en="Assistant" data-bn="অ্যাসিস্ট্যান্ট">Assistant</span></button>
+        <button class="spine-item" type="button" data-section="capabilities"><span class="spine-dot"></span><span data-en="Compute" data-bn="কম্পিউট">Compute</span></button>
+        <button class="spine-item" type="button" data-section="terminal"><span class="spine-dot"></span><span data-en="Terminal" data-bn="টার্মিনাল">Terminal</span></button>
+        <button class="spine-item" type="button" data-section="workspace"><span class="spine-dot"></span><span data-en="Workspace" data-bn="ওয়ার্কস্পেস">Workspace</span></button>
+        <button class="spine-item" type="button" data-section="settings"><span class="spine-dot"></span><span data-en="Settings" data-bn="সেটিংস">Settings</span></button>
+      </nav>
+
+      <main class="main-column">
+        <section class="panel assistant-stage" id="assistant" aria-labelledby="assistantTitle">
+          <div class="stage-head">
+            <div>
+              <div class="eyebrow" data-en="Living intelligence / real-state contract" data-bn="জীবন্ত বুদ্ধিমত্তা / বাস্তব-স্টেট চুক্তি">Living intelligence / real-state contract</div>
+              <h1 id="assistantTitle"><span class="title-lead" data-en="An unfamiliar intelligence." data-bn="অপরিচিত এক বুদ্ধিমত্তা।">An unfamiliar intelligence.</span> <span class="title-accent" data-en="An organic workstation." data-bn="একটি জৈব ওয়ার্কস্টেশন।">An organic workstation.</span></h1>
+            </div>
+            <div class="stage-badge" data-en="NO LIVE STATE / DESIGN PREVIEW" data-bn="লাইভ স্টেট সংযুক্ত নয় / ডিজাইন প্রিভিউ">NO LIVE STATE / DESIGN PREVIEW</div>
+          </div>
+
+          <div class="entity-wrap" id="entityStage">
+            <svg class="entity-svg" viewBox="0 0 600 540" role="img" aria-label="Abstract organic-mechanical assistant entity; design preview only" data-en-aria="Abstract organic-mechanical assistant entity; design preview only" data-bn-aria="জৈব-যান্ত্রিক অ্যাসিস্ট্যান্ট সত্তা; শুধু ডিজাইন প্রিভিউ">
+              <defs>
+                <radialGradient id="coreFill" cx="35%" cy="28%" r="75%">
+                  <stop offset="0" stop-color="var(--cyan)" stop-opacity=".72"/>
+                  <stop offset=".35" stop-color="var(--teal)" stop-opacity=".26"/>
+                  <stop offset=".72" stop-color="var(--violet)" stop-opacity=".13"/>
+                  <stop offset="1" stop-color="var(--bg)" stop-opacity=".1"/>
+                </radialGradient>
+                <linearGradient id="energyStroke" x1="0" y1="0" x2="1" y2="1">
+                  <stop stop-color="var(--teal)"/>
+                  <stop offset=".48" stop-color="var(--cyan)"/>
+                  <stop offset="1" stop-color="var(--violet)"/>
+                </linearGradient>
+                <linearGradient id="ionStroke" x1="0" y1="1" x2="1" y2="0">
+                  <stop stop-color="var(--green)" stop-opacity=".1"/>
+                  <stop offset=".5" stop-color="var(--green)" stop-opacity=".8"/>
+                  <stop offset="1" stop-color="var(--cyan)" stop-opacity=".1"/>
+                </linearGradient>
+                <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="7" result="blur"/>
+                  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+                <filter id="wideGlow" x="-80%" y="-80%" width="260%" height="260%">
+                  <feGaussianBlur stdDeviation="18"/>
+                </filter>
+              </defs>
+
+              <g class="parallax-back" opacity=".52">
+                <ellipse cx="300" cy="264" rx="222" ry="98" fill="none" stroke="var(--violet)" stroke-opacity=".3" stroke-width="1" transform="rotate(-24 300 264)"/>
+                <ellipse cx="300" cy="264" rx="190" ry="142" fill="none" stroke="var(--cyan)" stroke-opacity=".25" stroke-width="1" stroke-dasharray="3 13" transform="rotate(38 300 264)"/>
+                <path d="M72 302C141 169 249 102 367 112c94 8 151 62 172 133" fill="none" stroke="url(#energyStroke)" stroke-width="1.2" stroke-dasharray="2 11"/>
+                <circle cx="105" cy="206" r="4" fill="var(--violet)"/>
+                <circle cx="495" cy="175" r="3" fill="var(--cyan)"/>
+                <circle cx="455" cy="403" r="4" fill="var(--green)"/>
+              </g>
+
+              <g class="parallax-front">
+                <path d="M300 77C365 55 441 92 466 158c28 72 2 155-57 202-49 39-119 52-176 22-62-32-91-100-72-163 17-58 64-105 139-142Z" fill="url(#coreFill)" stroke="url(#energyStroke)" stroke-width="1.4"/>
+                <path d="M300 105c48-13 100 12 119 57 20 48 4 108-37 143-35 30-91 41-137 20-49-22-72-74-57-123 14-44 51-83 112-97Z" fill="none" stroke="var(--cyan)" stroke-opacity=".52" stroke-width="1" transform="rotate(18 300 264)"/>
+                <path d="M300 137c35-7 72 12 85 43 14 34 2 77-26 101-25 22-65 29-98 14-35-16-51-53-40-88 10-31 36-59 79-70Z" fill="var(--bg)" fill-opacity=".36" stroke="url(#ionStroke)" stroke-width="1.3" transform="rotate(-17 300 264)"/>
+                <path d="M300 174c22-3 45 10 53 29 9 22 1 48-16 63-16 14-41 18-61 9-22-10-32-33-25-55 6-19 20-37 49-46Z" fill="url(#coreFill)" stroke="var(--teal)" stroke-opacity=".7" stroke-width="1.2"/>
+                <path d="M300 197c13-1 26 7 30 18 5 13 0 28-10 36-9 8-24 10-35 5-13-6-19-19-14-32 4-11 12-21 29-27Z" fill="var(--teal)" fill-opacity=".2" stroke="var(--cyan)" stroke-width="1"/>
+                <circle cx="300" cy="232" r="8" fill="var(--teal)" filter="url(#softGlow)"/>
+                <circle cx="300" cy="232" r="3" fill="var(--ink)"/>
+
+                <path d="M153 251c39-89 126-143 221-131 74 9 123 55 139 119" fill="none" stroke="url(#energyStroke)" stroke-width="2" stroke-linecap="round"/>
+                <path d="M447 251c-39 89-126 143-221 131-74-9-123-55-139-119" fill="none" stroke="url(#ionStroke)" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="4 9"/>
+                <path d="M174 164c51-54 134-77 207-48" fill="none" stroke="var(--violet)" stroke-opacity=".72" stroke-width="1.2" stroke-linecap="round"/>
+                <path d="M426 376c-51 54-134 77-207 48" fill="none" stroke="var(--cyan)" stroke-opacity=".55" stroke-width="1.2" stroke-linecap="round"/>
+
+                <g fill="var(--teal)" filter="url(#softGlow)">
+                  <circle cx="154" cy="190" r="3"/><circle cx="446" cy="337" r="3"/><circle cx="389" cy="105" r="2.5"/><circle cx="207" cy="407" r="2.5"/>
+                </g>
+                <g fill="var(--violet)">
+                  <circle cx="112" cy="303" r="3"/><circle cx="488" cy="218" r="2.5"/><circle cx="335" cy="170" r="2"/>
+                </g>
+                <g fill="var(--green)">
+                  <circle cx="244" cy="90" r="2"/><circle cx="399" cy="438" r="3"/><circle cx="176" cy="90" r="2"/>
+                </g>
+                <g stroke="var(--cyan)" stroke-opacity=".5" stroke-width="1">
+                  <path d="M300 90v34M300 340v34M90 232h34M376 232h34"/>
+                  <path d="M202 134l18 18M380 312l18 18M202 330l18-18M380 152l18-18"/>
+                </g>
+              </g>
+            </svg>
+            <div class="entity-caption">
+              <div class="entity-state" data-en="NO LIVE STATE / DESIGN PREVIEW" data-bn="লাইভ স্টেট সংযুক্ত নয় / ডিজাইন প্রিভিউ">NO LIVE STATE / DESIGN PREVIEW</div>
+              <div class="entity-detail" data-en="No voice, speech, tool execution or generation is inferred." data-bn="ভয়েস, স্পিচ, টুল এক্সিকিউশন বা জেনারেশন অনুমান করা হয়নি।">No voice, speech, tool execution or generation is inferred.</div>
+            </div>
+          </div>
+          <div class="stage-foot">
+            <div class="micro" data-en="Organic geometry is a visual contract. Motion is disabled at idle and under reduced motion." data-bn="জৈব জ্যামিতি একটি ভিজ্যুয়াল চুক্তি। নিষ্ক্রিয় অবস্থায় এবং হ্রাসকৃত চলাচল-এ চলাচল বন্ধ।">Organic geometry is a visual contract. Motion is disabled at idle and under reduced motion.</div>
+            <button class="text-action" type="button" data-prototype-action="assistant" data-en="Inspect state contract" data-bn="স্টেট চুক্তি দেখুন">Inspect state contract</button>
+          </div>
+        </section>
+
+        <section class="operation-ribbon" aria-label="Current operation slots; not connected" data-en-aria="Current operation slots; not connected" data-bn-aria="বর্তমান অপারেশন স্থান; সংযুক্ত নয়">
+          <div class="operation">
+            <div class="operation-label" data-en="Active operation" data-bn="সক্রিয় অপারেশন">Active operation</div>
+            <div class="operation-value empty" data-en="NOT SAMPLED / DESIGN ONLY" data-bn="নমুনা নেই / শুধু ডিজাইন">NOT SAMPLED / DESIGN ONLY</div>
+          </div>
+          <div class="operation">
+            <div class="operation-label" data-en="Local AI model" data-bn="লোকাল AI মডেল">Local AI model</div>
+            <div class="operation-value empty" data-en="NOT SAMPLED / NO LIVE SNAPSHOT" data-bn="নমুনা নেই / লাইভ স্ন্যাপশট নেই">NOT SAMPLED / NO LIVE SNAPSHOT</div>
+          </div>
+          <div class="operation">
+            <div class="operation-label" data-en="Execution" data-bn="এক্সিকিউশন">Execution</div>
+            <div class="operation-value empty" data-en="NOT SAMPLED / NO LIVE SESSION" data-bn="নমুনা নেই / লাইভ সেশন নেই">NOT SAMPLED / NO LIVE SESSION</div>
+          </div>
+        </section>
+
+        <section class="panel panel-pad" aria-labelledby="quickTitle">
+          <div class="section-head">
+            <h2 class="section-title" id="quickTitle" data-en="Contextual control zones" data-bn="প্রসঙ্গভিত্তিক কন্ট্রোল জোন">Contextual control zones</h2>
+            <span class="micro" data-en="DESIGN-ONLY ACTIONS" data-bn="শুধু ডিজাইন অ্যাকশন">DESIGN-ONLY ACTIONS</span>
+          </div>
+          <div class="quick-grid">
+            <button class="quick-action" type="button" data-prototype-action="assistant">
+              <svg class="quick-glyph" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2c6 1 11 6 12 12-1 7-6 12-12 12S2 21 2 14C2 8 7 3 14 2Z" fill="none" stroke="currentColor"/><path d="M14 7c4 1 7 4 7 7s-3 6-7 7c-4-1-7-4-7-7s3-6 7-7Z" fill="none" stroke="currentColor" transform="rotate(25 14 14)"/><circle cx="14" cy="14" r="2" fill="currentColor"/></svg>
+              <span class="quick-title" data-en="Assistant" data-bn="অ্যাসিস্ট্যান্ট">Assistant</span><span class="quick-sub" data-en="Real-state design contract" data-bn="বাস্তব-স্টেটের ডিজাইন চুক্তি">Real-state design contract</span>
+            </button>
+            <button class="quick-action" type="button" data-prototype-action="terminal">
+              <svg class="quick-glyph" viewBox="0 0 28 28" aria-hidden="true"><path d="M4 5h20v18H4z" fill="none" stroke="currentColor"/><path d="m8 11 4 3-4 3m6 0h6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="quick-title" data-en="Terminal" data-bn="টার্মিনাল">Terminal</span><span class="quick-sub" data-en="Execution chamber" data-bn="এক্সিকিউশন চেম্বার">Execution chamber</span>
+            </button>
+            <button class="quick-action" type="button" data-prototype-action="workspace">
+              <svg class="quick-glyph" viewBox="0 0 28 28" aria-hidden="true"><path d="M5 7c4-3 8 2 12 0s6 0 6 0v15c-4 3-8-2-12 0s-6 0-6 0Z" fill="none" stroke="currentColor"/><path d="M10 5v15m8-15v15" fill="none" stroke="currentColor" opacity=".55"/></svg>
+              <span class="quick-title" data-en="Workspace" data-bn="ওয়ার্কস্পেস">Workspace</span><span class="quick-sub" data-en="SAF-bounded files" data-bn="SAF-সীমাবদ্ধ ফাইল">SAF-bounded files</span>
+            </button>
+            <button class="quick-action" type="button" data-prototype-action="settings">
+              <svg class="quick-glyph" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3v4m0 14v4M3 14h4m14 0h4M6 6l3 3m10 10 3 3M6 22l3-3M19 9l3-3" stroke="currentColor" stroke-linecap="round"/><circle cx="14" cy="14" r="5" fill="none" stroke="currentColor"/></svg>
+              <span class="quick-title" data-en="Self-test" data-bn="স্ব-পরীক্ষা">Self-test</span><span class="quick-sub" data-en="Evidence, not theatre" data-bn="প্রমাণ, অভিনয় নয়">Evidence, not theatre</span>
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <aside class="telemetry-column" aria-label="System constellation; design preview" data-en-aria="System constellation; design preview" data-bn-aria="সিস্টেম নক্ষত্রমণ্ডল; ডিজাইন প্রিভিউ">
+        <section class="panel constellation" id="capabilities" aria-labelledby="capabilityTitle">
+          <div class="eyebrow" data-en="Intelligent environmental awareness" data-bn="বুদ্ধিমান পরিবেশ সচেতনতা">Intelligent environmental awareness</div>
+          <h2 class="section-title" id="capabilityTitle" style="margin-top:8px" data-en="Capability constellation" data-bn="সক্ষমতা নক্ষত্রমণ্ডল">Capability constellation</h2>
+          <div class="constellation-map">
+            <div class="cap-node"><div class="cap-name">CPU</div><div class="cap-state" data-en="VERIFY REQUIRED" data-bn="যাচাই প্রয়োজন">VERIFY REQUIRED</div><div class="cap-evidence" data-en="Topology ≠ sustained qualification" data-bn="টপোলজি ≠ টেকসই যোগ্যতা">Topology ≠ sustained qualification</div></div>
+            <div class="cap-node"><div class="cap-name">GPU</div><div class="cap-state" data-en="NOT SAMPLED" data-bn="নমুনা নেই">NOT SAMPLED</div><div class="cap-evidence" data-en="Graphics ≠ compute" data-bn="গ্রাফিক্স ≠ কম্পিউট">Graphics ≠ compute</div></div>
+            <div class="cap-node"><div class="cap-name">NPU</div><div class="cap-state" data-en="NOT SAMPLED / VERIFY" data-bn="নমুনা নেই / যাচাই">NOT SAMPLED / VERIFY</div><div class="cap-evidence" data-en="No fictional acceleration" data-bn="কাল্পনিক ত্বরান নেই">No fictional acceleration</div></div>
+            <div class="cap-node"><div class="cap-name" data-en="RUNTIME" data-bn="রানটাইম">RUNTIME</div><div class="cap-state" data-en="NO LIVE SNAPSHOT" data-bn="লাইভ স্ন্যাপশট নেই">NO LIVE SNAPSHOT</div><div class="cap-evidence" data-en="Evidence tiers remain explicit" data-bn="প্রমাণের স্তর স্পষ্ট থাকবে">Evidence tiers remain explicit</div></div>
+          </div>
+          <div class="runtime-strip">
+            <div class="runtime-row"><span data-en="Execution environment" data-bn="এক্সিকিউশন পরিবেশ">Execution environment</span><span data-en="NOT CONNECTED" data-bn="সংযুক্ত নয়">NOT CONNECTED</span></div>
+            <div class="runtime-row"><span data-en="Network policy" data-bn="নেটওয়ার্ক নীতি">Network policy</span><span data-en="OFFLINE-FIRST / DESIGN POLICY" data-bn="অফলাইন-প্রথম / ডিজাইন নীতি">OFFLINE-FIRST / DESIGN POLICY</span></div>
+            <div class="runtime-row"><span data-en="Thermal signal" data-bn="থার্মাল সিগন্যাল">Thermal signal</span><span data-en="NOT SAMPLED" data-bn="নমুনা নেই">NOT SAMPLED</span></div>
+          </div>
+        </section>
+
+        <section class="panel panel-pad" id="workspace" aria-labelledby="storageTitle">
+          <div class="eyebrow" data-en="Real units only" data-bn="শুধু বাস্তব ইউনিট">Real units only</div>
+          <h2 class="section-title" id="storageTitle" style="margin-top:8px" data-en="Storage &amp; memory" data-bn="স্টোরেজ ও মেমরি">Storage &amp; memory</h2>
+          <div class="storage-grid">
+            <div class="radial"><div><div class="radial-value">—</div><div class="radial-label"><span data-en="WORKSPACE" data-bn="ওয়ার্কস্পেস">WORKSPACE</span><br><span data-en="QUOTA NOT SAMPLED" data-bn="কোটা নমুনা নেই">QUOTA NOT SAMPLED</span></div></div></div>
+            <div class="radial"><div><div class="radial-value">—</div><div class="radial-label"><span data-en="MODELS" data-bn="মডেল">MODELS</span><br><span data-en="QUOTA NOT SAMPLED" data-bn="কোটা নমুনা নেই">QUOTA NOT SAMPLED</span></div></div></div>
+          </div>
+          <p class="micro" style="margin:17px 0 0" data-en="Radial indicators will use real quota fractions and units in the Android implementation. No percentage is invented here." data-bn="অ্যান্ড্রয়েড বাস্তবায়নে রেডিয়াল সূচক বাস্তব কোটা ভগ্নাংশ ও একক ব্যবহার করবে। এখানে কোনো শতাংশ অনুমান করা হয়নি।">Radial indicators will use real quota fractions and units in the Android implementation. No percentage is invented here.</p>
+        </section>
+
+        <section class="panel panel-pad" id="terminal" aria-labelledby="alertTitle">
+          <div class="eyebrow" data-en="Important system alerts" data-bn="গুরুত্বপূর্ণ সিস্টেম সতর্কতা">Important system alerts</div>
+          <h2 class="section-title" id="alertTitle" style="margin-top:8px" data-en="Signal layer" data-bn="সিগন্যাল স্তর">Signal layer</h2>
+          <div class="alert-list">
+            <div class="alert-item"><strong data-en="ALERTS NOT SAMPLED" data-bn="সতর্কতার নমুনা নেই">ALERTS NOT SAMPLED</strong><span data-en="Prototype only; no device state is being read." data-bn="শুধু ডিজাইন প্রিভিউ; কোনো ডিভাইস স্টেট পড়া হচ্ছে না।">Prototype only; no device state is being read.</span></div>
+            <div class="alert-item"><strong data-en="PRIVACY BOUNDARY" data-bn="গোপনীয়তা সীমা">PRIVACY BOUNDARY</strong><span data-en="Design policy: offline-first · explicit opt-in · SAF only" data-bn="ডিজাইন নীতি: অফলাইন-প্রথম · স্পষ্ট সম্মতি · শুধু SAF">Design policy: offline-first · explicit opt-in · SAF only</span></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="lower-grid">
+      <details class="panel" id="stateContract">
+        <summary data-en="Assistant state contract" data-bn="অ্যাসিস্ট্যান্ট স্টেট চুক্তি">Assistant state contract</summary>
+        <div class="details-body">
+          <p data-en="The production resolver must emit only states backed by real application state. Voice and tool rows below are design contracts, not active capabilities." data-bn="প্রোডাকশন রেজলভার শুধুমাত্র বাস্তব অ্যাপ স্টেট থেকে নির্ধারিত স্টেট দেবে। নিচের ভয়েস ও টুল সারি গুলো ডিজাইন চুক্তি, সক্রিয় সক্ষমতা নয়।">The production resolver must emit only states backed by real application state. Voice and tool rows below are design contracts, not active capabilities.</p>
+          <table class="state-contract">
+            <thead><tr><th data-en="STATE" data-bn="স্টেট">STATE</th><th data-en="SOURCE / STATUS" data-bn="উৎস / অবস্থা">SOURCE / STATUS</th></tr></thead>
+            <tbody>
+              <tr><td>IDLE</td><td data-en="Resolved from real application state" data-bn="বাস্তব অ্যাপ স্টেট থেকে নির্ধারিত">Resolved from real application state</td></tr>
+              <tr><td>PROCESSING</td><td data-en="Loading / model fetch" data-bn="লোড হচ্ছে / মডেল আনা">Loading / model fetch</td></tr>
+              <tr><td>GENERATING</td><td data-en="Real generation flag" data-bn="বাস্তব জেনারেশন ফ্ল্যাগ">Real generation flag</td></tr>
+              <tr><td>AWAITING_CONFIRMATION</td><td data-en="Pending model switch" data-bn="মডেল পরিবর্তন অপেক্ষমাণ">Pending model switch</td></tr>
+              <tr><td>PAUSED / OFFLINE / ERROR</td><td data-en="Existing real state" data-bn="বিদ্যমান বাস্তব স্টেট">Existing real state</td></tr>
+              <tr><td>LISTENING / TRANSCRIBING</td><td data-en="Design only — no STT" data-bn="শুধু ডিজাইন — STT নেই">Design only — no STT</td></tr>
+              <tr><td>SPEAKING</td><td data-en="Design only — no TTS" data-bn="শুধু ডিজাইন — TTS নেই">Design only — no TTS</td></tr>
+              <tr><td>TOOL_EXECUTING</td><td data-en="Design only — no unified tool state" data-bn="শুধু ডিজাইন — সমন্বিত টুল স্টেট নেই">Design only — no unified tool state</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="panel">
+        <summary data-en="Rendering &amp; motion budget" data-bn="রেন্ডারিং ও চলাচল বাজেট">Rendering &amp; motion budget</summary>
+        <div class="details-body">
+          <ul>
+            <li data-en="Native Compose Canvas 2D is the selected prototype approach; no new rendering dependency." data-bn="Native Compose Canvas 2D নির্বাচিত প্রোটোটাইপ পদ্ধতি; নতুন রেন্ডারিং নির্ভরতা নেই।">Native Compose Canvas 2D is the selected prototype approach; no new rendering dependency.</li>
+            <li data-en="Idle entity and background are static. Active motion requires a real processing/generating state." data-bn="নিষ্ক্রিয় সত্তা ও পটভূমি স্থির। সক্রিয় চলাচল বাস্তব প্রক্রিয়াকরণ/জেনারেশন স্টেটে প্রয়োজন।">Idle entity and background are static. Active motion requires a real processing/generating state.</li>
+            <li data-en="Shaders and 3D rendering are deferred until measured need, GPU compatibility and thermal evidence exist." data-bn="শেডার ও 3D রেন্ডারিং মাপা প্রয়োজন, জিপিইউ সামঞ্জস্য ও তাপীয় প্রমাণ পাওয়া পর্যন্ত স্থগিত।">Shaders and 3D rendering are deferred until measured need, GPU compatibility and thermal evidence exist.</li>
+            <li data-en="Pointer parallax in this browser prototype is optional and disabled by reduced motion." data-bn="এই ব্রাউজার প্রোটোটাইপে পয়েন্টার প্যারালাক্স ঐচ্ছিক এবং হ্রাসকৃত চলাচল-এ বন্ধ।">Pointer parallax in this browser prototype is optional and disabled by reduced motion.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="panel">
+        <summary data-en="Accessibility &amp; localization" data-bn="প্রবেশযোগ্যতা ও স্থানীয়করণ">Accessibility &amp; localization</summary>
+        <div class="details-body">
+          <p data-en="Use the EN / বাং control to review prototype labels. Production requires complete user-facing EN/BN resources, including content descriptions and legacy hard-coded labels." data-bn="প্রোটোটাইপ-এর লেবেল পর্যালোচনা করতে EN / বাং বাটন ব্যবহার করুন। প্রোডাকশনে কনটেন্ট বর্ণনা ও প্রোটোটাইপে সরাসরি লেখা লেবেল সহ সম্পূর্ণ ইংরেজি/বাংলা রিসোর্স প্রয়োজন।">Use the EN / বাং control to review prototype labels. Production requires complete user-facing EN/BN resources, including content descriptions and legacy hard-coded labels.</p>
+          <p data-en="Animation is never the only information channel. Text, semantics, contrast and reduced-motion fallbacks remain authoritative." data-bn="অ্যানিমেশন কখনো একমাত্র তথ্য চ্যানেল নয়। লেখা, অ্যাক্সেসিবিলিটি তথ্য, বৈপরীত্য ও হ্রাসকৃত চলাচল-এর বিকল্প চূড়ান্ত থাকবে।">Animation is never the only information channel. Text, semantics, contrast and reduced-motion fallbacks remain authoritative.</p>
+        </div>
+      </details>
+    </div>
+
+    <footer class="footer">
+      <span data-en="DROIDNUX XENO WORKSTATION · X2 HIGH-FIDELITY DESIGN PROTOTYPE" data-bn="DROIDNUX XENO ওয়ার্কস্টেশন · X2 উচ্চ-গুণগত ডিজাইন প্রোটোটাইপ">DROIDNUX XENO WORKSTATION · X2 HIGH-FIDELITY DESIGN PROTOTYPE</span>
+      <span data-en="No device verification · No performance claim · PR #44 remains open" data-bn="কোনো ডিভাইস যাচাই নয় · কোনো পারফরম্যান্স দাবি নয় · PR #44 খোলা আছে">No device verification · No performance claim · PR #44 remains open</span>
+    </footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const prototype = document.getElementById('prototype');
+      const toast = document.getElementById('toast');
+      const languageButton = document.getElementById('languageButton');
+      const themeButton = document.getElementById('themeButton');
+      const motionButton = document.getElementById('motionButton');
+      const layoutButton = document.getElementById('layoutButton');
+      const entityStage = document.getElementById('entityStage');
+      const systemReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let language = 'en';
+      let requestedMotion = root.dataset.motion;
+      let toastTimer;
+      const messages = {
+        en: {
+          designOnly: 'Design prototype only — this control does not navigate or execute an Android operation.',
+          stateContract: 'State contract opened below. Voice, speech and tool states remain design-only until real pipelines exist.',
+          light: 'LIGHT', dark: 'DARK', full: 'MOTION: FULL', reduced: 'MOTION: REDUCED',
+          compact: 'COMPACT', expanded: 'EXPANDED',
+          languageAction: 'Switch interface language to Bengali',
+          themeAction: 'Switch color theme', motionAction: 'Toggle reduced motion', layoutAction: 'Toggle compact layout'
+        },
+        bn: {
+          designOnly: 'শুধু ডিজাইন প্রোটোটাইপ — এই বাটন অ্যান্ড্রয়েড নেভিগেশন বা কোনো কার্যক্রম সম্পাদন করে না।',
+          stateContract: 'নিচে স্টেট চুক্তি খোলা হয়েছে। বাস্তব পাইপলাইন না থাকা পর্যন্ত ভয়েস, স্পিচ ও টুল স্টেট শুধু ডিজাইন।',
+          light: 'আলো', dark: 'অন্ধকার', full: 'চলাচল: সম্পূর্ণ', reduced: 'চলাচল: হ্রাস',
+          compact: 'সংক্ষিপ্ত', expanded: 'সম্প্রসারিত',
+          languageAction: 'ইন্টারফেসের ভাষা ইংরেজিতে পরিবর্তন করুন',
+          themeAction: 'রঙের থিম পরিবর্তন করুন', motionAction: 'হ্রাসকৃত চলাচল নিয়ন্ত্রণ করুন', layoutAction: 'সংক্ষিপ্ত বিন্যাস পরিবর্তন করুন'
+        }
+      };
+      function updateControlLabels() {
+        const copy = messages[language];
+        languageButton.setAttribute('aria-label', copy.languageAction);
+        themeButton.setAttribute('aria-label', copy.themeAction);
+        motionButton.setAttribute('aria-label', copy.motionAction);
+        layoutButton.setAttribute('aria-label', copy.layoutAction);
+      }
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('visible'), 4200);
+      }
+      function applyLanguage(next) {
+        language = next;
+        root.lang = next;
+        document.querySelectorAll('[data-en]').forEach((element) => {
+          const value = next === 'bn' ? element.dataset.bn : element.dataset.en;
+          if (value !== undefined) element.textContent = value;
+        });
+        document.querySelectorAll('[data-en-aria]').forEach((element) => {
+          const value = next === 'bn' ? element.dataset.bnAria : element.dataset.enAria;
+          if (value !== undefined) element.setAttribute('aria-label', value);
+        });
+        languageButton.setAttribute('aria-pressed', String(next === 'bn'));
+        updateControlLabels();
+      }
+      function applyTheme(next) {
+        root.dataset.theme = next;
+        themeButton.textContent = next === 'dark' ? messages[language].light : messages[language].dark;
+        themeButton.setAttribute('aria-pressed', String(next === 'light'));
+        updateControlLabels();
+      }
+      function applyMotion(next) {
+        requestedMotion = next;
+        const effective = next === 'full' && systemReducedMotion.matches ? 'reduced' : next;
+        root.dataset.motion = effective;
+        motionButton.textContent = effective === 'reduced' ? messages[language].reduced : messages[language].full;
+        motionButton.setAttribute('aria-pressed', String(effective === 'reduced'));
+        if (effective === 'reduced') {
+          entityStage.style.setProperty('--parallax-x', '0px');
+          entityStage.style.setProperty('--parallax-y', '0px');
+        }
+        updateControlLabels();
+      }
+      function applyLayout(compact) {
+        prototype.classList.toggle('compact', compact);
+        layoutButton.textContent = compact ? messages[language].expanded : messages[language].compact;
+        layoutButton.setAttribute('aria-pressed', String(compact));
+        updateControlLabels();
+      }
+      languageButton.addEventListener('click', () => {
+        applyLanguage(language === 'en' ? 'bn' : 'en');
+        applyTheme(root.dataset.theme);
+        applyMotion(requestedMotion);
+        applyLayout(prototype.classList.contains('compact'));
+      });
+      themeButton.addEventListener('click', () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+      motionButton.addEventListener('click', () => applyMotion(root.dataset.motion === 'full' ? 'reduced' : 'full'));
+      layoutButton.addEventListener('click', () => applyLayout(!prototype.classList.contains('compact')));
+      document.querySelectorAll('.spine-item').forEach((button) => {
+        button.addEventListener('click', () => {
+          document.querySelectorAll('.spine-item').forEach((item) => item.removeAttribute('aria-current'));
+          button.setAttribute('aria-current', 'true');
+          showToast(messages[language].designOnly);
+        });
+      });
+      document.querySelectorAll('[data-prototype-action]').forEach((button) => {
+        button.addEventListener('click', () => {
+          if (button.dataset.prototypeAction === 'assistant') {
+            document.getElementById('stateContract').open = true;
+            document.getElementById('stateContract').scrollIntoView({ behavior: root.dataset.motion === 'reduced' ? 'auto' : 'smooth', block: 'nearest' });
+            showToast(messages[language].stateContract);
+          } else {
+            showToast(messages[language].designOnly);
+          }
+        });
+      });
+      entityStage.addEventListener('pointermove', (event) => {
+        if (root.dataset.motion === 'reduced' || systemReducedMotion.matches || !window.matchMedia('(pointer: fine)').matches) return;
+        const bounds = entityStage.getBoundingClientRect();
+        const x = ((event.clientX - bounds.left) / bounds.width - .5) * 16;
+        const y = ((event.clientY - bounds.top) / bounds.height - .5) * 16;
+        entityStage.style.setProperty('--parallax-x', `${x}px`);
+        entityStage.style.setProperty('--parallax-y', `${y}px`);
+      });
+      entityStage.addEventListener('pointerleave', () => {
+        entityStage.style.setProperty('--parallax-x', '0px');
+        entityStage.style.setProperty('--parallax-y', '0px');
+      });
+      if (typeof systemReducedMotion.addEventListener === 'function') {
+        systemReducedMotion.addEventListener('change', () => applyMotion(requestedMotion));
+      }
+      applyLanguage('en');
+      applyTheme('dark');
+      applyMotion(requestedMotion);
+      applyLayout(false);
+    })();
+  </script>
+</body>
+</html>

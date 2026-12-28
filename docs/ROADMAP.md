@@ -4,6 +4,19 @@ Step-by-step engineering blueprint for the owner’s transformation request, wit
 
 > **Namespace note (2026-12-27):** The current transformation request uses **M0 = repository audit**, **M1 = security/reliability remediation**, and **M2 = Design System** as the current first slice. The full application-wide futuristic design request remains active; later requirements are pending, not rejected. The legacy product roadmap below also uses M0–M8 for different product stages. Do not treat the legacy statuses as current transformation status. See [`research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md) for the milestone companion.
 
+## Extraterrestrial Design Review Overlay (`2026-12-28`)
+
+This is a separate **X0–X7** design track, not a renaming of the historical M0–M8 product plan above or below. The audit, proposed architecture and self-contained Command Center prototype are ready for owner review; no broad application implementation is authorized by this overlay.
+
+| Track | Status | Artifact / next gate |
+|---|---|---|
+| X0 — Existing design audit | **COMPLETE — design audit only** | [`architecture/EXTRATERRESTRIAL_UI_UX.md`](architecture/EXTRATERRESTRIAL_UI_UX.md) |
+| X1 — Visual/motion/component/rendering architecture | **COMPLETE — proposed architecture** | Token, component, real-state and rendering boundaries in the same document |
+| X2 — High-fidelity Command Center prototype | **COMPLETE — design artifact awaiting owner review** | [`design/extraterrestrial-command-center-prototype.html`](design/extraterrestrial-command-center-prototype.html); static/JSDOM checks only, not a device render |
+| X3–X7 — Assistant, subsystems, motion, verification and acceptance | **NOT_STARTED** | Owner review of X2 is the next gate; CI, emulator and physical-device evidence remain separate |
+
+PR #44 remains open. Existing routes, state ownership, terminal/SAF behavior, permissions, inference/providers and security controls are preserved; this overlay does not promote feature statuses or claim device acceptance.
+
 ## Current Transformation Roadmap (`2026-12-27`)
 
 | Milestone | Status | Done / evidenced | Exit gate / not done |

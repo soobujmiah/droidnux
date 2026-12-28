@@ -5,6 +5,7 @@
 - **Baseline:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged), version `0.6.12-m5`, `versionCode = 31`.
 - **Branch:** `arena/17035b9a-droidnux`.
 - **Scope:** original visual identity, shared tokens, reusable components, motion/accessibility rules, and the visual foundation for the Command Center and assistant. This is the transformation M2 label, not the legacy execution/terminal M2 milestone.
+- **Separate design-review overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) proposes the X0–X7 application-wide design track and X2 prototype. It does not supersede this committed M2 contract or imply X3–X7 implementation.
 
 ## 1. Design intent
 
