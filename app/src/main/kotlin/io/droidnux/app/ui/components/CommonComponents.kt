@@ -65,11 +65,13 @@ fun StatusBadge(
         color = containerColor,
         contentColor = contentColor,
         shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Pill),
-        modifier = modifier.semantics { contentDescription = "Status: $label" },
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = label },
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }

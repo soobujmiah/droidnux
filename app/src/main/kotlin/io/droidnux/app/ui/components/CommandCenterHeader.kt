@@ -9,7 +9,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -52,17 +51,22 @@ fun CommandCenterHeader(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 StatusBadge(
                     label = connectivityLabel,
                     containerColor = connectivityContainer,
                     contentColor = connectivityContent,
+                    modifier = Modifier.weight(1f),
                 )
                 state.buildInfo?.let { build ->
                     StatusBadge(
                         label = "v${build.versionName}",
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -100,7 +104,7 @@ fun CommandCenterHeader(
             FilledTonalButton(
                 onClick = onOpenRuntime,
                 modifier = Modifier
-                    .align(Alignment.End)
+                    .fillMaxWidth()
                     .testTag("home_system_status_button"),
             ) {
                 Text(stringResource(R.string.assistant_system_status))

@@ -61,10 +61,10 @@ private const val DegreesToRadians = 0.017453292519943295f
 @Composable
 fun AssistantCore(
     state: MainUiState,
+    modifier: Modifier = Modifier,
     onOpenAssistant: (() -> Unit)? = null,
     onCancelGeneration: (() -> Unit)? = null,
     compact: Boolean = false,
-    modifier: Modifier = Modifier,
 ) {
     val presentation = remember(state) {
         resolveAssistantPresentation(state.toAssistantRuntimeInput())
@@ -74,15 +74,15 @@ fun AssistantCore(
     val accent = assistantAccent(presentation.state)
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics {
-                contentDescription = stateLabel + ". " + detail
-            },
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    contentDescription = stateLabel + ". " + detail
+                },
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -90,7 +90,6 @@ fun AssistantCore(
                 presentation = presentation,
                 accent = accent,
                 size = if (compact) 64.dp else 104.dp,
-                stateLabel = stateLabel,
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -128,7 +127,7 @@ fun AssistantCore(
                     IconButton(
                         onClick = onCancelGeneration,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .testTag("assistant_cancel_button"),
                     ) {
                         Icon(
@@ -141,7 +140,9 @@ fun AssistantCore(
                 if (onOpenAssistant != null) {
                     TextButton(
                         onClick = onOpenAssistant,
-                        modifier = Modifier.testTag("assistant_open_button"),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("assistant_open_button"),
                     ) {
                         Text(stringResource(R.string.assistant_open))
                     }
@@ -156,7 +157,6 @@ private fun AssistantCoreVisual(
     presentation: AssistantPresentation,
     accent: Color,
     size: Dp,
-    stateLabel: String,
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
     Box(
@@ -165,7 +165,6 @@ private fun AssistantCoreVisual(
             .clip(CircleShape)
             .background(accent.copy(alpha = 0.08f))
             .border(BorderStroke(1.dp, accent.copy(alpha = 0.38f)), CircleShape)
-            .semantics { contentDescription = stateLabel + " assistant core" }
             .testTag("assistant_core"),
         contentAlignment = Alignment.Center,
     ) {
