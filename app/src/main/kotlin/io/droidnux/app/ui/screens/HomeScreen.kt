@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,8 +34,8 @@ import io.droidnux.app.ui.components.ActionTileCard
 import io.droidnux.app.ui.components.CommandCenterHeader
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
-import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.SectionHeader
+import io.droidnux.app.ui.components.SystemSnapshotCard
 import io.droidnux.app.ui.components.TaskStatusBadge
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.execution.ProcessState
@@ -53,6 +52,7 @@ fun HomeScreen(
     onNavigateSettings: () -> Unit,
     onNavigateAi: () -> Unit,
     onNavigateRuntime: () -> Unit,
+    onRefreshSnapshot: () -> Unit = {},
     onDismissNotice: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -180,44 +180,15 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(stringResource(R.string.home_pulse_title))
-            DroidNuxCard {
-                KeyValueRow(
-                    label = stringResource(R.string.home_pulse_shell),
-                    value = if (activeSessions > 0) "Running ($activeSessions)" else "Ready (L0 Bionic)",
-                    monospaceValue = false,
-                )
-                KeyValueRow(
-                    label = stringResource(R.string.home_pulse_ai),
-                    value = when {
-                        state.loadedLlamaModelName != null -> "Loaded: ${state.loadedLlamaModelName}"
-                        state.llamaRuntimeAvailable -> "Ready (CPU llama.cpp)"
-                        else -> "Unavailable"
-                    },
-                    monospaceValue = false,
-                )
-                KeyValueRow(
-                    label = stringResource(R.string.home_pulse_hardware),
-                    value = state.hardwareSnapshot?.vulkan?.deviceName
-                        ?: device?.primaryAbi
-                        ?: "Checking…",
-                    monospaceValue = false,
-                )
-                device?.let {
-                    KeyValueRow(
-                        label = stringResource(R.string.home_pulse_device),
-                        value = "${it.availableRamMb} / ${it.totalRamMb} MiB • ${it.thermalStatus}",
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    FilledTonalButton(onClick = onNavigateRuntime) {
-                        Text(stringResource(R.string.home_open_hardware))
-                    }
-                }
-            }
+            SystemSnapshotCard(
+                activeSessions = activeSessions,
+                loadedModelName = state.loadedLlamaModelName,
+                runtimeAvailable = state.llamaRuntimeAvailable,
+                device = device,
+                hardwareSnapshot = state.hardwareSnapshot,
+                onOpenRuntime = onNavigateRuntime,
+                onRefresh = onRefreshSnapshot,
+            )
         }
 
         item {

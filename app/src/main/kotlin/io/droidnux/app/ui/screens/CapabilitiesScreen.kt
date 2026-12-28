@@ -43,6 +43,7 @@ import io.droidnux.app.ui.components.ConfirmActionDialog
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.SectionHeader
+import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.core.capability.CapabilityDescriptor
 import io.droidnux.core.capability.CapabilityDomain
 import io.droidnux.core.capability.CapabilityIds
@@ -78,20 +79,11 @@ fun CapabilitiesScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.capabilities_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onRefresh) {
-                    Text(stringResource(R.string.action_refresh))
-                }
-            }
+            SubsystemHeader(
+                title = stringResource(R.string.capabilities_title),
+                actionLabel = stringResource(R.string.action_refresh),
+                onAction = onRefresh,
+            )
             InfoBanner(
                 title = stringResource(
                     if (selectedDomain == CapabilityDomain.ANDROID_NATIVE) {

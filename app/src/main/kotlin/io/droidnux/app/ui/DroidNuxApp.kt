@@ -283,6 +283,7 @@ fun DroidNuxApp(
                             onNavigateSettings = { navigateTo(DroidNuxDestination.SETTINGS) },
                             onNavigateAi = { navigateTo(DroidNuxDestination.AI) },
                             onNavigateRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
+                            onRefreshSnapshot = viewModel::refreshAll,
                         )
                     }
                     composable(DroidNuxDestination.TERMINAL.route) {

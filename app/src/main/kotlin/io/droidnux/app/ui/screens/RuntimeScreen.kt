@@ -37,6 +37,7 @@ import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
+import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.core.hardware.BackendPreference
 import io.droidnux.core.hardware.BenchmarkCaseResult
 import io.droidnux.core.hardware.BenchmarkMetric
@@ -69,19 +70,11 @@ fun RuntimeScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.runtime_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                TextButton(onClick = onRefresh) {
-                    Text(stringResource(R.string.action_refresh))
-                }
-            }
+            SubsystemHeader(
+                title = stringResource(R.string.runtime_title),
+                actionLabel = stringResource(R.string.action_refresh),
+                onAction = onRefresh,
+            )
             InfoBanner(
                 title = stringResource(R.string.runtime_honesty_title),
                 body = stringResource(R.string.runtime_honesty_body),

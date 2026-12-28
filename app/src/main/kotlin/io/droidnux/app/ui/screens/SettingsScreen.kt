@@ -58,6 +58,7 @@ import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.SettingsNavRow
 import io.droidnux.app.ui.components.StatusBadge
+import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.core.diagnostics.SelfTestReportFormat
 import io.droidnux.core.diagnostics.SelfTestStatus
 import io.droidnux.core.model.AppLanguage
@@ -132,9 +133,8 @@ fun SettingsScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineSmall,
+            SubsystemHeader(
+                title = stringResource(R.string.settings_title),
             )
         }
 

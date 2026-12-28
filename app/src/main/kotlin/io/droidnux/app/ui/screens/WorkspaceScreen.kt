@@ -51,6 +51,7 @@ import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
+import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.workspace.SafGrantRecord
 import io.droidnux.core.workspace.WorkspaceEntry
@@ -96,14 +97,9 @@ fun WorkspaceScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.workspace_title),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                text = stringResource(R.string.workspace_subtitle, ws?.schemaVersion ?: 1),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SubsystemHeader(
+                title = stringResource(R.string.workspace_title),
+                subtitle = stringResource(R.string.workspace_subtitle, ws?.schemaVersion ?: 1),
             )
         }
 

@@ -48,6 +48,7 @@ import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.LogLevelBadge
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
+import io.droidnux.app.ui.components.SubsystemHeader
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.diagnostics.QualificationCheckItem
 import io.droidnux.core.diagnostics.QualificationCheckStatus
@@ -127,19 +128,11 @@ fun DiagnosticsScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.diagnostics_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                TextButton(onClick = onRefresh) {
-                    Text(stringResource(R.string.action_refresh))
-                }
-            }
+            SubsystemHeader(
+                title = stringResource(R.string.diagnostics_title),
+                actionLabel = stringResource(R.string.action_refresh),
+                onAction = onRefresh,
+            )
             InfoBanner(
                 title = stringResource(R.string.diagnostics_title),
                 body = stringResource(R.string.diagnostics_privacy_banner),
