@@ -478,6 +478,7 @@ private fun AiChatTab(
         AssistantCore(
             state = state,
             compact = true,
+            entitySize = 88.dp,
             onCancelGeneration = if (state.isGeneratingText) onStop else null,
             modifier = Modifier
                 .fillMaxWidth()

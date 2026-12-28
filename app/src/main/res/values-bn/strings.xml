@@ -554,4 +554,19 @@
     <string name="diagnostics_subtitle">রেড্যাক্টেড লগ, যোগ্যতা যাচাই ও লোকাল এক্সপোর্ট</string>
     <string name="settings_subtitle">থিম, স্টোরেজ, প্রাইভেসি ও সিস্টেম যাচাই</string>
     <string name="about_subtitle">বিল্ড প্রোভেন্যান্স, SDK পিন ও সিকিউরিটি invariant</string>
+    <!-- Xeno workstation (X3–X5) -->
+    <string name="xeno_subsystem_eyebrow">জেনো ওয়ার্কস্টেশন / বাস্তব অবস্থার ইন্টারফেস</string>
+    <string name="xeno_current_operation">বর্তমান কার্যক্রম</string>
+    <string name="xeno_operation_generating">অ্যাসিস্ট্যান্টের উত্তর তৈরি হচ্ছে</string>
+    <string name="xeno_operation_loading">মডেল বা প্রোভাইডারের কার্যক্রম চলছে</string>
+    <string name="xeno_operation_runtime">রUNTIME বা self-test কার্যক্রম চলছে</string>
+    <string name="xeno_operation_maintenance">রক্ষণাবেক্ষণ %1$s</string>
+    <string name="xeno_operation_terminal">%1$dটি টার্মিনাল সেশন চলছে</string>
+    <string name="xeno_operation_none">কোনো সক্রিয় কার্যক্রম নেই</string>
+    <string name="xeno_telemetry_constellation">পরিমাপিত প্রমাণ / বর্তমান স্ন্যাপশট</string>
+    <string name="xeno_not_sampled">পরিমাপ করা হয়নি</string>
+    <string name="xeno_memory_available">%1$d / %2$d MiB উপলব্ধ</string>
+    <string name="xeno_provenance_title">প্রমাণ ও প্রোভেন্যান্স</string>
+    <string name="xeno_expanded">সম্প্রসারিত</string>
+    <string name="xeno_collapsed">সংকুচিত</string>
 </resources>

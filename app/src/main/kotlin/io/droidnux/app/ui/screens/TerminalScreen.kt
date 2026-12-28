@@ -116,6 +116,8 @@ import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.ResponsiveActionRow
 import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.XenoOperationRibbon
+import io.droidnux.app.ui.theme.DroidNuxDesignTokens
 import io.droidnux.core.execution.EngineAvailability
 import io.droidnux.core.execution.ManagedSessionSnapshot
 import io.droidnux.core.execution.ProcessSignal
@@ -265,6 +267,7 @@ fun TerminalScreen(
                 stringResource(R.string.terminal_subtitle_idle, state.ptyPageSizeBytes)
             },
         )
+        XenoOperationRibbon(state = state)
         ResponsiveActionRow(
             modifier = Modifier.fillMaxWidth(),
             spacing = 4.dp,
@@ -589,9 +592,19 @@ fun TerminalScreen(
                             viewportZoom = TerminalZoom.apply(viewportZoom, zoomChange)
                         }
                     }
-                    .onSizeChanged { size -> viewportSize = size },
-                color = Color(0xFF0E1418),
-                shape = RoundedCornerShape(10.dp),
+                    .onSizeChanged { size -> viewportSize = size }
+                    .testTag("terminal_execution_chamber"),
+                color = DroidNuxDesignTokens.Obsidian,
+                shape = RoundedCornerShape(
+                    topStart = 20.dp,
+                    topEnd = 6.dp,
+                    bottomStart = 6.dp,
+                    bottomEnd = 20.dp,
+                ),
+                border = BorderStroke(
+                    DroidNuxDesignTokens.Xeno.TraceWidth,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                ),
             ) {
                 SelectionContainer {
                     LazyColumn(

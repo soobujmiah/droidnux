@@ -38,6 +38,7 @@ import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.XenoOperationRibbon
 import io.droidnux.core.hardware.BackendPreference
 import io.droidnux.core.hardware.BenchmarkCaseResult
 import io.droidnux.core.hardware.BenchmarkMetric
@@ -76,6 +77,7 @@ fun RuntimeScreen(
                 actionLabel = stringResource(R.string.action_refresh),
                 onAction = onRefresh,
             )
+            XenoOperationRibbon(state = state)
             InfoBanner(
                 title = stringResource(R.string.runtime_honesty_title),
                 body = stringResource(R.string.runtime_honesty_body),

@@ -11,6 +11,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -20,11 +21,11 @@ import androidx.compose.ui.unit.sp
 import io.droidnux.core.model.ThemeMode
 
 private val LightColorScheme = lightColorScheme(
-    primary = DroidNuxDesignTokens.TealDark,
+    primary = DroidNuxDesignTokens.XenoLightTeal,
     onPrimary = Color.White,
     primaryContainer = DroidNuxDesignTokens.TealContainerLight,
     onPrimaryContainer = Color(0xFF073B32),
-    secondary = DroidNuxDesignTokens.CyanDark,
+    secondary = DroidNuxDesignTokens.XenoLightCyan,
     onSecondary = Color.White,
     secondaryContainer = DroidNuxDesignTokens.CyanContainerLight,
     onSecondaryContainer = Color(0xFF073B49),
@@ -32,12 +33,12 @@ private val LightColorScheme = lightColorScheme(
     onTertiary = Color.White,
     tertiaryContainer = DroidNuxDesignTokens.AmberContainerLight,
     onTertiaryContainer = Color(0xFF3D2A00),
-    background = DroidNuxDesignTokens.LightBackground,
+    background = DroidNuxDesignTokens.XenoLightBackground,
     onBackground = DroidNuxDesignTokens.LightInk,
-    surface = DroidNuxDesignTokens.LightSurface,
+    surface = DroidNuxDesignTokens.XenoLightSurface,
     onSurface = DroidNuxDesignTokens.LightInk,
-    surfaceContainerLowest = DroidNuxDesignTokens.LightSurface,
-    surfaceContainerLow = DroidNuxDesignTokens.LightBackground,
+    surfaceContainerLowest = DroidNuxDesignTokens.XenoLightSurface,
+    surfaceContainerLow = DroidNuxDesignTokens.XenoLightRaised,
     surfaceContainer = DroidNuxDesignTokens.LightSurfaceRaised,
     surfaceContainerHigh = Color(0xFFDCE8E5),
     surfaceContainerHighest = Color(0xFFCBDCD8),
@@ -52,11 +53,11 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DroidNuxDesignTokens.Teal,
-    onPrimary = DroidNuxDesignTokens.Graphite950,
+    primary = DroidNuxDesignTokens.SpectralTeal,
+    onPrimary = DroidNuxDesignTokens.Obsidian,
     primaryContainer = DroidNuxDesignTokens.TealContainerDark,
-    onPrimaryContainer = DroidNuxDesignTokens.Teal,
-    secondary = DroidNuxDesignTokens.Cyan,
+    onPrimaryContainer = DroidNuxDesignTokens.SpectralTeal,
+    secondary = DroidNuxDesignTokens.IonCyan,
     onSecondary = DroidNuxDesignTokens.Graphite950,
     secondaryContainer = DroidNuxDesignTokens.CyanContainerDark,
     onSecondaryContainer = DroidNuxDesignTokens.Cyan,
@@ -64,13 +65,13 @@ private val DarkColorScheme = darkColorScheme(
     onTertiary = DroidNuxDesignTokens.Graphite950,
     tertiaryContainer = DroidNuxDesignTokens.AmberContainerDark,
     onTertiaryContainer = DroidNuxDesignTokens.Amber,
-    background = DroidNuxDesignTokens.Graphite950,
+    background = DroidNuxDesignTokens.Obsidian,
     onBackground = DroidNuxDesignTokens.Ivory,
-    surface = DroidNuxDesignTokens.Graphite900,
+    surface = DroidNuxDesignTokens.XenoGraphite,
     onSurface = DroidNuxDesignTokens.Ivory,
-    surfaceContainerLowest = DroidNuxDesignTokens.Graphite950,
-    surfaceContainerLow = DroidNuxDesignTokens.Graphite850,
-    surfaceContainer = DroidNuxDesignTokens.Graphite800,
+    surfaceContainerLowest = DroidNuxDesignTokens.Obsidian,
+    surfaceContainerLow = DroidNuxDesignTokens.XenoGraphiteRaised,
+    surfaceContainer = DroidNuxDesignTokens.XenoGraphite,
     surfaceContainerHigh = DroidNuxDesignTokens.Graphite700,
     surfaceContainerHighest = Color(0xFF2B4047),
     surfaceVariant = DroidNuxDesignTokens.Graphite800,
@@ -200,10 +201,15 @@ fun DroidNuxTheme(
         else -> LightColorScheme
     }
 
+    val reducedMotion = rememberXenoSystemReducedMotionEnabled()
     MaterialTheme(
         colorScheme = colorScheme,
         typography = DroidNuxTypography,
         shapes = DroidNuxShapes,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalXenoReducedMotion provides reducedMotion,
+            content = content,
+        )
+    }
 }

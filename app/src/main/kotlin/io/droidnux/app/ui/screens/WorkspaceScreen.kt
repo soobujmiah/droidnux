@@ -52,6 +52,7 @@ import io.droidnux.app.ui.components.ResponsiveTrailingRow
 import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.XenoOperationRibbon
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.workspace.SafGrantRecord
 import io.droidnux.core.workspace.WorkspaceEntry

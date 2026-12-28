@@ -46,6 +46,7 @@ import io.droidnux.app.ui.components.LogLevelBadge
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.XenoOperationRibbon
 import io.droidnux.app.ui.components.ResponsiveActionRow
 import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.formatBytes
@@ -133,6 +134,7 @@ fun DiagnosticsScreen(
                 actionLabel = stringResource(R.string.action_refresh),
                 onAction = onRefresh,
             )
+            XenoOperationRibbon(state = state)
             InfoBanner(
                 title = stringResource(R.string.diagnostics_title),
                 body = stringResource(R.string.diagnostics_privacy_banner),

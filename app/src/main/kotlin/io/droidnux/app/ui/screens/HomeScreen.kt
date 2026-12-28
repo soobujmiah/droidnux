@@ -37,6 +37,8 @@ import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.SystemSnapshotCard
 import io.droidnux.app.ui.components.TaskStatusBadge
+import io.droidnux.app.ui.components.XenoExpandableSection
+import io.droidnux.app.ui.components.XenoTelemetryConstellation
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.execution.ProcessState
 import io.droidnux.core.lifecycle.TaskStatus
@@ -125,6 +127,12 @@ fun HomeScreen(
         }
 
         item {
+            DroidNuxCard(modifier = Modifier.testTag("home_telemetry_constellation")) {
+                XenoTelemetryConstellation(state = state)
+            }
+        }
+
+        item {
             SectionHeader(stringResource(R.string.home_quick_actions_title))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ResponsiveTwoColumn(
@@ -180,15 +188,20 @@ fun HomeScreen(
         }
 
         item {
-            SystemSnapshotCard(
-                activeSessions = activeSessions,
-                loadedModelName = state.loadedLlamaModelName,
-                runtimeAvailable = state.llamaRuntimeAvailable,
-                device = device,
-                hardwareSnapshot = state.hardwareSnapshot,
-                onOpenRuntime = onNavigateRuntime,
-                onRefresh = onRefreshSnapshot,
-            )
+            XenoExpandableSection(
+                title = stringResource(R.string.xeno_provenance_title),
+                initiallyExpanded = true,
+            ) {
+                SystemSnapshotCard(
+                    activeSessions = activeSessions,
+                    loadedModelName = state.loadedLlamaModelName,
+                    runtimeAvailable = state.llamaRuntimeAvailable,
+                    device = device,
+                    hardwareSnapshot = state.hardwareSnapshot,
+                    onOpenRuntime = onNavigateRuntime,
+                    onRefresh = onRefreshSnapshot,
+                )
+            }
         }
 
         item {

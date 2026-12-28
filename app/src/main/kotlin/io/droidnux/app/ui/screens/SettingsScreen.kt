@@ -56,6 +56,7 @@ import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.SettingsNavRow
 import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.XenoOperationRibbon
 import io.droidnux.app.ui.components.ResponsiveActionRow
 import io.droidnux.app.ui.components.ResponsiveTrailingRow
 import io.droidnux.core.diagnostics.SelfTestReportFormat
@@ -136,6 +137,7 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_title),
                 subtitle = stringResource(R.string.settings_subtitle),
             )
+            XenoOperationRibbon(state = state)
         }
 
         // HERO: One-Click Automated Full Debug Self-Test (Plain Text + JSON reports)

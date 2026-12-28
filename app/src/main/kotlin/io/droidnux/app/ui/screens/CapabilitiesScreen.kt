@@ -40,6 +40,7 @@ import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.XenoOperationRibbon
 import io.droidnux.app.ui.components.ResponsiveActionRow
 import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.core.capability.CapabilityDescriptor
@@ -83,6 +84,7 @@ fun CapabilitiesScreen(
                 actionLabel = stringResource(R.string.action_refresh),
                 onAction = onRefresh,
             )
+            XenoOperationRibbon(state = state)
             InfoBanner(
                 title = stringResource(
                     if (selectedDomain == CapabilityDomain.ANDROID_NATIVE) {

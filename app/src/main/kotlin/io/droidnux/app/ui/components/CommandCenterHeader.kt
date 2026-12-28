@@ -40,7 +40,10 @@ fun CommandCenterHeader(
         else -> MaterialTheme.colorScheme.onPrimaryContainer
     }
 
-    DroidNuxCard(modifier = modifier.testTag("home_hero_card")) {
+    XenoSurface(
+        modifier = modifier.testTag("home_hero_card"),
+        accent = MaterialTheme.colorScheme.primary,
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(DroidNuxDesignTokens.Spacing.S),
@@ -80,7 +83,10 @@ fun CommandCenterHeader(
         AssistantCore(
             state = state,
             onOpenAssistant = onOpenAssistant,
+            entitySize = 176.dp,
         )
+
+        XenoOperationRibbon(state = state)
 
         HorizontalDivider(
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),

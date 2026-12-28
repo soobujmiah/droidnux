@@ -22,6 +22,22 @@ object DroidNuxDesignTokens {
     val MutedInk = Color(0xFF9BB0B2)
     val FaintInk = Color(0xFF627A7D)
 
+    // Xeno workstation environment. Semantic status colors still come from MaterialTheme.
+    val Obsidian = Color(0xFF05070B)
+    val XenoGraphite = Color(0xFF0B1118)
+    val XenoGraphiteRaised = Color(0xFF131B26)
+    val SpectralTeal = Color(0xFF63F5D2)
+    val IonCyan = Color(0xFF72D9FF)
+    val Ultraviolet = Color(0xFFA78BFA)
+    val IonGreen = Color(0xFFB6F36A)
+    val XenoLightBackground = Color(0xFFF3F6F4)
+    val XenoLightSurface = Color(0xFFFFFFFF)
+    val XenoLightRaised = Color(0xFFE7EEEB)
+    val XenoLightTeal = Color(0xFF06614F)
+    val XenoLightCyan = Color(0xFF0E6F88)
+    val XenoLightViolet = Color(0xFF5D3AA8)
+    val XenoLightGreen = Color(0xFF3F6300)
+
     // Original teal/cyan identity. Amber is reserved for attention, never decoration overload.
     val Teal = Color(0xFF55E6C1)
     val TealDark = Color(0xFF08745F)
@@ -75,5 +91,17 @@ object DroidNuxDesignTokens {
         const val EmphasizedMs: Int = 280
         const val EmphasizedLongMs: Int = 420
         const val OrbitMs: Int = 1800
+    }
+
+    /** Organic-mechanical geometry and bounded drawing policy for the Xeno design track. */
+    object Xeno {
+        val SurfaceShapeSmall: Dp = 8.dp
+        val SurfaceShapeLarge: Dp = 28.dp
+        val TraceWidth: Dp = 1.dp
+        val EntityStroke: Dp = 1.5.dp
+        val EntityGlowAlpha: Float = 0.16f
+        val SurfaceAlpha: Float = 0.94f
+        val IdleParticleCount: Int = 8
+        val ActiveParticleCount: Int = 12
     }
 }

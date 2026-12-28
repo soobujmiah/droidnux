@@ -554,4 +554,19 @@
     <string name="diagnostics_subtitle">Redacted logs, qualification checks and local exports</string>
     <string name="settings_subtitle">Appearance, storage, privacy and system checks</string>
     <string name="about_subtitle">Build provenance, SDK pins and security invariants</string>
+    <!-- Xeno workstation (X3–X5) -->
+    <string name="xeno_subsystem_eyebrow">XENO WORKSTATION / REAL-STATE INTERFACE</string>
+    <string name="xeno_current_operation">CURRENT OPERATION</string>
+    <string name="xeno_operation_generating">Assistant generation in progress</string>
+    <string name="xeno_operation_loading">Model or provider operation in progress</string>
+    <string name="xeno_operation_runtime">Runtime or self-test operation in progress</string>
+    <string name="xeno_operation_maintenance">Maintenance %1$s</string>
+    <string name="xeno_operation_terminal">%1$d terminal session(s) running</string>
+    <string name="xeno_operation_none">No active operation</string>
+    <string name="xeno_telemetry_constellation">MEASURED EVIDENCE / CURRENT SNAPSHOT</string>
+    <string name="xeno_not_sampled">NOT SAMPLED</string>
+    <string name="xeno_memory_available">%1$d / %2$d MiB available</string>
+    <string name="xeno_provenance_title">Evidence &amp; provenance</string>
+    <string name="xeno_expanded">Expanded</string>
+    <string name="xeno_collapsed">Collapsed</string>
 </resources>

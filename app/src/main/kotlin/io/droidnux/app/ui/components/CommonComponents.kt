@@ -191,18 +191,8 @@ fun DroidNuxCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Card(
-        shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Large),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(DroidNuxDesignTokens.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(DroidNuxDesignTokens.Spacing.L),
-            verticalArrangement = Arrangement.spacedBy(DroidNuxDesignTokens.Spacing.S),
-        ) {
-            content()
-        }
+    XenoSurface(modifier = modifier.fillMaxWidth()) {
+        content()
     }
 }
 
@@ -216,44 +206,38 @@ fun ActionTileCard(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-    Card(
-        shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Large),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(DroidNuxDesignTokens.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+    XenoSurface(
         modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
+        accent = accentColor,
+        containerColor = containerColor,
     ) {
-        Column(
-            modifier = Modifier.padding(DroidNuxDesignTokens.Spacing.M),
-            verticalArrangement = Arrangement.spacedBy(DroidNuxDesignTokens.Spacing.S),
+        Surface(
+            color = accentColor.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Medium),
         ) {
-            Surface(
-                color = accentColor.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Medium),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .size(20.dp),
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier
+                    .padding(8.dp)
+                    .size(20.dp),
             )
         }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

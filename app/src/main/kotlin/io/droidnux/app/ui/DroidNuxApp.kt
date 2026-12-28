@@ -3,6 +3,9 @@ package io.droidnux.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -65,6 +68,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.droidnux.app.R
+import io.droidnux.app.ui.components.XenoCommandBackdrop
 import io.droidnux.app.ui.navigation.DroidNuxDestination
 import io.droidnux.app.ui.screens.AboutScreen
 import io.droidnux.app.ui.screens.AiPlatformScreen
@@ -76,6 +80,7 @@ import io.droidnux.app.ui.screens.SettingsScreen
 import io.droidnux.app.ui.screens.TerminalScreen
 import io.droidnux.app.ui.screens.WorkspaceScreen
 import io.droidnux.app.ui.theme.DroidNuxDesignTokens
+import io.droidnux.app.ui.theme.rememberXenoMotionTiming
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,6 +106,8 @@ fun DroidNuxApp(
         else -> currentRoute
     }
     val context = LocalContext.current
+    val motionTiming = rememberXenoMotionTiming()
+    val reducedMotion = motionTiming.standardMs == 0
     val shareChooserTitle = stringResource(R.string.diagnostics_share_chooser)
     val copyToClipboard: (String, String) -> Unit = { label, text ->
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -274,10 +281,27 @@ fun DroidNuxApp(
                             .fillMaxHeight()
                             .align(Alignment.Center),
                     ) {
+                    XenoCommandBackdrop(modifier = Modifier.fillMaxSize())
                     NavHost(
                         navController = navController,
                         startDestination = DroidNuxDestination.HOME.route,
                         modifier = Modifier.fillMaxSize(),
+                        enterTransition = {
+                            if (reducedMotion) {
+                                EnterTransition.None
+                            } else {
+                                fadeIn(animationSpec = tween(motionTiming.standardMs)) +
+                                    slideInVertically(animationSpec = tween(motionTiming.standardMs)) { it / 8 }
+                            }
+                        },
+                        exitTransition = {
+                            if (reducedMotion) {
+                                ExitTransition.None
+                            } else {
+                                fadeOut(animationSpec = tween(motionTiming.standardMs)) +
+                                    slideOutVertically(animationSpec = tween(motionTiming.standardMs)) { it / 8 }
+                            }
+                        },
                     ) {
                     composable(DroidNuxDestination.HOME.route) {
                         HomeScreen(
