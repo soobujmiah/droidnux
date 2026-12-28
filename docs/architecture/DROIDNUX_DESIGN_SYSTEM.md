@@ -1,6 +1,6 @@
 # DroidNux Design System
 
-- **Status:** `IN_PROGRESS` — transformation **M2 — Design System** source slice is present with static XML/hygiene checks; Gradle/Compose/CI and device acceptance are not claimed yet.
+- **Status:** `IN_PROGRESS` — transformation **M2 — Design System** source slice is committed in PR #44 at `7d86787`; Gradle/Compose/lint/APK/GPU CI passed, while emulator/physical-device visual/accessibility acceptance remains pending.
 - **Date:** 2026-12-27 (UTC)
 - **Baseline:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged), version `0.6.12-m5`, `versionCode = 31`.
 - **Branch:** `arena/17035b9a-droidnux`.
@@ -129,12 +129,12 @@ Screens may add feature-specific content, but must use these shared surfaces, ty
 
 ## 7. Verification and evidence boundary
 
-This document records design and source intent, not a device-verified redesign. The required next evidence is:
+This document records design/source evidence, not a device-verified redesign. PR #44 at `7d86787` passed pull-request run `52292723802` and push run `52292713841`: app/core unit and Robolectric/Compose tests (**core 270/270; app 55/55**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. Static EN/BN parity also passes with **501 keys per locale**.
 
-1. app/core unit and Robolectric tests, including `AssistantPresentationTest` assistant-state regression tests;
-2. Compose navigation/render assertions in `DroidNuxComposeNavigationTest` and EN/BN placeholder parity (static parity currently passes with 501 keys per locale);
-3. lint, debug/release APK and existing CPU/GPU CI jobs;
-4. emulator and physical-device visual checks at compact/large sizes and large font scale;
-5. reduced-motion and TalkBack checks on a supported device.
+The remaining required evidence is:
 
-Until those results exist, the design slice remains `IN_PROGRESS`; existing historical `VERIFIED` feature rows are not automatically extended to this patch.
+1. emulator and physical-device visual checks at compact/large sizes and large font scale;
+2. reduced-motion and TalkBack checks on a supported device;
+3. continued application-wide subsystem implementation and capability-specific tests; voice/audio remains design-only.
+
+Until device evidence exists, the design slice remains `IN_PROGRESS`; existing historical `VERIFIED` feature rows are not automatically extended to this patch.

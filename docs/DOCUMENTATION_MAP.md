@@ -2,7 +2,7 @@
 
 Single navigation hub connecting every authoritative document in `soobujmiah/droidnux`. **One topic = one authoritative home.** Secondary docs summarize and link back rather than duplicating full tables.
 
-> **Current reconciliation (2026-12-27):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`**. `AI-16` is active M1-SEC-06 source work, not verified. The current request is M0 audit / M1 remediation plus transformation **M2 Design System** first; M3–M8 are not selected. The old product roadmap is retained as a labelled legacy appendix.
+> **Current reconciliation (2026-12-27):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`**. `AI-16` is active M1-SEC-06 source work, not verified. The full application-wide futuristic design, assistant, navigation, telemetry, accessibility and documentation request remains active; **M2 Design System** is the current first slice, while later requirements remain pending rather than rejected. PR #44 is open with CI-green source evidence; emulator/physical-device qualification is still separate. The old product roadmap is retained as a labelled legacy appendix.
 
 ## Document Graph (Single Source of Truth)
 

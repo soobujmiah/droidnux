@@ -7,19 +7,19 @@ status: "M0 scoped audit delivered; M1 source remediation implemented; PR #43 me
 documentation_date: 2026-12-27
 active_branch: arena/17035b9a-droidnux
 current_branch_base: c935c5f2b402f1fe46f67473d5d971c4495f647f
-current_pr: "design slice not yet opened"
+current_pr: "44 (open; head 7d86787f0eca8a807c3f32be3c1ef63927f8198b; CI green)"
 previous_pr: "43 (merged; merge commit c935c5f2b402f1fe46f67473d5d971c4495f647f)"
 baseline_commit: c935c5f2b402f1fe46f67473d5d971c4495f647f
 main_head_at_baseline: c935c5f2b402f1fe46f67473d5d971c4495f647f
 original_audit_baseline_commit: 9ecfe29b73e880872200bb7994328fb8418e6485
 candidate_version: "0.6.12-m5 (versionCode 31); no new version or release claimed"
-working_tree: "Transformation M2 design specification and source slice in progress; no new release or version bump is claimed"
-current_selected_scope: "M0 repository audit / M1 security-reliability remediation plus transformation M2 Design System first; M3–M8 not selected"
+working_tree: "PR #44 design slice is committed and CI-green; the full application-wide futuristic transformation and device/accessibility gates remain in progress"
+current_selected_scope: "Full application-wide futuristic design, truthful assistant states, capability-aware voice/audio architecture, task navigation, consistent subsystems, real telemetry, accessibility, tests and documentation; M2 design is the current first slice, later requirements remain pending—not rejected"
 transformation_m0: "DONE — scoped audit record delivered; audit completion is not remediation completion"
 transformation_m1: "IN_PROGRESS — encrypted credential source slice and real-device instrumentation coverage are present; legacy re-entry and real Android/device execution remain open; device validation follows the design gate"
-transformation_m2: "IN_PROGRESS — original design system, Command Center and real-state assistant-core source slice; CI/device/accessibility evidence pending; voice/audio not implemented"
-transformation_m3_to_m8: "NOT_STARTED / NOT_SELECTED"
-maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for PR #43 or the new design patch. PR #43 has real Gradle/CI evidence and compiled instrumentation coverage but no emulator or physical-device execution. The M2 design slice requires separate CI and device/accessibility evidence"
+transformation_m2: "IN_PROGRESS — PR #44 source slice and CI passed; emulator/physical-device visual, large-font, reduced-motion and TalkBack evidence remains pending; voice/audio not implemented"
+transformation_m3_to_m8: "NOT_STARTED / PENDING — full application-wide requirements remain open; no completion or rejection is inferred"
+maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for PR #43 or PR #44. PR #43 and PR #44 have real Gradle/CI evidence; neither has emulator or physical-device execution for this patch. The M2 design slice still requires device/accessibility evidence and the remaining application-wide transformations"
 feature_counts:
   verified: 39
   in_progress: 4
@@ -67,12 +67,22 @@ active_blockers:
   - "GPU-07 numerics/parity/fast-path speed and current device acceptance remain open"
   - "API 29–35 physical-device coverage remains open under QUAL-01/AND-06"
   - "Production release signing secrets remain unconfigured; unsigned release artifacts are not a signed release"
-next_gate: "Execute RemoteCredentialAndroidTest.kt on a real emulator/physical device, then complete M1-SEC-06 Keystore/GCM and device DataStore legacy recovery, corruption, ciphertext-at-rest, canary export/backup, and native stress validation; do not mark AI-16 VERIFIED without required evidence"
+next_gate: "Obtain emulator/physical-device visual, large-font, reduced-motion and TalkBack evidence for PR #44, then execute RemoteCredentialAndroidTest.kt and complete M1-SEC-06 Keystore/GCM/device DataStore/canary/native validation; continue the remaining application-wide design and capability slices. Do not mark AI-16 VERIFIED without required evidence"
 owner_device_pending: "The E28/0.6.12-m5 checklist is a pending device test plan, not a passed current device run; see docs/testing/evidence/0.6.12-m5-e28-2026-12-27/"
 prompt_policy: "Existing product decision preserved: AssistantPrompt Policy.OPEN is the default; the agent broker gates actions, not the user's content. Security and permission invariants still apply."
 security_invariants: "Offline-first operation; opt-in/disclosed networking; no hidden telemetry; no secrets in logs/exports/backups/unencrypted storage; no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action; SAF for authorized external documents; preserved Android sandbox boundaries"
-evidence_level: "PR #43 is merged historical evidence: real Gradle/JUnit/Robolectric/lint/APK CI plus compiled real-device instrumentation coverage (E1/E2), with emulator/physical-device execution still separate. The new M2 design slice has static XML/hygiene checks only so far; its Gradle/Compose/CI/device evidence is pending"
-current_design_evidence: "PENDING — PR #44 compile attempts at 20f4248 and 7d785bc failed; latest fix removes invalid toFloat import and uses explicit Float radians conversion, pending new CI. Static EN/BN parity (501 keys each), XML parsing, git diff --check and repository hygiene passed; no design unit/Compose/lint/APK/emulator/physical-device success claimed"
+evidence_level: "PR #44 at 7d86787 has real Gradle/JUnit/Robolectric/Compose CI, lint, APK and GPU evidence; PR #43 remains merged historical evidence with compiled real-device instrumentation. Emulator/physical-device execution for these patches remains separate and pending"
+current_design_evidence: "CI PASS — PR #44 pull-request run 52292723802 and push run 52292713841 at 7d86787: core 270/270, app 55/55, lint 0 errors/91 warnings, instrumentation compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks passed. Static EN/BN parity (501 keys each), XML, links and hygiene also passed; emulator/physical-device visual/accessibility evidence remains pending"
+current_pr_44_ci_evidence:
+  pr: "44"
+  source_commit: "7d86787f0eca8a807c3f32be3c1ef63927f8198b"
+  pull_request_run: "52292723802 — SUCCESS"
+  push_run: "52292713841 — SUCCESS (main CPU and GPU jobs)"
+  core_jvm: "270/270 passed, 0 failed, 0 skipped"
+  app_robolectric_compose: "55/55 passed, 0 failed, 0 skipped"
+  lint: "0 errors, 91 warnings"
+  apk_gpu: "PASS: debug/release APK, 16 KiB alignment, provenance and GPU APK/Vulkan checks"
+  device_execution: "PENDING — no emulator or physical-device execution claimed"
 ```
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **211 unique IDs, 1 master table, 0 duplicates**)

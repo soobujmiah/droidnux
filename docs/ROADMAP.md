@@ -2,7 +2,7 @@
 
 Step-by-step engineering blueprint for the owner’s transformation request, with the older product plan preserved below as a historical appendix.
 
-> **Namespace note (2026-12-27):** The current transformation request uses **M0 = repository audit**, **M1 = security/reliability remediation**, and now selects **M2 = Design System**. The legacy product roadmap below also uses M0–M8 for different product stages. Do not treat the legacy statuses as current transformation status. See [`research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md) for the milestone companion.
+> **Namespace note (2026-12-27):** The current transformation request uses **M0 = repository audit**, **M1 = security/reliability remediation**, and **M2 = Design System** as the current first slice. The full application-wide futuristic design request remains active; later requirements are pending, not rejected. The legacy product roadmap below also uses M0–M8 for different product stages. Do not treat the legacy statuses as current transformation status. See [`research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md) for the milestone companion.
 
 ## Current Transformation Roadmap (`2026-12-27`)
 
@@ -10,16 +10,16 @@ Step-by-step engineering blueprint for the owner’s transformation request, wit
 |---|---|---|---|
 | **M0 — Repository Audit** | **DONE — scoped audit record delivered** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` recorded with evidence tiers | Audit completion is not remediation. PR #43 CI is green; device/runtime gates remain separate. |
 | **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests; encrypted credential write/recovery slice; real Gradle/lint/APK and CPU/GPU CI checks passed; **3 real Android credential instrumentation tests compiled in PR #43** | Execute those tests on emulator/physical device; `M1-SEC-06` real Android Keystore/GCM and device DataStore upgrade/corruption tests; canary export/backup; native stress. M1 is not complete. |
-| **M2 — Design System (transformation)** | **IN_PROGRESS** | Original graphite/teal visual language, centralized tokens, reusable surfaces, responsive Command Center and real-state assistant-core design/source slice; authoritative design and assistant/voice/sound contracts added | CI/unit/Compose/lint/APK evidence and emulator/physical-device responsive, large-font, reduced-motion and TalkBack checks remain pending; voice/audio implementation is not included |
-| **M3–M8 — Broader Transformation** | **NOT_STARTED / NOT SELECTED** | — | No later navigation, voice, Linux, hosting or release milestone is selected by this design request. |
+| **M2 — Design System (transformation)** | **IN_PROGRESS** | PR #44 graphite/teal tokens, reusable surfaces, responsive Command Center, real-state assistant core, EN/BN strings, tests and contracts; PR/push CI passed at `7d86787` | Emulator/physical-device responsive, large-font, reduced-motion and TalkBack checks remain pending; remaining application-wide subsystems and voice/audio implementation are not included |
+| **M3–M8 — Broader Transformation** | **NOT_STARTED / PENDING** | — | Full application-wide navigation, voice, telemetry, Linux, hosting and release requirements remain open; none is rejected or inferred complete by this design slice. |
 
 ### Ordered Current Work
 
 1. **DONE — documentation-first reconciliation:** update the transformation report, progress, roadmap, full catalog, current-state snapshot, README, documentation map, and evidence digest; explicitly mark done/not done.
 2. **DONE — M1-SEC-06 source slice, PR #43 CI, and real-device test coverage:** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, host ciphertext-at-rest tests, real Gradle/Robolectric tests, lint, CPU/GPU APK checks, and **3 compiled androidTest cases** are present. **NOT DONE:** emulator/physical-device execution and real Android Keystore/GCM/device DataStore qualification.
-3. **NEXT — transformation M2 design slice:** complete the shared design-system implementation and documentation, run unit/Compose/lint/APK/CPU/GPU CI checks, then obtain emulator/physical-device visual and accessibility evidence. The assistant core must reflect real state only; voice/audio remains design-only.
+3. **IN PROGRESS — transformation M2 design slice:** PR #44 source and CI are complete for the current slice; obtain emulator/physical-device visual and accessibility evidence, then continue application-wide subsystem implementation. The assistant core must reflect real state only; voice/audio remains design-only.
 4. **AFTER THE DESIGN GATE — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Keep CI/Robolectric evidence distinct from device evidence.
-5. **LATER — transformation M3–M8:** not selected by the latest request; remain unfinished.
+5. **PENDING — transformation M3–M8 and remaining application-wide requirements:** continue in authorized slices; they remain unfinished, not rejected or implied complete by M2.
 
 For every slice, follow [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md), update [`PROGRESS.md`](PROGRESS.md), and link exact evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
 

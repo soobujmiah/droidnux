@@ -1,6 +1,6 @@
 # DroidNux Assistant, Navigation, Voice & Sound Experience
 
-- **Status:** design contract complete; limited source integration is present and `IN_PROGRESS`; static XML/hygiene checks pass, while Gradle/Compose/CI/device acceptance remains pending; voice/audio implementation `NOT_STARTED`.
+- **Status:** design contract complete; limited source integration is committed in PR #44 and CI-green at `7d86787`; emulator/physical-device accessibility/visual acceptance remains pending; voice/audio implementation `NOT_STARTED`.
 - **Date:** 2026-12-27 (UTC)
 - **Authoritative companions:** [DroidNux Design System](DROIDNUX_DESIGN_SYSTEM.md), [Product Blueprint](../PRODUCT_BLUEPRINT.md).
 

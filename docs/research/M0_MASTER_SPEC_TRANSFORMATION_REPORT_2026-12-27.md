@@ -6,14 +6,14 @@
 - **Known original audit baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`
 - **Current branch base:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged)
 - **Baseline version:** `0.6.12-m5`, `versionCode = 31`
-- **Current source state:** PR #43 is merged. The latest owner request selects the transformation **M2 Design System** slice first; M1 device/runtime validation remains queued after the design gate. This report does not claim a new release or version bump.
+- **Current source state:** PR #43 is merged; PR #44 is open at `7d86787` with the M2 design slice and green CI. The full application-wide futuristic design request remains active, with later requirements pending rather than rejected. M1 device/runtime validation remains queued after the design gate. This report does not claim a new release or version bump.
 - **Historical M1 CI evidence commit:** `5ea5abc237c5331227dd694234ae00424d7e47aa`; final PR #43 documentation commit `c3b14ead0ddfc73bc53c13e9feea9fa01054421c` also passed CI. Neither is evidence for the new design slice.
 
 ## 1. Purpose and update rule
 
 This report records the current repository-audit and security/reliability work against the owner’s transformation request. It is a milestone companion, not a new feature catalog and not a device qualification report.
 
-The current request selects **M0 repository audit / M1 security-reliability remediation** and now explicitly selects **transformation M2 — Design System** first. It does **not** select transformation M3–M8. The older product plan remains in [`docs/ROADMAP.md`](../ROADMAP.md) as a clearly labelled legacy roadmap; its M0–M8 labels must not be confused with this transformation ledger. The design specification is [`docs/architecture/DROIDNUX_DESIGN_SYSTEM.md`](../architecture/DROIDNUX_DESIGN_SYSTEM.md), with assistant/navigation/voice/sound contracts in [`docs/architecture/ASSISTANT_EXPERIENCE.md`](../architecture/ASSISTANT_EXPERIENCE.md).
+The current request selects **M0 repository audit / M1 security-reliability remediation** and starts with **transformation M2 — Design System**, while retaining the complete application-wide futuristic design, truthful assistant, capability-aware voice/audio architecture, task navigation, consistent subsystem, real telemetry, accessibility, test and documentation requirements. Later transformation M3–M8 work is **pending, not rejected or complete**. The older product plan remains in [`docs/ROADMAP.md`](../ROADMAP.md) as a clearly labelled legacy roadmap; its M0–M8 labels must not be confused with this transformation ledger. The design specification is [`docs/architecture/DROIDNUX_DESIGN_SYSTEM.md`](../architecture/DROIDNUX_DESIGN_SYSTEM.md), with assistant/navigation/voice/sound contracts in [`docs/architecture/ASSISTANT_EXPERIENCE.md`](../architecture/ASSISTANT_EXPERIENCE.md).
 
 Documentation is updated in this order:
 
@@ -47,8 +47,8 @@ The canonical catalog contains **211 unique feature IDs** in one master table. T
 |---|---|---|---|
 | **M0 — Repository Audit** | **DONE — scoped audit record delivered** | The 2026-12-24 full-repository ledger and the 2026-12-27 security/reliability refresh are linked from the documentation map. The refreshed audit records 13 technical findings (including `M1-SEC-06`) plus `DOC-01`, with source dispositions and evidence tiers. | Audit completion does **not** mean every finding is fixed. PR #43 CI is green; device/runtime validation remains a separate M1 gate. |
 | **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests and encrypted credential write/recovery are committed for PR #43. Real Gradle/lint/APK and CPU/GPU CI checks passed; **3 real Android credential instrumentation tests compiled**. Supplemental host checks: credential storage **4/4**, HTTP **11/11**, Bionic **1/1**, focused compiles, and temporary encrypted DataStore harness. | Execute the new tests on emulator/physical device; real Android Keystore/GCM and device DataStore upgrade/corruption drills; canary export/backup; native stress. M1 is **not complete**. |
-| **M2 — Design System (transformation)** | **IN_PROGRESS** | Original design language, tokens, reusable components, responsive Command Center and real-state assistant-core specification/source slice; design and voice/sound contracts documented | CI/unit/Compose/lint/APK evidence and emulator/physical-device visual/accessibility checks pending; voice/audio implementation remains not started |
-| **M3–M8 — Broader Transformation** | **NOT_STARTED / NOT SELECTED** | — | No later milestone is selected by this design request. The legacy product roadmap remains available for planning, not as evidence of transformation completion. |
+| **M2 — Design System (transformation)** | **IN_PROGRESS** | PR #44 original design language, tokens, reusable components, responsive Command Center and real-state assistant-core source slice; design and voice/sound contracts documented; PR/push CI passed at `7d86787` | Emulator/physical-device visual/accessibility checks pending; remaining application-wide subsystems and voice/audio implementation are not complete |
+| **M3–M8 — Broader Transformation** | **NOT_STARTED / PENDING** | — | Full application-wide requirements remain open; no later milestone is rejected, completed or inferred from the design slice. The legacy product roadmap remains planning context, not completion evidence. |
 
 ## 4. New confirmed security finding
 
@@ -68,12 +68,12 @@ The finding is also recorded in [`M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md`](
 
 1. **DONE — documentation-first reconciliation:** synchronize this report, progress, roadmap, catalog, current-state snapshot, README, documentation map, and evidence digest; record completed versus incomplete work.
 2. **DONE — M1-SEC-06 source slice, PR #43 CI, and real-device test coverage:** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, host ciphertext-at-rest tests, real Gradle/Robolectric tests, lint, CPU/GPU APK checks, and **3 compiled androidTest cases** are present. **NOT DONE:** emulator/physical-device execution and real Android Keystore/GCM/device DataStore qualification.
-3. **NEXT — transformation M2 design slice:** implement and validate the shared design system, Command Center and real-state assistant core; keep voice/audio design-only until a separate authorized implementation slice.
+3. **IN PROGRESS — transformation M2 design slice:** PR #44 source and CI are complete for the current slice; obtain emulator/physical-device visual and accessibility evidence, then continue application-wide subsystem implementation. Keep voice/audio design-only until a separate authorized implementation slice.
 4. **AFTER THE DESIGN GATE — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Keep CI/Robolectric evidence separate from device evidence.
-5. **LATER — transformation M3–M8:** not selected by the latest request. Do not infer voice, Linux, hosting, or release milestones from this report.
+5. **PENDING — transformation M3–M8 and remaining application-wide requirements:** continue in authorized slices; do not infer voice, Linux, hosting, telemetry or release completion from this design report.
 
 ## 6. Evidence boundary
 
 PR #43 host, Robolectric, Gradle, lint, APK, SPIR-V, and instrumentation-**compilation** results are distinct evidence classes. They are not real Android Keystore/GCM, emulator instrumentation execution, or physical-device qualification. Historical device evidence remains linked from [`docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](../testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) and is not rewritten as evidence for the PR #43 patch.
 
-Exact current PR #43 CI results, supplemental host results, and their limitations are listed in [`docs/PROGRESS.md`](../PROGRESS.md) and [`docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](../testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
+PR #44 at `7d86787` additionally passed pull-request run `52292723802` and push run `52292713841`: core **270/270**, app/Robolectric/Compose **55/55**, lint **0 errors / 91 warnings**, instrumentation compilation, debug/release APK, alignment, provenance and GPU checks. These are CI/build results, not emulator or physical-device qualification. Exact current PR #43/#44 CI results, supplemental host results, and their limitations are listed in [`docs/PROGRESS.md`](../PROGRESS.md) and [`docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](../testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
