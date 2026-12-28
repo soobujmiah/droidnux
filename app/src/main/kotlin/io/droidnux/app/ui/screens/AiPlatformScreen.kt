@@ -104,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.ChatMessage
 import io.droidnux.app.ui.MainUiState
+import io.droidnux.app.ui.components.AssistantCore
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.DroidNuxIcons
 import io.droidnux.app.ui.components.KeyValueRow
@@ -455,6 +456,16 @@ private fun AiChatTab(
             .fillMaxSize()
             .imePadding(),
     ) {
+        AssistantCore(
+            state = state,
+            compact = true,
+            onCancelGeneration = if (state.isGeneratingText) onStop else null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .testTag("ai_assistant_presence"),
+        )
+
         // Slim single-row status & action strip (zero clutter above the message composer).
         // E26 tidy-up: each stat sits in its own pill at a fixed anchor (Ctx left, usage
         // centre, Out right) and the clear-chat slot always occupies its width, so Out

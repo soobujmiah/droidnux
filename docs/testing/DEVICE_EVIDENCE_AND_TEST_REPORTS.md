@@ -2,11 +2,19 @@
 
 **Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, physical-device outcomes, and current host checks. The historical release matrix is preserved below; the [raw archive index](evidence/README.md) links every existing evidence directory. Current PR results are reported separately and are never substituted for device evidence.
 
-## Current PR #43 Evidence
+## Current Transformation M2 Design Slice — Evidence Pending
+
+- **Branch/base:** `arena/17035b9a-droidnux` from `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged).
+- **Scope:** original design tokens, shared components, responsive Command Center and real-state assistant core; authoritative contracts are in [`../architecture/DROIDNUX_DESIGN_SYSTEM.md`](../architecture/DROIDNUX_DESIGN_SYSTEM.md) and [`../architecture/ASSISTANT_EXPERIENCE.md`](../architecture/ASSISTANT_EXPERIENCE.md).
+- **Current evidence:** source/documentation inspection plus static checks only. EN/BN XML parsing passed with **501 strings per locale**, zero duplicate/missing keys and zero placeholder mismatches; `git diff --check` and `scripts/verify_repo_hygiene.sh` passed. No design Gradle/unit/Compose/lint/APK/CI, emulator, physical-device, reduced-motion, TalkBack or large-font result is claimed yet.
+- **Required next evidence:** app/core unit and Robolectric tests, Compose navigation/render tests, EN/BN parity, lint, debug/release APK, CPU/GPU CI, then emulator/physical-device visual and accessibility checks.
+- **Voice/audio:** design-only; no microphone, STT/TTS, wake-word, playback or sound engine is implemented or claimed.
+
+## PR #43 Historical Evidence (Merged)
 
 - **Branch:** `arena/102a1969-droidnux`
 - **Session base:** `d5ae9dfbd8db838625fe0b5fd623ffad208da534` (PR #42 merged); **original audit baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485` (`0.6.12-m5`, code 31)
-- **State:** source remediation, documentation, and real-device credential instrumentation coverage are committed for **PR #43**. CI is green; emulator instrumentation execution and physical-device qualification remain pending.
+- **State:** PR #43 source remediation, documentation, and real-device credential instrumentation coverage are merged historical evidence. CI is green; emulator instrumentation execution and physical-device qualification remain pending.
 - **CI evidence commit:** `5ea5abc237c5331227dd694234ae00424d7e47aa`; the documentation-only follow-up does not change that source evidence scope.
 
 | Check | Result | Evidence tier / limitation |

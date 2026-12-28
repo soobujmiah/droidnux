@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.droidnux.app.ui.theme.DroidNuxDesignTokens
 import io.droidnux.core.capability.CapabilityStatus
 import io.droidnux.core.lifecycle.TaskStatus
 import io.droidnux.core.logging.LogLevel
@@ -48,7 +49,7 @@ fun SectionHeader(
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
-            .padding(top = 8.dp, bottom = 4.dp)
+            .padding(top = DroidNuxDesignTokens.Spacing.S, bottom = DroidNuxDesignTokens.Spacing.Xs)
             .semantics { heading() },
     )
 }
@@ -63,7 +64,7 @@ fun StatusBadge(
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Pill),
         modifier = modifier.semantics { contentDescription = "Status: $label" },
     ) {
         Text(
@@ -128,13 +129,13 @@ fun InfoBanner(
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+        shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Medium),
+        border = BorderStroke(DroidNuxDesignTokens.BorderWidth, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(DroidNuxDesignTokens.Spacing.M),
+            verticalArrangement = Arrangement.spacedBy(DroidNuxDesignTokens.Spacing.S),
         ) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(text = body, style = MaterialTheme.typography.bodySmall)
@@ -161,7 +162,7 @@ fun KeyValueRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = DroidNuxDesignTokens.Spacing.Xs),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top,
     ) {
@@ -171,7 +172,7 @@ fun KeyValueRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(0.42f),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(DroidNuxDesignTokens.Spacing.S))
         Text(
             text = value,
             style = MaterialTheme.typography.bodySmall.copy(
@@ -190,14 +191,14 @@ fun DroidNuxCard(
     content: @Composable () -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Large),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+        border = BorderStroke(DroidNuxDesignTokens.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(DroidNuxDesignTokens.Spacing.L),
+            verticalArrangement = Arrangement.spacedBy(DroidNuxDesignTokens.Spacing.S),
         ) {
             content()
         }
@@ -215,18 +216,18 @@ fun ActionTileCard(
     accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Large),
         colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        border = BorderStroke(DroidNuxDesignTokens.BorderWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier = modifier.clickable(onClick = onClick),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(DroidNuxDesignTokens.Spacing.M),
+            verticalArrangement = Arrangement.spacedBy(DroidNuxDesignTokens.Spacing.S),
         ) {
             Surface(
                 color = accentColor.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Medium),
             ) {
                 Icon(
                     imageVector = icon,
@@ -241,14 +242,14 @@ fun ActionTileCard(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -273,7 +274,7 @@ fun SettingsNavRow(
     ) {
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Medium),
         ) {
             Icon(
                 imageVector = icon,

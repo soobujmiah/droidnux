@@ -2,7 +2,7 @@
 
 Single navigation hub connecting every authoritative document in `soobujmiah/droidnux`. **One topic = one authoritative home.** Secondary docs summarize and link back rather than duplicating full tables.
 
-> **Current reconciliation (2026-12-27):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`**. `AI-16` is active M1-SEC-06 source work, not verified. The current request is M0 audit / M1 remediation; the old product roadmap is retained as a labelled legacy appendix.
+> **Current reconciliation (2026-12-27):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`**. `AI-16` is active M1-SEC-06 source work, not verified. The current request is M0 audit / M1 remediation plus transformation **M2 Design System** first; M3–M8 are not selected. The old product roadmap is retained as a labelled legacy appendix.
 
 ## Document Graph (Single Source of Truth)
 
@@ -12,6 +12,9 @@ README.md (public overview & quick links)
  ├── AI_ASSISTANT.md (engineering & safety contract for agents)
  ├── docs/DOCUMENTATION_MAP.md (this file — doc graph & update rules)
  ├── docs/PRODUCT_BLUEPRINT.md (vision, boundaries, invariants)
+ ├── docs/architecture/
+ │    ├── DROIDNUX_DESIGN_SYSTEM.md <── authoritative tokens, visual language, motion & accessibility
+ │    └── ASSISTANT_EXPERIENCE.md <── navigation, real assistant states, voice/sound design-only contracts
  ├── docs/FEATURE_CATALOG.md  <── SINGLE canonical table (211 unique IDs, 0 duplicates)
  ├── docs/ROADMAP.md          <── current M0/M1 transformation overlay + labelled legacy M0–M8 plan
  ├── docs/PROGRESS.md         <── live counts, current findings, done/not-done queue
@@ -23,7 +26,7 @@ README.md (public overview & quick links)
  │    └── M0_*.md / M3_FINAL_HANDOFF_REPORT.md (historical point-in-time records)
  ├── docs/BUILD_RELEASE_DIAGNOSTICS.md (CI artifacts, Schema v5 ZIP & Self-Test v1 spec)
  ├── docs/testing/
- │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── current PR #43 CI results + compiled real-device instrumentation coverage + supplemental host results + consolidated historical digest
+ │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── historical PR #43 CI + current M2 design evidence-pending section + consolidated historical digest
  │    ├── evidence/README.md                  <── complete raw archive index
  │    ├── evidence/<version>-<date>/          <── verbatim redacted owner exports / change evidence
  │    ├── M{1,2}_OWNER_ACCEPTANCE_CHECKLIST.md (historical milestone checklists)
@@ -49,6 +52,7 @@ README.md (public overview & quick links)
 | When You Change… | Also Update (in the same change) |
 |---|---|
 | **Any implementation slice** | Before coding: update the relevant roadmap/report and ordered queue. After coding: `docs/PROGRESS.md` → relevant audit/report → `CURRENT_STATE.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` with exact executed results and pending gates. |
+| **Design tokens, navigation, assistant presence, motion or sound contract** | `docs/architecture/DROIDNUX_DESIGN_SYSTEM.md` and/or `ASSISTANT_EXPERIENCE.md` → `docs/ROADMAP.md` → `docs/PROGRESS.md` → `CURRENT_STATE.md` → `README.md` → EN/BN string parity and Compose/navigation tests → evidence digest with exact CI/device limits. Voice/audio remains design-only unless its own implementation slice is authorized. |
 | **Feature added, split, downgraded, or status changed** | `docs/FEATURE_CATALOG.md` (single master table only!) → `docs/PROGRESS.md` (exact counts) → `CURRENT_STATE.md` → `README.md` (if headline verified count changes) → transformation report if a milestone is affected. Downgrades must cite source evidence; promotions require CI + physical-device evidence. |
 | **Milestone code / app version bump (`versionName` / `versionCode`)** | `app/build.gradle.kts` → `docs/PROGRESS.md` → `CURRENT_STATE.md` → `docs/BUILD_RELEASE_DIAGNOSTICS.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` (add pending row + checklist) → `README.md` → transformation report if the milestone changes. |
 | **Owner device diagnostic export received** | Save verbatim redacted files under `docs/testing/evidence/<version>-<date>/` with `checksums.sha256` & `README.md` → `docs/testing/evidence/README.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` → promote eligible IDs in `docs/FEATURE_CATALOG.md` → `docs/PROGRESS.md` → `CURRENT_STATE.md`. |

@@ -44,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +74,7 @@ import io.droidnux.app.ui.screens.RuntimeScreen
 import io.droidnux.app.ui.screens.SettingsScreen
 import io.droidnux.app.ui.screens.TerminalScreen
 import io.droidnux.app.ui.screens.WorkspaceScreen
+import io.droidnux.app.ui.theme.DroidNuxDesignTokens
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,6 +160,7 @@ fun DroidNuxApp(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = if (currentRoute == DroidNuxDestination.ABOUT.route) {
                 systemAndCutout
             } else {
@@ -169,6 +172,12 @@ fun DroidNuxApp(
                     val isSubPage = dest != null && !dest.topLevel
                     TopAppBar(
                         expandedHeight = 48.dp,
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                            navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         windowInsets = WindowInsets.statusBars
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -196,6 +205,8 @@ fun DroidNuxApp(
             bottomBar = {
                 if (showBottomBar) {
                     NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = 0.dp,
                         windowInsets = systemAndCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                     ) {
                         topLevelDestinations.forEach { dest ->
@@ -227,7 +238,11 @@ fun DroidNuxApp(
                     .imePadding(),
             ) {
                 if (useNavigationRail && currentRoute != DroidNuxDestination.ABOUT.route) {
-                    NavigationRail(windowInsets = WindowInsets(0, 0, 0, 0)) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = 0.dp,
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                    ) {
                         topLevelDestinations.forEach { dest ->
                             val label = stringResource(dest.labelRes)
                             NavigationRailItem(
@@ -246,7 +261,10 @@ fun DroidNuxApp(
                             )
                         }
                     }
-                    VerticalDivider()
+                    VerticalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        thickness = DroidNuxDesignTokens.BorderWidth,
+                    )
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxSize()) {

@@ -8,9 +8,9 @@
     <string name="notification_integrity_done_issues">%1$dটি সমস্যাসহ শেষ হয়েছে। বিস্তারিত জানতে ডায়াগনস্টিকস খুলুন।</string>
 
     <!-- Navigation -->
-    <string name="nav_home">হোম</string>
+    <string name="nav_home">কমান্ড</string>
     <string name="nav_terminal">টার্মিনাল</string>
-    <string name="nav_workspace">ফাইল</string>
+    <string name="nav_workspace">ওয়ার্কস্পেস</string>
     <string name="nav_capabilities">সক্ষমতা</string>
     <string name="nav_diagnostics">ডায়াগনস্টিকস</string>
     <string name="nav_settings">সেটিংস</string>
@@ -224,7 +224,7 @@
     <string name="terminal_keys_save">সংরক্ষণ</string>
 
     <!-- M4 Local AI & Model Platform -->
-    <string name="nav_ai">AI</string>
+    <string name="nav_ai">অ্যাসিস্ট্যান্ট</string>
     <string name="home_quick_ai">লোকাল AI প্ল্যাটফর্ম (M4)</string>
     <string name="runtime_test_fallback_synthetic">ফলব্যাক টেস্ট (সিন্থেটিক)</string>
     <string name="ai_title">লোকাল AI ও মডেল প্ল্যাটফর্ম</string>
@@ -494,4 +494,42 @@
     <string name="runtime_benchmark_history_title">বেঞ্চমার্ক ইতিহাস</string>
     <string name="runtime_benchmark_history_empty">সম্পন্ন এক্সটেন্ডেড বেঞ্চমার্ক এখানে দেখানো হবে (সর্বশেষ ২০টি, এই ডিভাইসেই সংরক্ষিত)।</string>
     <string name="runtime_benchmark_history_clear">ইতিহাস মুছুন</string>
+
+    <!-- Original DroidNux design system / Command Center / assistant presence -->
+    <string name="assistant_eyebrow">DROIDNUX CORE</string>
+    <string name="assistant_state_idle">প্রস্তুত (IDLE)</string>
+    <string name="assistant_state_listening">শুনছে (LISTENING)</string>
+    <string name="assistant_state_transcribing">লিপ্যন্তর (TRANSCRIBING)</string>
+    <string name="assistant_state_processing">প্রক্রিয়াজাত (PROCESSING)</string>
+    <string name="assistant_state_generating">উত্তর তৈরি হচ্ছে (GENERATING)</string>
+    <string name="assistant_state_speaking">বক্তব্য (SPEAKING)</string>
+    <string name="assistant_state_tool_executing">টুল চলছে (TOOL EXECUTING)</string>
+    <string name="assistant_state_awaiting_confirmation">নিশ্চিতকরণ অপেক্ষমাণ (AWAITING CONFIRMATION)</string>
+    <string name="assistant_state_paused">থামানো আছে (PAUSED)</string>
+    <string name="assistant_state_offline">অফলাইন (OFFLINE)</string>
+    <string name="assistant_state_error">সমস্যা (ERROR)</string>
+    <string name="assistant_detail_local_ready">লোকাল মডেল প্রস্তুত। টেক্সট চ্যাট পাওয়া যাচ্ছে।</string>
+    <string name="assistant_detail_no_model">লোকাল মডেল বেছে নিন বা অপ্ট-ইন প্রোভাইডার কনফিগার করুন।</string>
+    <string name="assistant_detail_remote_ready">অপ্ট-ইন প্রোভাইডার প্রস্তুত। টেক্সট চ্যাট পাওয়া যাচ্ছে।</string>
+    <string name="assistant_detail_model_loading">নির্বাচিত মডেল লোড হচ্ছে…</string>
+    <string name="assistant_detail_remote_loading">প্রোভাইডারের মডেল তালিকা আনা হচ্ছে…</string>
+    <string name="assistant_detail_generating_local">সক্রিয় লোকাল ব্যাকএন্ডে উত্তর তৈরি হচ্ছে…</string>
+    <string name="assistant_detail_generating_remote">অপ্ট-ইন প্রোভাইডারের অপেক্ষায়…</string>
+    <string name="assistant_detail_confirmation">এগোনোর আগে মডেল পরিবর্তন পর্যালোচনা করুন।</string>
+    <string name="assistant_detail_agents_paused">এজেন্ট কার্যক্রম থামানো আছে। টেক্সট চ্যাট পাওয়া যাচ্ছে।</string>
+    <string name="assistant_detail_offline_local">অফলাইন মোড চালু। লোড করা লোকাল মডেল পাওয়া যাবে।</string>
+    <string name="assistant_detail_offline_no_runtime">অফলাইন মোড চালু। লোকাল মডেল বা অপ্ট-ইন প্রোভাইডার সেটআপ প্রয়োজন।</string>
+    <string name="assistant_detail_error">সর্বশেষ অ্যাসিস্ট্যান্ট উত্তরের দিকে মনোযোগ প্রয়োজন।</string>
+    <string name="assistant_detail_voice_unavailable">এই বিল্ডে ভয়েস ইনপুট/আউটপুট implemented নয়।</string>
+    <string name="assistant_detail_tool_unavailable">এই বিল্ডে unified অ্যাসিস্ট্যান্ট টুল এক্সিকিউশন পাওয়া যাচ্ছে না।</string>
+    <string name="assistant_open">অ্যাসিস্ট্যান্ট খুলুন</string>
+    <string name="assistant_cancel">উত্তর তৈরি বন্ধ করুন</string>
+    <string name="assistant_system_status">সিস্টেমের অবস্থা</string>
+    <string name="home_command_eyebrow">DROIDNUX / ব্যক্তিগত AI সিস্টেম</string>
+    <string name="home_command_title">আপনার সিস্টেম। একটি শান্ত ইন্টারফেস।</string>
+    <string name="home_command_body">ড্যাশবোর্ডের কোলাহল ছাড়া অফলাইন-first AI, টার্মিনাল ও ওয়ার্কস্পেস।</string>
+    <string name="home_snapshot_note">শুধু পরিমাপিত মান; unavailable sensor unavailableই থাকবে।</string>
+    <string name="home_local_first_badge">প্রথমে লোকাল</string>
+    <string name="home_network_opt_in_badge">নেটওয়ার্ক অপ্ট-ইন</string>
+    <string name="home_offline_mode_badge">অফলাইন মোড</string>
 </resources>

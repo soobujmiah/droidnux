@@ -3,22 +3,23 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: "M0 scoped audit delivered; M1 source remediation implemented; PR #43 CI green; device/runtime gates open"
+status: "M0 scoped audit delivered; M1 source remediation implemented; PR #43 merged; transformation M2 design slice IN_PROGRESS; device/runtime gates open"
 documentation_date: 2026-12-27
-active_branch: arena/102a1969-droidnux
-current_branch_base: d5ae9dfbd8db838625fe0b5fd623ffad208da534
-current_pr: "43"
-previous_pr: "42 (merged; merge commit d5ae9dfbd8db838625fe0b5fd623ffad208da534)"
-baseline_commit: d5ae9dfbd8db838625fe0b5fd623ffad208da534
-main_head_at_baseline: d5ae9dfbd8db838625fe0b5fd623ffad208da534
+active_branch: arena/17035b9a-droidnux
+current_branch_base: c935c5f2b402f1fe46f67473d5d971c4495f647f
+current_pr: "design slice not yet opened"
+previous_pr: "43 (merged; merge commit c935c5f2b402f1fe46f67473d5d971c4495f647f)"
+baseline_commit: c935c5f2b402f1fe46f67473d5d971c4495f647f
+main_head_at_baseline: c935c5f2b402f1fe46f67473d5d971c4495f647f
 original_audit_baseline_commit: 9ecfe29b73e880872200bb7994328fb8418e6485
 candidate_version: "0.6.12-m5 (versionCode 31); no new version or release claimed"
-working_tree: "Real-device instrumentation coverage committed on arena/102a1969-droidnux for PR #43; no new release or version bump is claimed"
-current_selected_scope: "M0 repository audit / M1 security-reliability remediation; no later M2–M8 milestone selected"
+working_tree: "Transformation M2 design specification and source slice in progress; no new release or version bump is claimed"
+current_selected_scope: "M0 repository audit / M1 security-reliability remediation plus transformation M2 Design System first; M3–M8 not selected"
 transformation_m0: "DONE — scoped audit record delivered; audit completion is not remediation completion"
-transformation_m1: "IN_PROGRESS — encrypted credential source slice and real-device instrumentation coverage are present; legacy re-entry and real Android/device execution remain open"
-transformation_m2_to_m8: "NOT_STARTED / NOT_SELECTED"
-maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for the PR #43 patch. PR #43 has real Gradle/CI evidence and compiled instrumentation coverage but no emulator or physical-device execution"
+transformation_m1: "IN_PROGRESS — encrypted credential source slice and real-device instrumentation coverage are present; legacy re-entry and real Android/device execution remain open; device validation follows the design gate"
+transformation_m2: "IN_PROGRESS — original design system, Command Center and real-state assistant-core source slice; CI/device/accessibility evidence pending; voice/audio not implemented"
+transformation_m3_to_m8: "NOT_STARTED / NOT_SELECTED"
+maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for PR #43 or the new design patch. PR #43 has real Gradle/CI evidence and compiled instrumentation coverage but no emulator or physical-device execution. The M2 design slice requires separate CI and device/accessibility evidence"
 feature_counts:
   verified: 39
   in_progress: 4
@@ -70,7 +71,8 @@ next_gate: "Execute RemoteCredentialAndroidTest.kt on a real emulator/physical d
 owner_device_pending: "The E28/0.6.12-m5 checklist is a pending device test plan, not a passed current device run; see docs/testing/evidence/0.6.12-m5-e28-2026-12-27/"
 prompt_policy: "Existing product decision preserved: AssistantPrompt Policy.OPEN is the default; the agent broker gates actions, not the user's content. Security and permission invariants still apply."
 security_invariants: "Offline-first operation; opt-in/disclosed networking; no hidden telemetry; no secrets in logs/exports/backups/unencrypted storage; no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action; SAF for authorized external documents; preserved Android sandbox boundaries"
-evidence_level: "Current PR #43 patch: real Gradle/JUnit/Robolectric/lint/APK CI plus compiled real-device instrumentation coverage (E1/E2). Emulator and physical-device execution remain separate and are not inherited from historical runs."
+evidence_level: "PR #43 is merged historical evidence: real Gradle/JUnit/Robolectric/lint/APK CI plus compiled real-device instrumentation coverage (E1/E2), with emulator/physical-device execution still separate. The new M2 design slice has static XML/hygiene checks only so far; its Gradle/Compose/CI/device evidence is pending"
+current_design_evidence: "PENDING — no design Gradle, unit, Compose, lint, APK, emulator or physical-device result claimed; static EN/BN parity (501 keys each), XML parsing, git diff --check and repository hygiene passed"
 ```
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **211 unique IDs, 1 master table, 0 duplicates**)
@@ -87,6 +89,8 @@ evidence_level: "Current PR #43 patch: real Gradle/JUnit/Robolectric/lint/APK CI
 - Current transformation roadmap + labelled legacy plan: [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - Live ledger: [`docs/PROGRESS.md`](docs/PROGRESS.md)
 - Transformation report: [`docs/research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](docs/research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md)
+- Design system: [`docs/architecture/DROIDNUX_DESIGN_SYSTEM.md`](docs/architecture/DROIDNUX_DESIGN_SYSTEM.md)
+- Assistant, navigation, voice and sound contracts: [`docs/architecture/ASSISTANT_EXPERIENCE.md`](docs/architecture/ASSISTANT_EXPERIENCE.md)
 - Refreshed security/reliability audit: [`docs/research/M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md`](docs/research/M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md)
 - Consolidated evidence & current host results: [`docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md)
 - Raw archive index: [`docs/testing/evidence/README.md`](docs/testing/evidence/README.md)

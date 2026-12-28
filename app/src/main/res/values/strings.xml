@@ -8,9 +8,9 @@
     <string name="notification_integrity_done_issues">Completed with %1$d issue(s). Open DroidNux Diagnostics for details.</string>
 
     <!-- Navigation -->
-    <string name="nav_home">Home</string>
+    <string name="nav_home">Command</string>
     <string name="nav_terminal">Terminal</string>
-    <string name="nav_workspace">Files</string>
+    <string name="nav_workspace">Workspace</string>
     <string name="nav_capabilities">Capabilities</string>
     <string name="nav_diagnostics">Diagnostics</string>
     <string name="nav_settings">Settings</string>
@@ -224,7 +224,7 @@
     <string name="terminal_keys_save">Save</string>
 
     <!-- M4 Local AI & Model Platform -->
-    <string name="nav_ai">AI</string>
+    <string name="nav_ai">Assistant</string>
     <string name="home_quick_ai">Local AI Platform (M4)</string>
     <string name="runtime_test_fallback_synthetic">Test Fallback (Synthetic)</string>
     <string name="ai_title">Local AI &amp; Model Platform</string>
@@ -494,4 +494,42 @@
     <string name="runtime_benchmark_history_title">Benchmark history</string>
     <string name="runtime_benchmark_history_empty">Finished extended benchmarks will be listed here (newest 20, kept on this device).</string>
     <string name="runtime_benchmark_history_clear">Clear history</string>
+
+    <!-- Original DroidNux design system / Command Center / assistant presence -->
+    <string name="assistant_eyebrow">DROIDNUX CORE</string>
+    <string name="assistant_state_idle">IDLE — READY</string>
+    <string name="assistant_state_listening">LISTENING</string>
+    <string name="assistant_state_transcribing">TRANSCRIBING</string>
+    <string name="assistant_state_processing">PROCESSING</string>
+    <string name="assistant_state_generating">GENERATING</string>
+    <string name="assistant_state_speaking">SPEAKING</string>
+    <string name="assistant_state_tool_executing">TOOL EXECUTING</string>
+    <string name="assistant_state_awaiting_confirmation">AWAITING CONFIRMATION</string>
+    <string name="assistant_state_paused">PAUSED</string>
+    <string name="assistant_state_offline">OFFLINE</string>
+    <string name="assistant_state_error">ERROR</string>
+    <string name="assistant_detail_local_ready">Local model ready. Text chat is available.</string>
+    <string name="assistant_detail_no_model">Choose a local model or configure an opt-in provider.</string>
+    <string name="assistant_detail_remote_ready">Opt-in provider ready. Text chat is available.</string>
+    <string name="assistant_detail_model_loading">Loading the selected model…</string>
+    <string name="assistant_detail_remote_loading">Fetching provider models…</string>
+    <string name="assistant_detail_generating_local">Generating on the active local backend…</string>
+    <string name="assistant_detail_generating_remote">Waiting for the opt-in provider…</string>
+    <string name="assistant_detail_confirmation">Review the model switch before continuing.</string>
+    <string name="assistant_detail_agents_paused">Agent actions are paused. Text chat remains available.</string>
+    <string name="assistant_detail_offline_local">Offline Mode is on. The loaded local model remains available.</string>
+    <string name="assistant_detail_offline_no_runtime">Offline Mode is on. Local model or opt-in provider setup is still needed.</string>
+    <string name="assistant_detail_error">The latest assistant response needs attention.</string>
+    <string name="assistant_detail_voice_unavailable">Voice input/output is not implemented in this build.</string>
+    <string name="assistant_detail_tool_unavailable">Unified assistant tool execution is not available in this build.</string>
+    <string name="assistant_open">Open assistant</string>
+    <string name="assistant_cancel">Stop generation</string>
+    <string name="assistant_system_status">System status</string>
+    <string name="home_command_eyebrow">DROIDNUX / PERSONAL AI SYSTEM</string>
+    <string name="home_command_title">Your system. One calm interface.</string>
+    <string name="home_command_body">Offline-first AI, terminal and workspace—without dashboard noise.</string>
+    <string name="home_snapshot_note">Measured values only; unavailable sensors stay unavailable.</string>
+    <string name="home_local_first_badge">LOCAL FIRST</string>
+    <string name="home_network_opt_in_badge">NETWORK OPT-IN</string>
+    <string name="home_offline_mode_badge">OFFLINE MODE</string>
 </resources>

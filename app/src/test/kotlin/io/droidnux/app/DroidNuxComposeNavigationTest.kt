@@ -50,6 +50,7 @@ class DroidNuxComposeNavigationTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("assistant_core").assertIsDisplayed()
         composeRule.onNodeWithText("Quick Actions").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_terminal").performClick()
@@ -61,6 +62,7 @@ class DroidNuxComposeNavigationTest {
 
         composeRule.onNodeWithTag("nav_ai").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("ai_assistant_presence").assertIsDisplayed()
         composeRule.onNodeWithText("Chat").assertIsDisplayed()
         composeRule.onNodeWithText("Models").performClick()
         composeRule.waitForIdle()

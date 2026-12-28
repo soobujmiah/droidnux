@@ -32,11 +32,11 @@ import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.components.ActionTileCard
+import io.droidnux.app.ui.components.CommandCenterHeader
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.KeyValueRow
 import io.droidnux.app.ui.components.SectionHeader
-import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.TaskStatusBadge
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.execution.ProcessState
@@ -57,7 +57,6 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val device = state.deviceProfile
-    val build = state.buildInfo
     val ws = state.workspaceSnapshot
     val activeSessions = state.terminalSessions.count { it.state == ProcessState.RUNNING }
     val modelsBytes = state.registeredModels.sumOf { it.sizeBytes }
@@ -82,37 +81,11 @@ fun HomeScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            DroidNuxCard(modifier = Modifier.testTag("home_hero_card")) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatusBadge(
-                            label = stringResource(R.string.home_offline_badge),
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        build?.let {
-                            StatusBadge(
-                                label = "v${it.versionName}",
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.home_hero_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            CommandCenterHeader(
+                state = state,
+                onOpenAssistant = onNavigateAi,
+                onOpenRuntime = onNavigateRuntime,
+            )
         }
 
         // E28: status notices live inline on Home (dismissible card in the layout) instead of

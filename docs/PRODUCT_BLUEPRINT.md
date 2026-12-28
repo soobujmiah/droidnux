@@ -3,6 +3,10 @@
 ## Vision
 DroidNux is an independent Android-native personal computing and automation platform. It combines a native control surface, app-owned execution environment, terminal, hardware-aware runtimes, local AI, scheduled automation, developer workspace, package management, and optional hosting/integrations.
 
+## Original futuristic experience
+
+The current transformation selects a design-first slice: an original graphite/teal visual language, centralized tokens, a responsive Command Center and a real-state assistant core. The interface must feel like an intelligent onboard system without copying movie interfaces or sacrificing usability, privacy, offline operation or accessibility. Voice, wake-word, STT/TTS and sound effects are design contracts only until separately implemented and verified. See [DroidNux Design System](architecture/DROIDNUX_DESIGN_SYSTEM.md) and [Assistant, Navigation, Voice & Sound Experience](architecture/ASSISTANT_EXPERIENCE.md).
+
 ## Product boundaries
 - Primary deliverable: installable Android application.
 - Primary repository type: android-app; secondary capability: ai-ml.
