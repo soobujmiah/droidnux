@@ -1,6 +1,6 @@
 # DroidNux Assistant, Navigation, Voice & Sound Experience
 
-- **Status:** design contract complete; limited source integration is committed in PR #44 and CI-green at `7d86787`; emulator/physical-device accessibility/visual acceptance remains pending; voice/audio implementation `NOT_STARTED`.
+- **Status:** design contract complete; limited source integration is committed in PR #44 and CI-green at `9258793`, including shared subsystem headers and the captured-value Command Center snapshot; emulator/physical-device accessibility/visual acceptance remains pending; voice/audio implementation `NOT_STARTED`. Graphics labels do not claim inferred Vulkan compute capability.
 - **Date:** 2026-12-27 (UTC)
 - **Authoritative companions:** [DroidNux Design System](DROIDNUX_DESIGN_SYSTEM.md), [Product Blueprint](../PRODUCT_BLUEPRINT.md).
 
@@ -34,7 +34,7 @@ The Command Center is a task surface, not a decorative dashboard:
 
 1. **Assistant presence:** original geometric core with an accessible real state and a direct link to text chat.
 2. **Current activity:** generation/model loading/confirmation/pause/offline state only when the corresponding UI state exists.
-3. **System snapshot:** shell state, loaded model/backend, hardware label, RAM/thermal snapshot and storage usage from existing `MainUiState` values.
+3. **System snapshot:** shell state, loaded model/backend, captured graphics label, RAM/thermal snapshot, power-save/low-memory signals and quick hardware access from existing `MainUiState` values. Checking/unavailable labels are explicit, captured graphics names do not establish Vulkan compute capability, and there is no inferred compute capability.
 4. **Quick actions:** Terminal, Assistant, Workspace and Self-Test. Each action retains its existing authorization and lifecycle behavior.
 5. **Notices:** inline dismissible status cards; no floating ticker or unexpected overlay.
 

@@ -7,17 +7,17 @@ status: "M0 scoped audit delivered; M1 source remediation implemented; PR #43 me
 documentation_date: 2026-12-27
 active_branch: arena/17035b9a-droidnux
 current_branch_base: c935c5f2b402f1fe46f67473d5d971c4495f647f
-current_pr: "44 (open; head 7d86787f0eca8a807c3f32be3c1ef63927f8198b; CI green)"
+current_pr: "44 (open; source head 92587938c4cce46003a3acf1aab330163904b1b3; CI green; documentation-only reconciliation may advance the branch head)"
 previous_pr: "43 (merged; merge commit c935c5f2b402f1fe46f67473d5d971c4495f647f)"
 baseline_commit: c935c5f2b402f1fe46f67473d5d971c4495f647f
 main_head_at_baseline: c935c5f2b402f1fe46f67473d5d971c4495f647f
 original_audit_baseline_commit: 9ecfe29b73e880872200bb7994328fb8418e6485
 candidate_version: "0.6.12-m5 (versionCode 31); no new version or release claimed"
-working_tree: "PR #44 design slice is committed and CI-green; the full application-wide futuristic transformation and device/accessibility gates remain in progress"
+working_tree: "PR #44 design slice is committed and CI-green at source 9258793, including shared subsystem headers and the real captured-value Command Center snapshot; the full application-wide futuristic transformation and device/accessibility gates remain in progress"
 current_selected_scope: "Full application-wide futuristic design, truthful assistant states, capability-aware voice/audio architecture, task navigation, consistent subsystems, real telemetry, accessibility, tests and documentation; M2 design is the current first slice, later requirements remain pending—not rejected"
 transformation_m0: "DONE — scoped audit record delivered; audit completion is not remediation completion"
 transformation_m1: "IN_PROGRESS — encrypted credential source slice and real-device instrumentation coverage are present; legacy re-entry and real Android/device execution remain open; device validation follows the design gate"
-transformation_m2: "IN_PROGRESS — PR #44 source slice and CI passed; emulator/physical-device visual, large-font, reduced-motion and TalkBack evidence remains pending; voice/audio not implemented"
+transformation_m2: "IN_PROGRESS — PR #44 source slice and CI passed at 9258793, including SubsystemHeader, SystemSnapshotCard, six subsystem screen integrations and EN/BN resources; emulator/physical-device visual, large-font, reduced-motion and TalkBack evidence remains pending; voice/audio not implemented"
 transformation_m3_to_m8: "NOT_STARTED / PENDING — full application-wide requirements remain open; no completion or rejection is inferred"
 maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for PR #43 or PR #44. PR #43 and PR #44 have real Gradle/CI evidence; neither has emulator or physical-device execution for this patch. The M2 design slice still requires device/accessibility evidence and the remaining application-wide transformations"
 feature_counts:
@@ -71,17 +71,19 @@ next_gate: "Obtain emulator/physical-device visual, large-font, reduced-motion a
 owner_device_pending: "The E28/0.6.12-m5 checklist is a pending device test plan, not a passed current device run; see docs/testing/evidence/0.6.12-m5-e28-2026-12-27/"
 prompt_policy: "Existing product decision preserved: AssistantPrompt Policy.OPEN is the default; the agent broker gates actions, not the user's content. Security and permission invariants still apply."
 security_invariants: "Offline-first operation; opt-in/disclosed networking; no hidden telemetry; no secrets in logs/exports/backups/unencrypted storage; no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action; SAF for authorized external documents; preserved Android sandbox boundaries"
-evidence_level: "PR #44 at 7d86787 has real Gradle/JUnit/Robolectric/Compose CI, lint, APK and GPU evidence; PR #43 remains merged historical evidence with compiled real-device instrumentation. Emulator/physical-device execution for these patches remains separate and pending"
-current_design_evidence: "CI PASS — PR #44 pull-request run 52292723802 and push run 52292713841 at 7d86787: core 270/270, app 55/55, lint 0 errors/91 warnings, instrumentation compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks passed. Static EN/BN parity (501 keys each), XML, links and hygiene also passed; emulator/physical-device visual/accessibility evidence remains pending"
+evidence_level: "PR #44 at 9258793 has real Gradle/JUnit/Robolectric/Compose CI, lint, APK and GPU evidence; PR #43 remains merged historical evidence with compiled real-device instrumentation. Emulator/physical-device execution for these patches remains separate and pending"
+current_design_evidence: "CI PASS — PR #44 pull-request run 52306938242 and push run 52306928670 at 9258793: core 270/270, app 57/57, lint 0 errors/91 warnings, instrumentation compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks passed. Static EN/BN parity (515 keys each), XML, links and hygiene also passed; emulator/physical-device visual/accessibility evidence remains pending"
 current_pr_44_ci_evidence:
   pr: "44"
-  source_commit: "7d86787f0eca8a807c3f32be3c1ef63927f8198b"
-  pull_request_run: "52292723802 — SUCCESS"
-  push_run: "52292713841 — SUCCESS (main CPU and GPU jobs)"
+  source_commit: "92587938c4cce46003a3acf1aab330163904b1b3"
+  pull_request_run: "52306938242 — SUCCESS"
+  push_run: "52306928670 — SUCCESS (main CPU and GPU jobs)"
   core_jvm: "270/270 passed, 0 failed, 0 skipped"
-  app_robolectric_compose: "55/55 passed, 0 failed, 0 skipped"
+  app_robolectric_compose: "57/57 passed, 0 failed, 0 skipped"
   lint: "0 errors, 91 warnings"
-  apk_gpu: "PASS: debug/release APK, 16 KiB alignment, provenance and GPU APK/Vulkan checks"
+  apk_gpu: "PASS: debug/release APK, 16 KiB alignment, provenance and GPU APK/Vulkan checks; PR main job 161767581779 (12m49s), push main job 161767551551 (14m9s), push GPU job 161767551130 (7m4s)"
+  pr_apk_sha256: "debug 61509043 bytes / 119ba1ff752e53b015bc341e09ee08eee59e39967d01246a31d877749c51da3f; unsigned release 20579611 bytes / cfbfdbcc5375492f8edb1f33778dec47ae16c99a10427d638b44a8cc998571c4"
+  push_apk_sha256: "debug 61509043 bytes / 22d6f22b84727ae7808c6cdade53c902e1bd2a457f75069f584d2a925b71c29f; unsigned release 20579611 bytes / af632b7d7291e090389b737f09023b4ff203e5e82414db04de9b4a0c4b43f2a9"
   device_execution: "PENDING — no emulator or physical-device execution claimed"
 ```
 

@@ -1,6 +1,6 @@
 # DroidNux Design System
 
-- **Status:** `IN_PROGRESS` — transformation **M2 — Design System** source slice is committed in PR #44 at `7d86787`; Gradle/Compose/lint/APK/GPU CI passed, while emulator/physical-device visual/accessibility acceptance remains pending.
+- **Status:** `IN_PROGRESS` — transformation **M2 — Design System** source slice is committed in PR #44 at `9258793`; Gradle/Compose/lint/APK/GPU CI passed, while emulator/physical-device visual/accessibility acceptance remains pending.
 - **Date:** 2026-12-27 (UTC)
 - **Baseline:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged), version `0.6.12-m5`, `versionCode = 31`.
 - **Branch:** `arena/17035b9a-droidnux`.
@@ -103,6 +103,8 @@ No sound engine is implemented in this slice. The future sound contract is a sma
 | `KeyValueRow` | measured metadata | units and unavailable values remain explicit |
 | `AssistantCore` | real assistant state presence | accessible state label, real detail, optional cancel/open action |
 | `CommandCenterHeader` | task-oriented home hero | assistant state plus actual offline/network/model context |
+| `SubsystemHeader` | shared responsive subsystem title/subtitle/action/leading content | action wraps below the title on compact layouts; real callback semantics |
+| `SystemSnapshotCard` | captured shell/model/graphics/RAM/thermal/device-signal summary | checking/unavailable values remain explicit; graphics names never imply Vulkan compute |
 
 Screens may add feature-specific content, but must use these shared surfaces, typography, shapes and semantic colors rather than introducing unrelated component languages.
 
@@ -122,14 +124,15 @@ Screens may add feature-specific content, but must use these shared surfaces, ty
 | Tokens and Material theme | `app/src/main/kotlin/io/droidnux/app/ui/theme/DroidNuxDesignTokens.kt`, `Theme.kt` |
 | Shared surfaces/badges/cards | `app/src/main/kotlin/io/droidnux/app/ui/components/CommonComponents.kt` |
 | Assistant state model and visual core | `app/src/main/kotlin/io/droidnux/app/ui/assistant/AssistantPresentation.kt`, `app/src/main/kotlin/io/droidnux/app/ui/components/AssistantCore.kt` |
-| Command Center | `app/src/main/kotlin/io/droidnux/app/ui/components/CommandCenterHeader.kt`, `app/src/main/kotlin/io/droidnux/app/ui/screens/HomeScreen.kt` |
+| Command Center | `app/src/main/kotlin/io/droidnux/app/ui/components/CommandCenterHeader.kt`, `SystemSnapshotCard.kt`, `app/src/main/kotlin/io/droidnux/app/ui/screens/HomeScreen.kt` |
+| Shared subsystem headers | `app/src/main/kotlin/io/droidnux/app/ui/components/SubsystemHeader.kt`, About/Capabilities/Diagnostics/Runtime/Settings/Workspace screens |
 | Application shell/navigation | `app/src/main/kotlin/io/droidnux/app/ui/DroidNuxApp.kt`, `navigation/DroidNuxDestination.kt` |
 | Assistant conversation integration | `app/src/main/kotlin/io/droidnux/app/ui/screens/AiPlatformScreen.kt` |
 | EN/BN strings | `app/src/main/res/values/strings.xml`, `values-bn/strings.xml` |
 
 ## 7. Verification and evidence boundary
 
-This document records design/source evidence, not a device-verified redesign. PR #44 at `7d86787` passed pull-request run `52292723802` and push run `52292713841`: app/core unit and Robolectric/Compose tests (**core 270/270; app 55/55**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. Static EN/BN parity also passes with **501 keys per locale**.
+This document records design/source evidence, not a device-verified redesign. PR #44 at `9258793` passed pull-request run `52306938242` (main job `161767581779`) and push run `52306928670` (main job `161767551551`; GPU job `161767551130`): app/core unit and Robolectric/Compose tests (**core 270/270; app 57/57**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. Static EN/BN parity also passes with **515 keys per locale**. The snapshot reports captured graphics/RAM/thermal/power-save/low-memory state only; checking/unavailable values are explicit and GPU/Vulkan presence does not infer compute capability.
 
 The remaining required evidence is:
 
