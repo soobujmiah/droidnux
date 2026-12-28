@@ -156,7 +156,7 @@ fun AiPlatformScreen(
     onAddRemoteKey: (String, String) -> Unit = { _, _ -> },
     onRemoveRemoteKey: (String, Int) -> Unit = { _, _ -> },
     onDownloadStoreEntry: (String) -> Unit = {},
-    onDownloadCustomUrl: (String) -> Unit = {},
+    onDownloadCustomUrl: (String, String) -> Unit = { _, _ -> },
     onCancelStoreDownload: () -> Unit = {},
     onConfirmModelSwitch: () -> Unit = {},
     onDismissModelSwitch: () -> Unit = {},

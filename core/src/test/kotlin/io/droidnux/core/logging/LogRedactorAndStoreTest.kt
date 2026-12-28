@@ -47,6 +47,39 @@ class LogRedactorAndStoreTest {
     }
 
     @Test
+    fun seedDropsLegacyPrivateDiagnosticsAndPersistsSanitizedRestores() {
+        var persisted: List<LogEntry> = emptyList()
+        val store = BoundedLogStore(
+            initialMaxEntries = 50,
+            clock = Clock { 1_000L },
+            onPersist = { persisted = it },
+        )
+        val legacy = LogEntry(
+            timestampIso = "2026-12-26T00:00:00Z",
+            level = LogLevel.INFO,
+            tag = "ai-llm",
+            message = "Pipeline prompt=\"private-canary\" firstTokens=[1:\"secret-piece\"] topLogits=[2:\"piece\"@0.5]",
+        )
+        val ordinary = LogEntry(
+            timestampIso = "2026-12-26T00:00:01Z",
+            level = LogLevel.INFO,
+            tag = "test",
+            message = "ordinary token=secret-value",
+        )
+
+        store.seed(listOf(legacy, ordinary))
+
+        val restored = store.snapshot()
+        assertEquals(1, restored.size)
+        assertFalse(restored.single().message.contains("private-canary"))
+        assertFalse(restored.single().message.contains("secret-piece"))
+        assertFalse(restored.single().message.contains("secret-value"))
+        assertTrue(restored.single().redacted)
+        assertTrue(persisted.none { it.message.contains("private-canary") || it.message.contains("secret-piece") })
+        assertTrue(store.appliedRedactionRules().contains("legacy_private_diagnostic_removed"))
+    }
+
+    @Test
     fun boundedLogStore_filtersEnforcesLimitsAndClears() {
         var persistCalls = 0
         val store = BoundedLogStore(

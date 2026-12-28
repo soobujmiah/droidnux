@@ -58,8 +58,8 @@ std::atomic<bool> g_abort_requested{false};
 std::atomic<bool> g_last_cancelled{false};
 std::atomic<int32_t> g_last_prompt_tokens{0};
 // Diagnostics for the "the answer is gibberish" class of report. Without these the only visible fact
-// was `qualityOk=false`; with them the next export shows the rendered prompt, the first tokens and the
-// model's own top-5 logits, which separates a broken pipeline from a weak checkpoint.
+// was `qualityOk=false`; metadata-only counts and numerical distribution health separate a broken
+// pipeline from a weak checkpoint without persisting user prompts or generated token text.
 std::mutex g_diag_mutex;
 std::string g_last_diagnostics;
 std::atomic<int32_t> g_last_dropped_turns{0};
@@ -395,29 +395,16 @@ int32_t run_generation_core(
     g_last_prompt_tokens.store(static_cast<int32_t>(tokens.size()), std::memory_order_relaxed);
     g_last_dropped_turns.store(static_cast<int32_t>(start_idx), std::memory_order_relaxed);
 
-    // Build the diagnostic line *before* decoding: prompt render + first tokens are the two things that
-    // separate "the model is weak" from "we fed it nonsense".
+    // Keep diagnostics metadata-only. Prompt text and token pieces can contain credentials or other
+    // private user content and must never be copied into the app's diagnostic log/export.
     {
-        std::string preview = prompt_text.substr(0, std::min<size_t>(prompt_text.size(), 180));
-        for (auto & ch : preview) {
-            if (ch == '\n') ch = '|';
-            else if (ch == '\r') ch = ' ';
-        }
-        std::string first_tokens;
-        const size_t n_first = std::min<size_t>(tokens.size(), 8);
-        for (size_t i = 0; i < n_first; ++i) {
-            if (i) first_tokens += ",";
-            first_tokens += std::to_string(tokens[i]) + ":\"" +
-                token_piece_utf8(handle->vocab, tokens[i], /*special=*/true) + "\"";
-        }
         std::lock_guard<std::mutex> lock(g_diag_mutex);
         g_last_diagnostics =
             "tmpl=" + std::string(used_model_template ? "model" : "chatml-fallback") +
             " nVocab=" + std::to_string(llama_vocab_n_tokens(handle->vocab)) +
             " addBos=" + std::string(prompt_starts_with_bos(handle->vocab, prompt_text) ? "no(already)" : "yes") +
             " promptTokens=" + std::to_string(tokens.size()) +
-            " prompt=\"" + preview + "\"" +
-            " firstTokens=[" + first_tokens + "]";
+            " promptChars=" + std::to_string(prompt_text.size());
     }
 
     jmethodID on_token_method = nullptr;
@@ -499,30 +486,19 @@ int32_t run_generation_core(
             if (logits) {
                 const int32_t n_vocab = static_cast<int32_t>(llama_vocab_n_tokens(handle->vocab));
                 float best[5];
-                llama_token best_id[5];
-                for (int k = 0; k < 5; ++k) { best[k] = -INFINITY; best_id[k] = 0; }
+                for (int k = 0; k < 5; ++k) { best[k] = -INFINITY; }
                 for (int32_t id = 0; id < n_vocab; ++id) {
                     const float v = logits[id];
                     if (v > best[4]) {
                         int k = 4;
-                        while (k > 0 && v > best[k - 1]) { best[k] = best[k - 1]; best_id[k] = best_id[k - 1]; --k; }
+                        while (k > 0 && v > best[k - 1]) { best[k] = best[k - 1]; --k; }
                         best[k] = v;
-                        best_id[k] = id;
                     }
                 }
                 // softmax over the whole vocab for a comparable probability
                 float max_logit = best[0];
                 double denom = 0.0;
                 for (int32_t id = 0; id < n_vocab; ++id) denom += std::exp(static_cast<double>(logits[id]) - max_logit);
-                std::string top;
-                for (int k = 0; k < 5; ++k) {
-                    const double p = denom > 0.0 ? std::exp(static_cast<double>(best[k]) - max_logit) / denom : 0.0;
-                    char pbuf[32];
-                    std::snprintf(pbuf, sizeof(pbuf), "%.4f", p);
-                    if (k) top += ",";
-                    top += std::to_string(best_id[k]) + ":\"" + token_piece_utf8(handle->vocab, best_id[k]) +
-                        "\"@" + pbuf;
-                }
                 // E12 (GPU build, owner device): after a Vulkan session the *CPU* model produced
                 // near-uniform logits (top1 ~0.005) and therefore babble, while the same model was healthy
                 // in the CPU-only build. A flat distribution is the fingerprint of a broken forward pass,
@@ -530,8 +506,10 @@ int32_t run_generation_core(
                 const double top1 = denom > 0.0
                     ? std::exp(static_cast<double>(best[0]) - max_logit) / denom
                     : 0.0;
+                char topbuf[64];
+                std::snprintf(topbuf, sizeof(topbuf), " top1Probability=%.4f", top1);
                 std::lock_guard<std::mutex> lock(g_diag_mutex);
-                g_last_diagnostics += " topLogits=[" + top + "]";
+                g_last_diagnostics += topbuf;
                 if (top1 < 0.02) {
                     char warnbuf[96];
                     std::snprintf(warnbuf, sizeof(warnbuf), " nearUniform=yes(top1=%.4f)", top1);

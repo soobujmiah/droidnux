@@ -15,8 +15,10 @@ import io.droidnux.core.model.AppResult
 import io.droidnux.core.model.AppSettings
 import io.droidnux.core.model.DroidNuxError
 import io.droidnux.core.model.ErrorCode
+import io.droidnux.core.model.Sha256
 import io.droidnux.core.model.ThemeMode
 import io.droidnux.core.settings.DefaultSettingsValidator
+import io.droidnux.core.settings.RemoteKeyRingSnapshot
 import io.droidnux.core.settings.SettingsRepository
 import io.droidnux.core.terminal.TerminalExtraKeys
 import java.io.IOException
@@ -41,6 +43,8 @@ class DataStoreSettingsRepository(
      * deterministic false default.
      */
     private val defaultGpuOffloadEnabled: Boolean = false,
+    /** Injectable so storage policy can be tested without claiming a real Android Keystore run. */
+    private val credentialCipher: RemoteCredentialCipher = AndroidKeystoreRemoteCredentialCipher(),
 ) : SettingsRepository {
 
     private val dataStore = context.applicationContext.droidNuxDataStore
@@ -78,6 +82,50 @@ class DataStoreSettingsRepository(
         val REMOTE_MODEL_NAME = stringPreferencesKey("remote_model_name")
         val REMOTE_BASE_URL = stringPreferencesKey("remote_base_url")
         val REMOTE_API_KEY = stringPreferencesKey("remote_api_key")
+    }
+
+    /**
+     * Whether a blank explicit Save may clear the legacy setting without destroying recovery data.
+     * Plaintext and unreadable/invalid encrypted values require re-entry; a valid encrypted value
+     * can be cleared normally after its ring has been explicitly initialized/removed.
+     */
+    private fun canClearPersistedRemoteApiKey(raw: String?, ringRaw: String?): Boolean {
+        if (raw.isNullOrEmpty()) return true
+        val ring = readRemoteKeyRing(ringRaw)
+        // A blank clear is safe only after a valid encrypted ring marker exists. Otherwise the
+        // legacy value may be the only recovery credential, even when it is encrypted.
+        if (ringRaw == null || !ring.valid || ring.legacyPlaintext) return false
+        if (!credentialCipher.isEncrypted(raw)) return false
+        return try {
+            val decrypted = credentialCipher.decrypt(raw)
+            decrypted.isEmpty() ||
+                (decrypted.length <= 512 && io.droidnux.core.ai.RemoteKeyRingPolicy.isValidKey(decrypted))
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Reads a credential for the explicit settings-Save migration path. Legacy plaintext is
+     * returned only when it is a valid, bounded key; the request path still fails closed while the
+     * ring is unknown. Encrypted values must decrypt to the same bounded key shape. Malformed or
+     * unreadable values become empty rather than being trimmed into a usable credential.
+     */
+    private fun readRemoteApiKeyForSettings(raw: String?): String {
+        if (raw == null) return ""
+        if (!credentialCipher.isEncrypted(raw)) {
+            return raw.takeIf {
+                it.length <= 512 && (it.isEmpty() || io.droidnux.core.ai.RemoteKeyRingPolicy.isValidKey(it))
+            }.orEmpty()
+        }
+        return try {
+            credentialCipher.decrypt(raw).takeIf {
+                it.length <= 512 && (it.isEmpty() || io.droidnux.core.ai.RemoteKeyRingPolicy.isValidKey(it))
+            }.orEmpty()
+        } catch (_: Exception) {
+            // Decryption failure is fail-closed. The ring snapshot exposes corruption separately.
+            ""
+        }
     }
 
     override val settings: Flow<AppSettings> = dataStore.data
@@ -169,7 +217,7 @@ class DataStoreSettingsRepository(
                 remoteProviderId = prefs[Keys.REMOTE_PROVIDER_ID]?.takeIf { it.isNotBlank() } ?: "openai",
                 remoteModelName = prefs[Keys.REMOTE_MODEL_NAME]?.take(120) ?: "",
                 remoteBaseUrl = prefs[Keys.REMOTE_BASE_URL]?.take(300) ?: "",
-                remoteApiKey = prefs[Keys.REMOTE_API_KEY]?.take(512) ?: "",
+                remoteApiKey = readRemoteApiKeyForSettings(prefs[Keys.REMOTE_API_KEY]),
             )
         }
 
@@ -256,53 +304,254 @@ class DataStoreSettingsRepository(
         apiKey: String,
         enabled: Boolean,
     ): AppResult<Unit> = editSafely {
+        val normalizedKey = apiKey.trim()
+        if (
+            normalizedKey.length > 512 ||
+            (normalizedKey.isNotEmpty() && !io.droidnux.core.ai.RemoteKeyRingPolicy.isValidKey(normalizedKey))
+        ) {
+            throw IllegalArgumentException("Invalid remote API key")
+        }
+        // Encrypt before mutating any preference. If Keystore/cipher fails, the transaction has
+        // no remote-config changes to commit and the caller receives an honest Failure.
+        val encryptedKey = credentialCipher.encrypt(normalizedKey)
+        if (
+            normalizedKey.isEmpty() &&
+            !canClearPersistedRemoteApiKey(
+                it[Keys.REMOTE_API_KEY],
+                it[remoteKeysKey(providerId)],
+            )
+        ) {
+            // A blank Save must not destroy the only recovery credential when upgrading an old
+            // plaintext value or when an encrypted value cannot be authenticated/decrypted.
+            throw IllegalStateException("Re-enter a replacement key; blank Save will not erase it")
+        }
         it[Keys.REMOTE_PROVIDER_ID] = providerId.trim().take(40).ifEmpty { "openai" }
         it[Keys.REMOTE_MODEL_NAME] = modelName.trim().take(120)
         it[Keys.REMOTE_BASE_URL] = baseUrl.trim().take(300)
-        it[Keys.REMOTE_API_KEY] = apiKey.trim().take(512)
+        it[Keys.REMOTE_API_KEY] = encryptedKey
         it[Keys.REMOTE_CHAT_ENABLED] = enabled
     }
 
-    // E24 key ring storage: one preferences string per provider ("remote_keys_<id>"), one
-    // line per key as "<url-encoded key>|<cooldownUntilEpochMs>". URL-encoding keeps the
-    // separator safe for arbitrary key characters; malformed lines are skipped, never fatal.
-    private fun remoteKeysKey(providerId: String) =
-        stringPreferencesKey(
-            "remote_keys_" + providerId.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(40),
+    // E24 key ring storage: one encrypted preferences string per provider ("remote_keys_<id>").
+    // The decrypted payload has one line per key as "<url-encoded key>|<cooldownUntilEpochMs>".
+    // URL-encoding keeps the separator safe for arbitrary key characters. Built-in safe IDs retain their old keys;
+    // unsafe/long IDs use a digest so two provider IDs can never alias one another's ring.
+    private fun remoteKeysKey(providerId: String): androidx.datastore.preferences.core.Preferences.Key<String> {
+        // Provider IDs are storage identities, not display labels. Do not trim or normalize them:
+        // distinct IDs must never alias (for example, "provider" and " provider ").
+        val id = providerId
+        val storageId = if (
+            id.isNotEmpty() && id.length <= 40 &&
+            id.all { it.isLetterOrDigit() || it == '_' || it == '-' }
+        ) {
+            id
+        } else {
+            "hash-" + Sha256.digestUtf8Hex(id)
+        }
+        return stringPreferencesKey("remote_keys_$storageId")
+    }
+
+    private data class ParsedRemoteKeyRing(
+        val entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+        val valid: Boolean,
+    )
+
+    private data class RingRead(
+        val entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+        val valid: Boolean,
+        val corrupt: Boolean,
+        val legacyPlaintext: Boolean,
+    )
+
+    /** Reads only decrypted payloads as usable rings. Plaintext is retained solely as a recovery signal. */
+    private fun readRemoteKeyRing(raw: String?): RingRead {
+        if (raw == null) return RingRead(emptyList(), valid = false, corrupt = false, legacyPlaintext = false)
+        if (!credentialCipher.isEncrypted(raw)) {
+            val legacy = parseRemoteKeyRing(raw)
+            return RingRead(
+                entries = emptyList(),
+                valid = false,
+                corrupt = !legacy.valid,
+                legacyPlaintext = true,
+            )
+        }
+        val decrypted = try {
+            credentialCipher.decrypt(raw)
+        } catch (_: Exception) {
+            return RingRead(emptyList(), valid = false, corrupt = true, legacyPlaintext = false)
+        }
+        val parsed = parseRemoteKeyRing(decrypted)
+        return RingRead(
+            entries = if (parsed.valid) parsed.entries else emptyList(),
+            valid = parsed.valid,
+            corrupt = !parsed.valid,
+            legacyPlaintext = false,
         )
+    }
+
+    private fun parseRemoteKeyRing(raw: String?): ParsedRemoteKeyRing {
+        if (raw == null) return ParsedRemoteKeyRing(emptyList(), valid = false)
+        if (raw.isEmpty()) return ParsedRemoteKeyRing(emptyList(), valid = true)
+        val lines = raw.split('\n')
+        if (lines.size > io.droidnux.core.ai.RemoteKeyRingPolicy.MAX_KEYS_PER_PROVIDER) {
+            return ParsedRemoteKeyRing(emptyList(), valid = false)
+        }
+        val entries = mutableListOf<io.droidnux.core.ai.RemoteKeyEntry>()
+        for (line in lines) {
+            // A nonempty malformed value is not an empty ring. In particular, do not let a bad
+            // line turn an optional-Bearer provider into an anonymous request.
+            if (line.isEmpty()) return ParsedRemoteKeyRing(emptyList(), valid = false)
+            val parts = line.split("|", limit = 2)
+            if (parts.size != 2) return ParsedRemoteKeyRing(emptyList(), valid = false)
+            val key = runCatching { URLDecoder.decode(parts[0], "UTF-8") }.getOrNull()
+            val cooldown = parts[1].toLongOrNull()
+            if (
+                key == null || cooldown == null ||
+                !io.droidnux.core.ai.RemoteKeyRingPolicy.isValidKey(key) || cooldown < 0L ||
+                entries.any { it.key == key }
+            ) {
+                return ParsedRemoteKeyRing(emptyList(), valid = false)
+            }
+            entries += io.droidnux.core.ai.RemoteKeyEntry(key = key, cooldownUntilEpochMs = cooldown)
+        }
+        val valid = io.droidnux.core.ai.RemoteKeyRingPolicy.isValidRing(entries)
+        return ParsedRemoteKeyRing(if (valid) entries else emptyList(), valid = valid)
+    }
 
     override suspend fun remoteKeyRingEntries(
         providerId: String,
     ): List<io.droidnux.core.ai.RemoteKeyEntry> {
-        val raw = dataStore.data.first()[remoteKeysKey(providerId)].orEmpty()
-        return raw.lines().mapNotNull { line ->
-            val parts = line.split("|", limit = 2)
-            if (parts.size != 2) {
-                null
-            } else {
-                val key = runCatching { URLDecoder.decode(parts[0], "UTF-8") }.getOrNull()
-                val cooldown = parts[1].toLongOrNull()
-                if (key.isNullOrBlank() || cooldown == null) {
-                    null
-                } else {
-                    io.droidnux.core.ai.RemoteKeyEntry(key = key, cooldownUntilEpochMs = cooldown)
-                }
-            }
+        val raw = dataStore.data.first()[remoteKeysKey(providerId)]
+        val read = readRemoteKeyRing(raw)
+        if (raw != null && (!read.valid || read.legacyPlaintext)) {
+            // An entries-only caller must not mistake a rejected or legacy value for an empty ring.
+            throw IllegalStateException("Stored remote key ring requires explicit recovery")
         }
+        return read.entries
+    }
+
+    override suspend fun hasRemoteKeyRing(providerId: String): Boolean {
+        val raw = dataStore.data.first()[remoteKeysKey(providerId)]
+        val read = readRemoteKeyRing(raw)
+        if (raw != null && (!read.valid || read.legacyPlaintext)) {
+            throw IllegalStateException("Stored remote key ring requires explicit recovery")
+        }
+        return raw != null
+    }
+
+    override suspend fun remoteKeyRingSnapshot(providerId: String): RemoteKeyRingSnapshot {
+        val raw = try {
+            dataStore.data.first()[remoteKeysKey(providerId)]
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return RemoteKeyRingSnapshot(emptyList(), initialized = null, corrupt = true)
+        }
+        val read = readRemoteKeyRing(raw)
+        return RemoteKeyRingSnapshot(
+            entries = if (read.valid) read.entries else emptyList(),
+            // Absent pre-marker data, malformed data, and legacy plaintext are all unknown for
+            // request authorization. Only a valid encrypted initialized ring can be used.
+            initialized = if (read.valid) true else null,
+            corrupt = read.corrupt,
+            legacyPlaintext = read.legacyPlaintext,
+        )
     }
 
     override suspend fun saveRemoteKeyRingEntries(
         providerId: String,
         entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
     ) {
-        editSafely {
-            if (entries.isEmpty()) {
-                it.remove(remoteKeysKey(providerId))
-            } else {
-                it[remoteKeysKey(providerId)] = entries.joinToString("\n") { entry ->
-                    URLEncoder.encode(entry.key, "UTF-8") + "|" + entry.cooldownUntilEpochMs
+        val result = saveRemoteKeyRingEntriesChecked(providerId, entries)
+        if (result is AppResult.Failure) {
+            // The legacy Unit API cannot return an error. Fail loudly rather than pretending a
+            // rejected or failed write was persisted; UI paths use the checked variant instead.
+            throw IllegalStateException(result.error.message)
+        }
+    }
+
+    override suspend fun saveRemoteKeyRingEntriesChecked(
+        providerId: String,
+        entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+    ): AppResult<Unit> = writeRemoteKeyRingEntriesChecked(providerId, entries, allowCorruptReplacement = false)
+
+    override suspend fun replaceRemoteKeyRingEntriesChecked(
+        providerId: String,
+        entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+    ): AppResult<Unit> = writeRemoteKeyRingEntriesChecked(providerId, entries, allowCorruptReplacement = true)
+
+    private suspend fun writeRemoteKeyRingEntriesChecked(
+        providerId: String,
+        entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+        allowCorruptReplacement: Boolean,
+    ): AppResult<Unit> {
+        if (!io.droidnux.core.ai.RemoteKeyRingPolicy.isValidRing(entries)) {
+            return AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Invalid remote key ring; refusing to persist it",
+                    subsystem = "settings",
+                ),
+            )
+        }
+        val payload = entries.joinToString("\n") { entry ->
+            URLEncoder.encode(entry.key, "UTF-8") + "|" + entry.cooldownUntilEpochMs
+        }
+        val encryptedRing = try {
+            credentialCipher.encrypt(payload)
+        } catch (e: Exception) {
+            return AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Could not encrypt remote key ring; no ring write was attempted",
+                    subsystem = "settings",
+                    detail = e.javaClass.simpleName,
+                ),
+            )
+        }
+        val writeResult = editSafely {
+            val currentRaw = it[remoteKeysKey(providerId)]
+            val current = readRemoteKeyRing(currentRaw)
+            if (
+                allowCorruptReplacement && entries.isEmpty() && currentRaw != null &&
+                (!current.valid || current.legacyPlaintext)
+            ) {
+                // Do not let a blank recovery action erase the only unknown/legacy ring. The
+                // caller must deliberately re-enter a replacement credential instead.
+                throw IllegalStateException("Re-enter a replacement key; blank recovery will not erase the ring")
+            }
+            if (!allowCorruptReplacement) {
+                if (currentRaw != null && (!current.valid || current.legacyPlaintext)) {
+                    // Check inside the DataStore transaction so a concurrent malformed or legacy
+                    // plaintext write cannot be replaced by an ordinary mutation. Only explicit
+                    // full-settings replacement may recover this state.
+                    throw IllegalStateException("Stored remote key ring requires explicit recovery")
                 }
             }
+            // Keep an encrypted empty marker: without a stored value, the legacy key would be
+            // remigrated after the user deliberately removes the ring's last entry.
+            it[remoteKeysKey(providerId)] = encryptedRing
+        }
+        if (writeResult is AppResult.Failure) return writeResult
+
+        // A successful edit is not proof that the exact ring was persisted (for example, a
+        // broken adapter or a concurrent writer). Verify the complete snapshot before reporting
+        // success to the UI or using the ring for rotation.
+        val persisted = remoteKeyRingSnapshot(providerId)
+        return if (
+            !persisted.corrupt && !persisted.legacyPlaintext && persisted.initialized == true &&
+            persisted.entries == entries &&
+            io.droidnux.core.ai.RemoteKeyRingPolicy.isValidRing(entries)
+        ) {
+            AppResult.Success(Unit)
+        } else {
+            AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Remote key ring persistence could not be verified",
+                    subsystem = "settings",
+                ),
+            )
         }
     }
 
@@ -380,7 +629,10 @@ class DataStoreSettingsRepository(
     ): AppResult<Unit> = try {
         dataStore.edit { block(it) }
         AppResult.Success(Unit)
-    } catch (e: IOException) {
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        // Cancellation is control flow, not a settings persistence failure.
+        throw e
+    } catch (e: Exception) {
         AppResult.Failure(
             DroidNuxError(
                 code = ErrorCode.SETTINGS_INVALID,

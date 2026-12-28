@@ -1,6 +1,8 @@
 package io.droidnux.app.platform.ai
 
 import java.nio.file.Path
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Streaming token callback invoked from native llama.cpp decode loop.
@@ -40,9 +42,10 @@ data class LlamaGenerationResult(
     val droppedTurns: Int = 0,
     val error: String = "",
     /**
-     * Native pipeline diagnostics (`tmpl=… promptTokens=… prompt="…" firstTokens=[…] topLogits=[…]`).
-     * Carried with every result so the screens and the logs can show *what* the model was fed and how
-     * confident its first token was, instead of only `qualityOk=false`.
+     * Native pipeline diagnostics are metadata-only (template, counts, BOS decision, and numerical
+     * distribution health); prompt text and token pieces are deliberately not included.
+     * Carried with every result so screens and logs can show pipeline counts and first-token
+     * distribution health without persisting private prompt or token content.
      */
     val diagnostics: String = "",
 ) {
@@ -59,8 +62,15 @@ data class LlamaGenerationResult(
  * Gracefully reports UNAVAILABLE in Robolectric/JVM tests or builds without third_party/llama.cpp.
  */
 open class NativeLlamaBridge {
-    private val lock = Any()
+    private val lock = ReentrantLock()
+    /** Protects generation/unload state transitions without holding it during native calls. */
+    private val stateMutex = Any()
+    @Volatile
     private var nativeHandle: Long = 0L
+    @Volatile
+    private var generationInProgress = false
+    @Volatile
+    private var unloadRequested = false
 
     open val isLibraryLoaded: Boolean = loadLibrarySafely()
 
@@ -94,13 +104,19 @@ open class NativeLlamaBridge {
         "unavailable"
     }
 
-    open fun isModelLoaded(): Boolean = synchronized(lock) { nativeHandle != 0L }
+    open fun isModelLoaded(): Boolean = nativeHandle != 0L
 
     /** True when the currently loaded handle is running layers on ggml-vulkan. */
-    open fun isGpuOffloadActive(): Boolean = synchronized(lock) {
-        val handle = nativeHandle
-        handle != 0L && isAvailable &&
-            runCatching { nativeIsGpuOffloadActive(handle) }.getOrDefault(false)
+    open fun isGpuOffloadActive(): Boolean {
+        // Status queries must not wait behind a long generation on the UI dispatcher.
+        if (generationInProgress || !lock.tryLock()) return false
+        return try {
+            val handle = nativeHandle
+            handle != 0L && !generationInProgress && isAvailable &&
+                runCatching { nativeIsGpuOffloadActive(handle) }.getOrDefault(false)
+        } finally {
+            lock.unlock()
+        }
     }
 
     /**
@@ -121,9 +137,18 @@ open class NativeLlamaBridge {
         private set
 
     open fun setVulkanPrecisionSafe(enabled: Boolean) {
-        vulkanPrecisionSafe = enabled
-        if (!isAvailable) return
-        runCatching { nativeSetVulkanPrecisionSafe(enabled) }
+        if (generationInProgress || !lock.tryLock()) return
+        try {
+            if (synchronized(stateMutex) { generationInProgress }) return
+            // Record the request only after excluding an active native operation. In particular,
+            // a rejected mid-generation call must not make the next load appear retuned.
+            vulkanPrecisionSafe = enabled
+            if (!isAvailable) return
+            consumeUnloadRequestLocked()
+            runCatching { nativeSetVulkanPrecisionSafe(enabled) }
+        } finally {
+            lock.unlock()
+        }
     }
 
     open fun loadModel(
@@ -136,7 +161,20 @@ open class NativeLlamaBridge {
             return LlamaLoadResult(ok = false, error = "llama.cpp native engine is not available in this build.")
         }
         anyModelLoadAttempted = true
-        synchronized(lock) {
+        if (generationInProgress || !lock.tryLock()) {
+            return LlamaLoadResult(
+                ok = false,
+                error = "Cannot load a model while another native operation is running.",
+            )
+        }
+        try {
+            if (synchronized(stateMutex) { generationInProgress }) {
+                return LlamaLoadResult(
+                    ok = false,
+                    error = "Cannot load a model while generation is running.",
+                )
+            }
+            consumeUnloadRequestLocked()
             unloadLocked()
             val safeCtx = contextSize.coerceIn(256, MAX_CONTEXT_TOKENS)
             val safeThreads = if (threads <= 0) defaultThreadCount() else threads.coerceIn(1, 8)
@@ -165,6 +203,8 @@ open class NativeLlamaBridge {
                 gpuLayers = appliedLayers,
                 gpuOffloadActive = gpuActive,
             )
+        } finally {
+            lock.unlock()
         }
     }
 
@@ -192,94 +232,126 @@ open class NativeLlamaBridge {
         repeatPenalty: Float = LlamaSampling.DEFAULT_REPEAT_PENALTY,
         onToken: (String) -> Unit = {},
     ): LlamaGenerationResult {
+        fun failure(message: String) = LlamaGenerationResult(
+            ok = false,
+            text = "",
+            generatedTokens = 0,
+            elapsedMs = 0L,
+            error = message,
+        )
         if (!isAvailable) {
-            return LlamaGenerationResult(
-                ok = false,
-                text = "",
-                generatedTokens = 0,
-                elapsedMs = 0L,
-                error = "llama.cpp native engine is not available in this build.",
-            )
-        }
-        val handle = synchronized(lock) { nativeHandle }
-        if (handle == 0L) {
-            return LlamaGenerationResult(
-                ok = false,
-                text = "",
-                generatedTokens = 0,
-                elapsedMs = 0L,
-                error = "Load an imported GGUF model first.",
-            )
+            return failure("llama.cpp native engine is not available in this build.")
         }
         val cleanTurns = turns.filter { it.content.isNotBlank() && (it.role == "user" || it.role == "assistant") }
         if (cleanTurns.isEmpty()) {
-            return LlamaGenerationResult(
-                ok = false,
-                text = "",
-                generatedTokens = 0,
-                elapsedMs = 0L,
-                error = "Enter a prompt first.",
-            )
+            return failure("Enter a prompt first.")
         }
-        val buffer = StringBuilder()
-        val startMs = System.nanoTime() / 1_000_000L
-        val callback = object : LlamaTokenCallback {
-            override fun onToken(piece: String) {
-                buffer.append(piece)
-                onToken(piece)
+
+        // Keep the native handle alive until the complete call finishes. A concurrent generation
+        // or model load fails instead of queuing behind a long decode.
+        if (generationInProgress || !lock.tryLock()) {
+            return failure("A generation or native operation is already running on this bridge.")
+        }
+        try {
+            val started = synchronized(stateMutex) {
+                if (generationInProgress) {
+                    false
+                } else {
+                    generationInProgress = true
+                    true
+                }
             }
-        }
-        val roles = cleanTurns.map { it.role }.toTypedArray()
-        val contents = cleanTurns.map { it.content }.toTypedArray()
-        val rc = nativeGenerateChat(
-            handle,
-            systemPrompt.ifBlank { DEFAULT_SYSTEM_PROMPT },
-            roles,
-            contents,
-            maxTokens.coerceIn(8, MAX_CONTEXT_TOKENS),
-            temperature.coerceIn(0f, 1.5f),
-            topK.coerceIn(0, 128),
-            topP.coerceIn(0f, 1f),
-            repeatPenalty.coerceIn(1.0f, 2.0f),
-            callback,
-        )
-        val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
-        val wasCancelled = runCatching { nativeWasLastCancelled() }.getOrDefault(false)
-        val promptTokens = runCatching { nativeGetLastPromptTokens() }.getOrDefault(0)
-        val droppedTurns = runCatching { nativeGetLastDroppedTurns() }.getOrDefault(0)
-        val diagnostics = runCatching { nativeGetLastDiagnostics() }.getOrDefault("").orEmpty()
-        return if (rc >= 0) {
-            LlamaGenerationResult(
-                ok = true,
-                text = buffer.toString(),
-                generatedTokens = rc,
-                elapsedMs = elapsedMs,
-                cancelled = wasCancelled,
-                promptTokens = promptTokens,
-                droppedTurns = droppedTurns,
-                diagnostics = diagnostics,
-            )
-        } else {
-            val err = runCatching { nativeGetLastError() }.getOrDefault("Generation failed (rc=$rc).")
-            LlamaGenerationResult(
-                ok = false,
-                text = buffer.toString(),
-                generatedTokens = 0,
-                elapsedMs = elapsedMs,
-                cancelled = wasCancelled,
-                promptTokens = promptTokens,
-                droppedTurns = droppedTurns,
-                error = err.ifBlank { "Generation failed (rc=$rc)." },
-                diagnostics = diagnostics,
-            )
+            if (!started) {
+                return failure("A generation is already running on this bridge.")
+            }
+            val result = try {
+                consumeUnloadRequestLocked()
+                val handle = nativeHandle
+                if (handle == 0L) {
+                    failure("Load an imported GGUF model first.")
+                } else {
+                    val buffer = StringBuilder()
+                    val startMs = System.nanoTime() / 1_000_000L
+                    val callback = object : LlamaTokenCallback {
+                        override fun onToken(piece: String) {
+                            buffer.append(piece)
+                            onToken(piece)
+                        }
+                    }
+                    val roles = cleanTurns.map { it.role }.toTypedArray()
+                    val contents = cleanTurns.map { it.content }.toTypedArray()
+                    val rc = nativeGenerateChat(
+                        handle,
+                        systemPrompt.ifBlank { DEFAULT_SYSTEM_PROMPT },
+                        roles,
+                        contents,
+                        maxTokens.coerceIn(8, MAX_CONTEXT_TOKENS),
+                        temperature.coerceIn(0f, 1.5f),
+                        topK.coerceIn(0, 128),
+                        topP.coerceIn(0f, 1f),
+                        repeatPenalty.coerceIn(1.0f, 2.0f),
+                        callback,
+                    )
+                    val elapsedMs = ((System.nanoTime() / 1_000_000L) - startMs).coerceAtLeast(1L)
+                    val wasCancelled = runCatching { nativeWasLastCancelled() }.getOrDefault(false)
+                    val promptTokens = runCatching { nativeGetLastPromptTokens() }.getOrDefault(0)
+                    val droppedTurns = runCatching { nativeGetLastDroppedTurns() }.getOrDefault(0)
+                    val diagnostics = runCatching { nativeGetLastDiagnostics() }.getOrDefault("").orEmpty()
+                    if (rc >= 0) {
+                        LlamaGenerationResult(
+                            ok = true,
+                            text = buffer.toString(),
+                            generatedTokens = rc,
+                            elapsedMs = elapsedMs,
+                            cancelled = wasCancelled,
+                            promptTokens = promptTokens,
+                            droppedTurns = droppedTurns,
+                            diagnostics = diagnostics,
+                        )
+                    } else {
+                        val err = runCatching { nativeGetLastError() }.getOrDefault("Generation failed (rc=$rc).")
+                        LlamaGenerationResult(
+                            ok = false,
+                            text = buffer.toString(),
+                            generatedTokens = 0,
+                            elapsedMs = elapsedMs,
+                            cancelled = wasCancelled,
+                            promptTokens = promptTokens,
+                            droppedTurns = droppedTurns,
+                            error = err.ifBlank { "Generation failed (rc=$rc)." },
+                            diagnostics = diagnostics,
+                        )
+                    }
+                }
+            } finally {
+                val unload = synchronized(stateMutex) {
+                    generationInProgress = false
+                    val requested = unloadRequested
+                    unloadRequested = false
+                    requested
+                }
+                if (unload) {
+                    // A token callback can reenter unloadModel on this same thread. Defer that
+                    // request until native generation no longer uses the handle.
+                    unloadLocked()
+                }
+            }
+            return result
+        } finally {
+            lock.unlock()
         }
     }
 
     open fun embedText(text: String): FloatArray? {
-        if (!isAvailable || text.isBlank()) return null
-        val handle = synchronized(lock) { nativeHandle }
-        if (handle == 0L) return null
-        return runCatching { nativeEmbedText(handle, text) }.getOrNull()
+        if (!isAvailable || text.isBlank() || generationInProgress || !lock.tryLock()) return null
+        try {
+            if (synchronized(stateMutex) { generationInProgress }) return null
+            consumeUnloadRequestLocked()
+            val handle = nativeHandle
+            return if (handle == 0L) null else runCatching { nativeEmbedText(handle, text) }.getOrNull()
+        } finally {
+            lock.unlock()
+        }
     }
 
     open fun requestCancel() {
@@ -289,9 +361,41 @@ open class NativeLlamaBridge {
     }
 
     open fun unloadModel() {
-        synchronized(lock) {
-            unloadLocked()
+        // Serialize the decision with generation's finally block. If generation is active, the
+        // request is consumed there while it still owns the native-operation lock. If generation
+        // has already finished, take the native lock and unload directly. The state monitor is
+        // never held while waiting for the native lock, so the lock order cannot deadlock.
+        val defer = synchronized(stateMutex) {
+            if (generationInProgress) {
+                unloadRequested = true
+                true
+            } else {
+                false
+            }
         }
+        if (defer) return
+        lock.withLock {
+            val deferWhileLocked = synchronized(stateMutex) {
+                if (generationInProgress) {
+                    unloadRequested = true
+                    true
+                } else {
+                    unloadRequested = false
+                    false
+                }
+            }
+            if (!deferWhileLocked) unloadLocked()
+        }
+    }
+
+    /** Must be called with [lock] held; clears a deferred request before using the handle again. */
+    private fun consumeUnloadRequestLocked() {
+        val requested = synchronized(stateMutex) {
+            val requested = unloadRequested
+            unloadRequested = false
+            requested
+        }
+        if (requested) unloadLocked()
     }
 
     private fun unloadLocked() {

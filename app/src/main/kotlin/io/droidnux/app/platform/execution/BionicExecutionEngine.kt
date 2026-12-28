@@ -25,11 +25,15 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -95,9 +99,12 @@ class BionicExecutionEngine(
         val envp = spec.environment.entries.map { (k, v) -> "$k=$v" }.toTypedArray()
         val startedAt = clock.nowEpochMillis()
 
-        val handle: NativePtyHandle = try {
-            withContext(Dispatchers.IO) {
-                ptyBridge.spawn(
+        var spawnedHandle: NativePtyHandle? = null
+        try {
+            // Let a blocking native spawn finish so the returned fd/child can be cleaned up if
+            // cancellation arrived while JNI was running. Cancellation is re-checked below.
+            withContext(NonCancellable + Dispatchers.IO) {
+                spawnedHandle = ptyBridge.spawn(
                     executable = spec.executable,
                     argv = argv,
                     envp = envp,
@@ -107,6 +114,8 @@ class BionicExecutionEngine(
                 )
             }
         } catch (t: Throwable) {
+            spawnedHandle?.let { cleanupFailedSpawn(it) }
+            if (t is CancellationException) throw t
             return AppResult.Failure(
                 DroidNuxError(
                     code = ErrorCode.EXECUTION_SPAWN_FAILED,
@@ -116,12 +125,25 @@ class BionicExecutionEngine(
                 ),
             )
         }
+        val handle = spawnedHandle ?: return AppResult.Failure(
+            DroidNuxError(
+                code = ErrorCode.EXECUTION_SPAWN_FAILED,
+                message = "Native PTY spawn returned no handle",
+                severity = ErrorSeverity.ERROR,
+                subsystem = "bionic-engine",
+            ),
+        )
+        try {
+            currentCoroutineContext().ensureActive()
+        } catch (t: Throwable) {
+            cleanupFailedSpawn(handle)
+            throw t
+        }
 
         val pfd = try {
             ParcelFileDescriptor.adoptFd(handle.masterFd)
         } catch (t: Throwable) {
-            ptyBridge.signal(handle.pid, ProcessSignal.SIGKILL.posixNumber)
-            ptyBridge.closeMaster(handle.masterFd)
+            cleanupFailedSpawn(handle)
             return AppResult.Failure(
                 DroidNuxError(
                     code = ErrorCode.EXECUTION_SPAWN_FAILED,
@@ -132,7 +154,7 @@ class BionicExecutionEngine(
             )
         }
 
-        return AppResult.Success(
+        val runningHandle = try {
             NativePtyRunningHandle(
                 sessionId = spec.sessionId,
                 engineId = current.id,
@@ -141,8 +163,43 @@ class BionicExecutionEngine(
                 ptyBridge = ptyBridge,
                 startedAtEpochMillis = startedAt,
                 clock = clock,
-            ),
-        )
+            )
+        } catch (t: Throwable) {
+            // adoptFd transferred descriptor ownership to pfd. Close through pfd here, not through
+            // closeMaster as well, or a later fd reuse could be closed accidentally.
+            cleanupFailedSpawn(handle, pfd)
+            if (t is CancellationException) throw t
+            return AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.EXECUTION_SPAWN_FAILED,
+                    message = "Failed to initialize PTY handle: ${t.message ?: t::class.simpleName}",
+                    severity = ErrorSeverity.ERROR,
+                    subsystem = "bionic-engine",
+                ),
+            )
+        }
+        return AppResult.Success(runningHandle)
+    }
+
+    /** Best-effort ownership cleanup when no RunningProcessHandle can be returned to the supervisor. */
+    private suspend fun cleanupFailedSpawn(
+        handle: NativePtyHandle,
+        adoptedDescriptor: ParcelFileDescriptor? = null,
+    ) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            runCatching { ptyBridge.signal(handle.pid, ProcessSignal.SIGKILL.posixNumber) }
+            if (adoptedDescriptor != null) {
+                runCatching { adoptedDescriptor.close() }
+            } else {
+                runCatching { ptyBridge.closeMaster(handle.masterFd) }
+            }
+            for (attempt in 0 until 5) {
+                val wr = runCatching { ptyBridge.waitProcess(handle.pid, nonBlocking = true) }.getOrNull()
+                    ?: break
+                if (wr.rc != 0 || wr.exited) break
+                delay(10L)
+            }
+        }
     }
 
     private class NativePtyRunningHandle(
@@ -157,7 +214,9 @@ class BionicExecutionEngine(
 
         private val closed = AtomicBoolean(false)
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        private val _output = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
+        // The native reader starts before the supervisor attaches its collector. Retain a bounded
+        // tail so output produced during spawn/registration is not silently lost.
+        private val _output = MutableSharedFlow<ByteArray>(replay = 64, extraBufferCapacity = 64)
         private val _completion = MutableSharedFlow<ExecutionResult>(replay = 1, extraBufferCapacity = 2)
         private val outputStream = FileOutputStream(pfd.fileDescriptor)
         private val inputStream = FileInputStream(pfd.fileDescriptor)
@@ -183,14 +242,32 @@ class BionicExecutionEngine(
 
             waiterJob = scope.launch {
                 while (!closed.get()) {
-                    val wr = ptyBridge.waitProcess(pid, nonBlocking = true)
+                    val wr = try {
+                        ptyBridge.waitProcess(pid, nonBlocking = true)
+                    } catch (t: Throwable) {
+                        if (t is CancellationException) throw t
+                        val now = clock.nowEpochMillis()
+                        _completion.emit(
+                            ExecutionResult(
+                                sessionId = sessionId,
+                                state = ProcessState.FAILED,
+                                errorCode = ErrorCode.TASK_EXECUTION_FAILED,
+                                errorMessage = "PTY wait failed; process state is unknown",
+                                startedAtEpochMillis = startedAtEpochMillis,
+                                finishedAtEpochMillis = now,
+                                elapsedMillis = (now - startedAtEpochMillis).coerceAtLeast(0L),
+                            ),
+                        )
+                        break
+                    }
                     if (wr.rc != 0) {
                         val now = clock.nowEpochMillis()
                         _completion.emit(
                             ExecutionResult(
                                 sessionId = sessionId,
-                                state = ProcessState.EXITED,
-                                exitCode = 0,
+                                state = ProcessState.FAILED,
+                                errorCode = ErrorCode.TASK_EXECUTION_FAILED,
+                                errorMessage = "PTY wait failed (rc=${wr.rc}); process state is unknown",
                                 startedAtEpochMillis = startedAtEpochMillis,
                                 finishedAtEpochMillis = now,
                                 elapsedMillis = (now - startedAtEpochMillis).coerceAtLeast(0L),

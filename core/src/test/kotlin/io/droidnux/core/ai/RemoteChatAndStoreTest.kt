@@ -47,6 +47,12 @@ class RemoteChatAndStoreTest {
         assertEquals("Hello ", RemoteChatCodec.extractStreamDelta(RemoteApiShape.OPENAI_COMPAT, delta))
         assertNull(RemoteChatCodec.extractStreamDelta(RemoteApiShape.OPENAI_COMPAT, "[DONE]"))
         assertNull(RemoteChatCodec.extractStreamDelta(RemoteApiShape.OPENAI_COMPAT, """{"choices":[{"delta":{"role":"assistant"}}]}"""))
+        assertTrue(runCatching {
+            RemoteChatCodec.extractStreamDeltaOrThrow(RemoteApiShape.OPENAI_COMPAT, "not-json")
+        }.isFailure)
+        assertTrue(runCatching {
+            RemoteChatCodec.extractTextOrThrow(RemoteApiShape.OPENAI_COMPAT, "not-json")
+        }.isFailure)
 
         val full = """{"choices":[{"message":{"content":"All good"}}]}"""
         assertEquals("All good", RemoteChatCodec.extractText(RemoteApiShape.OPENAI_COMPAT, full))
@@ -91,6 +97,21 @@ class RemoteChatAndStoreTest {
     }
 
     @Test
+    fun geminiQueryKeysAreUrlEncoded() {
+        val preset = RemoteChatProviders.byId("gemini")
+        val key = "key+&=?#"
+        val encoded = "key%2B%26%3D%3F%23"
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$encoded",
+            RemoteChatCodec.requestUrl(preset, preset.baseUrl, "gemini-2.0-flash", key),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta/models?key=$encoded",
+            RemoteChatProviders.modelsUrl(preset, preset.baseUrl, key),
+        )
+    }
+
+    @Test
     fun bearerHeadersAndErrorExtractionAreKeyFree() {
         val preset = RemoteChatProviders.byId("openai")
         val headers = RemoteChatCodec.requestHeaders(preset, "sk-live")
@@ -124,7 +145,15 @@ class RemoteChatAndStoreTest {
             assertTrue("entry ${entry.id} url must be https", entry.url.startsWith("https://"))
             assertTrue("entry ${entry.id} fileName must match url tail", entry.url.endsWith("/" + entry.fileName))
             assertTrue("entry ${entry.id} license must be recorded", entry.license.isNotBlank())
+            assertTrue(
+                "entry ${entry.id} must have a pinned upstream SHA-256",
+                entry.expectedSha256?.matches(Regex("^[0-9a-f]{64}$")) == true,
+            )
         }
+        assertEquals(
+            "20868587821c6b9f82089daac35918f8150c3568e3c4a2cdd51a24b6dd75ab79",
+            ModelStoreCatalog.entryById("qwen2vl-2b-q4km")?.expectedSha256,
+        )
         // Every runnable-today LLM entry is a GGUF text model.
         ModelStoreCatalog.entriesFor(StoreCategory.LLM_LLAMA).forEach { entry ->
             assertEquals(ModelModality.TEXT, entry.modality)
@@ -178,6 +207,16 @@ class RemoteChatAndStoreTest {
             "https://generativelanguage.googleapis.com/v1beta",
             RemoteChatProviders.normalizeBaseUrl(
                 "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+            ),
+        )
+        assertEquals(
+            "https://api.openai.com/v1",
+            RemoteChatProviders.normalizeBaseUrl("https://api.openai.com/v1/chat/completions?stream=true"),
+        )
+        assertEquals(
+            "https://generativelanguage.googleapis.com/v1beta",
+            RemoteChatProviders.normalizeBaseUrl(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=secret",
             ),
         )
     }

@@ -1,10 +1,31 @@
 # DroidNux Production Implementation Roadmap
 
-Canonical step-by-step engineering blueprint for delivering DroidNux from its current verified foundation (`M0`–`M3` + `M4` CPU LLM/embeddings) to a production-grade Android personal-computing, local AI, Linux workstation, and automation platform.
+Step-by-step engineering blueprint for the owner’s transformation request, with the older product plan preserved below as a historical appendix.
 
-> **How to use this roadmap (agents & humans):** Pick the next unblocked vertical slice inside the active milestone, confirm its exact IDs in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), follow the module touchpoints and exit gates below, then update [`PROGRESS.md`](PROGRESS.md) and [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) using [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md). There is **one unified roadmap** (`M0`–`M8`, plus `M4.x` and optional `M6.5`).
+> **Namespace note (2026-12-27):** The current request uses **M0 = repository audit** and **M1 = security/reliability remediation**. The legacy product roadmap below also uses M0–M8 for different product stages. Do not treat the legacy statuses as current transformation status. See [`research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md) for the milestone companion.
 
-## Status Overview
+## Current Transformation Roadmap (`2026-12-27`)
+
+| Milestone | Status | Done / evidenced | Exit gate / not done |
+|---|---|---|---|
+| **M0 — Repository Audit** | **DONE — scoped audit record delivered** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` recorded with evidence tiers | Audit completion is not remediation. Current-patch CI remains a separate M1 validation gate. |
+| **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests; encrypted credential write/recovery slice; current host core **270/270**, HTTP **11/11**, Bionic **1/1**, focused ViewModel compile, temporary encrypted DataStore harness | `M1-SEC-06` real Keystore/DataStore upgrade/corruption tests; real Gradle/Android/Robolectric/device validation; canary export/backup and native stress. M1 is not complete. |
+| **M2–M8 — Broader Transformation** | **NOT_STARTED / NOT SELECTED** | — | The latest request does not select a specific later milestone. Do not infer a later redesign, voice, Linux, hosting, or release slice. |
+
+### Ordered Current Work
+
+1. **DONE — documentation-first reconciliation:** update the transformation report, progress, roadmap, full catalog, current-state snapshot, README, documentation map, and evidence digest; explicitly mark done/not done.
+2. **DONE — M1-SEC-06 source slice (not runtime verified):** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, and host ciphertext-at-rest tests are present. **NOT DONE:** real Keystore/DataStore, canary export/backup, CI, emulator, and physical-device qualification.
+3. **NEXT — M1 runtime validation:** restore Gradle/Android SDK access; run core/app tests, lint, CPU/GPU builds, CI, emulator, and physical-device checks, including legacy upgrade/corruption and canary tests. Keep host/stub evidence distinct.
+4. **LATER — M2–M8:** not selected by the latest request; remain unfinished.
+
+For every slice, follow [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md), update [`PROGRESS.md`](PROGRESS.md), and link exact evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
+
+## Legacy Product Roadmap
+
+The following status overview and detailed M0–M8/M4.x/M6.5 plan are retained for historical planning and traceability. Their statuses describe the older product plan, not the current M0 audit/M1 remediation overlay above.
+
+## Historical Legacy Status Overview
 
 | Milestone | Status | Primary Verified Scope / Next Gate |
 |---|---|---|

@@ -258,7 +258,7 @@ data class MainUiState(
     val chatMessages: List<ChatMessage> = emptyList(),
     val lastAnswerLanguage: String = "",
     val lastAnswerQuality: String = "",
-    /** Native pipeline diagnostics of the last generation (prompt render + first tokens + top logits). */
+    /** Metadata-only native pipeline diagnostics; never a rendered prompt or token payload. */
     val lastLlmDiagnostics: String = "",
     val gpuOffloadState: String = "UNKNOWN",
     val gpuOffloadReason: String = "",
@@ -319,7 +319,7 @@ class DroidNuxViewModel(
     private val storeDownloadCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
     private var storeDownloadJob: Job? = null
     /** E19: cancel/state for the provider model-list fetch. */
-    private val remoteModelsCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val remoteModelsRequestId = java.util.concurrent.atomic.AtomicLong(0L)
     private var remoteModelsJob: Job? = null
 
     private fun resolveEffectiveQuotaBytes(settings: AppSettings = _uiState.value.settings): Long =
@@ -2280,7 +2280,9 @@ class DroidNuxViewModel(
         viewModelScope.launch {
             // Latch + opt-in state must be fresh before the AI screen renders the GPU row.
             refreshGpuOffloadState()
-            val models = withContext(Dispatchers.IO) { container.modelRegistryStore.listModels() }
+            val modelsResult = withContext(Dispatchers.IO) { container.modelRegistryStore.listModelsOrNull() }
+            val registryFailed = modelsResult == null
+            val models = modelsResult.orEmpty()
             val hasGguf = models.any { it.ggufHeader != null }
             val llamaAvail = container.llamaBridge.isAvailable
             val llamaGpu = container.llamaBridge.supportsGpuOffload
@@ -2313,6 +2315,9 @@ class DroidNuxViewModel(
                     agentsPaused = container.agentPolicyBroker.paused,
                     agentDecisions = container.agentPolicyBroker.history(),
                 )
+            }
+            if (registryFailed) {
+                showBanner("Model registry is unreadable or corrupt; model counts are unavailable.", isError = true)
             }
             refreshGpuOffloadState()
         }
@@ -2383,9 +2388,12 @@ class DroidNuxViewModel(
             // Chat history is kept either way — prior turns stay visible and the new model
             // continues the same conversation.
             if (_uiState.value.isGeneratingText) {
-                val target = withContext(Dispatchers.IO) {
-                    container.modelRegistryStore.listModels().firstOrNull { it.id == modelId }
+                val models = withContext(Dispatchers.IO) { container.modelRegistryStore.listModelsOrNull() }
+                if (models == null) {
+                    showBanner("Model registry is unreadable or corrupt; model switch refused.", isError = true)
+                    return@launch
                 }
+                val target = models.firstOrNull { it.id == modelId }
                 _uiState.update {
                     it.copy(
                         pendingModelSwitchId = modelId,
@@ -2394,9 +2402,12 @@ class DroidNuxViewModel(
                 }
                 return@launch
             }
-            val model = withContext(Dispatchers.IO) {
-                container.modelRegistryStore.listModels().firstOrNull { it.id == modelId }
+            val models = withContext(Dispatchers.IO) { container.modelRegistryStore.listModelsOrNull() }
+            if (models == null) {
+                showBanner("Model registry is unreadable or corrupt; model load refused.", isError = true)
+                return@launch
             }
+            val model = models.firstOrNull { it.id == modelId }
             val blobPath = withContext(Dispatchers.IO) { container.modelRegistryStore.getBlobPath(modelId) }
             if (model == null || blobPath == null) {
                 showBanner("Model blob not found in private storage.", isError = true)
@@ -3012,8 +3023,7 @@ class DroidNuxViewModel(
                     if (!quality.ok) append(" • quality: ${quality.issues.joinToString(",")}")
                 }
                 if (res.diagnostics.isNotBlank()) {
-                    // The single most useful line when an answer is wrong: what the model was fed and how
-                    // confident its first token was. Prompt preview only (180 chars, template markers).
+                    // Native diagnostics are metadata-only: never log a rendered prompt or token text.
                     container.logStore.append(LogLevel.INFO, "ai-llm", "Pipeline " + res.diagnostics)
                 }
                 // Log metadata only — never persist raw user prompt text in diagnostic logs.
@@ -3139,30 +3149,96 @@ class DroidNuxViewModel(
     /** E17: persists the remote chat provider config. The API key is never logged or bannered. */
     fun updateRemoteChatSettings(providerId: String, modelName: String, baseUrl: String, apiKey: String, enabled: Boolean) {
         viewModelScope.launch {
-            when (val res = container.settingsRepository.updateRemoteChatConfig(providerId, modelName, baseUrl, apiKey, enabled)) {
-                is AppResult.Failure -> showBanner(res.error.message, isError = true)
-                is AppResult.Success -> {
-                    val preset = io.droidnux.core.ai.RemoteChatProviders.byId(providerId)
-                    // E24: a saved key also joins the provider's ring (deduped), so the
-                    // type-and-save flow keeps working and keys accumulate for rotation.
-                    if (apiKey.isNotBlank()) {
-                        viewModelScope.launch {
-                            val updated = withContext(Dispatchers.IO) {
-                                val next = io.droidnux.core.ai.RemoteKeyRingPolicy.upsert(
-                                    resolveRemoteKeyEntries(providerId), apiKey,
-                                )
-                                container.settingsRepository.saveRemoteKeyRingEntries(providerId, next)
-                                next
-                            }
-                            if (_uiState.value.remoteKeyProviderId == providerId) {
-                                _uiState.update { it.copy(remoteKeyEntries = updated) }
-                            }
-                        }
+            val normalizedApiKey = apiKey.trim()
+            if (normalizedApiKey.isNotBlank() && !io.droidnux.core.ai.RemoteKeyRingPolicy.isValidKey(normalizedApiKey)) {
+                showBanner("The API key contains invalid whitespace or control characters.", isError = true)
+                return@launch
+            }
+            val preset = io.droidnux.core.ai.RemoteChatProviders.byId(providerId)
+            var persistenceError: String? = null
+            // Prepare and validate the ring before changing the legacy setting. In particular, a
+            // full ring must not turn a failed add into a partially saved remote configuration.
+            val prepared = withContext(Dispatchers.IO) {
+                val currentRing = resolveRemoteKeyRing(providerId)
+                val requiresRecovery = currentRing.requiresExplicitRecovery
+                if (normalizedApiKey.isBlank() && requiresRecovery) {
+                    val savedSettings = container.settingsRepository.settings.first()
+                    // The ring is written before the legacy setting in this flow. Refuse a blank
+                    // recovery up front so that initializing an empty ring cannot subsequently
+                    // erase the only saved recovery credential. A genuinely absent, empty ring
+                    // with no saved credential remains safe to initialize with a blank Save.
+                    if (
+                        currentRing.corrupt || currentRing.legacyPlaintext ||
+                        savedSettings.remoteApiKey.isNotBlank()
+                    ) {
+                        persistenceError = "Re-enter a replacement key; blank Save will not erase the saved recovery credential."
+                        return@withContext null
                     }
+                }
+                // Unknown/corrupt entries are never reused as a recovery base. A deliberate
+                // full-settings Save replaces the ring with the draft key (or an explicitly empty
+                // marker), rather than merging untrusted data.
+                val currentEntries = if (requiresRecovery) emptyList() else currentRing.entries
+                val next = io.droidnux.core.ai.RemoteKeyRingPolicy.upsert(currentEntries, normalizedApiKey)
+                if (
+                    !requiresRecovery && normalizedApiKey.isNotBlank() &&
+                    next.size == currentEntries.size &&
+                    next.none { it.key == normalizedApiKey }
+                ) {
+                    persistenceError = "The remote key ring is full; remove a key before adding another."
+                    return@withContext null
+                }
+                requiresRecovery to next
+            }
+            if (prepared == null) {
+                showBanner(persistenceError ?: "Could not save the remote key ring.", isError = true)
+                return@launch
+            }
+            val requiresRecovery = prepared.first
+            val next = prepared.second
+            // E24: a saved key also joins the provider's ring (deduped), so the type-and-save flow
+            // keeps working and keys accumulate for rotation. Saving even a blank key explicitly
+            // initializes an absent ring with an empty marker. Persist the ring first so a ring
+            // failure cannot leave the legacy credential changed without the corresponding ring.
+            val ringSaved = withContext(Dispatchers.IO) {
+                if (requiresRecovery) {
+                    container.settingsRepository.replaceRemoteKeyRingEntriesChecked(providerId, next)
+                } else {
+                    container.settingsRepository.saveRemoteKeyRingEntriesChecked(providerId, next)
+                }
+            }
+            if (ringSaved is AppResult.Failure) {
+                showBanner(ringSaved.error.message, isError = true)
+                return@launch
+            }
+            if (_uiState.value.remoteKeyProviderId == providerId) {
+                _uiState.update { it.copy(remoteKeyEntries = next) }
+            }
+            when (val res = withContext(Dispatchers.IO) {
+                container.settingsRepository.updateRemoteChatConfig(
+                    providerId,
+                    modelName,
+                    baseUrl,
+                    normalizedApiKey,
+                    enabled,
+                )
+            }) {
+                is AppResult.Failure -> {
+                    container.logStore.append(
+                        LogLevel.WARN,
+                        "ai-network",
+                        "Remote chat config could not be saved after ring update provider=$providerId",
+                    )
+                    showBanner(
+                        "Remote key ring was saved, but remote chat settings could not be saved: ${res.error.message}",
+                        isError = true,
+                    )
+                }
+                is AppResult.Success -> {
                     container.logStore.append(
                         LogLevel.INFO,
                         "ai-network",
-                        "Remote chat config saved provider=${preset.id} model=${modelName.trim().ifEmpty { preset.defaultModel }} enabled=$enabled keyPresent=${apiKey.isNotBlank()}",
+                        "Remote chat config saved provider=${preset.id} model=${modelName.trim().ifEmpty { preset.defaultModel }} enabled=$enabled keyPresent=${normalizedApiKey.isNotBlank()}",
                     )
                     val parkedReason = when {
                         !enabled -> null
@@ -3188,42 +3264,101 @@ class DroidNuxViewModel(
     /** Loads the key ring for [providerId] into UI state (settings-dialog key editor). */
     fun loadRemoteKeyEntries(providerId: String) {
         viewModelScope.launch {
-            val entries = withContext(Dispatchers.IO) { resolveRemoteKeyEntries(providerId) }
-            _uiState.update { it.copy(remoteKeyEntries = entries, remoteKeyProviderId = providerId) }
+            val snapshot = withContext(Dispatchers.IO) { resolveRemoteKeyRing(providerId) }
+            _uiState.update {
+                it.copy(remoteKeyEntries = snapshot.entries, remoteKeyProviderId = providerId)
+            }
+            if (snapshot.legacyPlaintext) {
+                showBanner(
+                    "The stored remote key ring is legacy plaintext; re-enter your keys and Save to migrate it. No legacy fallback will be used.",
+                    isError = true,
+                )
+            } else if (snapshot.corrupt) {
+                showBanner("The stored remote key ring is corrupt; no entries were loaded.", isError = true)
+            } else if (snapshot.initialized == null) {
+                showBanner(
+                    "The remote key ring is not initialized or is ambiguous; save chat settings to initialize it. No legacy fallback will be used.",
+                    isError = true,
+                )
+            }
         }
     }
 
     /**
-     * Ring for [providerId], migrating the legacy single stored key into it on first use —
-     * only for the provider the legacy key was saved with (the global settings provider).
+     * Resolves a ring and, only when the repository proves it was never initialized, migrates the
+     * matching legacy key. A missing pre-marker DataStore value is deliberately not migrated:
+     * the old format cannot distinguish that case from a ring whose last entry was removed.
      */
-    private suspend fun resolveRemoteKeyEntries(
+    private suspend fun resolveRemoteKeyRing(
         providerId: String,
-    ): List<io.droidnux.core.ai.RemoteKeyEntry> {
-        var entries = container.settingsRepository.remoteKeyRingEntries(providerId)
-        if (entries.isEmpty()) {
-            val settings = _uiState.value.settings
-            val legacy = settings.remoteApiKey.trim()
+    ): io.droidnux.core.settings.RemoteKeyRingSnapshot {
+        var snapshot = container.settingsRepository.remoteKeyRingSnapshot(providerId)
+        if (!snapshot.corrupt && !snapshot.legacyPlaintext && snapshot.initialized == false && snapshot.entries.isEmpty()) {
+            val settings = container.settingsRepository.settings.first()
+            // Migration must not turn a malformed legacy value into a valid credential by
+            // trimming it. An invalid value makes the ring state unknown and requires explicit
+            // re-entry; it must never authorize optional-auth anonymous fallback either.
+            val legacy = settings.remoteApiKey
             if (providerId == settings.remoteProviderId && legacy.isNotBlank()) {
-                entries = listOf(io.droidnux.core.ai.RemoteKeyEntry(legacy))
-                container.settingsRepository.saveRemoteKeyRingEntries(providerId, entries)
+                val migratedEntry = io.droidnux.core.ai.RemoteKeyRingPolicy.legacyMigrationEntry(
+                    legacyKey = legacy,
+                    legacyProviderMatches = true,
+                )
+                if (migratedEntry == null) {
+                    return snapshot.copy(initialized = null)
+                }
+                val saved = container.settingsRepository.saveRemoteKeyRingEntriesChecked(
+                    providerId,
+                    listOf(migratedEntry),
+                )
+                snapshot = if (saved is AppResult.Success) {
+                    // Re-read after writing so a concurrent removal/addition wins over this
+                    // migration instead of being overwritten by a stale in-memory value.
+                    container.settingsRepository.remoteKeyRingSnapshot(providerId)
+                } else {
+                    // Persistence failure makes the state unknown; never use the legacy key as
+                    // though the ring had been initialized successfully.
+                    snapshot.copy(initialized = null)
+                }
             }
         }
-        return entries
+        return snapshot
     }
 
     /** Adds [rawKey] to [providerId]'s ring (deduped, capped). The full key is never logged. */
     fun addRemoteApiKey(providerId: String, rawKey: String) {
         val key = rawKey.trim()
         if (key.isBlank()) return
+        if (!io.droidnux.core.ai.RemoteKeyRingPolicy.isValidKey(key)) {
+            showBanner("The API key contains invalid whitespace or control characters.", isError = true)
+            return
+        }
         viewModelScope.launch {
+            var persistenceError: String? = null
             val updated = withContext(Dispatchers.IO) {
-                val current = resolveRemoteKeyEntries(providerId)
+                val currentRing = resolveRemoteKeyRing(providerId)
+                if (currentRing.requiresExplicitRecovery) {
+                    persistenceError = "The stored remote key ring is corrupt, unreadable, or ambiguous; use Save in chat settings to recover or initialize it."
+                    return@withContext null
+                }
+                val current = currentRing.entries
                 val next = io.droidnux.core.ai.RemoteKeyRingPolicy.upsert(current, key)
+                if (next == current && current.none { it.key == key }) {
+                    persistenceError = "The remote key ring is full; remove a key before adding another."
+                    return@withContext null
+                }
                 if (next != current) {
-                    container.settingsRepository.saveRemoteKeyRingEntries(providerId, next)
+                    val saved = container.settingsRepository.saveRemoteKeyRingEntriesChecked(providerId, next)
+                    if (saved is AppResult.Failure) {
+                        persistenceError = saved.error.message
+                        return@withContext null
+                    }
                 }
                 next
+            }
+            if (updated == null) {
+                showBanner(persistenceError ?: "Could not save the remote key ring; change not applied.", isError = true)
+                return@launch
             }
             _uiState.update { it.copy(remoteKeyEntries = updated, remoteKeyProviderId = providerId) }
             container.logStore.append(
@@ -3240,11 +3375,28 @@ class DroidNuxViewModel(
     /** Removes the ring entry at [index] for [providerId]. */
     fun removeRemoteApiKey(providerId: String, index: Int) {
         viewModelScope.launch {
+            var persistenceError: String? = null
             val updated = withContext(Dispatchers.IO) {
-                val current = resolveRemoteKeyEntries(providerId)
-                val next = current.filterIndexed { i, _ -> i != index }
-                container.settingsRepository.saveRemoteKeyRingEntries(providerId, next)
+                val currentRing = resolveRemoteKeyRing(providerId)
+                if (currentRing.requiresExplicitRecovery) {
+                    persistenceError = "The stored remote key ring is corrupt, unreadable, or ambiguous; use Save in chat settings to recover or initialize it."
+                    return@withContext null
+                }
+                if (index !in currentRing.entries.indices) {
+                    persistenceError = "The remote key entry no longer exists; removal not applied."
+                    return@withContext null
+                }
+                val next = currentRing.entries.filterIndexed { i, _ -> i != index }
+                val saved = container.settingsRepository.saveRemoteKeyRingEntriesChecked(providerId, next)
+                if (saved is AppResult.Failure) {
+                    persistenceError = saved.error.message
+                    return@withContext null
+                }
                 next
+            }
+            if (updated == null) {
+                showBanner(persistenceError ?: "Could not save the remote key ring; removal not applied.", isError = true)
+                return@launch
             }
             _uiState.update { it.copy(remoteKeyEntries = updated, remoteKeyProviderId = providerId) }
             container.logStore.append(
@@ -3261,27 +3413,38 @@ class DroidNuxViewModel(
     /**
      * Keeps the legacy single-key setting pointing at the ring's first usable key, so
      * diagnostics (remoteKeyPresent) and any legacy reader stay truthful after rotation.
-     * No-op for an empty ring (legacy-only installs keep their key untouched).
+     * An empty or fully cooled ring clears the legacy value instead of resurrecting a key that
+     * the ring policy has explicitly removed or parked.
      */
     private fun syncLegacyRemoteKey(
         providerId: String,
         entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
     ) {
-        if (entries.isEmpty()) return
+        if (!io.droidnux.core.ai.RemoteKeyRingPolicy.isValidRing(entries)) return
         val settings = _uiState.value.settings
         if (settings.remoteProviderId != providerId) return
         val now = System.currentTimeMillis()
-        val active = io.droidnux.core.ai.RemoteKeyRingPolicy.usable(entries, now).firstOrNull()?.key
-            ?: entries.first().key
-        if (active == settings.remoteApiKey.trim()) return
+        val active = io.droidnux.core.ai.RemoteKeyRingPolicy.usable(entries, now).firstOrNull()?.key.orEmpty()
+        if (active == settings.remoteApiKey) return
         viewModelScope.launch {
-            container.settingsRepository.updateRemoteChatConfig(
+            val result = container.settingsRepository.updateRemoteChatConfig(
                 providerId = settings.remoteProviderId,
                 modelName = settings.remoteModelName,
                 baseUrl = settings.remoteBaseUrl,
                 apiKey = active,
                 enabled = settings.remoteChatEnabled,
             )
+            if (result is AppResult.Failure) {
+                container.logStore.append(
+                    LogLevel.WARN,
+                    "ai-network",
+                    "Could not synchronize the legacy remote key provider=$providerId",
+                )
+                showBanner(
+                    "The legacy remote chat setting could not be updated; check chat settings before retrying.",
+                    isError = true,
+                )
+            }
         }
     }
 
@@ -3293,6 +3456,19 @@ class DroidNuxViewModel(
      * logged; failures land in [MainUiState.remoteModelsError] with the HTTP code.
      */
     fun refreshRemoteModels(providerId: String, baseUrl: String, apiKey: String) {
+        // Every call supersedes the previous one. The request id is checked by the HTTP
+        // cancellation watch as well as before publishing results, so resetting a shared boolean
+        // cannot let an old response overwrite a newer fetch.
+        val requestId = remoteModelsRequestId.incrementAndGet()
+        remoteModelsJob?.cancel()
+        _uiState.update {
+            it.copy(
+                remoteModelsLoading = false,
+                remoteModels = emptyList(),
+                remoteModelsProviderId = "",
+                remoteModelsError = "",
+            )
+        }
         val preset = io.droidnux.core.ai.RemoteChatProviders.byId(providerId)
         if (_uiState.value.settings.offlineMode) {
             _uiState.update { it.copy(remoteModelsError = "Offline Mode is on — turn it off in Settings to fetch provider models.") }
@@ -3307,17 +3483,20 @@ class DroidNuxViewModel(
             _uiState.update { it.copy(remoteModelsError = "Add your ${preset.displayName} API key first.") }
             return
         }
+        if (trimmedKey.isNotBlank() && !io.droidnux.core.ai.RemoteKeyRingPolicy.isValidKey(trimmedKey)) {
+            _uiState.update { it.copy(remoteModelsError = "The API key contains invalid whitespace or control characters.") }
+            return
+        }
         val effectiveBase = io.droidnux.core.ai.RemoteChatProviders.effectiveBaseUrl(preset, baseUrl)
-        remoteModelsJob?.cancel()
-        remoteModelsCancelled.set(false)
         _uiState.update { it.copy(remoteModelsLoading = true, remoteModelsError = "") }
         remoteModelsJob = viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 container.remoteChatHttpClient.listModels(preset, effectiveBase, trimmedKey) {
-                    remoteModelsCancelled.get()
+                    remoteModelsRequestId.get() != requestId
                 }
             }
-            if (result.cancelled || remoteModelsCancelled.get()) {
+            if (remoteModelsRequestId.get() != requestId) return@launch
+            if (result.cancelled) {
                 _uiState.update { it.copy(remoteModelsLoading = false) }
                 return@launch
             }
@@ -3359,22 +3538,12 @@ class DroidNuxViewModel(
         val preset = io.droidnux.core.ai.RemoteChatProviders.byId(settings.remoteProviderId)
         val baseUrl = io.droidnux.core.ai.RemoteChatProviders.effectiveBaseUrl(preset, settings.remoteBaseUrl)
         val model = io.droidnux.core.ai.RemoteChatProviders.effectiveModel(preset, settings.remoteModelName)
-        val apiKey = settings.remoteApiKey.trim()
         if (model.isBlank()) {
             showBanner("Set a model name for ${preset.displayName} in chat settings.", isError = true)
             return
         }
-        // E24: a ring-only install (keys added in the editor, legacy field cleared by a
-        // later blank save) still passes when the dialog already loaded this provider's ring.
-        val ringUiEntries = if (_uiState.value.remoteKeyProviderId == preset.id) {
-            _uiState.value.remoteKeyEntries
-        } else {
-            emptyList()
-        }
-        if (preset.requiresApiKey && apiKey.isBlank() && ringUiEntries.isEmpty()) {
-            showBanner("Add your ${preset.displayName} API key in chat settings.", isError = true)
-            return
-        }
+        // Ring resolution happens inside the coroutine below; do not depend on stale dialog UI
+        // state, because a ring-only install may not have opened that editor yet.
         val priorTurns = _uiState.value.chatMessages
             .filter { !it.cancelled && it.text.isNotBlank() && it.text != "(Stopped)" && it.text != "(Empty response)" }
             .map { msg ->
@@ -3421,20 +3590,66 @@ class DroidNuxViewModel(
                 }
             }
             val startMs = System.nanoTime() / 1_000_000L
-            // E24 failsafe rotation: try this provider's usable keys in ring order; a key
-            // that hits its limit (HTTP 429/401/402/403) is parked in the persisted ring and
-            // the next key takes over instead of failing the turn. The legacy single key
-            // stays a trailing candidate for older installs, and whichever key answered is
-            // synced back to the legacy setting (diagnostics stay truthful). Key material
-            // itself never reaches a log line — masked labels only.
-            var ringEntries = withContext(Dispatchers.IO) { resolveRemoteKeyEntries(preset.id) }
-            val candidates = mutableListOf<String>()
-            for (entry in io.droidnux.core.ai.RemoteKeyRingPolicy.usable(ringEntries, System.currentTimeMillis())) {
-                if (entry.key.isNotBlank() && entry.key !in candidates) candidates.add(entry.key)
+            // E24 failsafe rotation: authenticated requests use only currently usable ring keys.
+            // A legacy key is considered only during the one-time migration of an uninitialized
+            // ring; it is never appended again after removal or cooldown. No-auth local providers
+            // receive no credential from either the ring or the legacy setting.
+            val ring = withContext(Dispatchers.IO) { resolveRemoteKeyRing(preset.id) }
+            var ringEntries = ring.entries
+            val legacySettings = withContext(Dispatchers.IO) { container.settingsRepository.settings.first() }
+            // Keep the persisted value intact until policy validation; trimming here could make a
+            // malformed legacy credential acceptable only for transport.
+            val legacyKey = legacySettings.remoteApiKey
+            val legacyProviderMatches = preset.id == legacySettings.remoteProviderId
+            val candidates = if (ring.corrupt) {
+                emptyList()
+            } else {
+                io.droidnux.core.ai.RemoteKeyRingPolicy.candidatesForRequest(
+                    entries = ringEntries,
+                    nowEpochMs = System.currentTimeMillis(),
+                    legacyKey = legacyKey,
+                    ringInitialized = ring.initialized,
+                    legacyProviderMatches = legacyProviderMatches,
+                    requiresApiKey = preset.requiresApiKey,
+                    usesApiKey = preset.authStyle != io.droidnux.core.ai.RemoteAuthStyle.NONE,
+                )
             }
-            if (apiKey.isNotBlank() && apiKey !in candidates) candidates.add(apiKey)
-            if (candidates.isEmpty() && ringEntries.isNotEmpty()) candidates.add(ringEntries.first().key)
-            if (candidates.isEmpty()) candidates.add(apiKey)
+            if (candidates.isEmpty()) {
+                val message = when {
+                    ring.legacyPlaintext ->
+                        "The stored remote key ring is legacy plaintext; re-enter your keys and Save to migrate it. No request was sent."
+                    ring.corrupt ->
+                        "The stored remote key ring is corrupt; no request was sent. Re-enter your keys in chat settings."
+                    ring.initialized == null && legacyProviderMatches && legacyKey.isNotBlank() ->
+                        "The saved legacy key needs explicit re-entry after this upgrade; no request was sent."
+                    ring.initialized == null ->
+                        "The remote key ring is ambiguous or corrupt; re-add your keys in chat settings. No request was sent."
+                    else -> "No usable ${preset.displayName} API key is available; add a key or wait for cooldown."
+                }
+                // Unknown/corrupt state must not erase the only recovery credential.
+                if (!ring.corrupt && !ring.legacyPlaintext && ring.initialized != null) {
+                    syncLegacyRemoteKey(preset.id, ringEntries)
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        isGeneratingText = false,
+                        llamaStatsSummary = message,
+                        chatMessages = state.chatMessages.map { msg ->
+                            if (msg.id == assistantMsgId) {
+                                msg.copy(
+                                    text = "(Stopped)",
+                                    stats = message,
+                                    cancelled = true,
+                                    qualityOk = false,
+                                    qualityIssues = "PROVIDER_ERROR",
+                                )
+                            } else msg
+                        },
+                    )
+                }
+                showBanner(message, isError = true)
+                return@launch
+            }
             var attempt = 0
             var result: io.droidnux.app.platform.ai.RemoteChatHttpResult
             while (true) {
@@ -3462,12 +3677,37 @@ class DroidNuxViewModel(
                 if (result.ok || result.cancelled || remoteGenerationCancelled.get()) break
                 if (!io.droidnux.core.ai.RemoteKeyRingPolicy.isRotationWorthy(result.httpCode)) break
                 if (attempt >= candidates.size - 1) break
+                if (ring.initialized == true) {
+                    val persisted = withContext(Dispatchers.IO) {
+                        container.settingsRepository.remoteKeyRingSnapshot(preset.id)
+                    }
+                    if (
+                        persisted.corrupt || persisted.legacyPlaintext ||
+                        persisted.initialized == null || persisted.entries != ringEntries
+                    ) {
+                        result = io.droidnux.app.platform.ai.RemoteChatHttpResult(
+                            ok = false,
+                            httpCode = result.httpCode,
+                            error = "The key ring changed or became unreadable; rotation stopped",
+                        )
+                        break
+                    }
+                    ringEntries = persisted.entries
+                }
                 ringEntries = io.droidnux.core.ai.RemoteKeyRingPolicy.withCooldown(
                     ringEntries, attemptKey, System.currentTimeMillis(), result.httpCode,
                 )
                 val cooledEntries = ringEntries
-                withContext(Dispatchers.IO) {
-                    container.settingsRepository.saveRemoteKeyRingEntries(preset.id, cooledEntries)
+                val saved = withContext(Dispatchers.IO) {
+                    container.settingsRepository.saveRemoteKeyRingEntriesChecked(preset.id, cooledEntries)
+                }
+                if (saved is AppResult.Failure) {
+                    result = io.droidnux.app.platform.ai.RemoteChatHttpResult(
+                        ok = false,
+                        httpCode = result.httpCode,
+                        error = "Could not persist the key cooldown; rotation stopped",
+                    )
+                    break
                 }
                 container.logStore.append(
                     LogLevel.WARN,
@@ -3478,8 +3718,10 @@ class DroidNuxViewModel(
                 )
                 attempt++
             }
+            // Rotation can park the last usable key even when the final request fails. Sync the
+            // legacy setting in either outcome so it never advertises a cooled/removed key.
+            syncLegacyRemoteKey(preset.id, ringEntries)
             if (result.ok) {
-                syncLegacyRemoteKey(preset.id, ringEntries)
                 if (_uiState.value.remoteKeyProviderId == preset.id) {
                     _uiState.update { it.copy(remoteKeyEntries = ringEntries) }
                 }
@@ -3532,6 +3774,11 @@ class DroidNuxViewModel(
     /** E17: downloads one verified store entry into the model registry (quota + SHA enforced). */
     fun downloadStoreEntry(entryId: String) {
         val entry = io.droidnux.core.ai.ModelStoreCatalog.entryById(entryId) ?: return
+        val expectedSha256 = normalizeExpectedSha256(entry.expectedSha256)
+        if (expectedSha256 == null) {
+            showBanner("Curated model has no valid pinned SHA-256; download refused.", isError = true)
+            return
+        }
         downloadModelUrl(
             url = entry.url,
             displayName = entry.displayName,
@@ -3540,14 +3787,20 @@ class DroidNuxViewModel(
             entryId = entry.id,
             sourceLabel = "model-store:${entry.publisher}",
             license = entry.license,
+            expectedSha256 = expectedSha256,
         )
     }
 
-    /** E17: downloads an arbitrary direct model URL pasted by the user in the store. */
-    fun downloadCustomModelUrl(rawUrl: String) {
+    /** E17: downloads an arbitrary direct model URL only with an explicit expected SHA-256. */
+    fun downloadCustomModelUrl(rawUrl: String, rawExpectedSha256: String = "") {
         val url = rawUrl.trim()
         if (!url.startsWith("https://") && !url.startsWith("http://")) {
             showBanner("Enter a direct http(s) model download URL.", isError = true)
+            return
+        }
+        val expectedSha256 = normalizeExpectedSha256(rawExpectedSha256)
+        if (expectedSha256 == null) {
+            showBanner("Enter the expected 64-character SHA-256 for this model; download refused.", isError = true)
             return
         }
         val fileName = url.substringBefore('?').substringAfterLast('/').ifBlank { "model.gguf" }
@@ -3559,7 +3812,15 @@ class DroidNuxViewModel(
             entryId = "custom",
             sourceLabel = "model-store:custom-url",
             license = "user-supplied",
+            expectedSha256 = expectedSha256,
         )
+    }
+
+    private fun normalizeExpectedSha256(value: String?): String? {
+        val normalized = value?.trim()?.lowercase() ?: return null
+        return normalized.takeIf {
+            it.length == 64 && it.all { char -> char in '0'..'9' || char in 'a'..'f' }
+        }
     }
 
     fun cancelStoreDownload() {
@@ -3574,6 +3835,7 @@ class DroidNuxViewModel(
         entryId: String,
         sourceLabel: String,
         license: String,
+        expectedSha256: String,
     ) {
         if (_uiState.value.settings.offlineMode) {
             showBanner("Offline Mode is on — turn it off in Settings to download models.", isError = true)
@@ -3619,7 +3881,7 @@ class DroidNuxViewModel(
                             modality = modality,
                             inputStream = counting,
                             maxQuotaBytes = quotaBytes,
-                            expectedSha256 = null,
+                            expectedSha256 = expectedSha256,
                             sourceLabel = sourceLabel,
                             license = license,
                             isCancelled = { storeDownloadCancelled.get() },
@@ -4123,7 +4385,9 @@ class DroidNuxViewModel(
     }
 
     private fun buildAiPlatformSection(): DiagnosticAiPlatformSection {
-        val models = container.modelRegistryStore.listModels()
+        val modelsResult = container.modelRegistryStore.listModelsOrNull()
+        val registryFailed = modelsResult == null
+        val models = modelsResult.orEmpty()
         val hasGguf = models.any { it.ggufHeader != null }
         val llamaAvail = container.llamaBridge.isAvailable
         val llamaGpu = container.llamaBridge.supportsGpuOffload
@@ -4170,7 +4434,11 @@ class DroidNuxViewModel(
             offlineOnly = container.agentPolicyBroker.offlineOnly,
             agentsPaused = container.agentPolicyBroker.paused,
             agentDecisionsRecorded = container.agentPolicyBroker.history().size,
-            lastGgufHeaderSummary = lastGguf,
+            lastGgufHeaderSummary = if (registryFailed) {
+                "MODEL_REGISTRY_UNREADABLE; model count and header are unavailable"
+            } else {
+                lastGguf
+            },
             llmBackend = llmBackendLabel,
             gpuOffloadBundled = container.llamaBridge.isGpuOffloadBundled,
             gpuLatchState = _uiState.value.gpuOffloadState,
@@ -4505,7 +4773,11 @@ class DroidNuxViewModel(
                     val sdBytes = buildSyntheticGgufBytes(3, 1131, emptyList())
                     val llmMeta = (GgufHeaderParser.inspect(llmBytes, "qwen2.5-0.5b.gguf") as? AppResult.Success)?.value
                     val sdMeta = (GgufHeaderParser.inspect(sdBytes, "stable-diffusion-v1-5-Q8_0.gguf") as? AppResult.Success)?.value
-                    val imported = withContext(Dispatchers.IO) { container.modelRegistryStore.listModels() }
+                    val importedResult = withContext(Dispatchers.IO) { container.modelRegistryStore.listModelsOrNull() }
+                    if (importedResult == null) {
+                        return@runStep Triple(SelfTestStatus.FAIL, "Model registry is unreadable", "Refusing to treat corrupt JSON as an empty registry")
+                    }
+                    val imported = importedResult
                     val ok = llmMeta?.category == GgufModelCategory.LLM &&
                         llmMeta.isLlamaLoadable &&
                         sdMeta?.category == GgufModelCategory.DIFFUSION_SD &&
@@ -4521,7 +4793,10 @@ class DroidNuxViewModel(
                     if (!container.llamaBridge.isAvailable) {
                         Triple(SelfTestStatus.SKIPPED, "llama.cpp native engine unavailable in this build", null)
                     } else {
-                        val importedModels = withContext(Dispatchers.IO) { container.modelRegistryStore.listModels() }
+                        val importedModels = withContext(Dispatchers.IO) { container.modelRegistryStore.listModelsOrNull() }
+                        if (importedModels == null) {
+                            return@runStep Triple(SelfTestStatus.FAIL, "Model registry is unreadable", "Local model inference test refused")
+                        }
                         val loadableModel = importedModels.firstOrNull { it.ggufHeader?.isLlamaLoadable == true }
                         val wasAlreadyLoaded = container.llamaBridge.isModelLoaded()
                         if (!wasAlreadyLoaded && loadableModel != null) {
@@ -4985,6 +5260,8 @@ class DroidNuxViewModel(
     }
 
     override fun onCleared() {
+        remoteModelsRequestId.incrementAndGet()
+        remoteModelsJob?.cancel()
         container.llamaBridge.requestCancel()
         container.llamaBridge.unloadModel()
         super.onCleared()

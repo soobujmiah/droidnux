@@ -314,6 +314,7 @@ int dn_vulkan_exec_vec_transform_i32(
     }
 
     int rc = -3;
+    int cleanup_safe = 1;
     void *lib = NULL;
     VkInstance instance = VK_NULL_HANDLE;
     VkDevice device = VK_NULL_HANDLE;
@@ -340,6 +341,7 @@ int dn_vulkan_exec_vec_transform_i32(
     PFN_vkDestroyDescriptorPool fn_destroy_dpool = NULL;
     PFN_vkDestroyCommandPool fn_destroy_cpool = NULL;
     PFN_vkDestroyFence fn_destroy_fence = NULL;
+    PFN_vkDeviceWaitIdle fn_device_wait_idle = NULL;
 
     lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
     if (!lib) {
@@ -479,6 +481,7 @@ int dn_vulkan_exec_vec_transform_i32(
     fn_destroy_fence = (PFN_vkDestroyFence)gdpa(device, "vkDestroyFence");
     PFN_vkQueueSubmit fn_submit = (PFN_vkQueueSubmit)gdpa(device, "vkQueueSubmit");
     PFN_vkWaitForFences fn_wait_fences = (PFN_vkWaitForFences)gdpa(device, "vkWaitForFences");
+    fn_device_wait_idle = (PFN_vkDeviceWaitIdle)gdpa(device, "vkDeviceWaitIdle");
 
     if (!fn_get_queue || !fn_create_buf || !fn_buf_reqs || !fn_alloc_mem || !fn_bind_mem ||
         !fn_map_mem || !fn_unmap_mem || !fn_create_dsl || !fn_create_pl || !fn_create_shader ||
@@ -747,15 +750,35 @@ int dn_vulkan_exec_vec_transform_i32(
     si.commandBufferCount = 1;
     si.pCommandBuffers = &cmd;
     if (fn_submit(queue, 1, &si, fence) != VK_SUCCESS) {
-        set_vk_err(err_buf, err_cap, "vkQueueSubmit failed");
+        // Be conservative even on a submit error: if the driver did accept work, destroying the
+        // device now could race that work. A successful device-idle drain makes cleanup safe.
+        cleanup_safe = fn_device_wait_idle && fn_device_wait_idle(device) == VK_SUCCESS;
+        char msg[192];
+        snprintf(
+            msg,
+            sizeof(msg),
+            "vkQueueSubmit failed%s",
+            cleanup_safe ? "" : "; Vulkan resources retained because GPU completion is unconfirmed"
+        );
+        set_vk_err(err_buf, err_cap, msg);
         rc = -7;
         goto cleanup;
     }
 
     VkResult wait_res = fn_wait_fences(device, 1, &fence, VK_TRUE, DN_VK_FENCE_TIMEOUT_NS);
     if (wait_res != VK_SUCCESS) {
-        char msg[128];
-        snprintf(msg, sizeof(msg), "vkWaitForFences failed or timed out (VkResult=%d)", (int)wait_res);
+        // A timeout/error does not prove that the submission finished. Drain the device when
+        // possible; otherwise retain every Vulkan object and the library instead of destroying
+        // resources that the GPU may still be executing.
+        cleanup_safe = fn_device_wait_idle && fn_device_wait_idle(device) == VK_SUCCESS;
+        char msg[192];
+        snprintf(
+            msg,
+            sizeof(msg),
+            "vkWaitForFences failed or timed out (VkResult=%d)%s",
+            (int)wait_res,
+            cleanup_safe ? "" : "; Vulkan resources retained because GPU completion is unconfirmed"
+        );
         set_vk_err(err_buf, err_cap, msg);
         rc = -7;
         goto cleanup;
@@ -774,6 +797,11 @@ int dn_vulkan_exec_vec_transform_i32(
     rc = 0;
 
 cleanup:
+    if (!cleanup_safe) {
+        // Deliberate leak-on-uncertain-cleanup: destroying the device, command pool, buffers,
+        // memory, fence, or loaded Vulkan library while submission may be active is unsafe.
+        return rc;
+    }
     if (fence != VK_NULL_HANDLE && fn_destroy_fence) fn_destroy_fence(device, fence, NULL);
     if (cpool != VK_NULL_HANDLE && fn_destroy_cpool) fn_destroy_cpool(device, cpool, NULL);
     if (dpool != VK_NULL_HANDLE && fn_destroy_dpool) fn_destroy_dpool(device, dpool, NULL);

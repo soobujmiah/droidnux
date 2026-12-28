@@ -54,6 +54,7 @@ import io.droidnux.app.ui.components.StatusBadge
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.workspace.SafGrantRecord
 import io.droidnux.core.workspace.WorkspaceEntry
+import io.droidnux.core.workspace.WorkspaceLayout
 import io.droidnux.core.workspace.WorkspaceStorageClass
 
 @Composable
@@ -272,7 +273,7 @@ fun WorkspaceScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (entry.relativePath != "metadata/workspace_schema.json") {
+                        if (!WorkspaceLayout.isProtectedPath(entry.relativePath)) {
                             IconButton(onClick = { pendingDelete = entry }) {
                                 Icon(
                                     imageVector = Icons.Filled.Delete,

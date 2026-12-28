@@ -13,8 +13,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.serialization.SerialName
@@ -343,12 +346,37 @@ class ModelRegistryStore(
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
+    private var registryLoadFailed = false
+    private val expectedSha256Pattern = Regex("^[0-9a-f]{64}$")
 
     @Synchronized
-    fun listModels(): List<ModelManifest> = loadLocked()
+    fun listModels(): List<ModelManifest> {
+        val models = loadLocked()
+        if (registryLoadFailed) {
+            throw IllegalStateException("Model registry is unreadable or corrupt")
+        }
+        return models
+    }
+
+    /** Null means unreadable/corrupt; an empty list means a valid registry with no models. */
+    @Synchronized
+    fun listModelsOrNull(): List<ModelManifest>? {
+        val models = loadLocked()
+        return if (registryLoadFailed) null else models
+    }
+
+    /** True when the registry could not be read or decoded; callers must not treat it as empty. */
+    @Synchronized
+    fun isRegistryLoadFailed(): Boolean {
+        loadLocked()
+        return registryLoadFailed
+    }
 
     @Synchronized
-    fun totalStoredBytes(): Long = loadLocked().sumOf { it.sizeBytes.coerceAtLeast(0L) }
+    fun totalStoredBytes(): Long {
+        val models = listModels()
+        return models.sumOf { it.sizeBytes.coerceAtLeast(0L) }
+    }
 
     @Synchronized
     fun importFromStream(
@@ -363,10 +391,24 @@ class ModelRegistryStore(
         isCancelled: () -> Boolean = { false },
     ): AppResult<ModelManifest> {
         ensureDirs()
+        val existingModels = loadLocked()
+        if (registryLoadFailed) {
+            return failure(
+                ErrorCode.WORKSPACE_IO_ERROR,
+                "Model registry is unreadable or corrupt; refusing to import or overwrite it.",
+            )
+        }
         val safeName = sanitizeDisplayFileName(fileName)
         val format = ModelFormat.fromFileName(safeName)
-        val currentBytes = totalStoredBytes()
+        val currentBytes = existingModels.sumOf { it.sizeBytes.coerceAtLeast(0L) }
         val maxAllowed = maxQuotaBytes.coerceAtLeast(1024L * 1024L)
+        val normalizedExpected = expectedSha256?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        if (normalizedExpected != null && !expectedSha256Pattern.matches(normalizedExpected)) {
+            return failure(
+                ErrorCode.MODEL_DIGEST_MISMATCH,
+                "Expected SHA-256 must be exactly 64 hexadecimal characters.",
+            )
+        }
         if (currentBytes >= maxAllowed) {
             return failure(
                 ErrorCode.MODEL_QUOTA_EXCEEDED,
@@ -403,7 +445,6 @@ class ModelRegistryStore(
             }
 
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-            val normalizedExpected = expectedSha256?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
             if (normalizedExpected != null && normalizedExpected != actualSha) {
                 return failure(
                     ErrorCode.MODEL_DIGEST_MISMATCH,
@@ -462,7 +503,14 @@ class ModelRegistryStore(
                 notes = notes,
             )
 
-            val updated = loadLocked().filterNot { it.sha256 == actualSha } + entry
+            val currentModels = loadLocked()
+            if (registryLoadFailed) {
+                return failure(
+                    ErrorCode.WORKSPACE_IO_ERROR,
+                    "Model registry became unreadable during import; refusing to overwrite it.",
+                )
+            }
+            val updated = currentModels.filterNot { it.sha256 == actualSha } + entry
             saveLocked(updated)
             AppResult.Success(entry)
         } catch (e: Exception) {
@@ -475,6 +523,12 @@ class ModelRegistryStore(
     @Synchronized
     fun verifyIntegrity(modelId: String): AppResult<ModelManifest> {
         val list = loadLocked()
+        if (registryLoadFailed) {
+            return failure(
+                ErrorCode.WORKSPACE_IO_ERROR,
+                "Model registry is unreadable or corrupt; integrity verification refused.",
+            )
+        }
         val existing = list.firstOrNull { it.id == modelId }
             ?: return failure(ErrorCode.MODEL_NOT_FOUND, "Model $modelId not found in registry.")
         val blobPath = blobsDir.resolve(existing.sha256)
@@ -504,7 +558,9 @@ class ModelRegistryStore(
 
     @Synchronized
     fun getBlobPath(modelId: String): Path? {
-        val entry = loadLocked().firstOrNull { it.id == modelId } ?: return null
+        val list = loadLocked()
+        if (registryLoadFailed) return null
+        val entry = list.firstOrNull { it.id == modelId } ?: return null
         val blob = blobsDir.resolve(entry.sha256)
         return if (Files.isRegularFile(blob)) blob else null
     }
@@ -512,6 +568,12 @@ class ModelRegistryStore(
     @Synchronized
     fun removeModel(modelId: String): AppResult<Boolean> {
         val list = loadLocked()
+        if (registryLoadFailed) {
+            return failure(
+                ErrorCode.WORKSPACE_IO_ERROR,
+                "Model registry is unreadable or corrupt; removal refused.",
+            )
+        }
         val target = list.firstOrNull { it.id == modelId }
             ?: return AppResult.Success(false)
         val remaining = list.filterNot { it.id == modelId }
@@ -528,15 +590,43 @@ class ModelRegistryStore(
     }
 
     private fun loadLocked(): List<ModelManifest> {
-        if (!Files.isRegularFile(registryFile)) return emptyList()
-        return runCatching {
+        val attributes = try {
+            Files.readAttributes(
+                registryFile,
+                BasicFileAttributes::class.java,
+                LinkOption.NOFOLLOW_LINKS,
+            )
+        } catch (_: NoSuchFileException) {
+            // A genuinely absent registry is the valid first-run state. Other I/O failures are not.
+            registryLoadFailed = false
+            return emptyList()
+        } catch (_: Exception) {
+            registryLoadFailed = true
+            return emptyList()
+        }
+        if (!attributes.isRegularFile) {
+            // In particular, never follow a registry symlink or treat a directory as an empty DB.
+            registryLoadFailed = true
+            return emptyList()
+        }
+        return try {
             // Use File.readText (not Java 11 Files.readString, absent in Android ART core-oj.jar).
             val raw = registryFile.toFile().readText(Charsets.UTF_8)
-            json.decodeFromString(ListSerializer(ModelManifest.serializer()), raw)
-        }.getOrDefault(emptyList())
+            json.decodeFromString(ListSerializer(ModelManifest.serializer()), raw).also {
+                registryLoadFailed = false
+            }
+        } catch (_: Exception) {
+            // Never confuse unreadable/corrupt state with a valid empty registry. In particular,
+            // saveLocked refuses to overwrite the original file in this state.
+            registryLoadFailed = true
+            emptyList()
+        }
     }
 
     private fun saveLocked(items: List<ModelManifest>) {
+        if (registryLoadFailed) {
+            throw IllegalStateException("Model registry is unreadable or corrupt; refusing to overwrite it")
+        }
         ensureDirs()
         val tmp = modelsRoot.resolve("registry.json.tmp")
         // Use File.writeText (not Java 11 Files.writeString, absent in Android ART core-oj.jar).

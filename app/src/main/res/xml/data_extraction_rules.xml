@@ -2,17 +2,16 @@
 <!--
   Data extraction policy for Android 12+ (API 31+) per ADR-0007.
   Allowlist-only: keeps cloud backup and device-to-device transfer limited strictly
-  to durable app settings and small workspace metadata.
-  All other paths (projects/, imports/, cache/, ephemeral/, runtime/, diagnostics/)
+  to small workspace metadata. The DataStore file is excluded because it contains remote
+  API keys and chat sessions, as well as settings.
+  All other paths (datastore/, projects/, imports/, cache/, ephemeral/, runtime/, diagnostics/)
   are excluded by omission.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <include domain="file" path="datastore/" />
         <include domain="file" path="workspace/metadata/" />
     </cloud-backup>
     <device-transfer>
-        <include domain="file" path="datastore/" />
         <include domain="file" path="workspace/metadata/" />
     </device-transfer>
 </data-extraction-rules>

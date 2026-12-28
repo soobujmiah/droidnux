@@ -38,7 +38,8 @@ int dn_vulkan_probe(DnVulkanProbeResult *out_result);
 /**
  * Executes precompiled minimal SPIR-V 1.0 vec_transform_i32 kernel via Vulkan compute.
  * Validates SPIR-V structure before vkCreateShaderModule, executes bounded dispatch with
- * fence timeout, reads back output, and unconditionally destroys every Vulkan object.
+ * fence timeout, and reads back output. Objects are destroyed only after completion is
+ * confirmed (or a device-idle drain succeeds); uncertain completion deliberately retains them.
  *
  * Returns:
  *   0   success

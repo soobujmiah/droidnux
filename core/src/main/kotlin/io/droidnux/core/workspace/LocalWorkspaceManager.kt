@@ -308,11 +308,11 @@ class LocalWorkspaceManager(
 
     override suspend fun deleteEntry(relativePath: String): AppResult<Boolean> = withContext(Dispatchers.IO) {
         mutex.withLock {
-            if (relativePath == WorkspaceLayout.SCHEMA_MARKER_PATH) {
+            if (WorkspaceLayout.isProtectedPath(relativePath)) {
                 return@withLock AppResult.Failure(
                     DroidNuxError(
                         code = ErrorCode.WORKSPACE_PATH_INVALID,
-                        message = "Workspace schema marker cannot be deleted",
+                        message = "Workspace schema and metadata cannot be deleted",
                         severity = ErrorSeverity.WARNING,
                         subsystem = "workspace",
                     ),

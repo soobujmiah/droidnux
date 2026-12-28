@@ -2,7 +2,74 @@
 
 Human-maintained live ledger of milestone, feature, audit, and build progress. Canonical IDs live in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), step-by-step plans in [`ROADMAP.md`](ROADMAP.md), and build/device proof in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
 
-## Overall State (`2026-12-25`)
+## Current State (`2026-12-27`)
+
+- **Branch:** `arena/c196d606-droidnux`; **baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`.
+- **Baseline version:** `0.6.12-m5`, `versionCode = 31`. The working tree contains uncommitted M1/E24 source remediation and documentation edits; no new release or version bump is claimed.
+- **Current selected scope:** scoped M0 repository audit is delivered; M1 security/reliability remediation is **IN_PROGRESS**. The latest request does not select a specific M2–M8 transformation milestone.
+- **Canonical catalog:** **211 unique IDs, 0 duplicates** in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md).
+
+| Status | Count | Current meaning |
+|---|---:|---|
+| `VERIFIED` | **39** | Historical, explicitly scoped CI/device evidence only; not current-patch qualification. |
+| `IN_PROGRESS` | **4** | `AND-06`, `QUAL-01`, `GPU-07`, `AI-16` (M1-SEC-06 source remediation; runtime pending). |
+| `IMPLEMENTED_UNVERIFIED` | **18** | `NPU-01`, `AI-12`, `AI-17`, `AI-18`, `NET-02`, `NET-05`, `BENCH-01..12`. |
+| `NOT_STARTED` | **150** | Includes contract-only `AI-06`, `AI-07`, `AI-08`; no working media pipeline is claimed. |
+| **Total** | **211** | **39 + 4 + 18 + 150 = 211.** |
+
+`GPU-04` is normalized from `VERIFIED (device)` to `VERIFIED` with its historical E6 device scope stated explicitly. `AI-06/07/08` were downgraded to `NOT_STARTED` because source inspection found only unavailable typed descriptors. `AI-16` moved to `IN_PROGRESS` for the active M1-SEC-06 source slice; no feature was promoted to `VERIFIED`.
+
+### Transformation Milestone Ledger
+
+| Milestone | Status | Done | Not done / exit gate |
+|---|---|---|---|
+| **M0 — Repository Audit** | **DONE — scoped audit record** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` | Audit completion does not mean all findings are fixed; current-patch CI remains an M1 validation gate. |
+| **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests for investigated findings; encrypted credential write/recovery slice and host checks listed below | `M1-SEC-06` real Keystore/DataStore upgrade/corruption tests; real Gradle/Android/device tests; canary export/backup; native stress. M1 is not complete. |
+| **M2–M8 — Broader Transformation** | **NOT_STARTED / NOT SELECTED** | — | No later milestone is selected by the latest request. |
+
+### Current M1 Finding Disposition
+
+| Finding | Source work done | Still not done / evidence boundary |
+|---|---|---|
+| `SEC-01` private prompt/token diagnostics | Native payload fields removed; restored-log sanitizer regression present | Real native build + canary diagnostics export/device test pending |
+| `SEC-02` DataStore backup exclusion | Allowlist-only backup/extraction XML; static XML checks pass | Robolectric and actual cloud-backup/device-transfer canary test pending; `M1-SEC-06` encrypted-credential source remediation is separately `IN_PROGRESS` |
+| `REL-01` native handle lifetime | Lock across native use; reentrant/concurrent guards | Historical JNI-stub harness only; real JNI/Android stress pending |
+| `SEC-03` key-ring migration/rotation/recovery | Fail-closed ring policy, migration guards, explicit recovery, checked writes | Core **270/270** + temporary encrypted DataStore harness passed; real DataStore and 401/429 device drills pending |
+| `SEC-04` model-store integrity | 20 unique SHA-256 pins; corrupt-registry refusal; strict custom hashes | Independent pin provenance, real download/mismatch/quota UI tests pending |
+| `REL-02` Vulkan cleanup | Uncertain completion retains objects/library | Historical host fault injection only; Android NDK/real GPU pending |
+| `REL-03` malformed remote responses | Strict codecs; empty/malformed streams fail; query/model-fetch hardening | HTTP **11/11** host pass; real provider/Android/device tests pending |
+| `REL-04` Bionic output/wait errors | Replay tail, honest failures, cancellation cleanup | Bionic **1/1** host pass; real JNI/Android process tests pending |
+| `REL-05` supervisor reservation/spawn race | Reservation through spawn, lifecycle epoch, cancellation cleanup | Core **270/270**; device stress pending |
+| `SEC-05` workspace metadata deletion | Protected metadata tree enforced by manager and UI | Core **270/270**; UI/SAF device coverage pending |
+| `PTY-01` JNI spawn allocation failure | Cleanup kills/reaps child on allocation/region failure | Historical C11 syntax/host checks; JNI fault injection/device test pending |
+| `CI-01` validation strength | Removed warning-only SPIR-V step; GPU job requires validator | Edited workflow has not run; current CI and instrumentation execution pending |
+| `DOC-01` stale/historical claims | **DONE:** documentation-first reconciliation; catalog counts/links/whitespace, XML/string parity, archive index, and hygiene checks passed | Repeat lockstep checks after every later slice; no runtime claim |
+| **`M1-SEC-06` remote credential storage** | **SOURCE SLICE DONE:** versioned Android Keystore AES/GCM envelope; synchronized first-use key creation and non-secret-alias refusal; encrypted legacy/ring writes; strict legacy/unknown snapshots; explicit replacement; blank-recovery safeguards; fake-cipher ciphertext-at-rest/recovery harness | **IN_PROGRESS / RUNTIME PENDING:** legacy plaintext is not auto-migrated and requires explicit re-entry; real Keystore/DataStore upgrade/corruption tests, Robolectric tests, canary log/export/backup checks, CI/emulator/physical-device evidence remain open; maps to `SEC-02`/`AI-16`/`NET-05` |
+
+### Current Host Evidence (Not Android Qualification)
+
+| Check | Exact result | Limitation |
+|---|---|---|
+| Core main/test compilation + host runner | **270/270 passed, 0 failed across 37 classes** | Temporary JUnit-compatible runner/source-built dependencies; not Gradle or real JUnit |
+| Remote credential cipher host compile | **RC=0** | Temporary Android API stubs; real Android Keystore/GCM was not executed |
+| Credential storage host-stub tests | **4/4 passed** | Production test sources compiled and ran with temporary Android/Robolectric/DataStore stubs; not real Robolectric or Keystore |
+| Keystore capability probe host compile | **RC=0** | Temporary Android API stubs; provider availability is not runtime qualification |
+| Temporary encrypted DataStore harness | **PASSED** | Fake cipher + AndroidX-compatible in-memory stubs; covers ciphertext-at-rest, round-trip, legacy/corrupt recovery, blank-preservation, cipher failure, and silent no-op; not real Keystore/DataStore/Robolectric |
+| Focused ViewModel compile | **RC=0, warnings only** | Temporary Android/app stubs; not a full app build |
+| Remote HTTP loopback tests | **11/11 passed** | Host loopback; not real provider/device networking |
+| Bionic cancellation regression | **1/1 passed** | Temporary descriptor stub; not real JNI/Android |
+| Baseline CI | Historical run `52161132595` green with **42 JVM tests** | Baseline commit only; not the current uncommitted patch |
+
+### Ordered Next-Step Queue
+
+1. **DONE — documentation-first reconciliation:** this report, transformation report, roadmap, full catalog, current-state snapshot, README, documentation map, and evidence digest are synchronized with explicit done/not-done status.
+2. **DONE — `M1-SEC-06` source slice (not runtime verified):** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, and host ciphertext-at-rest tests are present. **NOT DONE:** real Keystore/DataStore, canary export/backup, CI, emulator, and physical-device qualification.
+3. **NEXT — M1 runtime validation:** restore Gradle/Android SDK access; run `:core:test`, `:app:testDebugUnitTest`, lint, CPU/GPU builds, current CI, emulator instrumentation, and physical-device tests, including legacy upgrade/corruption and canary checks. The earlier wrapper download failed with a TLS handshake error; no current full Gradle result is claimed.
+4. **LATER — M2–M8:** not selected by the latest request; remain unfinished.
+
+## Historical Release Ledger (`2026-12-25` onward; superseded for current status)
+
+> Everything below this line is a historical release/audit appendix. Headings such as “this PR” refer to those old releases, not the current branch. Current status and the executable queue are only the sections above.
 
 - **`0.5.7-m4` (this increment, E6 fixes):** the first complete Standard suite on the device measured **17.79 tok/s on `llama.cpp-vulkan`** (CPU baseline 2.45 tok/s → 7.3×) with 724 ms TTFT and `gpuWarmupMs=11344`, and the checklist auto-passed 7 checks. The same export showed a **garbled Bangla answer even at greedy sampling**, a `stability_ok=false` derived from a quality failure, and a prompt that told the model GPU offload did not exist. `0.5.7-m4` adds a GPU-vs-CPU **coherence A/B** (word-likeness guard, CPU reference reload, session switched to CPU when the GPU text is noise), honest `stability_ok`, capability-aware prompts, build-aware capability prose, µs latency formatting and a two-source benchmark summary. E6 evidence: [`testing/evidence/0.5.6-m4-device-2026-12-25/`](testing/evidence/0.5.6-m4-device-2026-12-25/README.md).
 - **`0.5.6-m4` (GPU-04 hardening after owner run E5):** RAM-gated GPU offload (`2 × GGUF + 1024 MB`, reproduces the 3B crash and the 0.5B success on the same 4191 MB free RAM), a 1-token Vulkan smoke decode + `gpuWarmupMs` inside the model load (shaderc compiled ggml's shaders on first use — the first GPU embedding call cost **14.3 s**), honest `READY_GPU_LOADED` + `llm_backend`/`gpu_latch_state` export fields, and machine-evidence auto-pass for the qualification checklist (`pass=0 pending=16` while the same export proved GPU compute). E5 evidence: [`testing/evidence/0.5.5-m4-device-2026-12-25/`](testing/evidence/0.5.5-m4-device-2026-12-25/README.md).
@@ -15,15 +82,15 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 - **`0.5.4-m4` scope: the expanded benchmark suite is now exported (Schema v5 `benchmarks` section + one summary line per case), and every `NOT_TESTED`/`UNAVAILABLE` case is logged with its reason — so an export answers "which GPU size verified / which case is not tested" without a follow-up question.
 - **`0.5.3-m4` device acceptance (`2026-12-25T10:00:04Z`, build `da7b73f`):** extended suite **29 verified / 0 failed / 1 unsupported / 1 unavailable / 1 not tested** (39 cases, `69,195 ms`) versus `24/4/1/1/1` on `4d4e962`; Self-Test `st-d130a7fa` 13/13; GPU `VERIFY_COMPUTE` 20× with zero fallbacks — [evidence](testing/evidence/0.5.3-m4-device-2026-12-25/README.md).
 - **`0.5.3-m4` (previous increment, `versionCode = 12`):** fixes the GPU defect found by reading the owner's second diagnostic export (the dispatcher treated elements as workgroups with `LocalSize = 1`, so every workload above 65535 elements was rejected as "limits insufficient" and fell back to the CPU), makes GPU benchmark rows report `UNSUPPORTED` with the backend's reason instead of an unexplained `FAILED`, and adds the `ai_answer_language_bangla` case so every benchmark run produces Bangla evidence for `QUAL-01` — [evidence](testing/evidence/0.5.3-m4-2026-12-23/README.md).
-- **Active branch:** `arena/c2858532-droidnux` — `0.5.5-m4` GPU-04 (`ggml-vulkan` build + guarded runtime) increment.
-- **Canonical feature counts ([`FEATURE_CATALOG.md`](FEATURE_CATALOG.md), 207 unique IDs, single table, 0 duplicates):**
+- **Historical branch (superseded):** `arena/c2858532-droidnux` — `0.5.5-m4` GPU-04 (`ggml-vulkan` build + guarded runtime) increment.
+- **Historical catalog counts at that release (superseded; current catalog is 211 unique IDs):**
   - **`VERIFIED`: `38`** (11 M1 + 7 M2 + 7 M3 + 13 M4)
   - **`IN_PROGRESS`: `3`** (`AND-06`, `QUAL-01`, `GPU-04` — build/runtime landed `0.5.5-m4`, device speed/thermal pending)
   - **`IMPLEMENTED_UNVERIFIED`: `16`** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`, `BENCH-01..12`)
   - **`NOT_STARTED`: `150`**
 - **Reference device:** Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`) · Android 16 (API 36), `arm64-v8a` · Adreno 825 (Vulkan `1.3.284`).
 
-## Milestone Tracker
+## Historical Legacy Milestone Tracker (not the current transformation overlay)
 
 | Milestone | Status | Latest Evidence | Exit Gate |
 |---|---|---|---|
@@ -39,7 +106,7 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 | **M7 — Online mode, hub, providers & hosting** | `NOT_STARTED` | — | Requires `NET-01` ADR flavor split |
 | **M8 — Production hardening & release** | `NOT_STARTED` | — | API 29–36 matrix, thermal soak, signed RC |
 
-## Audit Findings Status (`AUD-01` – `AUD-10`)
+## Historical Audit Findings Status (`AUD-01` – `AUD-10`; superseded by the current M1 table above)
 
 Source: [`research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITORY_AUDIT_2026-12-24.md).
 
@@ -56,7 +123,7 @@ Source: [`research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](research/FULL_REPOSITOR
 | `AUD-09` | High (open) | No production release signing secrets in CI | **OPEN (M8 / owner decision)** — CI uploads debug APK + unsigned R8 release APK |
 | `AUD-10` | Medium (open) | API 29–35 physical-device coverage & `SM8735` QNN/LiteRT gap | **OPEN (`QUAL-01` / M4.x / M8)** |
 
-## Ordered Next-Step Queue
+## Historical Ordered Next-Step Queue (superseded; do not execute from this appendix)
 
 1. **`0.5.7-m4` coherence + suite run (owner, one run)** — Schema v5 is already accepted by export E4, so the only open question is the GPU path. Install the `0.5.7-m4` GPU debug APK (arm64), import a **≤ 1 GB** GGUF (`llama-3.2-3b` needs 4860 MB free and is refused on CPU with a reason), load it, then run the **Standard** suite once — the new `ai_llm_backend_coherence` row answers whether the garbled answers come from the checkpoint or from ggml-vulkan, enable **Offload layers to GPU** in `AI → Models`, load the model (expect `backend=GPU(vulkan,gpuLayers=99)`), then one Standard run: `ai_llm_tokens_per_second` must be labelled `llama.cpp-vulkan` and beat the `2.45 tok/s` CPU baseline. If Adreno crashes, the relaunch must show `LATCHED` and stay on CPU — that is a successful latch test. Contract: [`architecture/GPU_LLM_VULKAN_OFFLOAD.md`](architecture/GPU_LLM_VULKAN_OFFLOAD.md) §4.
 2. **`GPU-03` persistent pipeline / buffer pool (next code slice)** — `runtime_vulkan.c` still creates `VkInstance`/`VkDevice`/buffers/pipeline/fence on every dispatch, which is why `vec_transform_i32_4096` reports `0.66 MOps/s` (`12.45 ms`) despite the correct grid. Cache the context + pipeline and add GPU timestamp queries. Acceptance: same-workload GPU-vs-CPU row, repeated-dispatch soak, and a fallback drill proving a poisoned context still degrades to CPU.

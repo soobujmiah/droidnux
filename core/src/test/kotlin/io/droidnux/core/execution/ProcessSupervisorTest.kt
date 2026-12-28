@@ -6,7 +6,10 @@ import io.droidnux.core.model.errorOrNull
 import io.droidnux.core.model.getOrNull
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runCurrent
@@ -82,6 +85,46 @@ class ProcessSupervisorTest {
             onSpawn(spec)
             val handle = FakeHandle(spec.sessionId, descriptor.id, 1000 + handles.size)
             handles.add(handle)
+            return AppResult.Success(handle)
+        }
+    }
+
+    private class GatedEngine(
+        override val descriptor: ExecutionEngineDescriptor,
+    ) : ExecutionEngine {
+        val gate = CompletableDeferred<Unit>()
+        val handles = mutableListOf<FakeHandle>()
+        var spawnCalls = 0
+
+        override suspend fun probeAvailability(): ExecutionEngineDescriptor = descriptor
+
+        override suspend fun spawn(spec: ProcessSpec): AppResult<RunningProcessHandle> {
+            spawnCalls += 1
+            gate.await()
+            val handle = FakeHandle(spec.sessionId, descriptor.id, 2000 + handles.size)
+            handles.add(handle)
+            return AppResult.Success(handle)
+        }
+    }
+
+    private class CancellingEngine(
+        override val descriptor: ExecutionEngineDescriptor,
+    ) : ExecutionEngine {
+        lateinit var job: Job
+        val handles = mutableListOf<FakeHandle>()
+        private var cancelNextSpawn = true
+
+        override suspend fun probeAvailability(): ExecutionEngineDescriptor = descriptor
+
+        override suspend fun spawn(spec: ProcessSpec): AppResult<RunningProcessHandle> {
+            val handle = FakeHandle(spec.sessionId, descriptor.id, 3000 + handles.size)
+            handles.add(handle)
+            // Simulate cancellation in the narrow interval after native spawn but before the
+            // supervisor has registered the returned handle.
+            if (cancelNextSpawn) {
+                cancelNextSpawn = false
+                job.cancel()
+            }
             return AppResult.Success(handle)
         }
     }
@@ -227,6 +270,128 @@ class ProcessSupervisorTest {
         assertEquals(null, supervisor.getTerminalBuffer(id2))
         assertNotNull(supervisor.getTerminalBuffer(id1))
         assertEquals(1, supervisor.sessions.value.size)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun supervisor_reservationsPreventConcurrentSpawnLimitRace() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = GatedEngine(l0Descriptor())
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(engine),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            maxConcurrentSessions = 1,
+            scope = backgroundScope,
+        )
+
+        val first = async {
+            supervisor.startSession("first", "/system/bin/sh", workingDirectory = projects)
+        }
+        val second = async {
+            supervisor.startSession("second", "/system/bin/sh", workingDirectory = projects)
+        }
+        runCurrent()
+        assertEquals(1, engine.spawnCalls)
+        engine.gate.complete(Unit)
+
+        val firstResult = first.await()
+        val secondResult = second.await()
+        assertTrue(firstResult is AppResult.Success)
+        assertEquals(ErrorCode.EXECUTION_LIMIT_REACHED, secondResult.errorOrNull()?.code)
+        assertEquals(1, supervisor.sessions.value.size)
+        assertEquals(1, engine.handles.size)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun supervisor_cancellationAfterSpawnClosesHandleAndReleasesReservation() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = CancellingEngine(l0Descriptor())
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(engine),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            maxConcurrentSessions = 1,
+            scope = backgroundScope,
+        )
+
+        val job = async {
+            supervisor.startSession("cancelled", "/system/bin/sh", workingDirectory = projects)
+        }
+        engine.job = job
+        runCurrent()
+        job.join()
+
+        assertTrue(job.isCancelled)
+        assertTrue(engine.handles.single().closed)
+        assertTrue(supervisor.sessions.value.isEmpty())
+
+        // The failed attempt must not consume the only capacity slot permanently.
+        engine.job = async {
+            supervisor.startSession("after-cancel", "/system/bin/sh", workingDirectory = projects)
+        }
+        runCurrent()
+        assertEquals(1, supervisor.sessions.value.size)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun supervisor_stopAllClosesPendingSpawnInsteadOfRegisteringIt() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = GatedEngine(l0Descriptor())
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(engine),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            maxConcurrentSessions = 1,
+            scope = backgroundScope,
+        )
+
+        val pending = async {
+            supervisor.startSession("pending", "/system/bin/sh", workingDirectory = projects)
+        }
+        runCurrent()
+        assertEquals(1, engine.spawnCalls)
+        supervisor.stopAll()
+        engine.gate.complete(Unit)
+
+        val result = pending.await()
+        assertEquals(ErrorCode.TASK_CANCELLED, result.errorOrNull()?.code)
+        assertTrue(engine.handles.single().closed)
+        assertTrue(supervisor.sessions.value.isEmpty())
+
+        // A start made after stopAll captures the new epoch and is not permanently blocked.
+        val later = async {
+            supervisor.startSession("later", "/system/bin/sh", workingDirectory = projects)
+        }
+        runCurrent()
+        assertTrue(later.await() is AppResult.Success)
+        assertEquals(1, supervisor.sessions.value.size)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun supervisor_stopAllCancelsOutputAndCompletionCollectors() = runTest {
+        val (root, projects) = workspaceDirs()
+        val engine = FakeEngine(l0Descriptor())
+        val supervisor = ProcessSupervisor(
+            workspaceRoot = root,
+            engines = listOf(engine),
+            allowedExecutablesProvider = { setOf("/system/bin/sh") },
+            scope = backgroundScope,
+        )
+
+        supervisor.startSession("collectors", "/system/bin/sh", workingDirectory = projects)
+        runCurrent()
+        val handle = engine.handles.single()
+        assertEquals(1, handle.outputFlow.subscriptionCount.value)
+        assertEquals(1, handle.completionFlow.subscriptionCount.value)
+
+        supervisor.stopAll()
+        runCurrent()
+        assertEquals(0, handle.outputFlow.subscriptionCount.value)
+        assertEquals(0, handle.completionFlow.subscriptionCount.value)
     }
 
     @Test

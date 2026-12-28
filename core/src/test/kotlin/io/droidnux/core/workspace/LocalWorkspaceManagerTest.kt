@@ -149,6 +149,33 @@ class LocalWorkspaceManagerTest {
     }
 
     @Test
+    fun deleteGuards_protectAllAppOwnedMetadata() = runTest {
+        val root = tempFolder.newFolder("metadata-ws").toPath()
+        val manager = newManager(root)
+        manager.initialize()
+        val protectedPaths = listOf(
+            WorkspaceLayout.SCHEMA_MARKER_PATH,
+            WorkspaceLayout.INTEGRITY_REPORT_PATH,
+            WorkspaceLayout.SAF_GRANTS_PATH,
+            "metadata/future_metadata.json",
+        )
+        protectedPaths.forEach { relativePath ->
+            val path = root.resolve(relativePath)
+            Files.createDirectories(path.parent)
+            Files.write(path, "do-not-delete".toByteArray(Charsets.UTF_8))
+            val result = manager.deleteEntry(relativePath)
+            assertEquals(ErrorCode.WORKSPACE_PATH_INVALID, result.errorOrNull()?.code)
+            assertTrue("Metadata was deleted: $relativePath", Files.exists(path))
+        }
+        assertEquals(
+            ErrorCode.WORKSPACE_PATH_INVALID,
+            manager.deleteEntry("metadata\\future_metadata.json").errorOrNull()?.code,
+        )
+        assertFalse(WorkspaceLayout.isProtectedPath("metadata/../projects/user-file.txt"))
+        assertFalse(WorkspaceLayout.isProtectedPath("./metadata/future_metadata.json"))
+    }
+
+    @Test
     fun clearCacheAndIntegrityCheck_cleanTempFilesAndPreserveProjects() = runTest {
         val root = tempFolder.newFolder("clean-ws").toPath()
         val manager = newManager(root)

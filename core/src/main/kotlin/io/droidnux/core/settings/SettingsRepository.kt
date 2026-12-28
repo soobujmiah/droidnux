@@ -9,6 +9,34 @@ import io.droidnux.core.model.ErrorSeverity
 import io.droidnux.core.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * A consistent view of one provider's persisted key ring.
+ *
+ * [initialized] is tri-state because an upgrade from the pre-marker DataStore format cannot
+ * distinguish a never-used ring from a ring whose last entry was removed by the old implementation:
+ * - `true`: a valid encrypted marker exists (including an explicitly empty ring).
+ * - `false`: the repository knows the ring was never initialized.
+ * - `null`: the state is unknown, corrupt, absent/ambiguous, or legacy plaintext; callers must not
+ *   migrate or fall back anonymously without an explicit recovery action.
+ */
+data class RemoteKeyRingSnapshot(
+    val entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+    val initialized: Boolean?,
+    /** True for malformed or unreadable state; ordinary mutations refuse it and explicit recovery is required. */
+    val corrupt: Boolean = false,
+    /** True when the stored ring is legacy plaintext and must be explicitly re-entered/replaced. */
+    val legacyPlaintext: Boolean = false,
+) {
+    /**
+     * Unknown, malformed, unreadable, and inconsistent snapshots require a deliberate full-ring
+     * replacement. A proven-never-initialized empty ring and an initialized valid ring are mutable.
+     */
+    val requiresExplicitRecovery: Boolean
+        get() = legacyPlaintext || corrupt || initialized == null ||
+            !io.droidnux.core.ai.RemoteKeyRingPolicy.isValidRing(entries) ||
+            (initialized == false && entries.isNotEmpty())
+}
+
 interface SettingsRepository {
     val settings: Flow<AppSettings>
     suspend fun updateThemeMode(mode: ThemeMode): AppResult<Unit>
@@ -42,18 +70,109 @@ interface SettingsRepository {
     /**
      * E24 per-provider API key ring (failsafe rotation): several keys per provider, used in
      * order; a key that hits its limit (HTTP 429/401/402/403) is parked until its cooldown
-     * expires and the next usable key takes over. The default (no ring) keeps the single
-     * legacy key from [updateRemoteChatConfig] as the only credential, so every existing
-     * implementation keeps compiling and behaving exactly as before.
+     * expires and the next usable key takes over. The entries-only default is retained for source
+     * compatibility, but it is not sufficient to authorize credential fallback; use the snapshot
+     * API for security-sensitive request selection.
      */
     suspend fun remoteKeyRingEntries(
         providerId: String,
     ): List<io.droidnux.core.ai.RemoteKeyEntry> = emptyList()
 
+    /**
+     * Legacy compatibility hook. The default `false` is not proof that a ring was never initialized;
+     * security-sensitive callers must use [remoteKeyRingSnapshot], whose default is unknown unless
+     * this method explicitly returns `true`.
+     */
+    suspend fun hasRemoteKeyRing(providerId: String): Boolean = false
+
+    /**
+     * Reads entries and initialization state together. The default is deliberately fail-closed:
+     * entries-only/legacy repositories do not get to authorize legacy or anonymous fallback merely
+     * because the compatibility hooks return empty/false. Implementations with real ring storage
+     * should override this method (or return `true` from [hasRemoteKeyRing]) and validate their data.
+     */
+    suspend fun remoteKeyRingSnapshot(providerId: String): RemoteKeyRingSnapshot {
+        return try {
+            val entries = remoteKeyRingEntries(providerId)
+            val valid = io.droidnux.core.ai.RemoteKeyRingPolicy.isValidRing(entries)
+            val hasRing = hasRemoteKeyRing(providerId)
+            RemoteKeyRingSnapshot(
+                entries = if (valid) entries else emptyList(),
+                initialized = if (valid && hasRing) true else null,
+                corrupt = !valid,
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            RemoteKeyRingSnapshot(emptyList(), initialized = null, corrupt = true)
+        }
+    }
+
+    /**
+     * Legacy Unit write hook. It is retained for source compatibility, but an unsupported default
+     * fails loudly instead of silently discarding credentials or cooldown state.
+     */
     suspend fun saveRemoteKeyRingEntries(
         providerId: String,
         entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
-    ) {}
+    ) {
+        throw UnsupportedOperationException("Remote key ring persistence is not implemented")
+    }
+
+    /**
+     * Checked variant used by UI mutation paths. For legacy implementations, success requires a
+     * post-write snapshot that proves the exact ring and its initialized marker were persisted.
+     */
+    suspend fun saveRemoteKeyRingEntriesChecked(
+        providerId: String,
+        entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+    ): AppResult<Unit> {
+        return try {
+            saveRemoteKeyRingEntries(providerId, entries)
+            val snapshot = remoteKeyRingSnapshot(providerId)
+            if (
+                !snapshot.corrupt && !snapshot.legacyPlaintext && snapshot.initialized == true &&
+                snapshot.entries == entries && io.droidnux.core.ai.RemoteKeyRingPolicy.isValidRing(entries)
+            ) {
+                AppResult.Success(Unit)
+            } else {
+                AppResult.Failure(
+                    DroidNuxError(
+                        code = ErrorCode.SETTINGS_INVALID,
+                        message = "Remote key ring persistence could not be verified",
+                        subsystem = "settings",
+                    ),
+                )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppResult.Failure(
+                DroidNuxError(
+                    code = ErrorCode.SETTINGS_INVALID,
+                    message = "Remote key ring persistence could not be verified",
+                    subsystem = "settings",
+                    detail = e.javaClass.simpleName,
+                ),
+            )
+        }
+    }
+
+    /**
+     * Explicit full-ring recovery/replacement. Ordinary checked writes must refuse a corrupt stored
+     * value; this separate operation requires a deliberate caller action and is unsupported by the
+     * compatibility default.
+     */
+    suspend fun replaceRemoteKeyRingEntriesChecked(
+        providerId: String,
+        entries: List<io.droidnux.core.ai.RemoteKeyEntry>,
+    ): AppResult<Unit> = AppResult.Failure(
+        DroidNuxError(
+            code = ErrorCode.SETTINGS_INVALID,
+            message = "Explicit remote key ring replacement is not supported",
+            subsystem = "settings",
+        ),
+    )
 
     /** E27: persisted multi-chat sessions JSON document (ChatSessionStore format). */
     suspend fun loadChatSessionsJson(): String? = null

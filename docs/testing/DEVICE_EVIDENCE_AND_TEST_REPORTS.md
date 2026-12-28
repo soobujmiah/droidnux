@@ -1,6 +1,48 @@
 # Consolidated Device Evidence & Test Reports
 
-**Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, and physical-device test outcomes across every DroidNux release — from `0.1.0-m1` through the pending `0.5.0-m4` candidate. Raw redacted exports live verbatim under [`evidence/`](evidence/README.md).
+**Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, physical-device outcomes, and current host checks. The historical release matrix is preserved below; the [raw archive index](evidence/README.md) links every existing evidence directory. Current uncommitted-patch results are reported separately and are never substituted for device evidence.
+
+## Current Uncommitted Patch Evidence (`2026-12-27`)
+
+- **Branch:** `arena/c196d606-droidnux`
+- **Baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485` (`0.6.12-m5`, code 31)
+- **State:** M1/E24 source remediation and documentation edits are uncommitted. No current Gradle, CI, emulator, or physical-device result is claimed.
+
+| Check | Result | Evidence tier / limitation |
+|---|---|---|
+| Core main/test compilation + host runner | **270/270 passed, 0 failed across 37 classes** | **E1 host/static:** temporary JUnit-compatible runner and source-built dependencies; not Gradle or real JUnit |
+| Temporary encrypted DataStore harness | **PASSED** | **E1 stub:** fake cipher + in-memory AndroidX-compatible stubs; ciphertext-at-rest, round-trip, absent/empty/malformed snapshots, provider isolation, strict reads/writes, corrupt-ring refusal, explicit replacement, blank-recovery preservation, cipher failure, injected save failure, silent-no-op verification; not real Keystore/DataStore/Robolectric |
+| Remote credential cipher host compile | **RC=0** | **E1 stub compile:** temporary Android API stubs; real Android Keystore/GCM was not executed |
+| Credential storage host-stub tests | **4/4 passed** | **E1 stub:** production test sources compiled and ran with temporary Android/Robolectric/DataStore stubs; not real Robolectric or Keystore |
+| Keystore capability probe host compile | **RC=0** | **E1 stub compile:** temporary Android API stubs; not provider/encryption runtime proof |
+| Focused ViewModel compile | **RC=0, warnings only** | **E1 stub compile:** temporary Android/app stubs; not a full app build |
+| Remote HTTP loopback tests | **11/11 passed** | **E1 host:** malformed/empty responses, redirects, credential-safe behavior, cancellation; not real provider/device networking |
+| Bionic cancellation regression | **1/1 passed** | **E1 stub:** fake PTY bridge/descriptor; not real JNI/Android |
+| Baseline CI run `52161132595` | **Historical green**, 42 JVM tests | Baseline commit only; not the current uncommitted patch |
+
+### Current Pending Checklist — All Unchecked
+
+- [ ] **M1-SEC-06 runtime qualification:** encrypted-write/recovery source work and fake-cipher host tests are done; real Keystore/DataStore legacy re-entry, upgrade/corruption, ciphertext-at-rest, canary export/backup, CI, emulator, and physical-device tests remain unchecked.
+- [ ] Restore Gradle/Android SDK access and run `./gradlew :core:test :app:testDebugUnitTest`; the earlier wrapper download failed with TLS handshake EOF.
+- [ ] Run current CI, lint, CPU/GPU APK assembly, and the edited SPIR-V validation step.
+- [ ] Run emulator instrumentation and real AndroidX DataStore/Keystore tests, including upgrade, corruption, and recovery drills.
+- [ ] On a physical device, test two or more keys per provider, 401/429 cooldown/rotation, explicit recovery, and no anonymous fallback for unknown pre-marker state.
+- [ ] Export diagnostics containing canary prompt/token/API-key values and verify no plaintext appears in logs, ZIP/JSON/text exports, cloud backup, or device transfer.
+- [ ] Run real JNI/native unload/generation and PTY allocation/wait stress, plus physical-GPU correctness/thermal tests.
+
+## Recent Evidence Rounds (Historical; Not Current-Patch Proof)
+
+| Archive | What It Records | Evidence Boundary |
+|---|---|---|
+| [E17 / 0.6.5-m5](evidence/0.6.5-m5-e17-2026-12-26/README.md) | Code-level remote/store/UI changes | Device round E18 is referenced separately; not current-patch proof |
+| [E19 / 0.6.6-m5](evidence/0.6.6-m5-e19-2026-12-26/README.md) | Owner feedback and GPU round 3 | Historical change/evidence round |
+| [E20 / 0.6.6-m5](evidence/0.6.6-m5-e20-2026-12-27/README.md) | Owner diagnostic, code 25, commit `d489336`, run `52028607071` | Historical physical-device export; not current patch |
+| [E21 / 0.6.7-m5](evidence/0.6.7-m5-e21-2026-12-27/README.md) | GPU round 4, AI-12 pre-flight, NET-02 lite | Historical change evidence; see archive for exact device references |
+| [E23 / 0.6.8-m5](evidence/0.6.8-m5-e23-2026-12-27/README.md) | llama.cpp pin `6530e17a` and terminal layout | Historical evidence round; not current patch |
+| [E24 / 0.6.9-m5](evidence/0.6.9-m5-e24-2026-12-27/README.md) | Fast mode, gates, multi-key rotation, Nara Router | Historical change/evidence round; read archive for code/device distinction |
+| [E25 / 0.6.10-m5](evidence/0.6.10-m5-e25-2026-12-27/README.md) | Parity leg, Offline Mode, gates, notification permission | Historical change evidence; E25 owner export is consumed by E27 |
+| [E27 / 0.6.11-m5](evidence/0.6.11-m5-e27-2026-12-27/README.md) | Per-class GPU tuning, remote-save fixes, chat sessions | Historical change evidence over the E25 owner export |
+| [E28 / 0.6.12-m5](evidence/0.6.12-m5-e28-2026-12-27/README.md) | Graphics workload, fast-first, crash isolation, thermal/terminal/history changes | **Device checklist pending**; title/code claims are not a passed E28 device run |
 
 ## Evidence Levels & Integrity Protocol
 
@@ -8,7 +50,7 @@
 - **CI artifact upload contract** (`.github/workflows/android-ci.yml`, `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2`): `droidnux-debug-apk` (30 days), `droidnux-release-apk` (30 days, R8-checked **unsigned — not installable**), `droidnux-reports` (14 days).
 - **Golden rule:** CI pass (`E1`/`E2`) proves buildability only. Physical-device claims (`E3`/`E4`) always cite exact build, commit, CI run, device, Android API, and SHA-256 digest.
 
-## Master Build & Physical-Device Matrix
+## Historical Master Build & Physical-Device Matrix (through `0.6.1-m5`; later rounds are indexed above and in the raw archive)
 
 Primary reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)**, Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`), Android 16 (API 36), `arm64-v8a` only, `11,233 MB` total RAM, OS page size `4096 B` (all native `.so` ELF `LOAD` segments verified `0x4000` / 16 KiB aligned in CI).
 
@@ -69,7 +111,7 @@ Primary reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `o
 - `logs.jsonl`: `853e8fc1e49c16a375f2d64da7d13754c18cc53acf816e5a98c86d3a167b9c8c` (64/64 match)
 - `summary-3.txt`: `656bf834da93f150d64fec9d3cc85c8d6e44fb8c8ff88a70ce9f934cc03904f0` (64/64 match)
 
-## Key Verified Capabilities vs Honest Open Gaps
+## Historical Capability Summary vs Historical Open Gaps (through `0.6.1-m5`; use current pending checklist above for current work)
 
 ### Verified (Xiaomi `25053RT47C`, Android 16 / API 36, debug APK)
 - **Native Shell & Security:** Zero `INTERNET`, zero `AccessibilityService`, zero `SYSTEM_ALERT_WINDOW`, zero broad storage permissions; EN/BN localization; DataStore persistence; WorkManager integrity checks (`6 dirs, 5 files`).
@@ -85,7 +127,7 @@ Primary reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `o
 - **API 29–35 physical devices (`QUAL-01`, `AND-06`)** — zero physical runs below API 36 yet.
 - **Production release signing (`AUD-09`)** — secrets intentionally absent from CI.
 
-## Pending Checklist — `0.5.0-m4-debug` (`versionCode = 9`, PR #11)
+## Historical Pending Checklist — `0.5.0-m4-debug` (`versionCode = 9`, PR #11; superseded by later archives and the current checklist above)
 
 Once CI finishes and `droidnux-debug-apk` is installed on `25053RT47C`, record results here and archive the exported bundle under `docs/testing/evidence/0.5.0-m4-<date>/`:
 
