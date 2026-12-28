@@ -52,46 +52,49 @@ fun AssistantCore(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
     ) {
-        Row(
+        ResponsiveTwoColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("assistant_core")
                 .semantics(mergeDescendants = true) {
                     contentDescription = stateLabel + ". " + detail
                 },
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AssistantCoreVisual(
-                presentation = presentation,
-                accent = accent,
-                size = entitySize ?: if (compact) 64.dp else 104.dp,
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                if (!compact) {
+            minColumnWidth = if (compact) 120.dp else 160.dp,
+            spacing = 12.dp,
+            first = {
+                AssistantCoreVisual(
+                    presentation = presentation,
+                    accent = accent,
+                    size = entitySize ?: if (compact) 64.dp else 104.dp,
+                )
+            },
+            second = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    if (!compact) {
+                        Text(
+                            text = stringResource(R.string.assistant_eyebrow),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accent,
+                        )
+                    }
                     Text(
-                        text = stringResource(R.string.assistant_eyebrow),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent,
+                        text = stateLabel,
+                        style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (compact) 2 else 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = stateLabel,
-                    style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (compact) 2 else 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+            },
+        )
 
         if (onOpenAssistant != null || onCancelGeneration != null) {
             Row(
