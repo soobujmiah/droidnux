@@ -13,57 +13,68 @@
   <a href="https://github.com/soobujmiah/droidnux/actions/workflows/android-ci.yml"><strong>Download CI APKs</strong></a> ·
   <a href="docs/DOCUMENTATION_MAP.md"><strong>Docs Map</strong></a> ·
   <a href="docs/ROADMAP.md"><strong>Roadmap</strong></a> ·
-  <a href="docs/FEATURE_CATALOG.md"><strong>Feature Catalog (195)</strong></a> ·
+  <a href="docs/FEATURE_CATALOG.md"><strong>Feature Catalog (211)</strong></a> ·
+  <a href="docs/PROGRESS.md"><strong>Progress</strong></a> ·
   <a href="docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md"><strong>Device Evidence & Reports</strong></a> ·
   <a href="SECURITY.md"><strong>Security Policy</strong></a> ·
   <a href="https://github.com/soobujmiah/droidnux/issues"><strong>Issues</strong></a>
 </p>
 
-**DroidNux** is an independent, offline-first, native Android personal-computing, local AI, and workstation platform. It runs inside the standard Android app sandbox without root, Termux, PRoot, broad storage permissions, or `AccessibilityService` agent tools. The app is fully offline by default; the `INTERNET` permission exists only behind a master opt-in switch (default OFF) for remote chat providers and model-store downloads.
+**DroidNux** is an independent, offline-first, native Android personal-computing, local AI, and workstation platform. It runs inside the standard Android app sandbox without root, Termux, PRoot, broad storage permissions, or `AccessibilityService` agent tools. The baseline manifest declares `INTERNET` once, but network paths require the in-app opt-in (default OFF) for remote chat providers and model-store downloads.
 
 > **Product boundary:** DroidNux is an Android application and user-space platform — not a replacement Android OS. Capabilities that depend on unavailable vendor SDKs, kernel features, or unbundled runtimes are explicitly reported `UNAVAILABLE` / `NOT_STARTED`, never faked.
 
----
+## Current Development Snapshot (`2026-12-27`)
 
-## Verified on Hardware (`0.4.3-m4` merged on `main` at `bff76e2`; `0.5.0-m4` in PR #11)
+- **Branch:** `arena/c196d606-droidnux`; **baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`; **baseline version:** `0.6.12-m5` (`versionCode = 31`).
+- **Current selected scope:** scoped M0 repository audit is delivered; **M1 security/reliability remediation is IN_PROGRESS**. The latest request does not select a specific M2–M8 transformation milestone.
+- **Working tree:** M1/E24 source remediation and documentation are committed on `arena/c196d606-droidnux` for **PR #42**. No new release or version bump is claimed.
+- **Catalog:** **211 unique feature IDs**; **39 VERIFIED / 4 IN_PROGRESS / 18 IMPLEMENTED_UNVERIFIED / 150 NOT_STARTED**. `AI-16` is active M1-SEC-06 source work, not verified; the 39 verified rows are historical, explicitly scoped evidence, not qualification of this patch.
+- **Current PR #42 CI at source commit `445c4f6`:** real Gradle/JUnit core **270/270**, app/Robolectric **49/49**, lint **0 errors**, CPU debug/release APK checks, and push-run GPU APK/`spirv-val` checks passed ([PR run `52256698892`](https://github.com/soobujmiah/droidnux/actions/runs/52256698892), [push run `52256692849`](https://github.com/soobujmiah/droidnux/actions/runs/52256692849)). The subsequent documentation reconciliation does not alter that source evidence scope.
+- **Supplemental host/stub evidence:** credential storage **4/4**, HTTP **11/11**, Bionic **1/1**, focused ViewModel/cipher/probe compiles RC=0, and a temporary encrypted DataStore harness passed. These do not replace real Android Keystore or physical-device validation.
 
-Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)** · Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`) · Android 16 (API 36), `arm64-v8a` only · **38 / 207 catalog features `VERIFIED`** (`3 IN_PROGRESS` incl. `GPU-04` ggml-vulkan build, `16 IMPLEMENTED_UNVERIFIED`, `150 NOT_STARTED`).
+> **Security status — M1 is not complete:** `M1-SEC-06` confirmed plaintext legacy/per-provider remote API keys and rings in the baseline. The current source slice adds encrypted Keystore/GCM writes and explicit legacy recovery, and PR #42 CI is green. Legacy plaintext still requires explicit re-entry; real Android Keystore/GCM, device DataStore upgrade/corruption, canary export/backup, emulator, and physical-device validation remain pending. Backup exclusion alone does not encrypt values.
 
-| Area | What Actually Works Today | Evidence |
+## Verified on Historical Hardware (Not Current-Patch Qualification)
+
+Reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)** · Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`) · Android 16 (API 36), `arm64-v8a` only. Historical catalog scope: **39 / 211 features `VERIFIED`**, with **4 IN_PROGRESS**, **18 IMPLEMENTED_UNVERIFIED**, and **150 NOT_STARTED**; `AI-16` is current source work, not historical device proof.
+
+| Area | What Actually Works in the Recorded Evidence | Evidence |
 |---|---|---|
-| **M1 — Native Foundation** | Kotlin/Compose Material 3 shell, app-private workspace + SAF, WorkManager integrity checks, EN/BN localization, capability broker, least-privilege manifest (`INTERNET` inert unless opted in), Schema v4 diagnostic ZIP | [Consolidated reports](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) · [M1 checklist](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md) |
-| **M2 — Terminal & PTY (L0)** | Standalone C11 `libdroidnux_pty.so` (`/system/bin/sh`), multi-tab terminal, live IME + Bangla composition, `Ctrl+C`/Tab/Arrows, `exit` auto-close (`17 ms`), `RootfsStore` / `ExecutionEngine` contracts (`LNX-01` store scope) | [M2 checklist](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md) |
-| **M3 — Hardware Runtime** | C11 CPU kernels (`libdroidnux_runtime.so`), Vulkan `1.3.284` SPIR-V `vec_transform_i32` compute (bit-exact), `AUTO` broker routing, `med`/`p95`/thermal benchmarks, synthetic GPU→CPU fallback drill, safe NPU refusal (`nnapiExcluded=true`) | [M3 report](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md) |
-| **M4 — Local AI (CPU LLM + Neural Embeddings + Broker)** | **Pinned `ggml-org/llama.cpp v1.2.0+qcom` (`6530e17a`, MIT) offline CPU inference** (`libdroidnux_llama.so`): `qwen2.5-0.5b-instruct-q4_0.gguf` (630M, 403 MiB) loads in `419–491 ms`, generates **`30.24 – 63.38 tok/s`**, thermal `NONE → NONE`; **128-dim lexical hash + verified `dim=896` neural embeddings (`0.4.3-m4`, `851–882 ms`)**; ADR-0005 Agent Policy Broker & prompt-injection guard | [M4 report](docs/testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md) · [`0.4.2-m4`](docs/testing/evidence/0.4.2-m4-2026-12-24/) · [`0.4.3-m4`](docs/testing/evidence/0.4.3-m4-2026-12-24/) |
-| **`0.5.0-m4` (PR #11, pending CI + device)** | Redesigned 5-tab Material 3 UI (`Home`/`Terminal`/`AI`/`Files`/`Settings`), streaming chat bubbles, **One-Click 13-step Self-Test** (`.txt` + `.json` `schema_version = 1`), separate `models/` quota (`AUD-02`), bounded GGUF v2/v3 KV parser blocking diffusion models (`AI-09` / `AUD-03`), dynamic embedding telemetry (`AUD-01`) | Pending checklist in [Device Evidence & Reports](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) |
+| **Native shell & L0 terminal** | Kotlin/Compose shell, app-private workspace + SAF, multi-tab Bionic PTY terminal, EN/BN localization, capability broker, and redacted diagnostics | [Consolidated reports](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) · [M1 checklist](docs/testing/M1_OWNER_ACCEPTANCE_CHECKLIST.md) · [M2 checklist](docs/testing/M2_OWNER_ACCEPTANCE_CHECKLIST.md) |
+| **Hardware runtime** | C11 CPU kernels, Vulkan SPIR-V compute with bit-exact checks, broker routing, benchmarks, synthetic fallback drill, and safe NPU refusal | [M3 report](docs/testing/M3_HARDWARE_QUALIFICATION_REPORT.md) |
+| **Local AI (CPU)** | Pinned `ggml-org/llama.cpp v1.2.0+qcom` (`6530e17a`, MIT) offline CPU inference, user-supplied GGUF import, lexical hash + neural embeddings, and Agent Policy Broker | [M4 report](docs/testing/M4_AI_PLATFORM_QUALIFICATION_REPORT.md) · [`0.4.2-m4`](docs/testing/evidence/0.4.2-m4-2026-12-24/) · [`0.4.3-m4`](docs/testing/evidence/0.4.3-m4-2026-12-24/) |
+| **GPU LLM offload (historical scope)** | `ggml-vulkan` build/runtime and selected owner device runs are recorded; `GPU-07` numerics/parity/fast-path speed and current device acceptance remain open | [E5 archive](docs/testing/evidence/0.5.5-m4-device-2026-12-25/README.md) · [E6 archive](docs/testing/evidence/0.5.6-m4-device-2026-12-25/README.md) · [E28 pending checklist](docs/testing/evidence/0.6.12-m5-e28-2026-12-27/README.md) |
+| **Remote chat & model store** | Opt-in remote provider chat, key rotation, model fetching, and categorized direct-file store exist in source; PR #42 CI passed, while provider/device acceptance remains incomplete | [`AI-17` / `AI-18` / `NET-05`](docs/FEATURE_CATALOG.md) · [E27 evidence](docs/testing/evidence/0.6.11-m5-e27-2026-12-27/README.md) |
 
 ## Honest Open Gaps (Not Yet Built / Qualified)
 
 | Capability | Status | Where Scheduled |
 |---|---|---|
-| **GPU LLM/SD offload (`ggml-vulkan` / OpenCL)** | Not enabled (`shaderc` dep + Adreno `CreateQGLCProgram` crash risk) | **M4.x / M8** (`GPU-03`–`05`) |
-| **Stable Diffusion CPU/GPU/NPU (`AI-08`, `AI-13`)** | Design documented (`SD 1.5 Q8_0 GGUF` safely rejected); unbundled | **M4.x** CPU / **M8** QNN NPU |
-| **Vision/OCR (`AI-06`), Speech/Audio (`AI-07`, `whisper.cpp`)** | Typed adapters only (`UNAVAILABLE`, unbundled) | **M4 / M4.x** |
-| **NPU discovery/execution (`NPU-01`, `NPU-02`, `NPU-04`)** | Safe refusal verified; `SM8735` missing from published LiteRT SoC list | **M4.x / M8** research |
-| **DSP/Audio, ISP/Camera, Sensor Hub (`DSP-*`, `ISP-*`, `SNS-*`)** | Documented (`NOT_STARTED`) | **M4.x / M5 / M6.5 / M8** |
-| **L1 Linux Distros (`LNX-03`, `LNX-10`–`16`)** | `ADR-0002` `zproot` (MIT) vs `PRoot` (GPL-2.0) device spike pending | **M6** |
-| **L3 Linux Desktop, Floating UI & Guest GUI Automation (`DSK-*`, `FLT-*`, `GUI-*`)** | Documented (`NOT_STARTED`; zero Termux:X11; Android `AccessibilityService` excluded) | **M6.5** (after L1) |
-| **Online Mode, Model Hub, External AI Providers (`NET-*`, `AI-10`–`18`, `AGT-13`–`16`)** | Opt-in networking shipped in `0.6.5-m5` (E17) and extended in `0.6.6-m5` (E19): master switch default OFF, any-provider remote chat with key verification + live model-list picking (`AI-17`) + categorized Model Store with device-recommended and NPU-supported filters (`AI-18`), backend-compatibility pre-flight on every store card (`AI-12`, `0.6.7-m5`) and size-confirmation before large downloads (`NET-02` lite); `NET-01` flavor-split ADR and Hub search/resume (`AI-10`) remain open | **M4.x / M7** |
-| **Automation (`AUTO-*`), Hosting (`HOST-*`), Hardening (`QUAL-*`)** | `NOT_STARTED` (API 29–35 hardware open under `QUAL-01`) | **M5 – M8** |
-
----
+| **Encrypted remote-credential storage (`M1-SEC-06`, `SEC-02`, `AI-16`)** | **IN_PROGRESS / RUNTIME PENDING:** encrypted-write and explicit-recovery source slice, Robolectric credential tests, and PR #42 CI are green; legacy plaintext requires re-entry, and real Android Keystore/GCM, device DataStore upgrade/corruption, canary, emulator, and physical-device validation remain open | **Current M1** |
+| **GPU LLM numerics/parity/speed (`GPU-07`)** | `IN_PROGRESS`; historical GPU evidence does not close current parity, speed, or device gates | Existing GPU work / M1 runtime validation |
+| **Vision/OCR (`AI-06`), Speech/Audio (`AI-07`), Image/Multimodal (`AI-08`)** | `NOT_STARTED`; only unavailable typed descriptors exist, no working pipelines | **Not selected by the latest request** |
+| **Stable Diffusion (`AI-13`) and other media runtimes** | `NOT_STARTED`; unbundled | Later product planning, not selected here |
+| **NPU discovery/execution (`NPU-01`, `NPU-02`, `NPU-04`)** | Discovery adapter is `IMPLEMENTED_UNVERIFIED`; execution/probe is not started; safe refusal is recorded | Later hardware planning |
+| **DSP/Audio, ISP/Camera, Sensor Hub (`DSP-*`, `ISP-*`, `SNS-*`)** | `NOT_STARTED` | Later product planning |
+| **L1 Linux Distros (`LNX-03`, `LNX-10`–`16`)** | `ADR-0002` `zproot` (MIT) vs `PRoot` (GPL-2.0) device spike remains a legacy planning item | Legacy M6, not selected here |
+| **Linux Desktop, Floating UI & Guest GUI Automation (`DSK-*`, `FLT-*`, `GUI-*`)** | `NOT_STARTED`; zero Termux:X11; Android `AccessibilityService` excluded from autonomous agents | Legacy M6.5, not selected here |
+| **Online Mode, Model Hub, External Providers, Hosting (`NET-*`, `AI-10`–`18`, `HOST-*`)** | Remote chat/store/network gate are implemented but unverified; Hub search/resume, full hosting, and flavor ADR remain open; M1-SEC-06 credential runtime validation is an M1 blocker | Current M1 for credentials; later product planning for the rest |
+| **Automation, Hosting, Hardening, Signed Release (`AUTO-*`, `HOST-*`, `QUAL-*`)** | `NOT_STARTED`; API 29–35 hardware coverage and release signing remain open | Legacy M5–M8 / M8 release gate |
 
 ## Documentation Index
 
 Start at **[`docs/DOCUMENTATION_MAP.md`](docs/DOCUMENTATION_MAP.md)** for the full doc graph and Agent Update Matrix:
-- **Planning & Tracking:** [Feature Catalog (195, single table)](docs/FEATURE_CATALOG.md) · [Roadmap (M0–M8 + M4.x + M6.5)](docs/ROADMAP.md) · [Progress Tracker](docs/PROGRESS.md) · [Current State](CURRENT_STATE.md) · [Product Blueprint](docs/PRODUCT_BLUEPRINT.md)
-- **Evidence & CI:** [Device Evidence & Test Reports](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) · [Raw Archive](docs/testing/evidence/README.md) · [CI & Diagnostics Spec](docs/BUILD_RELEASE_DIAGNOSTICS.md) · [Real-Device Validation](docs/testing/REAL_DEVICE_VALIDATION.md)
-- **Audit & Architecture:** [Full Repository Audit](docs/research/FULL_REPOSITORY_AUDIT_2026-12-24.md) · [Hardware Intelligence Matrix (`SM8735`)](docs/hardware/HARDWARE_INTELLIGENCE_MATRIX.md) · [Linux Desktop & Floating UI](docs/architecture/LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md) · [AI Agents, Model Hub & Diffusion](docs/architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md) · [ADRs](docs/architecture/decisions/README.md)
+
+- **Planning & Tracking:** [Feature Catalog (211, single table)](docs/FEATURE_CATALOG.md) · [Roadmap (current M0/M1 overlay + labelled legacy plan)](docs/ROADMAP.md) · [Progress Tracker](docs/PROGRESS.md) · [Current State](CURRENT_STATE.md) · [Product Blueprint](docs/PRODUCT_BLUEPRINT.md) · [Transformation Report](docs/research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md)
+- **Evidence & CI:** [Device Evidence & Test Reports](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) · [Raw Archive Index](docs/testing/evidence/README.md) · [CI & Diagnostics Spec](docs/BUILD_RELEASE_DIAGNOSTICS.md) · [Real-Device Validation](docs/testing/REAL_DEVICE_VALIDATION.md)
+- **Audit & Architecture:** [Full Repository Audit](docs/research/FULL_REPOSITORY_AUDIT_2026-12-24.md) · [Security/Reliability Refresh](docs/research/M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md) · [Hardware Intelligence Matrix (`SM8735`)](docs/hardware/HARDWARE_INTELLIGENCE_MATRIX.md) · [Linux Desktop & Floating UI](docs/architecture/LINUX_DESKTOP_FLOATING_AND_AUTOMATION.md) · [AI Agents, Model Hub & Diffusion](docs/architecture/AI_AGENT_MODEL_AND_DIFFUSION_ECOSYSTEM.md) · [ADRs](docs/architecture/decisions/README.md)
 - **Governance & Security:** [Security Policy](SECURITY.md) · [Threat Model](docs/security/THREAT_MODEL.md) · [AI Assistant Contract](AI_ASSISTANT.md) · [SKB Governance](SKB_KNOWLEDGE_SYNC.md)
 
 ## Security & Least-Privilege Invariants
 
-- Merged debug APK permissions: `POST_NOTIFICATIONS`, `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` (WorkManager), `FOREGROUND_SERVICE` (WorkManager), `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
-- **Forbidden directly in `AndroidManifest.xml` (CI-enforced):** broad storage (`READ/WRITE/MANAGE_EXTERNAL_STORAGE`), `SCHEDULE_EXACT_ALARM`, `SYSTEM_ALERT_WINDOW`, `BIND_ACCESSIBILITY_SERVICE`. `INTERNET` is declared exactly once but inert: every network path requires the in-app Online-features opt-in (default OFF), the key-egress posture is audited by the on-device self-test, and diagnostics export only provider id + key-presence.
-- All native `.so` libraries (`pty`, `runtime`, `llama` + transitive) are verified **`0x4000` (16 KiB)** ELF `LOAD` aligned on both `arm64-v8a` and `x86_64` in CI.
-- CI artifact names (`.github/workflows/android-ci.yml`): `droidnux-debug-apk` (30d), `droidnux-release-apk` (30d, unsigned R8 check), `droidnux-reports` (14d).
+- Target invariants: offline-first operation, opt-in/disclosed networking, no hidden telemetry, no secrets in logs/exports/backups/unencrypted storage, no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action, SAF for authorized external documents, and preserved Android sandbox boundaries.
+- **Current exception:** `M1-SEC-06` source remediation is `IN_PROGRESS`. New remote credential writes use a Keystore/GCM envelope in source, but legacy plaintext values remain until explicit re-entry and real Android Keystore/DataStore/canary/device validation is pending. M1 remains open; the invariant is not claimed as satisfied.
+- The baseline manifest declares `INTERNET` exactly once behind the runtime opt-in. Source policy forbids broad storage, `SCHEDULE_EXACT_ALARM`, `SYSTEM_ALERT_WINDOW`, and `BIND_ACCESSIBILITY_SERVICE`; PR #42 CI built the APKs and recorded their merged permissions, while device manifest review remains pending.
+- PR #42 CI verified all packaged native `.so` libraries remain `0x4000` (16 KiB) ELF `LOAD` aligned; physical-device native stress remains pending.
+- CI artifact names in `.github/workflows/android-ci.yml`: `droidnux-debug-apk`, `droidnux-release-apk` (unsigned unless protected signing secrets are configured), and `droidnux-reports`.

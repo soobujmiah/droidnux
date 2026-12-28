@@ -11,16 +11,21 @@ import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -72,6 +77,8 @@ class ProcessSupervisor(
     private val engineMap: Map<String, ExecutionEngine> = engines.associateBy { it.descriptor.id }
     private val stateMutex = Mutex()
     private val sessionsMap = LinkedHashMap<String, SessionRuntime>()
+    private val pendingStarts = mutableSetOf<String>()
+    private var lifecycleEpoch: Long = 0L
     private val buffersMap = ConcurrentHashMap<String, AnsiTerminalBuffer>()
     private val activeHandles = ConcurrentHashMap<String, RunningProcessHandle>()
 
@@ -179,11 +186,11 @@ class ProcessSupervisor(
             }
         }
 
-        stateMutex.withLock {
+        val startEpoch = stateMutex.withLock {
             val runningCount = sessionsMap.values.count {
                 it.state == ProcessState.STARTING || it.state == ProcessState.RUNNING
             }
-            if (runningCount >= maxConcurrentSessions) {
+            if (runningCount + pendingStarts.size >= maxConcurrentSessions) {
                 onAudit("session.start", "DENIED", "limit=$maxConcurrentSessions")
                 return AppResult.Failure(
                     DroidNuxError(
@@ -194,84 +201,183 @@ class ProcessSupervisor(
                     ),
                 )
             }
+            // Hold a capacity slot for the entire blocking spawn operation. Without this,
+            // concurrent callers can all pass the count check before any session is registered.
+            pendingStarts += sessionId
+            lifecycleEpoch
         }
 
-        val spawned = engine.spawn(validated)
-        val handle = when (spawned) {
-            is AppResult.Success -> spawned.value
-            is AppResult.Failure -> {
-                onEvent("ERROR", "supervisor", "Failed to spawn session: ${spawned.error.message}", spawned.error.code.name)
-                onAudit("session.start", "FAILED", "engine=$engineId error=${spawned.error.code}")
-                return spawned
-            }
-        }
-
-        val now = clock.nowEpochMillis()
-        val runtime = SessionRuntime(
-            sessionId = sessionId,
-            title = title.ifBlank { "Shell" }.take(32),
-            engineId = engineId,
-            isolationLevel = engine.descriptor.isolationLevel,
-            workingDirectory = validated.workingDirectory.toString(),
-            startedAtEpochMillis = now,
-            state = ProcessState.RUNNING,
-            pid = handle.pid,
-            dimensions = validated.dimensions,
-            buffer = AnsiTerminalBuffer(
-                rows = validated.dimensions.rows,
-                cols = validated.dimensions.cols,
-                maxScrollbackLines = maxScrollbackLines,
-            ),
-        )
-
-        activeHandles[sessionId] = handle
-        buffersMap[sessionId] = runtime.buffer
-        stateMutex.withLock {
-            sessionsMap[sessionId] = runtime
-            _activeSessionId.value = sessionId
-            publishLocked()
-        }
-
-        runtime.outputJob = scope.launch {
-            handle.output.collect { chunk ->
-                stateMutex.withLock {
-                    runtime.buffer.appendBytes(chunk)
-                    runtime.bufferRevision += 1L
-                    publishLocked()
+        var handle: RunningProcessHandle? = null
+        var runtime: SessionRuntime? = null
+        try {
+            val spawned = engine.spawn(validated)
+            when (spawned) {
+                is AppResult.Success -> handle = spawned.value
+                is AppResult.Failure -> {
+                    // Some engines convert a cancellation into an AppResult.Failure. Do not
+                    // acknowledge that failure as a normal spawn result while the caller is cancelled.
+                    currentCoroutineContext().ensureActive()
+                    onEvent("ERROR", "supervisor", "Failed to spawn session: ${spawned.error.message}", spawned.error.code.name)
+                    onAudit("session.start", "FAILED", "engine=$engineId error=${spawned.error.code}")
+                    return spawned
                 }
             }
-        }
+            currentCoroutineContext().ensureActive()
+            val startedHandle = handle!!
+            val now = clock.nowEpochMillis()
+            val newRuntime = SessionRuntime(
+                sessionId = sessionId,
+                title = title.ifBlank { "Shell" }.take(32),
+                engineId = engineId,
+                isolationLevel = engine.descriptor.isolationLevel,
+                workingDirectory = validated.workingDirectory.toString(),
+                startedAtEpochMillis = now,
+                state = ProcessState.RUNNING,
+                pid = startedHandle.pid,
+                dimensions = validated.dimensions,
+                buffer = AnsiTerminalBuffer(
+                    rows = validated.dimensions.rows,
+                    cols = validated.dimensions.cols,
+                    maxScrollbackLines = maxScrollbackLines,
+                ),
+            )
 
-        runtime.completionJob = scope.launch {
-            handle.completion.collect { result ->
-                finishSessionLocked(sessionId, result)
+            runtime = newRuntime
+            val registered = stateMutex.withLock {
+                if (lifecycleEpoch != startEpoch) {
+                    false
+                } else {
+                    activeHandles[sessionId] = startedHandle
+                    sessionsMap[sessionId] = newRuntime
+                    buffersMap[sessionId] = newRuntime.buffer
+                    _activeSessionId.value = sessionId
+                    // Attach collectors lazily while holding the lifecycle lock. A stop/close-all
+                    // can then drain and cancel these jobs before they ever start, rather than
+                    // leaving a newly registered session with post-close collectors.
+                    newRuntime.outputJob = scope.launch(start = CoroutineStart.LAZY) {
+                        startedHandle.output.collect { chunk ->
+                            stateMutex.withLock {
+                                newRuntime.buffer.appendBytes(chunk)
+                                newRuntime.bufferRevision += 1L
+                                publishLocked()
+                            }
+                        }
+                    }
+                    newRuntime.completionJob = scope.launch(start = CoroutineStart.LAZY) {
+                        startedHandle.completion.collect { result ->
+                            finishSessionLocked(sessionId, result)
+                        }
+                    }
+                    val timeoutMs = validated.timeoutMillis
+                    if (timeoutMs != null) {
+                        newRuntime.timeoutJob = scope.launch(start = CoroutineStart.LAZY) {
+                            delay(timeoutMs)
+                            val stillActive = activeHandles[sessionId] ?: return@launch
+                            onEvent("WARN", "supervisor", "Session $sessionId hit timeout (${timeoutMs}ms)", ErrorCode.EXECUTION_TIMEOUT.name)
+                            stillActive.sendSignal(ProcessSignal.SIGKILL)
+                            finishSessionLocked(
+                                sessionId,
+                                ExecutionResult(
+                                    sessionId = sessionId,
+                                    state = ProcessState.TIMED_OUT,
+                                    signal = ProcessSignal.SIGKILL.posixNumber,
+                                    startedAtEpochMillis = newRuntime.startedAtEpochMillis,
+                                    finishedAtEpochMillis = clock.nowEpochMillis(),
+                                    elapsedMillis = (clock.nowEpochMillis() - newRuntime.startedAtEpochMillis).coerceAtLeast(0L),
+                                    errorCode = ErrorCode.EXECUTION_TIMEOUT,
+                                    errorMessage = "Timed out after ${timeoutMs}ms",
+                                ),
+                            )
+                        }
+                    }
+                    publishLocked()
+                    // The registered session now supplies the capacity slot; do not count this
+                    // start once as both a running session and a pending reservation.
+                    pendingStarts -= sessionId
+                    true
+                }
             }
-        }
-
-        val timeoutMs = validated.timeoutMillis
-        if (timeoutMs != null) {
-            runtime.timeoutJob = scope.launch {
-                delay(timeoutMs)
-                val stillActive = activeHandles[sessionId] ?: return@launch
-                onEvent("WARN", "supervisor", "Session $sessionId hit timeout (${timeoutMs}ms)", ErrorCode.EXECUTION_TIMEOUT.name)
-                stillActive.sendSignal(ProcessSignal.SIGKILL)
-                finishSessionLocked(
-                    sessionId,
-                    ExecutionResult(
-                        sessionId = sessionId,
-                        state = ProcessState.TIMED_OUT,
-                        signal = ProcessSignal.SIGKILL.posixNumber,
-                        startedAtEpochMillis = now,
-                        finishedAtEpochMillis = clock.nowEpochMillis(),
-                        elapsedMillis = (clock.nowEpochMillis() - now).coerceAtLeast(0L),
-                        errorCode = ErrorCode.EXECUTION_TIMEOUT,
-                        errorMessage = "Timed out after ${timeoutMs}ms",
+            if (!registered) {
+                // The epoch check and registration are atomic with respect to stop/close-all.
+                // A stale spawn therefore can never register after that operation linearized.
+                closeFailedStartHandle(startedHandle)
+                return AppResult.Failure(
+                    DroidNuxError(
+                        code = ErrorCode.TASK_CANCELLED,
+                        message = "Session start was cancelled by stop/close-all",
+                        severity = ErrorSeverity.WARNING,
+                        subsystem = "process-supervisor",
                     ),
                 )
             }
+
+            // Do not acknowledge a start if a lifecycle operation won after registration but
+            // before collector attachment became visible to callers.
+            val stillCurrent = stateMutex.withLock {
+                lifecycleEpoch == startEpoch && sessionsMap[sessionId] === newRuntime
+            }
+            if (!stillCurrent) {
+                withContext(NonCancellable) {
+                    cancelSessionJobs(newRuntime)
+                    closeFailedStartHandle(startedHandle)
+                }
+                return AppResult.Failure(
+                    DroidNuxError(
+                        code = ErrorCode.TASK_CANCELLED,
+                        message = "Session start was cancelled by stop/close-all",
+                        severity = ErrorSeverity.WARNING,
+                        subsystem = "process-supervisor",
+                    ),
+                )
+            }
+            newRuntime.outputJob!!.start()
+            newRuntime.completionJob!!.start()
+            newRuntime.timeoutJob?.start()
+
+            val settled = stateMutex.withLock {
+                lifecycleEpoch == startEpoch && sessionsMap[sessionId] === newRuntime
+            }
+            if (!settled) {
+                withContext(NonCancellable) {
+                    cancelSessionJobs(newRuntime)
+                    closeFailedStartHandle(startedHandle)
+                }
+                return AppResult.Failure(
+                    DroidNuxError(
+                        code = ErrorCode.TASK_CANCELLED,
+                        message = "Session start was cancelled by stop/close-all",
+                        severity = ErrorSeverity.WARNING,
+                        subsystem = "process-supervisor",
+                    ),
+                )
+            }
+        } catch (t: Throwable) {
+            // A failure after publication must roll back the session too: publishLocked() can
+            // throw after mutating the maps (for example, an observer failure). Never leave a
+            // live handle registered with an incomplete start.
+            withContext(NonCancellable) {
+                runtime?.let { cancelSessionJobs(it) }
+                stateMutex.withLock {
+                    sessionsMap.remove(sessionId)
+                    activeHandles.remove(sessionId)
+                    buffersMap.remove(sessionId)
+                    pendingStarts -= sessionId
+                    if (_activeSessionId.value == sessionId) {
+                        _activeSessionId.value = sessionsMap.keys.lastOrNull()
+                    }
+                    runCatching { publishLocked() }
+                }
+                closeFailedStartHandle(handle)
+            }
+            throw t
+        } finally {
+            withContext(NonCancellable) {
+                stateMutex.withLock { pendingStarts -= sessionId }
+            }
         }
 
-        onEvent("INFO", "supervisor", "Started session=$sessionId engine=$engineId pid=${handle.pid}", null)
+        val registeredHandle = handle!!
+        onEvent("INFO", "supervisor", "Started session=$sessionId engine=$engineId pid=${registeredHandle.pid}", null)
         onAudit("session.start", "ALLOWED", "session=$sessionId engine=$engineId")
         return AppResult.Success(sessionId)
     }
@@ -454,12 +560,12 @@ class ProcessSupervisor(
         sessionsMap.values.filter { it.locked }.map { it.sessionId }
     }
 
-    suspend fun closeSession(sessionId: String) {
+    suspend fun closeSession(sessionId: String) = withContext(NonCancellable) {
         val handle = activeHandles.remove(sessionId)
         buffersMap.remove(sessionId)
         if (handle != null) {
-            handle.sendSignal(ProcessSignal.SIGTERM)
-            handle.close()
+            runCatching { handle.sendSignal(ProcessSignal.SIGTERM) }
+            runCatching { handle.close() }
         }
         var closedPriorState: ProcessState? = null
         stateMutex.withLock {
@@ -492,59 +598,30 @@ class ProcessSupervisor(
             stopAll(reason = reason, trigger = trigger)
             return
         }
-        val entries = activeHandles.entries.filter { it.key !in keep }.toList()
-        for ((id, handle) in entries) {
-            activeHandles.remove(id)
-            runCatching { handle.sendSignal(ProcessSignal.SIGKILL) }
-            runCatching { handle.close() }
-            val started = stateMutex.withLock { sessionsMap[id]?.startedAtEpochMillis } ?: clock.nowEpochMillis()
-            val finished = clock.nowEpochMillis()
-            finishSessionLocked(
-                id,
-                ExecutionResult(
-                    sessionId = id,
-                    state = reason,
-                    signal = ProcessSignal.SIGKILL.posixNumber,
-                    startedAtEpochMillis = started,
-                    finishedAtEpochMillis = finished,
-                    elapsedMillis = (finished - started).coerceAtLeast(0L),
-                    errorMessage = "Stopped: ${reason.name} (trigger=$trigger)",
-                ),
+        // Invalidate pending starts and drain the targets in the same critical section. A start
+        // that registers afterward captures the new epoch and is not in this stop operation.
+        // Cleanup is non-cancellable so cancellation cannot strand the remaining handles.
+        withContext(NonCancellable) {
+            val entries = drainActiveHandles(keep)
+            stopEntries(entries, reason, trigger)
+            onEvent(
+                "INFO",
+                "supervisor",
+                "Stopped ${entries.size} session(s), kept ${keep.size} locked reason=$reason trigger=$trigger",
+                null,
             )
         }
-        onEvent(
-            "INFO",
-            "supervisor",
-            "Stopped ${entries.size} session(s), kept ${keep.size} locked reason=$reason trigger=$trigger",
-            null,
-        )
     }
 
     suspend fun stopAll(
         reason: ProcessState = ProcessState.TERMINATED_BY_LIFECYCLE,
         trigger: String = "lifecycle",
     ) {
-        val entries = activeHandles.entries.toList()
-        for ((id, handle) in entries) {
-            activeHandles.remove(id)
-            runCatching { handle.sendSignal(ProcessSignal.SIGKILL) }
-            runCatching { handle.close() }
-            val started = stateMutex.withLock { sessionsMap[id]?.startedAtEpochMillis } ?: clock.nowEpochMillis()
-            val finished = clock.nowEpochMillis()
-            finishSessionLocked(
-                id,
-                ExecutionResult(
-                    sessionId = id,
-                    state = reason,
-                    signal = ProcessSignal.SIGKILL.posixNumber,
-                    startedAtEpochMillis = started,
-                    finishedAtEpochMillis = finished,
-                    elapsedMillis = (finished - started).coerceAtLeast(0L),
-                    errorMessage = "Stopped: ${reason.name} (trigger=$trigger)",
-                ),
-            )
+        withContext(NonCancellable) {
+            val entries = drainActiveHandles(emptySet())
+            stopEntries(entries, reason, trigger)
+            onEvent("INFO", "supervisor", "Stopped ${entries.size} active session(s) reason=$reason trigger=$trigger", null)
         }
-        onEvent("INFO", "supervisor", "Stopped ${entries.size} active session(s) reason=$reason trigger=$trigger", null)
     }
 
     /**
@@ -559,36 +636,103 @@ class ProcessSupervisor(
         trigger: String = "user_close_all",
         keepLocked: Boolean = true,
     ) {
-        // Locked tabs are never signalled and never removed: "Close All" that leaves a locked shell
-        // running is the behaviour the owner asked for, and a locked tab is the only exception.
-        val lockedIds = if (keepLocked) {
-            stateMutex.withLock { sessionsMap.values.filter { it.locked }.map { it.sessionId }.toSet() }
-        } else {
-            emptySet()
+        withContext(NonCancellable) {
+            // Locked tabs are never signalled and never removed. Capture locked IDs, process handles,
+            // and tab IDs under one epoch change so a concurrent new tab is not accidentally closed by
+            // this operation. Pending starts from the old epoch are still invalidated.
+            val (entries, remaining) = stateMutex.withLock {
+                lifecycleEpoch += 1
+                val lockedIds = if (keepLocked) {
+                    sessionsMap.values.filter { it.locked }.map { it.sessionId }.toSet()
+                } else {
+                    emptySet()
+                }
+                val drained = activeHandles.entries
+                    .filter { it.key !in lockedIds }
+                    .map { it.key to it.value }
+                drained.forEach { activeHandles.remove(it.first) }
+                drained to sessionsMap.keys.filter { it !in lockedIds }.toList()
+            }
+            stopEntries(entries, reason, trigger)
+            for (id in remaining) {
+                closeSession(id)
+            }
+            // Prefer a surviving tab; a concurrent new start may also be selected.
+            _activeSessionId.value = stateMutex.withLock {
+                sessionsMap.keys.lastOrNull()
+            }
+            onEvent(
+                "INFO",
+                "supervisor",
+                "Closed ${remaining.size} session tab(s) trigger=$trigger",
+                null,
+            )
         }
-        stopAllExcept(lockedIds, reason = reason, trigger = trigger)
-        val remaining = stateMutex.withLock { sessionsMap.keys.filter { it !in lockedIds } }
-        for (id in remaining) {
-            closeSession(id)
+    }
+
+    /** Atomically invalidates old starts and removes the handles targeted by a stop operation. */
+    private suspend fun drainActiveHandles(
+        keep: Set<String>,
+    ): List<Pair<String, RunningProcessHandle>> = stateMutex.withLock {
+        lifecycleEpoch += 1
+        val entries = activeHandles.entries
+            .filter { it.key !in keep }
+            .map { it.key to it.value }
+        entries.forEach { activeHandles.remove(it.first) }
+        entries
+    }
+
+    private suspend fun stopEntries(
+        entries: List<Pair<String, RunningProcessHandle>>,
+        reason: ProcessState,
+        trigger: String,
+    ) {
+        for ((id, handle) in entries) {
+            runCatching { handle.sendSignal(ProcessSignal.SIGKILL) }
+            runCatching { handle.close() }
+            val started = stateMutex.withLock { sessionsMap[id]?.startedAtEpochMillis } ?: clock.nowEpochMillis()
+            val finished = clock.nowEpochMillis()
+            finishSessionLocked(
+                id,
+                ExecutionResult(
+                    sessionId = id,
+                    state = reason,
+                    signal = ProcessSignal.SIGKILL.posixNumber,
+                    startedAtEpochMillis = started,
+                    finishedAtEpochMillis = finished,
+                    elapsedMillis = (finished - started).coerceAtLeast(0L),
+                    errorMessage = "Stopped: ${reason.name} (trigger=$trigger)",
+                ),
+            )
         }
-        // Nothing is left to be "active" unless a locked tab survived; then it stays selected.
-        _activeSessionId.value = stateMutex.withLock {
-            sessionsMap.keys.lastOrNull()
+    }
+
+    private fun cancelSessionJobs(runtime: SessionRuntime) {
+        runtime.outputJob?.cancel()
+        runtime.completionJob?.cancel()
+        runtime.timeoutJob?.cancel()
+    }
+
+    /** Best-effort child cleanup for a spawn whose start cannot be published. */
+    private suspend fun closeFailedStartHandle(handle: RunningProcessHandle?) {
+        if (handle == null) return
+        withContext(NonCancellable) {
+            runCatching { handle.sendSignal(ProcessSignal.SIGKILL) }
+            runCatching { handle.close() }
         }
-        onEvent(
-            "INFO",
-            "supervisor",
-            "Closed ${remaining.size} session tab(s) trigger=$trigger",
-            null,
-        )
     }
 
     private suspend fun finishSessionLocked(sessionId: String, result: ExecutionResult) {
         val handle = activeHandles.remove(sessionId)
+        val currentJob = currentCoroutineContext()[Job]
         stateMutex.withLock {
             val rt = sessionsMap[sessionId] ?: return@withLock
-            if (rt.state != ProcessState.RUNNING && rt.state != ProcessState.STARTING) return@withLock
+            rt.outputJob?.cancel()
             rt.timeoutJob?.cancel()
+            // A completion collector must not cancel itself while it is delivering the result;
+            // lifecycle/timeout callers cancel it explicitly instead.
+            if (rt.completionJob != currentJob) rt.completionJob?.cancel()
+            if (rt.state != ProcessState.RUNNING && rt.state != ProcessState.STARTING) return@withLock
             rt.state = result.state
             rt.finishedAtEpochMillis = result.finishedAtEpochMillis
             rt.exitCode = result.exitCode
@@ -596,7 +740,9 @@ class ProcessSupervisor(
             rt.errorMessage = result.errorMessage
             publishLocked()
         }
-        handle?.close()
+        withContext(NonCancellable) {
+            runCatching { handle?.close() }
+        }
         onEvent(
             if (result.state == ProcessState.EXITED && (result.exitCode ?: 0) == 0) "INFO" else "WARN",
             "supervisor",

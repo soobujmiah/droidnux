@@ -172,7 +172,7 @@
     <string name="settings_task_notify">Task completion notifications</string>
     <string name="settings_task_notify_desc">Optional notice after background integrity check finishes</string>
     <string name="settings_section_privacy">Privacy &amp; Backup Policy</string>
-    <string name="settings_privacy_summary">App-private storage is default. Only datastore settings and workspace/metadata/ are included in Android backup rules. Caches, ephemeral files, projects, imports, reserved runtime/, and diagnostics/ are excluded from cloud backup.</string>
+    <string name="settings_privacy_summary">App-private storage is default. Android backup rules include only workspace/metadata/. The DataStore (including remote credentials and chat sessions), caches, ephemeral files, projects, imports, reserved runtime/, and diagnostics/ are excluded from cloud backup and device transfer.</string>
     <string name="settings_reset_onboarding">Show onboarding card again</string>
 
     <!-- About -->
@@ -444,8 +444,9 @@
     <string name="ai_store_cancel">Cancel</string>
     <string name="ai_store_optin_required">Turn on Online features above to download models.</string>
     <string name="ai_store_custom_title">Custom download URL</string>
-    <string name="ai_store_custom_helper">Paste a direct link to any model file (GGUF, ONNX, TFLite…). Format and type are detected from the file name.</string>
+    <string name="ai_store_custom_helper">Paste a direct link and its expected SHA-256. Format and type are detected from the file name; the download is refused until the digest matches.</string>
     <string name="ai_store_custom_url_label">Direct model URL</string>
+    <string name="ai_store_custom_sha256_label">Expected SHA-256 (64 hexadecimal characters)</string>
     <string name="ai_store_custom_download">Download URL</string>
     <string name="ai_store_footnote">Diffusion, ONNX and TFLite files are stored and registered today; their runtimes are planned. LLM GGUF files run now on CPU, or on GPU when Vulkan offload is on.</string>
     <string name="terminal_keys_onbar_label">On the bar (%1$d)</string>

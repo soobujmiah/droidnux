@@ -480,10 +480,13 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     private val m4LocalAiProbe = StaticCapabilityProbe {
-        val models = modelRegistryStore.listModels()
+        val modelsResult = modelRegistryStore.listModelsOrNull()
+        val registryFailed = modelsResult == null
+        val models = modelsResult.orEmpty()
         val ggufCount = models.count { it.ggufHeader != null }
         val llamaReady = llamaBridge.isAvailable
         val evidence = when {
+            registryFailed -> "E0"
             llamaReady && ggufCount > 0 -> "E2"
             ggufCount > 0 || llamaReady -> "E1"
             else -> "E0"
@@ -503,7 +506,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             requiredApiLevel = 29,
             isOptional = false,
             isUserGrantable = false,
-            detail = "M4 offline platform: models=${models.size}, gguf=$ggufCount, llamaCpp=${if (llamaReady) "READY" else "UNAVAILABLE"}, gpuOffloadBundled=${llamaBridge.isGpuOffloadBundled}, gpuOffloadRuntime=${llamaBridge.supportsGpuOffload}, llmBackend=${if (!llamaReady) "UNBUNDLED" else if (llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}, embeddings=$embMode, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
+            detail = "M4 offline platform: registry=${if (registryFailed) "UNREADABLE" else "OK"}, models=${models.size}, gguf=$ggufCount, llamaCpp=${if (llamaReady) "READY" else "UNAVAILABLE"}, gpuOffloadBundled=${llamaBridge.isGpuOffloadBundled}, gpuOffloadRuntime=${llamaBridge.supportsGpuOffload}, llmBackend=${if (!llamaReady) "UNBUNDLED" else if (llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}, embeddings=$embMode, offlineOnly=${agentPolicyBroker.offlineOnly}, paused=${agentPolicyBroker.paused}.",
             // Honest, build-aware limitations: the previous text said GPU offload was "not yet bundled"
             // even while the export's own log line read backend=GPU(vulkan,gpuLayers=99).
             limitations = buildList {

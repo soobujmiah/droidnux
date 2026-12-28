@@ -63,6 +63,17 @@ object WorkspaceLayout {
     const val SAF_GRANTS_PATH = "metadata/saf_grants.json"
     const val MIN_DEVICE_FREE_BYTES = 50L * 1024L * 1024L
     const val MAX_TEXT_PREVIEW_BYTES = 256 * 1024
+
+    /** App-owned metadata is not user content and must survive workspace cleanup. */
+    fun isProtectedPath(relativePath: String): Boolean {
+        val normalized = relativePath.trim().replace('\\', '/')
+        val segments = normalized.split('/')
+        // Leave invalid dot/empty/traversal segments to SafePathValidator. Treating those as
+        // metadata here could either hide a valid user path or produce a misleading guard result.
+        if (segments.any { it.isEmpty() || it == "." || it == ".." }) return false
+        val metadataDir = WorkspaceStorageClass.METADATA.directoryName
+        return segments.firstOrNull() == metadataDir
+    }
 }
 
 @Serializable

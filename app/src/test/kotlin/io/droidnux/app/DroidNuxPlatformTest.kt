@@ -1,6 +1,10 @@
 package io.droidnux.app
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
@@ -31,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = DroidNuxApplication::class)
@@ -107,6 +112,27 @@ class DroidNuxPlatformTest {
         assertEquals("GPL-2.0", engines.getValue(io.droidnux.app.platform.execution.SpikeEngineDescriptors.PROOT_ID).descriptor.license)
     }
 
+    private fun includedBackupPaths(resourceId: Int): List<String> {
+        val parser = context.resources.getXml(resourceId)
+        val paths = mutableListOf<String>()
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.START_TAG && parser.name == "include") {
+                paths += "${parser.getAttributeValue(null, "domain")}/${parser.getAttributeValue(null, "path")}"
+            }
+        }
+        parser.close()
+        return paths
+    }
+
+    @Test
+    fun backupRules_excludeDataStoreCredentialsAndChatSessions() {
+        val legacy = includedBackupPaths(R.xml.backup_rules)
+        val extraction = includedBackupPaths(R.xml.data_extraction_rules)
+        assertTrue(legacy.any { it.endsWith("workspace/metadata/") })
+        assertEquals(2, extraction.count { it.endsWith("workspace/metadata/") })
+        assertTrue((legacy + extraction).none { it.contains("datastore", ignoreCase = true) })
+    }
+
     @Test
     fun safDocumentAdapter_sanitizesTraversalFilenames() {
         val app = context as DroidNuxApplication
@@ -136,6 +162,82 @@ class DroidNuxPlatformTest {
         assertEquals(0L, repo.settings.first().workspaceQuotaMb)
         assertTrue(repo.updateWorkspaceQuotaMb(16_384L) is AppResult.Success)
         assertEquals(16_384L, repo.settings.first().workspaceQuotaMb)
+    }
+
+    @Test
+    fun dataStoreRemoteKeyRing_emptyMarkerSurvivesLastRemoval() = runTest {
+        val repo = DataStoreSettingsRepository(context, credentialCipher = FakeRemoteCredentialCipher())
+        val provider = "ring-marker-test-${UUID.randomUUID()}"
+        // A missing pre-marker value is unknown after upgrade, not proof that migration is safe.
+        assertEquals(null, repo.remoteKeyRingSnapshot(provider).initialized)
+        repo.saveRemoteKeyRingEntries(
+            provider,
+            listOf(io.droidnux.core.ai.RemoteKeyEntry("test-key")),
+        )
+        assertTrue(repo.hasRemoteKeyRing(provider))
+        assertEquals(true, repo.remoteKeyRingSnapshot(provider).initialized)
+        repo.saveRemoteKeyRingEntries(provider, emptyList())
+        assertTrue(repo.hasRemoteKeyRing(provider))
+        assertEquals(true, repo.remoteKeyRingSnapshot(provider).initialized)
+        assertTrue(repo.remoteKeyRingEntries(provider).isEmpty())
+    }
+
+    @Test
+    fun dataStoreRemoteKeyRing_rejectsInvalidWritesAndDoesNotAliasProviderIds() = runTest {
+        val repo = DataStoreSettingsRepository(context, credentialCipher = FakeRemoteCredentialCipher())
+        val first = "ring-test-${UUID.randomUUID()}/a"
+        val second = "$first "
+        repo.saveRemoteKeyRingEntries(
+            first,
+            listOf(io.droidnux.core.ai.RemoteKeyEntry("first-key")),
+        )
+        repo.saveRemoteKeyRingEntries(
+            second,
+            listOf(io.droidnux.core.ai.RemoteKeyEntry("second-key")),
+        )
+        assertEquals("first-key", repo.remoteKeyRingSnapshot(first).entries.single().key)
+        assertEquals("second-key", repo.remoteKeyRingSnapshot(second).entries.single().key)
+
+        val before = repo.remoteKeyRingSnapshot(first)
+        val invalid = repo.saveRemoteKeyRingEntriesChecked(
+            first,
+            listOf(io.droidnux.core.ai.RemoteKeyEntry("   ")),
+        )
+        assertTrue(invalid is AppResult.Failure)
+        assertEquals(before, repo.remoteKeyRingSnapshot(first))
+    }
+
+    @Test
+    fun dataStoreRemoteKeyRing_malformedValueIsUnknownAndCorrupt() = runTest {
+        val repo = DataStoreSettingsRepository(context, credentialCipher = FakeRemoteCredentialCipher())
+        // The repository hashes unsafe/long provider IDs; keep this raw-key fixture in the
+        // same safe format so the malformed value is actually read by the repository.
+        val provider = "ring-malformed-${UUID.randomUUID().toString().replace("-", "").take(8)}"
+        val field = DataStoreSettingsRepository::class.java.getDeclaredField("dataStore")
+        field.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val store = field.get(repo) as DataStore<Preferences>
+        store.edit { preferences ->
+            preferences[stringPreferencesKey("remote_keys_$provider")] = "not-a-valid-ring"
+        }
+
+        val snapshot = repo.remoteKeyRingSnapshot(provider)
+        assertEquals(null, snapshot.initialized)
+        assertTrue(snapshot.corrupt)
+        assertTrue(snapshot.entries.isEmpty())
+
+        val ordinaryWrite = repo.saveRemoteKeyRingEntriesChecked(
+            provider,
+            listOf(io.droidnux.core.ai.RemoteKeyEntry("replacement")),
+        )
+        assertTrue(ordinaryWrite is AppResult.Failure)
+        assertTrue(repo.remoteKeyRingSnapshot(provider).corrupt)
+        val recovery = repo.replaceRemoteKeyRingEntriesChecked(
+            provider,
+            listOf(io.droidnux.core.ai.RemoteKeyEntry("recovered")),
+        )
+        assertTrue(recovery is AppResult.Success)
+        assertEquals("recovered", repo.remoteKeyRingEntries(provider).single().key)
     }
 
     @Test

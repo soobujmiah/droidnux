@@ -132,11 +132,45 @@ class BoundedLogStore(
     private val redactionRulesSeen = linkedSetOf<String>()
 
     fun seed(initialEntries: List<LogEntry>) {
-        lock.withLock {
+        val snapshot = lock.withLock {
             entries.clear()
-            entries.addAll(initialEntries.takeLast(maxEntries))
+            redactionRulesSeen.clear()
+            var removedLegacyPrivateDiagnostic = false
+            val restored = initialEntries.mapNotNull { entry ->
+                // Older builds persisted rendered prompts and token pieces in AI pipeline log
+                // messages. Do not resurrect those entries into memory or a later export.
+                if (isLegacyPrivateDiagnostic(entry)) {
+                    removedLegacyPrivateDiagnostic = true
+                    null
+                } else {
+                    val message = LogRedactor.redact(entry.message)
+                    val tag = LogRedactor.redact(entry.tag)
+                    redactionRulesSeen.addAll(message.appliedRules)
+                    redactionRulesSeen.addAll(tag.appliedRules)
+                    entry.copy(
+                        tag = tag.sanitized.take(48),
+                        message = message.sanitized,
+                        redacted = entry.redacted || message.appliedRules.isNotEmpty() || tag.appliedRules.isNotEmpty(),
+                    )
+                }
+            }
+            if (removedLegacyPrivateDiagnostic) {
+                redactionRulesSeen.add("legacy_private_diagnostic_removed")
+            }
+            entries.addAll(restored.takeLast(maxEntries))
             trimToBudgetUnlocked()
+            entries.toList()
         }
+        // Persist the sanitized view immediately; otherwise an old raw JSONL file remains on disk
+        // until the next unrelated log append.
+        onPersist?.invoke(snapshot)
+    }
+
+    private fun isLegacyPrivateDiagnostic(entry: LogEntry): Boolean {
+        if (entry.tag != "ai-llm") return false
+        val message = entry.message
+        return message.contains("firstTokens=") || message.contains("topLogits=") ||
+            (message.contains("Pipeline") && Regex("(?:^|\\s)prompt\\s*=").containsMatchIn(message))
     }
 
     override fun append(level: LogLevel, tag: String, message: String, errorCode: String?) {

@@ -111,16 +111,6 @@ jobs:
           log-accepted-android-sdk-licenses: false
           packages: "platform-tools platforms;android-37.2 build-tools;37.0.0 ndk;29.0.14206865 cmake;3.31.6"
 
-      - name: Validate precompiled SPIR-V 1.0 kernel with Khronos spirv-val (NDK shader-tools)
-        run: |
-          spirv_val="$ANDROID_HOME/ndk/${NDK_VERSION}/shader-tools/linux-x86_64/spirv-val"
-          if [[ -x "$spirv_val" ]]; then
-            "$spirv_val" --target-env vulkan1.0 app/src/main/assets/kernels/vec_transform_i32.spv
-            echo "::notice title=Khronos spirv-val::PASS (vulkan1.0, vec_transform_i32.spv)"
-          else
-            echo "::warning title=Khronos spirv-val::spirv-val binary not found at $spirv_val (structural C11 validator passed)"
-          fi
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
@@ -584,6 +574,17 @@ jobs:
           echo "::notice title=NDK Vulkan Toolchain::VK_HEADER_VERSION=$header_version header=$header stub=$stub hpp=${hpp:-ABSENT-Vulkan-Hpp-is-fetched-by-CMake}"
           echo "DROIDNUX_NDK_VULKAN_HEADER=$header" >> "$GITHUB_ENV"
           echo "DROIDNUX_NDK_LIBVULKAN=$stub" >> "$GITHUB_ENV"
+
+      - name: Validate precompiled SPIR-V with Khronos spirv-val (required for GPU builds)
+        run: |
+          set -euo pipefail
+          spirv_val="$(find "$ANDROID_HOME/ndk/${NDK_VERSION}" -type f -name spirv-val -perm -u+x -print -quit)"
+          if [[ -z "$spirv_val" || ! -x "$spirv_val" ]]; then
+            echo "::error title=Khronos spirv-val::No executable spirv-val found in NDK ${NDK_VERSION}; GPU kernel validation cannot be claimed"
+            exit 1
+          fi
+          "$spirv_val" --target-env vulkan1.0 app/src/main/assets/kernels/vec_transform_i32.spv
+          echo "::notice title=Khronos spirv-val::PASS (vulkan1.0, vec_transform_i32.spv)"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0

@@ -18,6 +18,7 @@ import io.droidnux.core.model.AppResult
 import io.droidnux.core.model.AppSettings
 import io.droidnux.core.model.ErrorCode
 import io.droidnux.core.model.Sha256
+import io.droidnux.core.model.errorOrNull
 import io.droidnux.core.settings.DefaultSettingsValidator
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
@@ -116,6 +117,85 @@ class ModelAndAiPlatformTest {
             assertEquals(0, store.listModels().size)
         } finally {
             dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun modelRegistry_rejectsMalformedExpectedDigestBeforeImport() {
+        val dir = Files.createTempDirectory("droidnux-model-digest")
+        try {
+            val store = ModelRegistryStore(dir)
+            val result = store.importFromStream(
+                displayName = "Bad digest",
+                fileName = "bad.bin",
+                modality = ModelModality.EMBEDDING,
+                inputStream = ByteArrayInputStream(byteArrayOf(1, 2, 3)),
+                maxQuotaBytes = 1024L * 1024L,
+                expectedSha256 = "not-a-sha256",
+            )
+            assertTrue(result is AppResult.Failure)
+            assertEquals(ErrorCode.MODEL_DIGEST_MISMATCH, (result as AppResult.Failure).error.code)
+            assertTrue(store.listModels().isEmpty())
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun modelRegistry_corruptJsonIsNotTreatedAsEmptyAndOverwritten() {
+        val dir = Files.createTempDirectory("droidnux-corrupt-registry")
+        try {
+            Files.createDirectories(dir)
+            val registry = dir.resolve("registry.json")
+            val corrupt = "this is not a registry".toByteArray(Charsets.UTF_8)
+            Files.write(registry, corrupt)
+            val store = ModelRegistryStore(dir)
+            assertTrue(store.isRegistryLoadFailed())
+            assertTrue(runCatching { store.listModels() }.isFailure)
+            assertTrue(runCatching { store.totalStoredBytes() }.isFailure)
+            assertEquals(null, store.listModelsOrNull())
+
+            val result = store.importFromStream(
+                displayName = "Must not replace registry",
+                fileName = "new.bin",
+                modality = ModelModality.EMBEDDING,
+                inputStream = ByteArrayInputStream(byteArrayOf(1, 2, 3)),
+                maxQuotaBytes = 1024L * 1024L,
+            )
+            assertTrue(result is AppResult.Failure)
+            assertEquals(ErrorCode.WORKSPACE_IO_ERROR, (result as AppResult.Failure).error.code)
+            assertTrue(corrupt.contentEquals(Files.readAllBytes(registry)))
+            assertEquals(ErrorCode.WORKSPACE_IO_ERROR, store.removeModel("any").errorOrNull()?.code)
+            assertTrue(corrupt.contentEquals(Files.readAllBytes(registry)))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun modelRegistry_nonRegularRegistryIsNotFirstRunEmptyState() {
+        val dir = Files.createTempDirectory("droidnux-nonregular-registry")
+        try {
+            val registry = dir.resolve("registry.json")
+            Files.createDirectory(registry)
+            val store = ModelRegistryStore(dir)
+            assertTrue(store.isRegistryLoadFailed())
+            assertEquals(null, store.listModelsOrNull())
+            assertTrue(runCatching { store.listModels() }.isFailure)
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+
+        val symlinkDir = Files.createTempDirectory("droidnux-symlink-registry")
+        try {
+            val target = symlinkDir.resolve("actual-registry.json")
+            Files.write(target, "[]".toByteArray(Charsets.UTF_8))
+            Files.createSymbolicLink(symlinkDir.resolve("registry.json"), target)
+            val store = ModelRegistryStore(symlinkDir)
+            assertTrue(store.isRegistryLoadFailed())
+            assertEquals(null, store.listModelsOrNull())
+        } finally {
+            symlinkDir.toFile().deleteRecursively()
         }
     }
 

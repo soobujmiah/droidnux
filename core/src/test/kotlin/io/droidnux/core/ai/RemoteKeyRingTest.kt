@@ -75,6 +75,328 @@ class RemoteKeyRingTest {
     }
 
     @Test
+    fun `request candidates never resurrect removed or cooled legacy keys`() {
+        val cooled = listOf(keyB)
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = cooled,
+                nowEpochMs = now,
+                legacyKey = keyB.key,
+                ringInitialized = true,
+                legacyProviderMatches = true,
+                requiresApiKey = true,
+            ).isEmpty(),
+        )
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = emptyList(),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = true,
+                legacyProviderMatches = true,
+                requiresApiKey = true,
+            ).isEmpty(),
+        )
+        assertEquals(
+            listOf(keyA.key),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = emptyList(),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = false,
+                legacyProviderMatches = true,
+                requiresApiKey = true,
+            ),
+        )
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = emptyList(),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = false,
+                legacyProviderMatches = false,
+                requiresApiKey = true,
+            ).isEmpty(),
+        )
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = cooled,
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = false,
+                legacyProviderMatches = true,
+                requiresApiKey = true,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `no auth request does not receive another providers ring keys`() {
+        assertEquals(
+            listOf(""),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = listOf(keyA),
+                nowEpochMs = now,
+                legacyKey = "",
+                ringInitialized = true,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+            ),
+        )
+        assertEquals(
+            listOf(""),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = listOf(keyB),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = true,
+                legacyProviderMatches = false,
+                requiresApiKey = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `optional bearer custom provider uses ring without resurrecting an emptied legacy key`() {
+        assertEquals(
+            listOf(keyA.key),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = listOf(keyA),
+                nowEpochMs = now,
+                legacyKey = "",
+                ringInitialized = true,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ),
+        )
+        assertEquals(
+            listOf(""),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = emptyList(),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = true,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ),
+        )
+        assertEquals(
+            listOf(keyA.key),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = emptyList(),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = false,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `optional bearer cooled ring never becomes an anonymous request`() {
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = listOf(keyB),
+                nowEpochMs = now,
+                legacyKey = keyB.key,
+                ringInitialized = true,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ).isEmpty(),
+        )
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = listOf(RemoteKeyEntry("   ")),
+                nowEpochMs = now,
+                legacyKey = "",
+                ringInitialized = true,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ).isEmpty(),
+        )
+        assertEquals(
+            listOf(""),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = emptyList(),
+                nowEpochMs = now,
+                legacyKey = "",
+                ringInitialized = false,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `unknown pre marker or corrupt ring never falls back to credentials or anonymous access`() {
+        for (requiresApiKey in listOf(true, false)) {
+            assertTrue(
+                RemoteKeyRingPolicy.candidatesForRequest(
+                    entries = emptyList(),
+                    nowEpochMs = now,
+                    legacyKey = keyA.key,
+                    ringInitialized = null,
+                    legacyProviderMatches = true,
+                    requiresApiKey = requiresApiKey,
+                    usesApiKey = true,
+                ).isEmpty(),
+            )
+        }
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = listOf(keyA),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = null,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `no auth endpoint never receives a matching legacy credential`() {
+        assertEquals(
+            listOf(""),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = listOf(keyA),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = false,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `malformed persisted keys fail closed instead of bypassing cooldown matching`() {
+        for (entry in listOf(
+            RemoteKeyEntry(" sk-alpha-1111 "),
+            RemoteKeyEntry("sk-alpha-1111\n"),
+            RemoteKeyEntry("sk-alpha-1111\u0000"),
+        )) {
+            assertTrue(
+                RemoteKeyRingPolicy.candidatesForRequest(
+                    entries = listOf(entry),
+                    nowEpochMs = now,
+                    legacyKey = keyA.key,
+                    ringInitialized = true,
+                    legacyProviderMatches = true,
+                    requiresApiKey = false,
+                    usesApiKey = true,
+                ).isEmpty(),
+            )
+        }
+    }
+
+    @Test
+    fun `invalid rings and inconsistent initialization fail closed`() {
+        val invalidRings = listOf(
+            listOf(keyA, keyA),
+            listOf(RemoteKeyEntry("sk-negative", cooldownUntilEpochMs = -1L)),
+            List(RemoteKeyRingPolicy.MAX_KEYS_PER_PROVIDER + 1) { RemoteKeyEntry("sk-$it") },
+        )
+        for (entries in invalidRings) {
+            assertFalse(RemoteKeyRingPolicy.isValidRing(entries))
+            assertTrue(
+                RemoteKeyRingPolicy.candidatesForRequest(
+                    entries = entries,
+                    nowEpochMs = now,
+                    legacyKey = "",
+                    ringInitialized = true,
+                    legacyProviderMatches = true,
+                    requiresApiKey = false,
+                    usesApiKey = true,
+                ).isEmpty(),
+            )
+        }
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = listOf(keyA),
+                nowEpochMs = now,
+                legacyKey = "",
+                ringInitialized = false,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun `malformed legacy credentials never become a transport candidate`() {
+        for (legacyKey in listOf(" sk-alpha-1111 ", "sk-alpha-1111\n", "sk-alpha-1111\u0000")) {
+            assertTrue(
+                RemoteKeyRingPolicy.candidatesForRequest(
+                    entries = emptyList(),
+                    nowEpochMs = now,
+                    legacyKey = legacyKey,
+                    ringInitialized = false,
+                    legacyProviderMatches = true,
+                    requiresApiKey = false,
+                    usesApiKey = true,
+                ).isEmpty(),
+            )
+        }
+        assertTrue(
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = emptyList(),
+                nowEpochMs = now,
+                legacyKey = "sk-alpha-1111\u0000",
+                ringInitialized = true,
+                legacyProviderMatches = true,
+                requiresApiKey = false,
+                usesApiKey = true,
+            ).isEmpty(),
+        )
+        assertEquals(
+            listOf(keyA.key),
+            RemoteKeyRingPolicy.candidatesForRequest(
+                entries = emptyList(),
+                nowEpochMs = now,
+                legacyKey = keyA.key,
+                ringInitialized = false,
+                legacyProviderMatches = true,
+                requiresApiKey = true,
+            ),
+        )
+        val cooled = RemoteKeyRingPolicy.withCooldown(listOf(keyA), keyA.key, Long.MAX_VALUE, 429)
+        assertEquals(Long.MAX_VALUE, cooled.single().cooldownUntilEpochMs)
+    }
+
+    @Test
+    fun `legacy migration preserves exact keys and rejects malformed values`() {
+        assertEquals(
+            keyA,
+            RemoteKeyRingPolicy.legacyMigrationEntry(keyA.key, legacyProviderMatches = true),
+        )
+        for (legacyKey in listOf(" sk-alpha-1111 ", "sk-alpha-1111\n", "sk-alpha-1111\u0000")) {
+            assertEquals(
+                null,
+                RemoteKeyRingPolicy.legacyMigrationEntry(legacyKey, legacyProviderMatches = true),
+            )
+        }
+        assertEquals(
+            null,
+            RemoteKeyRingPolicy.legacyMigrationEntry(keyA.key, legacyProviderMatches = false),
+        )
+        assertEquals(
+            null,
+            RemoteKeyRingPolicy.legacyMigrationEntry("", legacyProviderMatches = true),
+        )
+    }
+
+    @Test
     fun `masked label shows only the last four characters`() {
         assertEquals("••••1111", keyA.maskedLabel())
         assertFalse(keyA.maskedLabel().contains("alpha"))

@@ -10,6 +10,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import java.net.URLEncoder
+
+private fun encodeQueryComponent(value: String): String = URLEncoder.encode(value, "UTF-8")
 
 /** Wire shape of a remote chat provider. */
 enum class RemoteApiShape {
@@ -198,18 +201,23 @@ object RemoteChatProviders {
      * the manual field stays editable either way).
      */
     fun normalizeBaseUrl(raw: String): String {
-        var candidate = raw.trim().trimEnd('/')
+        val candidate = raw.trim().trimEnd('/')
+        val queryOrFragment = candidate.indexOfFirst { it == '?' || it == '#' }
+        val pathEnd = if (queryOrFragment < 0) candidate.length else queryOrFragment
+        val path = candidate.substring(0, pathEnd).trimEnd('/')
         val suffixes = listOf("/chat/completions", "/messages", "/completions")
         for (suffix in suffixes) {
-            if (candidate.endsWith(suffix)) {
-                candidate = candidate.dropLast(suffix.length).trimEnd('/')
-                break
+            if (path.endsWith(suffix)) {
+                // A pasted endpoint may carry chat-specific query parameters. Once the endpoint
+                // is removed, those parameters must not remain attached to the base URL.
+                return path.dropLast(suffix.length).trimEnd('/')
             }
         }
-        val geminiCut = candidate.indexOf("/models/")
-        if (candidate.contains(":generateContent") && geminiCut > 0) {
-            candidate = candidate.substring(0, geminiCut).trimEnd('/')
+        val geminiCut = path.indexOf("/models/")
+        if (path.contains(":generateContent") && geminiCut > 0) {
+            return path.substring(0, geminiCut).trimEnd('/')
         }
+        // Preserve unrelated base URLs verbatim, including an explicit query string.
         return candidate
     }
 
@@ -221,7 +229,7 @@ object RemoteChatProviders {
             RemoteApiShape.ANTHROPIC -> "$base/models"
             RemoteApiShape.GEMINI -> {
                 val key = apiKey.trim()
-                if (key.isEmpty()) "$base/models" else "$base/models?key=$key"
+                if (key.isEmpty()) "$base/models" else "$base/models?key=${encodeQueryComponent(key)}"
             }
         }
     }
@@ -274,8 +282,80 @@ object RemoteKeyRingPolicy {
     /** Hard cap so a pasted-in history cannot grow the ring without bound. */
     const val MAX_KEYS_PER_PROVIDER = 10
 
+    /** A credential must be persisted and transported exactly as one untrimmed, control-free value. */
+    fun isValidKey(key: String): Boolean =
+        key.isNotBlank() && key == key.trim() && key.none { it.isISOControl() }
+
+    /**
+     * Validates the complete persisted ring, not just the entries that happen to be usable now.
+     * Callers must not turn a malformed ring into a smaller, apparently valid request ring.
+     */
+    fun isValidRing(entries: List<RemoteKeyEntry>): Boolean =
+        entries.size <= MAX_KEYS_PER_PROVIDER &&
+            entries.all { isValidKey(it.key) && it.cooldownUntilEpochMs >= 0L } &&
+            entries.map { it.key }.distinct().size == entries.size
+
     fun usable(entries: List<RemoteKeyEntry>, nowEpochMs: Long): List<RemoteKeyEntry> =
         entries.filter { it.isAvailable(nowEpochMs) }
+
+    /**
+     * Returns the exact legacy credential to migrate, or null when migration is not permitted.
+     * In particular, a malformed value must not become valid by being trimmed during upgrade.
+     */
+    fun legacyMigrationEntry(
+        legacyKey: String,
+        legacyProviderMatches: Boolean,
+    ): RemoteKeyEntry? {
+        if (!legacyProviderMatches || legacyKey.isBlank() || !isValidKey(legacyKey)) return null
+        return RemoteKeyEntry(legacyKey)
+    }
+
+    /**
+     * Builds the candidates for one request without reintroducing a removed or cooled credential.
+     * [legacyKey] is only a fallback for a matching, never-initialized ring during migration.
+     * [ringInitialized] is tri-state: `null` means that an upgrade or corrupt value makes the ring
+     * state unknown, and therefore disables both legacy fallback and anonymous fallback.
+     * [usesApiKey] is independent of [requiresApiKey]: a custom Bearer endpoint may allow a blank
+     * key while still needing to use its configured ring credentials. Providers with no auth style
+     * never receive ring or legacy credentials.
+     */
+    fun candidatesForRequest(
+        entries: List<RemoteKeyEntry>,
+        nowEpochMs: Long,
+        legacyKey: String,
+        ringInitialized: Boolean?,
+        legacyProviderMatches: Boolean,
+        requiresApiKey: Boolean,
+        usesApiKey: Boolean = requiresApiKey,
+    ): List<String> {
+        if (!usesApiKey) {
+            // No-auth endpoints must not receive a credential from either storage format.
+            return listOf("")
+        }
+        if (ringInitialized == null) {
+            // A missing pre-marker value and a malformed nonempty value are not proof of an empty
+            // ring. Fail closed instead of sending an anonymous request or resurrecting a key.
+            return emptyList()
+        }
+        if (!isValidRing(entries) || (ringInitialized == false && entries.isNotEmpty())) {
+            // A malformed ring, or an inconsistent "never initialized" snapshot containing entries,
+            // is unknown. Never turn it into a smaller valid ring or an anonymous request.
+            return emptyList()
+        }
+        val candidates = usable(entries, nowEpochMs).map { it.key }
+        val matchingLegacy = legacyProviderMatches && legacyKey.isNotBlank()
+        if (candidates.isEmpty() && entries.isEmpty() && !ringInitialized && matchingLegacy) {
+            // The legacy value is a credential too: do not trim a malformed value for transport.
+            return if (isValidKey(legacyKey)) listOf(legacyKey) else emptyList()
+        }
+        if (candidates.isEmpty() && entries.isEmpty() && !requiresApiKey) {
+            // An actually empty ring represents an optional-auth/keyless custom endpoint. A matching
+            // malformed legacy value is not proof that anonymous access is safe.
+            if (matchingLegacy && !isValidKey(legacyKey)) return emptyList()
+            return listOf("")
+        }
+        return candidates
+    }
 
     /** HTTP statuses that mean "this key is done for now" rather than "the request was wrong". */
     fun isRotationWorthy(httpCode: Int): Boolean = cooldownDurationMs(httpCode) > 0L
@@ -294,16 +374,22 @@ object RemoteKeyRingPolicy {
         httpCode: Int,
     ): List<RemoteKeyEntry> {
         val durationMs = cooldownDurationMs(httpCode)
-        if (durationMs <= 0L) return entries
+        if (durationMs <= 0L || !isValidRing(entries)) return entries
+        val cooldownUntil = if (nowEpochMs > Long.MAX_VALUE - durationMs) {
+            Long.MAX_VALUE
+        } else {
+            nowEpochMs + durationMs
+        }
         return entries.map { entry ->
-            if (entry.key == failedKey) entry.copy(cooldownUntilEpochMs = nowEpochMs + durationMs) else entry
+            if (entry.key == failedKey) entry.copy(cooldownUntilEpochMs = cooldownUntil) else entry
         }
     }
 
     /** Appends [key] unless already present; existing entries (and cooldowns) are preserved. */
     fun upsert(entries: List<RemoteKeyEntry>, key: String): List<RemoteKeyEntry> {
+        if (!isValidRing(entries)) return entries
         val trimmed = key.trim()
-        if (trimmed.isBlank() || entries.any { it.key == trimmed }) return entries
+        if (!isValidKey(trimmed) || entries.any { it.key == trimmed }) return entries
         if (entries.size >= MAX_KEYS_PER_PROVIDER) return entries
         return entries + RemoteKeyEntry(trimmed)
     }
@@ -338,7 +424,7 @@ object RemoteChatCodec {
             RemoteApiShape.GEMINI -> {
                 val key = apiKey.trim()
                 val path = "$base/models/$model:generateContent"
-                if (key.isEmpty()) path else "$path?key=$key"
+                if (key.isEmpty()) path else "$path?key=${encodeQueryComponent(key)}"
             }
         }
     }
@@ -443,7 +529,8 @@ object RemoteChatCodec {
         extractTextOrThrow(shape, responseBody)
     }.getOrDefault("")
 
-    private fun extractTextOrThrow(shape: RemoteApiShape, responseBody: String): String {
+    /** Strict variant for transports that must not turn malformed responses into empty success. */
+    fun extractTextOrThrow(shape: RemoteApiShape, responseBody: String): String {
         val root = json.parseToJsonElement(responseBody).jsonObject
         return when (shape) {
             RemoteApiShape.OPENAI_COMPAT -> root["choices"]?.jsonArray?.firstOrNull()
@@ -471,7 +558,8 @@ object RemoteChatCodec {
         extractStreamDeltaOrThrow(shape, dataPayload)
     }.getOrNull()
 
-    private fun extractStreamDeltaOrThrow(shape: RemoteApiShape, dataPayload: String): String? {
+    /** Strict variant: malformed JSON throws; valid role-only/keep-alive events return null. */
+    fun extractStreamDeltaOrThrow(shape: RemoteApiShape, dataPayload: String): String? {
         val payload = dataPayload.trim()
         if (payload.isEmpty() || payload == "[DONE]") return null
         val root = json.parseToJsonElement(payload).jsonObject

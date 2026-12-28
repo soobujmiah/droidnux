@@ -172,7 +172,7 @@
     <string name="settings_task_notify">টাস্ক সমাপ্তির বিজ্ঞপ্তি</string>
     <string name="settings_task_notify_desc">ব্যাকগ্রাউন্ড অখণ্ডতা যাচাই শেষ হলে ঐচ্ছিক বিজ্ঞপ্তি</string>
     <string name="settings_section_privacy">গোপনীয়তা ও ব্যাকআপ নীতি</string>
-    <string name="settings_privacy_summary">অ্যাপ-প্রাইভেট স্টোরেজ ডিফল্ট। ব্যাকআপে শুধুমাত্র datastore সেটিংস ও workspace/metadata/ থাকে। ক্যাশ, অস্থায়ী ফাইল, প্রজেক্ট, ইমপোর্ট, runtime/ এবং diagnostics/ ক্লাউড ব্যাকআপ থেকে বাদ দেওয়া হয়েছে।</string>
+    <string name="settings_privacy_summary">অ্যাপ-প্রাইভেট স্টোরেজ ডিফল্ট। অ্যান্ড্রয়েড ব্যাকআপ নিয়মে কেবল workspace/metadata/ অন্তর্ভুক্ত। DataStore (রিমোট ক্রেডেনশিয়াল ও চ্যাট সেশনসহ), ক্যাশ, অস্থায়ী ফাইল, প্রজেক্ট, ইমপোর্ট, reserved runtime/ এবং diagnostics/ ক্লাউড ব্যাকআপ ও ডিভাইস ট্রান্সফার থেকে বাদ দেওয়া হয়েছে।</string>
     <string name="settings_reset_onboarding">অনবোর্ডিং কার্ড আবার দেখান</string>
 
     <!-- About -->
@@ -444,8 +444,9 @@
     <string name="ai_store_cancel">বাতিল</string>
     <string name="ai_store_optin_required">মডেল ডাউনলোড করতে উপরে অনলাইন ফিচার চালু করুন।</string>
     <string name="ai_store_custom_title">কাস্টম ডাউনলোড URL</string>
-    <string name="ai_store_custom_helper">যেকোনো মডেল ফাইলের সরাসরি লিংক পেস্ট করুন (GGUF, ONNX, TFLite…)। ফরম্যাট ও ধরন ফাইলের নাম থেকে বোঝা হয়।</string>
+    <string name="ai_store_custom_helper">মডেল ফাইলের সরাসরি লিংক এবং তার প্রত্যাশিত SHA-256 পেস্ট করুন। ফাইলের নাম থেকে ফরম্যাট ও ধরন বোঝা যায়; ডাইজেস্ট মিল না হওয়া পর্যন্ত ডাউনলোড বাতিল হবে।</string>
     <string name="ai_store_custom_url_label">সরাসরি মডেল URL</string>
+    <string name="ai_store_custom_sha256_label">প্রত্যাশিত SHA-256 (64টি হেক্সাডেসিমেল অক্ষর)</string>
     <string name="ai_store_custom_download">URL ডাউনলোড করুন</string>
     <string name="ai_store_footnote">ডিফিউশন, ONNX ও TFLite ফাইল আজ সংরক্ষণ ও রেজিস্ট্রি হয়; এদের রানটাইম পরিকল্পনাধীন। LLM GGUF ফাইল এখনই CPU-তে, এবং Vulkan অফলোড চালু থাকলে GPU-তেও চলে।</string>
     <string name="terminal_keys_onbar_label">বারে আছে (%1$d)</string>

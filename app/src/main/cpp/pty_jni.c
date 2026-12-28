@@ -1,8 +1,12 @@
+#define _GNU_SOURCE
+
 #include "pty_core.h"
 
 #include <jni.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static void free_string_array(char **arr, jsize count) {
     if (!arr) return;
@@ -50,6 +54,22 @@ static void throw_runtime(JNIEnv *env, const char *msg) {
     jclass ex_cls = (*env)->FindClass(env, "java/lang/IllegalStateException");
     if (ex_cls) {
         (*env)->ThrowNew(env, ex_cls, msg);
+    }
+}
+
+/* A successful spawn transfers ownership of both the fd and child to Java. If creating the
+ * Java result fails, nobody can close or reap them later, so clean up here before returning. */
+static void cleanup_spawned_child(int master_fd, pid_t pid) {
+    int exited = 0;
+    int exit_code = 0;
+    int term_signal = 0;
+    droidnux_pty_close(master_fd);
+    droidnux_pty_signal(pid, SIGKILL);
+    for (int attempt = 0; attempt < 100 && !exited; ++attempt) {
+        if (droidnux_pty_wait(pid, 1, &exited, &exit_code, &term_signal) != 0) {
+            break; /* ECHILD means another owner already reaped it. */
+        }
+        if (!exited) usleep(10000);
     }
 }
 
@@ -111,11 +131,16 @@ Java_io_droidnux_app_platform_pty_NativePtyBridge_nativeSpawn(
 
     jintArray result = (*env)->NewIntArray(env, 2);
     if (!result) {
-        droidnux_pty_close(master_fd);
+        cleanup_spawned_child(master_fd, pid);
         return NULL;
     }
     jint pair[2] = {(jint)master_fd, (jint)pid};
     (*env)->SetIntArrayRegion(env, result, 0, 2, pair);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->DeleteLocalRef(env, result);
+        cleanup_spawned_child(master_fd, pid);
+        return NULL;
+    }
     return result;
 }
 

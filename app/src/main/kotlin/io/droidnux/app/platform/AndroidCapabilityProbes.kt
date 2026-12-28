@@ -210,7 +210,7 @@ class AndroidCapabilityProbes(
     private fun keystoreProbe() = StaticCapabilityProbe {
         val available = try {
             val ks = KeyStore.getInstance("AndroidKeyStore")
-            ks.load(null)
+            ks.load(null, null)
             true
         } catch (_: Exception) {
             false
@@ -225,8 +225,8 @@ class AndroidCapabilityProbes(
             requiredApiLevel = 29,
             isOptional = false,
             isUserGrantable = false,
-            detail = if (available) "AndroidKeyStore provider available for future M6/M7 secret vault." else "Provider unavailable on this build.",
-            limitations = "No keys or secrets are stored yet (M6/M7 scope).",
+            detail = if (available) "AndroidKeyStore provider available; the M1 remote-credential source slice uses this provider." else "Provider unavailable on this build.",
+            limitations = "Provider availability is not encryption/runtime qualification. Remote credential remediation is IN_PROGRESS; the broader secret vault is NOT_STARTED.",
             evidenceLevel = "E1",
             lastCheckedEpochMillis = clock.nowEpochMillis(),
         )

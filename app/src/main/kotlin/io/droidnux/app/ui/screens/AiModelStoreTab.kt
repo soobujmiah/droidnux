@@ -56,12 +56,13 @@ fun AiModelStoreTab(
     state: MainUiState,
     onSetNetworkOptIn: (Boolean) -> Unit,
     onDownloadEntry: (String) -> Unit,
-    onDownloadCustomUrl: (String) -> Unit,
+    onDownloadCustomUrl: (String, String) -> Unit,
     onCancelDownload: () -> Unit,
 ) {
     // E19 filters: ALL / RECOMMENDED (computed for this device) / NPU / a StoreCategory name.
     var selectedFilter by remember { mutableStateOf("ALL") }
     var customUrl by remember { mutableStateOf("") }
+    var customSha256 by remember { mutableStateOf("") }
     // NET-02 lite (E21): large downloads ask first (exact size shown) so a tap on a multi-GB
     // entry can never silently burn mobile data. Small files download immediately.
     var pendingDownload by remember { mutableStateOf<StoreEntry?>(null) }
@@ -244,12 +245,22 @@ fun AiModelStoreTab(
                         .fillMaxWidth()
                         .testTag("ai_store_custom_url"),
                 )
+                OutlinedTextField(
+                    value = customSha256,
+                    onValueChange = { customSha256 = it.take(64) },
+                    label = { Text(stringResource(R.string.ai_store_custom_sha256_label)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_store_custom_sha256"),
+                )
                 Button(
                     onClick = {
-                        onDownloadCustomUrl(customUrl)
+                        onDownloadCustomUrl(customUrl, customSha256)
                         customUrl = ""
+                        customSha256 = ""
                     },
-                    enabled = optIn && customUrl.isNotBlank() && download == null,
+                    enabled = optIn && customUrl.isNotBlank() && customSha256.isNotBlank() && download == null,
                     modifier = Modifier.testTag("ai_store_custom_download"),
                 ) {
                     Text(stringResource(R.string.ai_store_custom_download))

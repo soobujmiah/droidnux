@@ -1,6 +1,48 @@
 # Consolidated Device Evidence & Test Reports
 
-**Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, and physical-device test outcomes across every DroidNux release — from `0.1.0-m1` through the pending `0.5.0-m4` candidate. Raw redacted exports live verbatim under [`evidence/`](evidence/README.md).
+**Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, physical-device outcomes, and current host checks. The historical release matrix is preserved below; the [raw archive index](evidence/README.md) links every existing evidence directory. Current PR results are reported separately and are never substituted for device evidence.
+
+## Current PR #42 Evidence
+
+- **Branch:** `arena/c196d606-droidnux`
+- **Baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485` (`0.6.12-m5`, code 31)
+- **State:** source remediation and documentation are committed for **PR #42**. Real Gradle/CI checks are green; emulator instrumentation execution and physical-device qualification remain pending.
+- **CI evidence commit:** `445c4f665c1aa444066c721cfd82ebe36953f1ff`; the documentation-only reconciliation does not change that source evidence scope.
+
+| Check | Result | Evidence tier / limitation |
+|---|---|---|
+| PR #42 main CI [`52256698892`](https://github.com/soobujmiah/droidnux/actions/runs/52256698892) | **SUCCESS** — unit tests, Robolectric, lint, instrumentation compilation, debug/release APK assembly, 16 KiB ELF alignment and packaging | Real GitHub Actions/Gradle result; no emulator or physical-device execution |
+| Push CI [`52256692849`](https://github.com/soobujmiah/droidnux/actions/runs/52256692849) | **SUCCESS** — main CPU job and GPU job | Required Khronos `spirv-val` and Vulkan linkage passed; no physical-GPU claim |
+| Core JVM | **270/270 passed, 0 failed, 0 skipped** | Real Gradle/JUnit; the earlier temporary host runner is supplemental only |
+| App JVM/Robolectric | **49/49 passed, 0 failed, 0 skipped** | Includes AndroidX DataStore/Robolectric credential and backup-rule regressions with the fake cipher; not real Android Keystore |
+| Android lint | **0 errors, 89 warnings** | Debug lint passed; warnings remain visible in CI |
+| APK artifacts | Debug **61,401,259 B**; unsigned release **20,537,807 B** | Release is unsigned/not installable; no production signing claim |
+| Supplemental host/stub checks | Credential storage **4/4**, HTTP **11/11**, Bionic **1/1**, focused compiles RC=0, encrypted fake-DataStore harness passed | E1 host/stub evidence; does not replace real Keystore/device tests |
+| Baseline CI run `52161132595` | **Historical green**, 42 JVM tests | Baseline commit only; not evidence for PR #42 |
+
+### Remaining Runtime/Device Checklist
+
+- [x] Run real Gradle core/app tests, lint, instrumentation compilation, CPU debug/release assembly, and current CI.
+- [x] Run the push-triggered GPU APK build with required Khronos `spirv-val` and Vulkan linkage verification.
+- [ ] Run real Android Keystore/GCM and device DataStore legacy upgrade, corruption, explicit recovery, ciphertext-at-rest, and blank-credential preservation drills.
+- [ ] Execute emulator instrumentation; CI compilation is not device execution.
+- [ ] On a physical device, test two or more keys per provider, 401/429 cooldown/rotation, explicit recovery, and no anonymous fallback for unknown pre-marker state.
+- [ ] Export diagnostics containing canary prompt/token/API-key values and verify no plaintext appears in logs, ZIP/JSON/text exports, cloud backup, or device transfer.
+- [ ] Run real JNI/native unload/generation and PTY allocation/wait stress, plus physical-GPU correctness/thermal tests.
+
+## Recent Evidence Rounds (Historical; Not Current-Patch Proof)
+
+| Archive | What It Records | Evidence Boundary |
+|---|---|---|
+| [E17 / 0.6.5-m5](evidence/0.6.5-m5-e17-2026-12-26/README.md) | Code-level remote/store/UI changes | Device round E18 is referenced separately; not current-patch proof |
+| [E19 / 0.6.6-m5](evidence/0.6.6-m5-e19-2026-12-26/README.md) | Owner feedback and GPU round 3 | Historical change/evidence round |
+| [E20 / 0.6.6-m5](evidence/0.6.6-m5-e20-2026-12-27/README.md) | Owner diagnostic, code 25, commit `d489336`, run `52028607071` | Historical physical-device export; not current patch |
+| [E21 / 0.6.7-m5](evidence/0.6.7-m5-e21-2026-12-27/README.md) | GPU round 4, AI-12 pre-flight, NET-02 lite | Historical change evidence; see archive for exact device references |
+| [E23 / 0.6.8-m5](evidence/0.6.8-m5-e23-2026-12-27/README.md) | llama.cpp pin `6530e17a` and terminal layout | Historical evidence round; not current patch |
+| [E24 / 0.6.9-m5](evidence/0.6.9-m5-e24-2026-12-27/README.md) | Fast mode, gates, multi-key rotation, Nara Router | Historical change/evidence round; read archive for code/device distinction |
+| [E25 / 0.6.10-m5](evidence/0.6.10-m5-e25-2026-12-27/README.md) | Parity leg, Offline Mode, gates, notification permission | Historical change evidence; E25 owner export is consumed by E27 |
+| [E27 / 0.6.11-m5](evidence/0.6.11-m5-e27-2026-12-27/README.md) | Per-class GPU tuning, remote-save fixes, chat sessions | Historical change evidence over the E25 owner export |
+| [E28 / 0.6.12-m5](evidence/0.6.12-m5-e28-2026-12-27/README.md) | Graphics workload, fast-first, crash isolation, thermal/terminal/history changes | **Device checklist pending**; title/code claims are not a passed E28 device run |
 
 ## Evidence Levels & Integrity Protocol
 
@@ -8,7 +50,7 @@
 - **CI artifact upload contract** (`.github/workflows/android-ci.yml`, `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2`): `droidnux-debug-apk` (30 days), `droidnux-release-apk` (30 days, R8-checked **unsigned — not installable**), `droidnux-reports` (14 days).
 - **Golden rule:** CI pass (`E1`/`E2`) proves buildability only. Physical-device claims (`E3`/`E4`) always cite exact build, commit, CI run, device, Android API, and SHA-256 digest.
 
-## Master Build & Physical-Device Matrix
+## Historical Master Build & Physical-Device Matrix (through `0.6.1-m5`; later rounds are indexed above and in the raw archive)
 
 Primary reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `onyx`)**, Snapdragon 8s Gen 4 / Adreno 825 (Vulkan `1.3.284`), Android 16 (API 36), `arm64-v8a` only, `11,233 MB` total RAM, OS page size `4096 B` (all native `.so` ELF `LOAD` segments verified `0x4000` / 16 KiB aligned in CI).
 
@@ -69,7 +111,7 @@ Primary reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `o
 - `logs.jsonl`: `853e8fc1e49c16a375f2d64da7d13754c18cc53acf816e5a98c86d3a167b9c8c` (64/64 match)
 - `summary-3.txt`: `656bf834da93f150d64fec9d3cc85c8d6e44fb8c8ff88a70ce9f934cc03904f0` (64/64 match)
 
-## Key Verified Capabilities vs Honest Open Gaps
+## Historical Capability Summary vs Historical Open Gaps (through `0.6.1-m5`; use current pending checklist above for current work)
 
 ### Verified (Xiaomi `25053RT47C`, Android 16 / API 36, debug APK)
 - **Native Shell & Security:** Zero `INTERNET`, zero `AccessibilityService`, zero `SYSTEM_ALERT_WINDOW`, zero broad storage permissions; EN/BN localization; DataStore persistence; WorkManager integrity checks (`6 dirs, 5 files`).
@@ -85,7 +127,7 @@ Primary reference device: **Xiaomi `25053RT47C` (Redmi Turbo 4 Pro, `SM8735`, `o
 - **API 29–35 physical devices (`QUAL-01`, `AND-06`)** — zero physical runs below API 36 yet.
 - **Production release signing (`AUD-09`)** — secrets intentionally absent from CI.
 
-## Pending Checklist — `0.5.0-m4-debug` (`versionCode = 9`, PR #11)
+## Historical Pending Checklist — `0.5.0-m4-debug` (`versionCode = 9`, PR #11; superseded by later archives and the current checklist above)
 
 Once CI finishes and `droidnux-debug-apk` is installed on `25053RT47C`, record results here and archive the exported bundle under `docs/testing/evidence/0.5.0-m4-<date>/`:
 

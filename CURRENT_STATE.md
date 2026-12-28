@@ -3,41 +3,78 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: m4-active-0.6.12-m5-e28-gpu-graphics-verified-fastfirst-crashmark-thermalguard-benchmarkhistory
-strategic_priority: GPU-07 + answer quality — E8 proved the failure was not GPU-only: the 0.5B checkpoint looped on both backends because sampling had no repetition penalty and the prompt (1636 tokens) was far beyond what a 630M model can follow. 0.5.9-m4 fixes sampling, prompt size, history depth and the throughput measurement, and moves typing into the terminal itself (Termux model).
-main_head: bd266adcbf829e46d04942f6dfd95ed9fe96d83a # PR #40 merge (CI Maven-mirror hardening); 0.6.11-m5 (code 30, E27) reached main via PR #38 merge f80853ec; this branch adds 0.6.12-m5 (code 31, E28)
-active_branch: arena/91371ebe-droidnux
-candidate_version: 0.6.12-m5 (versionCode 31) — E28 over the owner E27 export (2026-12-27T18:59Z, build bd266adc): remote chat via Nara now WORKS (two ok=true generations after the E27 save fix) and the GPU safe probe passes, but (a) the Extended benchmark's GPU Graphics case stayed NOT_TESTED ("no frame workload is implemented"), (b) GPU loads were still seeded precision-safe (0.47 tok/s chat vs 7.8 tok/s CPU), (c) the 1.5B Q4_K_M died natively during its GPU load while the 0.5B ran fine and the global latch then blocked everything, (d) terminal pressed keys showed no visible state and the 2-row layout must follow the owner's arrangement, (e) an in-app floating ticker pill still overlayed the screen. E28: (a) real OpenGL ES graphics workload (offscreen pbuffer, animated fullscreen quad, 120 frames, glFinish timing + readback checksum) — `gpu_graphics_frame_time` VERIFies with ms/frame+FPS when the render validates, FAILED with the GL reason otherwise; (b) fast Vulkan paths are attempted FIRST on every GPU load (class not fast-failed), guarded by the same 48-token probe — safe mode remains the per-class fallback, never a whole-process throttle; (c) per-model crash auto-recovery: a previous-process IN_FLIGHT latch marks THAT model GPU-unsafe (`crash:<file>`), clears the global latch, and the model loads on CPU thereafter while other models keep offloading (manual latch reset clears the marks but keeps per-class verdicts); (d) thermal guard system for local AI — live thermal reads block local load/generation at SEVERE+ and stop an in-flight answer cleanly (partial text kept, stats say "Stopped: too hot"), cool devices are never throttled; (e) terminal: 2-row default follows the owner layout (row 1 Esc/Ctrl/Alt/Tab/↑/Home/End/^C…, row 2 PgUp/PgDn/Ins/←/↓/→… — ↑ sits exactly above ↓), stored E24/E27 defaults migrate, and every tapped key flashes solid-primary for ~0.7s plus live pressed fill; (f) the floating ticker pill is REMOVED — status text is an inline dismissible card on Home, and finished long tasks (benchmark, diagnostic export, integrity check) post one silent LOW-importance entry to the system notification shade when task notifications are on; (g) NEW durable benchmark history (Runtime screen, newest 20 runs persisted in DataStore) so builds can be trended without re-running the suite; (h) multi-chat polish: session rows show title + last-message preview + count/date + Current badge, with rename. Prior candidate (superseded): 0.6.11-m5 (versionCode 30) — E27 over the owner E25 export (2026-12-27T16:52Z): E23 owner device report: GPU numerics FIXED by pin 6530e17a (0.5B coherent on GPU) but precision-safe mode is slower than CPU and the 1.5B never activated the GPU (stacked 1024 MiB cap + 2.25x RAM gate). 0.6.9-m5 (a) probe-verified GPU fast mode: a precision-safe probe PASS persists a device flag; the next process re-enables the speed set (F16/BFLOAT16/BF16_NATIVE/MMVQ/INTEGER_DOT_PRODUCT/DOT2/FUSION/MULTI_ADD/GRAPH_OPTIMIZE/STREAM_K/NARROW_MUL_MAT/DESCRIPTOR_REUSE/HOST_VISIBLE_VIDMEM) and GPU n_ubatch=32 while coopmat/graph-replay/async/shader-clock/FA-flip stay off and FA+KV-offload stay off in both modes; every GPU load is still probe-verified and a fast failure revokes the flag (tuningMode telemetry in the probe line); tuning seeded at Application.onCreate replacing the library constructor (native default precision-safe). (b) Gates: size cap 1024->2048 MiB (1536 interim in the first E24 commit; 2048 lets the owner's 3B Q4_K_M at 1925 MiB attempt GPU), RAM 2.25x->2.0x+768MB so the 1.5B class offloads (the RAM gate is the binding safety check for the 3B: 4604 MB free required). (c) Terminal: armed Ctrl/Alt/shortcut chips render solid primary + bold (the container tint was indistinguishable). (d) Remote: Nara Router preset (router.bynara.id/v1) + per-provider multi-key failsafe rotation (429->15min / 401,402,403->60min park, automatic next key, masked logs, legacy-key migration + re-sync). (e) E25: CPU parity leg now runs whenever the GPU is active (gpu_parity=MATCH reachable on healthy GPU); master Offline Mode setting (default OFF — full-access test build per owner direction; ON parks remote chat/fetches/downloads and locks the agent broker; persisted + Settings toggle); POST_NOTIFICATIONS runtime grant wired to the task-notifications toggle. (f) Chat UI: professional Markdown rendering (headings, rules, quotes, lists, tables, bold/italic/code/links), tidied Ctx/usage/Out pill strip with hairline usage meter, dynamic composer placeholder for remote providers. (g) E27: per-quant-class GPU fast verification (a Q4_K_M fast failure no longer revokes the proven Q4_0 class; failed classes load precision-safe), remote-save fix (primary Apply persists the remote draft; master opt-in toggle no longer permanently parks remoteChatEnabled; sheet drafts keyed to saved settings; local sections collapse while remote is drafted on), multiple persisted chat sessions (20x300 cap, DataStore JSON), terminal polish (locked tab ends at the lock disc; shortcut rows keep one-line chip size), answer metadata pills + code-fence file titles, 4 verified small store additions (20 entries: SmolLM2-360M Q8_0, Qwen2.5-0.5B Q8_0 + Q4_0, Gemma-3-1B Q4_K_M)
-maturity: M0–M3 + M4 CPU LLM (0.5.4-m4, Schema v5 benchmark export device-confirmed by owner export E4) + M4 GPU LLM offload build/runtime (0.5.5-m4 ggml-vulkan + shaderc) — GPU numerics on Adreno 825 fixed on device by pin 6530e17a (E23 export: probe PASS x2, coherent); GPU-07 stays IN_PROGRESS until fast-mode speed + gpu_parity=MATCH evidence lands, and the probe/latch still gate every GPU load
-technical_authority: live repository soobujmiah/droidnux
-last_verified: 2026-12-27
-evidence_level: 0.6.1-m5 CI 51907442782 PASS and 0.6.2-m5 CI 51918398922 + 51918394684 PASS. Owner device evidence: E11 under docs/testing/evidence/0.6.1-m5-device-2026-12-26/ (CPU build answers, Bangla OK, Close-All fixed, benchmark verified 30 / passed 7 / failed 0) and E12 under docs/testing/evidence/0.6.1-m5-gpu-device-2026-12-26/ (GPU build babbles; after a Vulkan session the CPU model in the same process babbles too, top-1 probability 0.0052; suite verified 28 / failed 2). 0.6.2-m5 and 0.6.3-m5 are CI-only evidence until the next owner export
-uncensored_by_design: 0.6.2-m5 — the app adds no topic restriction, no prohibition list and no privacy/use policy of its own. `AssistantPrompt.Policy.OPEN` (default) tells the model to answer whatever the user asks and to write code or long answers when needed; only the output language and "no invented measured numbers" rules survive. `Policy.GUARDED` keeps the old rule set behind an explicit switch in the AI settings sheet. `AgentPolicyBroker` remains, and it gates *actions* (tool allow-list, risk tiers, confirmations, offline lock) — never content: `PromptInjectionGuard` inspects untrusted file/tool text only, and the user's own instruction is never filtered.
-new_in_e12: in the GPU build, a CPU model loaded after a Vulkan session in the same process produced near-uniform first-token logits (top1=0.0052) and babble, while the CPU-only build of the same commit answered (E11). 0.6.3 frees the llama backend registry after the last unload in GPU builds only and reports `nearUniform=yes(top1=…)`; whether that is the fix is UNPROVEN until an export shows a healthy topLogits for a CPU model loaded after a Vulkan one.
+status: "M0 scoped audit delivered; M1 source remediation implemented; PR #42 CI green; device/runtime gates open"
+documentation_date: 2026-12-27
+active_branch: arena/c196d606-droidnux
+baseline_commit: 9ecfe29b73e880872200bb7994328fb8418e6485
+main_head_at_baseline: 9ecfe29b73e880872200bb7994328fb8418e6485
+candidate_version: "0.6.12-m5 (versionCode 31); no new version or release claimed"
+working_tree: "Committed on arena/c196d606-droidnux for PR #42; no new release or version bump is claimed"
+current_selected_scope: "M0 repository audit / M1 security-reliability remediation; no later M2–M8 milestone selected"
+transformation_m0: "DONE — scoped audit record delivered; audit completion is not remediation completion"
+transformation_m1: "IN_PROGRESS — encrypted credential source slice is present; legacy re-entry and real Android/device validation remain open"
+transformation_m2_to_m8: "NOT_STARTED / NOT_SELECTED"
+maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for the PR #42 patch. PR #42 has real Gradle/CI evidence but no emulator or physical-device qualification"
+feature_counts:
+  verified: 39
+  in_progress: 4
+  implemented_unverified: 18
+  not_started: 150
+  total_unique_ids: 211
+  duplicates: 0
+verified_scope_note: "39 VERIFIED rows are historical, explicitly scoped CI/device claims. GPU-04 is normalized to VERIFIED only for its recorded build/runtime + E6 device scope; GPU-07 remains IN_PROGRESS."
+status_corrections:
+  - "GPU-04: VERIFIED (device) -> VERIFIED with historical scope explicitly recorded; no new promotion"
+  - "AI-06, AI-07, AI-08: IMPLEMENTED_UNVERIFIED -> NOT_STARTED because only unavailable typed descriptors exist"
+current_host_evidence:
+  core: "270/270 passed, 0 failed across 37 classes; temporary host runner, not Gradle/real JUnit"
+  encrypted_datastore_harness: "PASSED with fake cipher and temporary in-memory AndroidX-compatible stubs; not real Keystore/DataStore"
+  credential_cipher_compile: "RC=0 with temporary Android API stubs; real Keystore/GCM not executed"
+  credential_storage_host_stub_tests: "4/4 passed with temporary Android/Robolectric/DataStore stubs; not real Robolectric/Keystore"
+  keystore_capability_probe_compile: "RC=0 with temporary Android API stubs"
+  viewmodel_focused_compile: "RC=0 with warnings only; temporary stubs, not a full app build"
+  remote_http: "11/11 passed on host loopback"
+  bionic_cancellation: "1/1 passed with temporary descriptor stub"
+  baseline_ci: "Historical run 52161132595 green with 42 JVM tests; not current-patch CI"
+current_ci_evidence:
+  pr: "42"
+  source_commit: "445c4f665c1aa444066c721cfd82ebe36953f1ff"
+  pull_request_run: "52256698892 — SUCCESS: Build, Test, Lint & Package APKs"
+  push_run: "52256692849 — SUCCESS: main CPU and GPU jobs"
+  core_jvm: "270/270 passed, 0 failed, 0 skipped (real Gradle/JUnit)"
+  app_robolectric: "49/49 passed, 0 failed, 0 skipped (real Gradle/Robolectric)"
+  lint: "0 errors, 89 warnings; debug lint passed"
+  apk: "Debug and unsigned release APK assembly, 16 KiB ELF alignment, permissions and provenance checks passed"
+  gpu_apk: "Push-run GPU debug APK passed required Khronos spirv-val and Vulkan linkage checks"
 active_blockers:
-  - Production release signing secrets not configured in GitHub Actions (AUD-09, unsigned-release-not-installable)
-  - API 29–35 physical-device coverage remains open (QUAL-01 IN_PROGRESS; AND-06 IN_PROGRESS; AUD-10)
-  - GPU numerics on Adreno 825 are wrong (GPU-07): 0.5.8-m4 ships the precision-safe experiment, but "GPU works" stays unproven until a run reports gpu_parity=MATCH and ai_llm_backend_coherence PASSED
-  - GPU offload gates (current): size cap 2048 MiB, RAM gate 2.0x GGUF + 768 MB free (E24/E25); >=2048 MiB stays CPU-only. Precision-safe prefill is 1-token micro-batch, probe-verified fast mode uses 32 — safe-mode prefill cost is why E23 GPU chat felt CPU-slow; fast-mode speed is the E24/E25 device check
-  - GPU load still pays gpuWarmupMs≈11.2 s of shader compilation (GPU-07 / GPU-03)
-  - SM8735 missing from published Google LiteRT Qualcomm supported SoC list (verify QAIRT QnnTypes.h enum before NPU-02)
-  - L1 Linux distros (ADR-0002 zproot MIT vs PRoot GPL-2.0, LNX-03) pending device spike under M6; M6.5 GUI/Floating remains NOT_STARTED; NET-01 ADR flavor split remains open as hardening (0.6.5-m5 ships the default-OFF runtime opt-in gate instead)
-  - E25 owner export (0.6.10-m5, 2026-12-27T16:52Z) exercised: Offline Mode ON/OFF toggles worked and synced; 3B preflight correctly RAM-gate refused (4618 MB needed > free); Nara model fetch verified (52 models, keyVerified=true); GPU precision-safe probe PASS x3 with coherent chat but 0.4-4.5 tok/s vs CPU 20-30 tok/s (safe-mode structure: ubatch=1 + fp32 paths); the one fast-mode attempt (1.5B Q4_K_M) failed and revoked the GLOBAL fast flag (per-class in E27); remote chat never enabled in practice (sheet saved enabled=false; master opt-in toggle permanently parked the preference — both fixed in E27); extended benchmark ran with no model loaded (coherence/parity NOT_TESTED, gpu_parity stayed UNKNOWN by procedure). E27 items are IMPLEMENTED_UNVERIFIED until the E27 export
-  - A 16x throughput cliff was observed inside one E7 session (1.66 tok/s vs 26.40 tok/s); 0.5.8-m4 attributes failures through gpu_latch_history instead of guessing — re-measure with the new fields
-next_gate: owner installs 0.6.12-m5-gpu-debug and exports E28 — (a) Extended benchmark: `gpu_graphics_frame_time` must be VERIFIED with an fps value (was NOT_TESTED); (b) GPU speed: load 0.5B Q4_0 on GPU in a FRESH install state — first load attempts fast paths (probe log `tuningMode=fast`), chat tok/s should approach/beat CPU; then run Extended benchmark WITH the GPU model loaded for `gpu_parity` (closes GPU-07 when MATCH); (c) crash isolation: load 1.5B Q4_K_M on GPU once — if it dies again, relaunch must log "GPU crash auto-recovery", clear the latch, load THAT model on CPU, and the 0.5B must still offload; (d) thermal: no action needed while cool (guard never throttles); if the phone ever shows SEVERE+, local load/generation pauses with a clear notice and resumes after cooling; (e) terminal: fresh/key-bar-reset shows the 2-row owner layout (Esc…↑ Home End ^C top line; PgUp PgDn Ins ← ↓ → second line, ↑ above ↓), tap any key and it lights up; (f) notices: no floating pill anywhere — benchmark/diagnostic completion appears once in the notification shade (task notifications ON), statuses show as the Home notice card; (g) Runtime shows Benchmark history after a run and keeps it across restart (Clear button works); (h) Chats: rename a session, preview/count/current badge render, rename persists across restart
-``````
+  - "M1-SEC-06: encrypted-write/recovery source slice is implemented and PR #42 CI is green; legacy plaintext requires explicit re-entry; real Android Keystore/GCM, device DataStore upgrade/corruption, canary export/backup, emulator and physical-device validation remain pending"
+  - "Real JNI/NDK stress, physical-GPU correctness/thermal tests, API 29–35 device coverage, and production release signing remain open"
+  - "Emulator instrumentation execution and physical-device validation for the current patch are pending; instrumentation-test compilation passed in CI but is not device execution"
+  - "GPU-07 numerics/parity/fast-path speed and current device acceptance remain open"
+  - "API 29–35 physical-device coverage remains open under QUAL-01/AND-06"
+  - "Production release signing secrets remain unconfigured; unsigned release artifacts are not a signed release"
+next_gate: "Complete M1-SEC-06 real Android Keystore/GCM and device DataStore legacy recovery, corruption, ciphertext-at-rest, and canary export/backup tests; run emulator/physical-device and native stress validation; do not mark AI-16 VERIFIED without required evidence"
+owner_device_pending: "The E28/0.6.12-m5 checklist is a pending device test plan, not a passed current device run; see docs/testing/evidence/0.6.12-m5-e28-2026-12-27/"
+prompt_policy: "Existing product decision preserved: AssistantPrompt Policy.OPEN is the default; the agent broker gates actions, not the user's content. Security and permission invariants still apply."
+security_invariants: "Offline-first operation; opt-in/disclosed networking; no hidden telemetry; no secrets in logs/exports/backups/unencrypted storage; no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action; SAF for authorized external documents; preserved Android sandbox boundaries"
+evidence_level: "Current PR #42 patch: real Gradle/JUnit/Robolectric/lint/APK CI (E1/E2) plus supplemental host/stub checks. Emulator and physical-device evidence remain separate and are not inherited from historical runs."
+```
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **211 unique IDs, 1 master table, 0 duplicates**)
 
-- **`VERIFIED`: 39** (11 M1 + 7 M2 [`LNX-01` = store/contract scope] + 7 M3 + 12 M4: `AI-01..03` offline SAF scope, `AI-04` CPU `llama.cpp v1.2.0`, `AI-05` hash + `dim=896` neural, `AGT-01..03`, `AGT-05..07`, `SEC-07`; scoped to CI + Xiaomi `25053RT47C` / Android 16 API 36 debug APK)
-- **`IN_PROGRESS`: 3** (`AND-06`, `QUAL-01`, `GPU-07` — Vulkan numerics parity; E20 still failing, E23 owner-verified GPU numerics fixed (0.5B coherent on GPU); 0.6.11-m5 (E27): fast verification is now per quantization class (E25 export: one 1.5B Q4_K_M fast failure revoked the proven 0.5B Q4_0 fast flag globally); E27 owner export pending (per-class ladder + gpu_parity=MATCH with a model loaded))
-- **`IMPLEMENTED_UNVERIFIED`: 21** (`NPU-01`, `AI-06`, `AI-07`, `AI-08`, `AI-12`, `AI-17`, `AI-18`, `NET-02`, `NET-05`, `BENCH-01..12`)
-- **`NOT_STARTED`: 148** (planned across `M4.x` – `M8`, incl. `M6.5`)
+- **`VERIFIED`: 39** — historical scoped CI/device evidence; includes `GPU-04` only for its recorded historical GPU build/runtime + E6 device scope.
+- **`IN_PROGRESS`: 4** — `AND-06`, `QUAL-01`, `GPU-07`, `AI-16` (M1-SEC-06 source remediation; runtime pending).
+- **`IMPLEMENTED_UNVERIFIED`: 18** — `NPU-01`, `AI-12`, `AI-17`, `AI-18`, `NET-02`, `NET-05`, `BENCH-01..12`.
+- **`NOT_STARTED`: 150** — includes `AI-06`, `AI-07`, `AI-08`; only unavailable typed media descriptors exist.
 
 ## Authoritative Entry Points
 
-- Documentation graph & update matrix: [`docs/DOCUMENTATION_MAP.md`](docs/DOCUMENTATION_MAP.md)
+- Documentation graph & mandatory update matrix: [`docs/DOCUMENTATION_MAP.md`](docs/DOCUMENTATION_MAP.md)
 - Single master feature table: [`docs/FEATURE_CATALOG.md`](docs/FEATURE_CATALOG.md)
-- Step-by-step blueprint: [`docs/ROADMAP.md`](docs/ROADMAP.md) · Live ledger: [`docs/PROGRESS.md`](docs/PROGRESS.md)
-- Consolidated device evidence & test reports: [`docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) · Raw archives: [`docs/testing/evidence/README.md`](docs/testing/evidence/README.md)
-- Repository audit (`AUD-01..10`): [`docs/research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](docs/research/FULL_REPOSITORY_AUDIT_2026-12-24.md)
+- Current transformation roadmap + labelled legacy plan: [`docs/ROADMAP.md`](docs/ROADMAP.md)
+- Live ledger: [`docs/PROGRESS.md`](docs/PROGRESS.md)
+- Transformation report: [`docs/research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](docs/research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md)
+- Refreshed security/reliability audit: [`docs/research/M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md`](docs/research/M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md)
+- Consolidated evidence & current host results: [`docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md)
+- Raw archive index: [`docs/testing/evidence/README.md`](docs/testing/evidence/README.md)
+- Historical full-repository audit (`AUD-01..10`): [`docs/research/FULL_REPOSITORY_AUDIT_2026-12-24.md`](docs/research/FULL_REPOSITORY_AUDIT_2026-12-24.md)
