@@ -16,6 +16,7 @@ import io.droidnux.app.ui.components.XenoTelemetryConstellation
 import io.droidnux.app.ui.theme.DroidNuxTheme
 import io.droidnux.app.ui.theme.shouldAnimateXeno
 import io.droidnux.core.model.ThemeMode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,7 +50,10 @@ class XenoWorkstationTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onAllNodesWithText("NOT SAMPLED").assertCountEquals(3)
+        assertEquals(
+            3,
+            composeRule.onAllNodesWithText("NOT SAMPLED").fetchSemanticsNodes().size,
+        )
     }
 
     @Test
