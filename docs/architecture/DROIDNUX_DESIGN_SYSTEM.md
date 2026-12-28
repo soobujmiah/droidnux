@@ -1,11 +1,11 @@
 # DroidNux Design System
 
-- **Status:** `IN_PROGRESS` — PR #44 contains the original M2 source and incremental Xeno X3–X6 slices under owner-selected `x3_x7_owner`; CI passed only at historical `941ca8e`, while final-head Gradle/Compose/lint/APK/GPU CI and emulator/physical-device acceptance remain pending.
+- **Status:** `IN_PROGRESS` — PR #44 contains the original M2 source and incremental Xeno X3–X6 slices under owner-selected `x3_x7_owner`; source Gradle/Compose/lint/APK/GPU CI passed at `4e6a76b`, while emulator/physical-device acceptance remains pending.
 - **Date:** 2026-12-27 (UTC)
 - **Baseline:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged), version `0.6.12-m5`, `versionCode = 31`.
 - **Branch:** `arena/17035b9a-droidnux`.
 - **Scope:** original visual identity, shared tokens, reusable components, motion/accessibility rules, and the visual foundation for the Command Center and assistant, plus incremental Xeno X3–X6 source integrations. This is the transformation M2 label, not the legacy execution/terminal M2 milestone.
-- **Owner-authorized Xeno overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) records the X0–X7 track and X2 prototype. The owner-selected `x3_x7_owner` scope authorizes incremental implementation using real `MainUiState`; X7 remains pending final-head CI and named-device acceptance.
+- **Owner-authorized Xeno overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) records the X0–X7 track and X2 prototype. The owner-selected `x3_x7_owner` scope authorizes incremental implementation using real `MainUiState`; X7 remains pending named-device acceptance; source CI at `4e6a76b` is not device qualification.
 
 ## 1. Design intent
 
@@ -134,15 +134,14 @@ Screens may add feature-specific content, but must use these shared surfaces, ty
 
 ## 7. Verification and evidence boundary
 
-This document records design/source evidence, not a device-verified redesign. **Historical** PR #44 source at `941ca8e` passed pull-request run `52325503804` (main job `161830836238`) and push run `52325492217` (main job `161830796323`; GPU job `161830796827`): app/core unit and Robolectric/Compose tests (**core 270/270; app 62/62**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. That source had **523 keys per locale**. Current Xeno static checks pass with **537 keys per locale**, key-set parity and no placeholder multiset mismatches. Final-head push/PR CI is pending and is not inferred from the historical result.
+This document records design/source evidence, not a device-verified redesign. **Historical** PR #44 source at `941ca8e` passed pull-request run `52325503804` (main job `161830836238`) and push run `52325492217` (main job `161830796323`; GPU job `161830796827`): app/core unit and Robolectric/Compose tests (**core 270/270; app 62/62**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. That source had **523 keys per locale**. Current Xeno static checks pass with **537 keys per locale**, key-set parity and no placeholder multiset mismatches. Xeno source CI passed at `4e6a76b`: push run `52352706117` (main job `161924198355`, GPU job `161924198014`) and PR run `52352712058` (main job `161924217839`; GPU skipped for the pull-request event). Exact numeric test/lint counts and APK hashes were not readable because log/artifact downloads returned `EOF`.
 
 The snapshot reports captured graphics/RAM/thermal/power-save/low-memory state only; checking/unavailable values are explicit and GPU/Vulkan presence does not infer compute capability. The Xeno assistant, operations and telemetry likewise use real state or explicit unavailable values.
 
 The remaining required evidence is:
 
-1. final-head push/PR CI, including unit/Robolectric/Compose tests, lint, instrumentation compilation, APK and GPU checks;
-2. emulator and physical-device visual checks at compact/large sizes and large font scale;
-3. gesture, reduced-motion and TalkBack checks on a supported device, followed by X7 owner acceptance;
-4. continued application-wide capability-specific tests; voice/audio, tool, sensor and invented telemetry states remain unimplemented.
+1. emulator and physical-device visual checks at compact/large sizes and large font scale;
+2. gesture, reduced-motion and TalkBack checks on a supported device, followed by X7 owner acceptance;
+3. continued application-wide capability-specific tests; voice/audio, tool, sensor and invented telemetry states remain unimplemented.
 
-Until final-head CI and device evidence exist, X3–X6 remain `IN_PROGRESS` and X7 remains `PENDING`; existing historical `VERIFIED` feature rows are not automatically extended to this patch.
+Source CI at `4e6a76b` is complete, but device evidence is still required: X3–X6 remain `IN_PROGRESS` and X7 remains `PENDING`; existing historical `VERIFIED` feature rows are not automatically extended to this patch.

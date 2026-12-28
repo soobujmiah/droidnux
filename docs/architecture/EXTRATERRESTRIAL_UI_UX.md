@@ -3,11 +3,11 @@
 - **Status:** X0 audit and X1 architecture complete; X2 prototype complete; owner-selected **`x3_x7_owner`** authorizes incremental X3–X7 work. X3 assistant, X4 subsystems and X5 interaction/motion source slices are **IN_PROGRESS**; X6 verification is **IN_PROGRESS**; X7 final acceptance is **PENDING**.
 - **Date:** 2026-12-27 (UTC)
 - **Branch / PR:** `arena/17035b9a-droidnux` / PR #44 (open).
-- **Evidence anchors:** historical source CI at `941ca8e`; documentation head `a0e7ae8`. These do not qualify the final Xeno head, whose push/PR CI is pending.
+- **Evidence anchors:** Xeno source CI passed at `4e6a76b` (push `52352706117`, PR `52352712058`); historical source CI at `941ca8e`; documentation head `a0e7ae8`. The source CI result does not qualify emulator/physical-device behavior or X7 acceptance.
 - **Scope:** application-wide extraterrestrial assistant-workstation UI/UX, implemented incrementally with real `MainUiState` while preserving existing business logic, routes, state ownership, persistence, permissions, AI/provider integrations, terminal lifecycle, callbacks, accessibility and security controls. Voice, tool, sensor and telemetry state must never be fabricated.
 - **Evidence boundary:** the HTML prototype is a design artifact; Compose source and tests are separate implementation evidence. Neither is an Android device screenshot, emulator/physical-device result, performance qualification or X7 owner acceptance.
 
-> **বাংলা সারাংশ:** মালিকের নির্বাচিত `x3_x7_owner` সুযোগ অনুযায়ী X3–X6-এর বাস্তব Android source incrementগুলো রাখা হচ্ছে। target শুধু dark theme বা রঙ নয়; organic-mechanical, bioluminescent, holographic assistant workstation গড়ে তোলা। live routes, state, callbacks, accessibility এবং security সংরক্ষিত থাকবে; voice, tool, sensor বা telemetry state fabricated হবে না। final-head CI ও owner device evidence-এর পর X7 acceptance হবে।
+> **বাংলা সারাংশ:** মালিকের নির্বাচিত `x3_x7_owner` সুযোগ অনুযায়ী X3–X6-এর বাস্তব Android source incrementগুলো রাখা হচ্ছে। target শুধু dark theme বা রঙ নয়; organic-mechanical, bioluminescent, holographic assistant workstation গড়ে তোলা। live routes, state, callbacks, accessibility এবং security সংরক্ষিত থাকবে; voice, tool, sensor বা telemetry state fabricated হবে না। source CI `4e6a76b` passed; owner device evidence-এর পর X7 acceptance হবে।
 
 ## 1. X0 — Existing Design Audit
 
@@ -40,7 +40,7 @@ Relevant existing anchors:
 | Reduced-motion and TalkBack regression coverage | `AssistantCoreAccessibilityTest.kt`, `ResponsiveComponentsTest.kt` | Preserve existing test tags/semantics where possible and add new prototype/production coverage separately. |
 | Navigation routes and adaptive rail/bottom navigation | `DroidNuxDestination.kt`, `DroidNuxApp.kt` | Routes and callbacks remain unchanged; visual shell can evolve without changing destination identity. |
 | EN/BN resource catalog | Historical audit baseline: 523 strings per locale; current Xeno resources: 537 with key-set and placeholder-multiset parity | Parity is necessary but not sufficient; hard-coded screen text must also be audited and localized. |
-| Existing CI evidence | PR #44 source and documentation runs passed at historical `941ca8e` | Historical CI evidence does not qualify the new Xeno source, final head or any device behavior; fresh CI is pending. |
+| Existing CI evidence | Historical PR #44 runs passed at `941ca8e`; Xeno source push/PR runs passed at `4e6a76b` | Source CI does not qualify emulator/physical-device behavior or X7 acceptance; device evidence remains pending. |
 
 ### 1.3 Incomplete or generic patterns requiring architectural redesign
 
@@ -100,7 +100,7 @@ The proposed identity is **DroidNux Xeno Workstation**: an organic-mechanical in
 
 ### 2.3 Central token contract
 
-The existing `DroidNuxDesignTokens` remains the compatibility source. The proposed extension below is now partially centralized in the X3 source slice; final-head compilation and device/layout verification remain pending.
+The existing `DroidNuxDesignTokens` remains the compatibility source. The proposed extension below is now partially centralized in the X3 source slice; source compilation/CI passed at `4e6a76b`, and device/layout verification remains pending.
 
 | Token role | Dark proposal | Light proposal | Purpose |
 |---|---|---|---|
@@ -209,12 +209,12 @@ Performance requirements for later verification on the reference Redmi Turbo 4 P
 |---|---|---|---|
 | X0 Audit | PR #44/source audit, screen gap report, rendering constraints | **COMPLETE — design audit only** | This document reviewed; no runtime claim. |
 | X1 Architecture | Token contract, component architecture, state/motion/rendering policy | **COMPLETE — proposed architecture** | Owner review of visual grammar and technical boundaries. |
-| X2 Prototype | Interactive high-fidelity Command Center prototype | **COMPLETE — design artifact awaiting review** | Owner reviews [HTML prototype](../design/extraterrestrial-command-center-prototype.html); no live app wiring. |
-| X3 Assistant Experience | Compose spatial entity, real-state motion and assistant integration | **IN_PROGRESS — source slice present** | Final-head Compose/Robolectric tests, EN/BN semantics and reduced-motion coverage; owner device review pending. |
-| X4 Subsystem Transformation | Home, AI, Runtime/Capabilities, Terminal, Workspace, Diagnostics, Settings/About | **IN_PROGRESS — incremental source integrations present** | One coherent design language; final-head regression/screen tests and device review pending; existing behavior/routes preserved by constraint. |
-| X5 Interaction & Motion | Spatial transitions, expansion/collapse, meaningful gestures and optional feedback | **IN_PROGRESS — source policy present** | No decorative continuous rendering or input blocking; final-head reduced-motion/interaction tests and device gesture/performance checks pending. |
-| X6 Verification | Static checks, builds, unit/Compose/instrumentation/lint/APK and visual captures | **IN_PROGRESS** | Static/hygiene checks passed; final-head CI and compact/normal phone, large-font, light/dark, reduced-motion and reference-device evidence pending. |
-| X7 Final Acceptance | Owner review and final qualification | **PENDING / NOT_STARTED** | All acceptance criteria supported by actual final-head CI and named device evidence; owner testing follows CI. |
+| X2 Prototype | Interactive high-fidelity Command Center prototype | **COMPLETE — design artifact** | Owner-selected `x3_x7_owner` authorizes incremental implementation; the [HTML prototype](../design/extraterrestrial-command-center-prototype.html) has no live app wiring. |
+| X3 Assistant Experience | Compose spatial entity, real-state motion and assistant integration | **IN_PROGRESS — source slice present** | Source Compose/Robolectric tests passed at `4e6a76b`; EN/BN semantics, reduced-motion and owner device review remain pending. |
+| X4 Subsystem Transformation | Home, AI, Runtime/Capabilities, Terminal, Workspace, Diagnostics, Settings/About | **IN_PROGRESS — incremental source integrations present** | Source regression/screen tests passed at `4e6a76b`; coherent visual/device review remains pending; existing behavior/routes preserved by constraint. |
+| X5 Interaction & Motion | Spatial transitions, expansion/collapse, meaningful gestures and optional feedback | **IN_PROGRESS — source policy present** | Source reduced-motion/interaction tests passed at `4e6a76b`; no decorative continuous rendering or input blocking; device gesture/performance checks pending. |
+| X6 Verification | Static checks, builds, unit/Compose/instrumentation/lint/APK and visual captures | **IN_PROGRESS** | Static/hygiene and source CI passed at `4e6a76b`; compact/normal phone, large-font, light/dark, reduced-motion and reference-device evidence pending. |
+| X7 Final Acceptance | Owner review and final qualification | **PENDING / NOT_STARTED** | All acceptance criteria require actual named-device evidence; source CI at `4e6a76b` is not device acceptance. |
 
 ## 4. Acceptance Criteria and Evidence Status
 
@@ -222,15 +222,15 @@ Performance requirements for later verification on the reference Redmi Turbo 4 P
 |---|---|
 | Recognizable original alien-tech identity | **X2 prototype and X3–X6 source direction present — final app/device review pending** |
 | No generic Material dashboard appearance | **Incremental conversion present; full visual review pending** |
-| Immersive sophisticated Command Center | **X2 prototype and production source integration present; final-head CI/device evidence pending** |
-| Distinctive meaningful assistant presence | **Compose spatial entity and real-state resolver present; final-head CI/device evidence pending** |
-| Useful integrated animation | **State-driven source policy present; final-head and reduced-motion/device checks pending** |
+| Immersive sophisticated Command Center | **X2 prototype and production source integration present; source CI passed at `4e6a76b`, device evidence pending** |
+| Distinctive meaningful assistant presence | **Compose spatial entity and real-state resolver present; source CI passed at `4e6a76b`, device evidence pending** |
+| Useful integrated animation | **State-driven source policy and source tests present; reduced-motion/device checks pending** |
 | Coherent design across major subsystems | **Incremental integrations present; complete visual review pending** |
-| Functional rather than decorative interactions | **Existing callbacks preserved and pointer consumption removed; gesture/device verification pending** |
-| Existing functionality preserved | **Required source constraint; regression CI and device verification pending** |
+| Functional rather than decorative interactions | **Existing callbacks preserved and pointer consumption removed; source tests passed, gesture/device verification pending** |
+| Existing functionality preserved | **Required source constraint; source regression CI passed at `4e6a76b`, device verification pending** |
 | Reference-hardware performance | **NOT_MEASURED** |
-| Accessibility, localization, privacy and offline-first | **Constraints and source tests present; full final-head/device verification pending** |
-| Evidence-supported claims | **Static checks plus historical source CI only; final-head CI/device verification pending** |
+| Accessibility, localization, privacy and offline-first | **Constraints and source tests present; full device verification pending** |
+| Evidence-supported claims | **Static checks and source CI at `4e6a76b` passed; device verification and X7 acceptance pending** |
 
 ## 5. Prototype Use and Review Boundary
 
@@ -238,7 +238,7 @@ Open [`docs/design/extraterrestrial-command-center-prototype.html`](../design/ex
 
 The prototype intentionally shows **no live telemetry**: measurements are `NOT SAMPLED`, operations are `NONE`, and model/runtime values are not connected to Android state. Its purpose remains a visual reference for the owner-authorized X3/X4 implementation; it is not a screenshot, an Android emulator capture, a physical-device test or proof of performance.
 
-The owner-selected `x3_x7_owner` scope authorizes incremental implementation. X7 remains gated on final-head CI and actual named-device evidence. PR #44 stays open and existing work is not discarded.
+The owner-selected `x3_x7_owner` scope authorizes incremental implementation. X7 remains gated on actual named-device evidence; source CI at `4e6a76b` is complete but is not device acceptance. PR #44 stays open and existing work is not discarded.
 
 ### X2 static and interaction checks (2026-12-27)
 
@@ -248,6 +248,6 @@ The following checks were executed against the design artifact; they are **not**
 - EN/BN validation passed for **88 text bindings** and **9 accessibility-label bindings**, with paired keys and text-only localization updates.
 - `node --check` passed for the inline JavaScript.
 - A temporary JSDOM harness outside the repository passed interaction smoke checks for English/Bengali switching, ARIA labels, light/dark theme, compact layout, design-only assistant actions and OS reduced-motion changes. No browser engine, Android emulator or physical device was available for a visual render.
-- `git diff --check` and `scripts/verify_repo_hygiene.sh` passed. These checks do not change the historical CI evidence anchors above.
+- `git diff --check` and `scripts/verify_repo_hygiene.sh` passed. These checks do not change the source CI evidence anchors above or provide device acceptance.
 
 The prototype remains a self-contained design artifact. It does not read Android state, execute terminal/workspace operations, request permissions, or claim live telemetry.

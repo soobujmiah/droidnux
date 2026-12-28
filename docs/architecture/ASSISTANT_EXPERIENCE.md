@@ -1,9 +1,9 @@
 # DroidNux Assistant, Navigation, Voice & Sound Experience
 
-- **Status:** design contract complete; incremental Xeno X3–X6 source integration is **IN_PROGRESS** under owner-selected `x3_x7_owner`. Historical CI at `941ca8e` does not qualify the final head; final-head CI and emulator/physical-device accessibility/visual acceptance remain pending. X7 owner acceptance is **PENDING**; voice/audio and invented tool/sensor/telemetry states remain `NOT_STARTED`. Graphics labels do not claim inferred Vulkan compute capability.
+- **Status:** design contract complete; incremental Xeno X3–X6 source integration is **IN_PROGRESS** under owner-selected `x3_x7_owner`. Source CI passed at `4e6a76b`; emulator/physical-device accessibility/visual acceptance remains pending. X7 owner acceptance is **PENDING**; voice/audio and invented tool/sensor/telemetry states remain `NOT_STARTED`. Graphics labels do not claim inferred Vulkan compute capability.
 - **Date:** 2026-12-27 (UTC)
 - **Authoritative companions:** [DroidNux Design System](DROIDNUX_DESIGN_SYSTEM.md), [Product Blueprint](../PRODUCT_BLUEPRINT.md).
-- **Owner-authorized Xeno overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) records the X0–X7 track and X2 prototype. The real-state resolver remains the policy boundary; `x3_x7_owner` authorizes incremental X3–X6 implementation, while X7 still requires final-head CI and named-device acceptance.
+- **Owner-authorized Xeno overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) records the X0–X7 track and X2 prototype. The real-state resolver remains the policy boundary; `x3_x7_owner` authorizes incremental X3–X6 implementation, while X7 still requires named-device acceptance; source CI at `4e6a76b` is not device qualification.
 
 ## 1. Product information architecture
 
@@ -133,4 +133,4 @@ Every existing subsystem must eventually receive the same attention: purpose, cu
 
 ## 8. Verification boundary
 
-Source integration is not device qualification. Current static EN/BN checks pass with **537 keys per locale**; historical CI at `941ca8e` does not qualify the Xeno head. Required evidence includes final-head push/PR unit/Robolectric tests for state resolution, Compose navigation/render tests, EN/BN parity, lint/APK/CPU/GPU CI, and physical-device/emulator checks for responsive layout, gestures, large fonts, reduced motion, TalkBack and performance. X7 acceptance follows that evidence. Voice, sound, tool, sensor and invented telemetry states remain unimplemented until their own authorized slices and acceptance tests exist.
+Source integration is not device qualification. Current static EN/BN checks pass with **537 keys per locale**; Xeno source CI passed at `4e6a76b` (push `52352706117`, PR `52352712058`). Required remaining evidence is physical-device/emulator checks for responsive layout, gestures, large fonts, reduced motion, TalkBack and performance. X7 acceptance follows that evidence. Voice, sound, tool, sensor and invented telemetry states remain unimplemented until their own authorized slices and acceptance tests exist.
