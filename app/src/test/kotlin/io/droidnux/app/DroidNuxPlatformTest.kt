@@ -210,7 +210,9 @@ class DroidNuxPlatformTest {
     @Test
     fun dataStoreRemoteKeyRing_malformedValueIsUnknownAndCorrupt() = runTest {
         val repo = DataStoreSettingsRepository(context, credentialCipher = FakeRemoteCredentialCipher())
-        val provider = "ring-malformed-test-${UUID.randomUUID()}"
+        // The repository hashes unsafe/long provider IDs; keep this raw-key fixture in the
+        // same safe format so the malformed value is actually read by the repository.
+        val provider = "ring-malformed-${UUID.randomUUID().toString().replace("-", "").take(8)}"
         val field = DataStoreSettingsRepository::class.java.getDeclaredField("dataStore")
         field.isAccessible = true
         @Suppress("UNCHECKED_CAST")
