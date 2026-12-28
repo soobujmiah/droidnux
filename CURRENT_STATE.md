@@ -3,23 +3,23 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: "M0 scoped audit delivered; M1 source remediation implemented; PR #43 merged; transformation M2 design slice IN_PROGRESS; device/runtime gates open"
-documentation_date: 2026-12-28
+status: "M0 scoped audit delivered; M1 source remediation implemented; PR #43 merged; owner-selected x3_x7_owner X3–X6 source slices IN_PROGRESS; final-head CI and X7 owner-device acceptance PENDING"
+documentation_date: 2026-12-27
 active_branch: arena/17035b9a-droidnux
 current_branch_base: c935c5f2b402f1fe46f67473d5d971c4495f647f
-current_pr: "44 (open; source head 941ca8e47199d9dbed4115926779cc8e3beb92b7; CI green; documentation-only reconciliation may advance the branch head)"
+current_pr: "44 (open; incremental Xeno X3–X6 source; historical CI at 941ca8e is not current-head evidence; final push/PR CI pending)"
 previous_pr: "43 (merged; merge commit c935c5f2b402f1fe46f67473d5d971c4495f647f)"
 baseline_commit: c935c5f2b402f1fe46f67473d5d971c4495f647f
 main_head_at_baseline: c935c5f2b402f1fe46f67473d5d971c4495f647f
 original_audit_baseline_commit: 9ecfe29b73e880872200bb7994328fb8418e6485
 candidate_version: "0.6.12-m5 (versionCode 31); no new version or release claimed"
-working_tree: "PR #44 design slice is committed and CI-green at source 941ca8e, including shared subsystem headers and the real captured-value Command Center snapshot; the full application-wide futuristic transformation and device/accessibility gates remain in progress"
-current_selected_scope: "Full application-wide futuristic design, truthful assistant states, capability-aware voice/audio architecture, task navigation, consistent subsystems, real telemetry, accessibility, tests and documentation; M2 design is the current first slice, later requirements remain pending—not rejected"
+working_tree: "PR #44 contains X0–X2 design artifacts and incremental X3–X6 Compose source integrations, including the spatial assistant, shared subsystem headers and captured-value snapshots; final-head CI, device/accessibility evidence and X7 acceptance remain pending"
+current_selected_scope: "Owner-selected x3_x7_owner: implement X3–X7 incrementally using real MainUiState; preserve Material state, callbacks, shared components, test tags, accessibility behavior and EN/BN localization; never fabricate voice, tool, sensor or telemetry state; provide static/CI evidence and leave owner device testing afterward"
 transformation_m0: "DONE — scoped audit record delivered; audit completion is not remediation completion"
 transformation_m1: "IN_PROGRESS — encrypted credential source slice and real-device instrumentation coverage are present; legacy re-entry and real Android/device execution remain open; device validation follows the design gate"
-transformation_m2: "IN_PROGRESS — PR #44 source slice and CI passed at 941ca8e, including SubsystemHeader, SystemSnapshotCard, six subsystem screen integrations and EN/BN resources; emulator/physical-device visual, large-font, reduced-motion and TalkBack evidence remains pending; voice/audio not implemented"
+transformation_m2: "IN_PROGRESS — PR #44 original M2 source and separate incremental Xeno X3–X6 slices are present; CI passed only at historical 941ca8e; final-head CI and emulator/physical-device visual, gesture, large-font, reduced-motion and TalkBack evidence remain pending; voice/audio and invented tool/sensor/telemetry states are not implemented"
 transformation_m3_to_m8: "NOT_STARTED / PENDING — full application-wide requirements remain open; no completion or rejection is inferred"
-maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for PR #43 or PR #44. PR #43 and PR #44 have real Gradle/CI evidence; neither has emulator or physical-device execution for this patch. The M2 design slice still requires device/accessibility evidence and the remaining application-wide transformations"
+maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings and selected GPU offload behavior; it is not evidence for PR #43, PR #44 or the Xeno slices. PR #43 and historical PR #44 source at 941ca8e have real Gradle/CI evidence; the final Xeno head and its emulator/physical-device execution remain unverified. X3–X6 are IN_PROGRESS and X7 awaits owner acceptance"
 feature_counts:
   verified: 39
   in_progress: 4
@@ -67,29 +67,30 @@ active_blockers:
   - "GPU-07 numerics/parity/fast-path speed and current device acceptance remain open"
   - "API 29–35 physical-device coverage remains open under QUAL-01/AND-06"
   - "Production release signing secrets remain unconfigured; unsigned release artifacts are not a signed release"
-next_gate: "Obtain emulator/physical-device visual, large-font, reduced-motion and TalkBack evidence for PR #44, then execute RemoteCredentialAndroidTest.kt and complete M1-SEC-06 Keystore/GCM/device DataStore/canary/native validation; continue the remaining application-wide design and capability slices. Do not mark AI-16 VERIFIED without required evidence"
+next_gate: "Obtain final-head push/PR CI for PR #44, then owner emulator/physical-device visual, gesture, large-font, reduced-motion, TalkBack and performance evidence for X3–X6 before X7 acceptance. Subsequently execute RemoteCredentialAndroidTest.kt and complete M1-SEC-06 Keystore/GCM/device DataStore/canary/native validation; continue remaining capability slices. Do not mark AI-16 VERIFIED without required evidence"
 owner_device_pending: "The E28/0.6.12-m5 checklist is a pending device test plan, not a passed current device run; see docs/testing/evidence/0.6.12-m5-e28-2026-12-27/"
 prompt_policy: "Existing product decision preserved: AssistantPrompt Policy.OPEN is the default; the agent broker gates actions, not the user's content. Security and permission invariants still apply."
 security_invariants: "Offline-first operation; opt-in/disclosed networking; no hidden telemetry; no secrets in logs/exports/backups/unencrypted storage; no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action; SAF for authorized external documents; preserved Android sandbox boundaries"
-evidence_level: "PR #44 at 941ca8e has real Gradle/JUnit/Robolectric/Compose CI, lint, APK and GPU evidence; PR #43 remains merged historical evidence with compiled real-device instrumentation. Emulator/physical-device execution for these patches remains separate and pending"
-current_design_evidence: "CI PASS — PR #44 pull-request run 52325503804 and push run 52325492217 at 941ca8e: core 270/270, app 62/62, lint 0 errors/91 warnings, instrumentation compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks passed. Static EN/BN parity (523 keys each), XML, links and hygiene also passed; emulator/physical-device visual/accessibility evidence remains pending"
-extraterrestrial_design_track: "X0 audit complete; X1 architecture proposed; X2 self-contained Command Center prototype ready for owner review; X3–X7 NOT_STARTED. Separate from historical M0–M8 execution/terminal milestones"
+evidence_level: "Historical PR #44 source at 941ca8e has real Gradle/JUnit/Robolectric/Compose CI, lint, APK and GPU evidence; PR #43 remains merged historical evidence with compiled real-device instrumentation. The final Xeno head requires fresh CI; emulator/physical-device execution remains separate and pending"
+current_design_evidence: "CURRENT STATIC PASS — 537 EN/BN keys per locale, zero duplicate/missing keys, zero placeholder multiset mismatches, git diff --check and repository hygiene. One Bengali placeholder sequence is reordered with identical argument mapping. HISTORICAL CI PASS at 941ca8e does not qualify the final Xeno head; final push/PR CI and device evidence remain pending"
+extraterrestrial_design_track: "Owner-selected x3_x7_owner: X0 audit and X1 architecture complete; X2 prototype complete; X3 assistant, X4 subsystems and X5 interaction/motion source slices IN_PROGRESS; X6 verification IN_PROGRESS; X7 final acceptance PENDING. Separate from historical M0–M8 execution/terminal milestones"
 extraterrestrial_design_artifacts:
   architecture: "docs/architecture/EXTRATERRESTRIAL_UI_UX.md"
   prototype: "docs/design/extraterrestrial-command-center-prototype.html"
-extraterrestrial_design_evidence: "2026-12-28 static HTML/SVG validation, 88 EN/BN text pairs, 9 EN/BN ARIA pairs, node JavaScript syntax check, temporary JSDOM interaction smoke, git diff --check and repository hygiene passed. No real browser visual render, Android build, emulator, physical-device or performance claim for this design artifact"
+extraterrestrial_design_evidence: "2026-12-27 static HTML/SVG validation, 88 EN/BN text pairs, 9 EN/BN ARIA pairs, node JavaScript syntax check, temporary JSDOM interaction smoke, git diff --check and repository hygiene passed. No real browser visual render, emulator, physical-device or performance claim for this design artifact; separate Android CI results are tracked below"
 current_pr_44_ci_evidence:
   pr: "44"
-  source_commit: "941ca8e47199d9dbed4115926779cc8e3beb92b7"
-  pull_request_run: "52325503804 — SUCCESS"
-  push_run: "52325492217 — SUCCESS (main CPU and GPU jobs)"
-  core_jvm: "270/270 passed, 0 failed, 0 skipped"
-  app_robolectric_compose: "62/62 passed, 0 failed, 0 skipped"
-  lint: "0 errors, 91 warnings"
-  apk_gpu: "PASS: debug/release APK, 16 KiB alignment, provenance and GPU APK/Vulkan checks; PR main job 161830836238 (10m58s), push main job 161830796323 (13m35s), push GPU job 161830796827 (5m2s)"
-  pr_apk_sha256: "debug 61546435 bytes / 9e15ee3eec6369ebec939009830753ec4ac10d321e5562eff75398dc7d09a658; unsigned release 20584387 bytes / e3e35d0f6930b6dd650166befc72259224a3185c0308189f913dfdbe99c6a549"
-  push_apk_sha256: "debug 61546435 bytes / 46522df76f14048ccdde73c93744e8ccb2d96fcca31b9311219948e2e8f10c8e; unsigned release 20584387 bytes / 04b2d69821c5293947ce75a129bbb93b176cb73b492698c0788e826e9b8076aa"
-  device_execution: "PENDING — no emulator or physical-device execution claimed"
+  current_source: "Final Xeno X3–X6 head; exact pushed commit and run IDs to be recorded after CI"
+  current_push_run: "PENDING"
+  current_pull_request_run: "PENDING"
+  current_compile_tests_lint_apk_gpu: "PENDING — no pass claimed for the final head"
+  historical_source_commit: "941ca8e47199d9dbed4115926779cc8e3beb92b7"
+  historical_pull_request_run: "52325503804 — SUCCESS (523 strings/locale)"
+  historical_push_run: "52325492217 — SUCCESS, main CPU and GPU jobs (523 strings/locale)"
+  historical_results: "core 270/270; app 62/62; lint 0 errors/91 warnings; instrumentation compilation; debug/release APK; 16 KiB alignment; provenance and GPU checks"
+  failed_current_attempts: "920fa13 failed compileDebugUnitTestKotlin on assertCountEquals; c009539 compiled but failed the Quick Actions initial-viewport assertion; the final head uses direct semantics count, scroll-aware navigation visibility checks, and the gesture/initializer correction"
+  device_execution: "PENDING — no emulator or physical-device execution or X7 acceptance claimed"
+  artifact_provenance: "Historical artifact hashes are retained in docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md; no current artifact provenance is claimed"
 ```
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **211 unique IDs, 1 master table, 0 duplicates**)

@@ -1,11 +1,11 @@
 # DroidNux Design System
 
-- **Status:** `IN_PROGRESS` — transformation **M2 — Design System** source slice is committed in PR #44 at `941ca8e`; Gradle/Compose/lint/APK/GPU CI passed, while emulator/physical-device visual/accessibility acceptance remains pending.
+- **Status:** `IN_PROGRESS` — PR #44 contains the original M2 source and incremental Xeno X3–X6 slices under owner-selected `x3_x7_owner`; CI passed only at historical `941ca8e`, while final-head Gradle/Compose/lint/APK/GPU CI and emulator/physical-device acceptance remain pending.
 - **Date:** 2026-12-27 (UTC)
 - **Baseline:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged), version `0.6.12-m5`, `versionCode = 31`.
 - **Branch:** `arena/17035b9a-droidnux`.
-- **Scope:** original visual identity, shared tokens, reusable components, motion/accessibility rules, and the visual foundation for the Command Center and assistant. This is the transformation M2 label, not the legacy execution/terminal M2 milestone.
-- **Separate design-review overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) proposes the X0–X7 application-wide design track and X2 prototype. It does not supersede this committed M2 contract or imply X3–X7 implementation.
+- **Scope:** original visual identity, shared tokens, reusable components, motion/accessibility rules, and the visual foundation for the Command Center and assistant, plus incremental Xeno X3–X6 source integrations. This is the transformation M2 label, not the legacy execution/terminal M2 milestone.
+- **Owner-authorized Xeno overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) records the X0–X7 track and X2 prototype. The owner-selected `x3_x7_owner` scope authorizes incremental implementation using real `MainUiState`; X7 remains pending final-head CI and named-device acceptance.
 
 ## 1. Design intent
 
@@ -14,7 +14,7 @@ DroidNux is an **intelligent onboard system**, not a generic dark Android dashbo
 - deep graphite surfaces and calm ivory/teal typography;
 - restrained cyan/ice-blue technical accents;
 - layered, translucent panels with fine borders;
-- a geometric orbital **assistant core** made from arcs, ticks and a central node;
+- a layered organic-mechanical **Xeno assistant entity** with nested paths, orbital systems and restrained state-driven motion; idle and reduced-motion renderings remain static;
 - precise instrumentation labels and readable numeric values.
 
 The references in the owner specification are interaction principles only. No movie interface, logo, character, asset, screen composition or signature sound is copied. The interface must remain usable in light mode, with large fonts, on compact phones, landscape and large-screen Android devices.
@@ -124,7 +124,8 @@ Screens may add feature-specific content, but must use these shared surfaces, ty
 |---|---|
 | Tokens and Material theme | `app/src/main/kotlin/io/droidnux/app/ui/theme/DroidNuxDesignTokens.kt`, `Theme.kt` |
 | Shared surfaces/badges/cards | `app/src/main/kotlin/io/droidnux/app/ui/components/CommonComponents.kt` |
-| Assistant state model and visual core | `app/src/main/kotlin/io/droidnux/app/ui/assistant/AssistantPresentation.kt`, `app/src/main/kotlin/io/droidnux/app/ui/components/AssistantCore.kt` |
+| Assistant state model and visual core | `app/src/main/kotlin/io/droidnux/app/ui/assistant/AssistantPresentation.kt`, `app/src/main/kotlin/io/droidnux/app/ui/components/AssistantCore.kt`, `XenoAssistantEntity.kt` |
+| Xeno motion and telemetry | `app/src/main/kotlin/io/droidnux/app/ui/theme/XenoMotion.kt`, `XenoMotionComponents.kt`, `XenoTelemetry.kt`, `XenoCommandBackdrop.kt` |
 | Command Center | `app/src/main/kotlin/io/droidnux/app/ui/components/CommandCenterHeader.kt`, `SystemSnapshotCard.kt`, `app/src/main/kotlin/io/droidnux/app/ui/screens/HomeScreen.kt` |
 | Shared subsystem headers | `app/src/main/kotlin/io/droidnux/app/ui/components/SubsystemHeader.kt`, About/Capabilities/Diagnostics/Runtime/Settings/Workspace screens |
 | Application shell/navigation | `app/src/main/kotlin/io/droidnux/app/ui/DroidNuxApp.kt`, `navigation/DroidNuxDestination.kt` |
@@ -133,12 +134,15 @@ Screens may add feature-specific content, but must use these shared surfaces, ty
 
 ## 7. Verification and evidence boundary
 
-This document records design/source evidence, not a device-verified redesign. PR #44 at `941ca8e` passed pull-request run `52325503804` (main job `161830836238`) and push run `52325492217` (main job `161830796323`; GPU job `161830796827`): app/core unit and Robolectric/Compose tests (**core 270/270; app 62/62**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. Static EN/BN parity also passes with **523 keys per locale**. The snapshot reports captured graphics/RAM/thermal/power-save/low-memory state only; checking/unavailable values are explicit and GPU/Vulkan presence does not infer compute capability.
+This document records design/source evidence, not a device-verified redesign. **Historical** PR #44 source at `941ca8e` passed pull-request run `52325503804` (main job `161830836238`) and push run `52325492217` (main job `161830796323`; GPU job `161830796827`): app/core unit and Robolectric/Compose tests (**core 270/270; app 62/62**, including `AssistantCoreAccessibilityTest`), lint (**0 errors / 91 warnings**), instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU checks. That source had **523 keys per locale**. Current Xeno static checks pass with **537 keys per locale**, key-set parity and no placeholder multiset mismatches. Final-head push/PR CI is pending and is not inferred from the historical result.
+
+The snapshot reports captured graphics/RAM/thermal/power-save/low-memory state only; checking/unavailable values are explicit and GPU/Vulkan presence does not infer compute capability. The Xeno assistant, operations and telemetry likewise use real state or explicit unavailable values.
 
 The remaining required evidence is:
 
-1. emulator and physical-device visual checks at compact/large sizes and large font scale;
-2. reduced-motion and TalkBack checks on a supported device;
-3. continued application-wide subsystem implementation and capability-specific tests; voice/audio remains design-only.
+1. final-head push/PR CI, including unit/Robolectric/Compose tests, lint, instrumentation compilation, APK and GPU checks;
+2. emulator and physical-device visual checks at compact/large sizes and large font scale;
+3. gesture, reduced-motion and TalkBack checks on a supported device, followed by X7 owner acceptance;
+4. continued application-wide capability-specific tests; voice/audio, tool, sensor and invented telemetry states remain unimplemented.
 
-Until device evidence exists, the design slice remains `IN_PROGRESS`; existing historical `VERIFIED` feature rows are not automatically extended to this patch.
+Until final-head CI and device evidence exist, X3–X6 remain `IN_PROGRESS` and X7 remains `PENDING`; existing historical `VERIFIED` feature rows are not automatically extended to this patch.

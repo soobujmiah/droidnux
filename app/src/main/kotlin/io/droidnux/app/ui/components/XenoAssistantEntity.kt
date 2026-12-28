@@ -32,7 +32,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private const val XenoDegreesToRadians = PI.toFloat() / 180f
+private val XenoDegreesToRadians = PI.toFloat() / 180f
 
 /**
  * Layered organic-mechanical assistant entity drawn with native Canvas 2D.
@@ -63,7 +63,7 @@ fun XenoAssistantEntity(
                                 (change.position.x - entitySize / 2f) / entitySize * 12f,
                                 (change.position.y - entitySize / 2f) / entitySize * 12f,
                             )
-                            change.consume()
+                            // Keep pointer changes available to parent scrolling and IME/terminal gestures.
                         },
                     )
                 }

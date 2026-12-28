@@ -1,9 +1,9 @@
 # DroidNux Assistant, Navigation, Voice & Sound Experience
 
-- **Status:** design contract complete; limited source integration is committed in PR #44 and CI-green at `941ca8e`, including shared subsystem headers and the captured-value Command Center snapshot; emulator/physical-device accessibility/visual acceptance remains pending; voice/audio implementation `NOT_STARTED`. Graphics labels do not claim inferred Vulkan compute capability.
+- **Status:** design contract complete; incremental Xeno X3–X6 source integration is **IN_PROGRESS** under owner-selected `x3_x7_owner`. Historical CI at `941ca8e` does not qualify the final head; final-head CI and emulator/physical-device accessibility/visual acceptance remain pending. X7 owner acceptance is **PENDING**; voice/audio and invented tool/sensor/telemetry states remain `NOT_STARTED`. Graphics labels do not claim inferred Vulkan compute capability.
 - **Date:** 2026-12-27 (UTC)
 - **Authoritative companions:** [DroidNux Design System](DROIDNUX_DESIGN_SYSTEM.md), [Product Blueprint](../PRODUCT_BLUEPRINT.md).
-- **Separate design-review overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) records the proposed X0–X7 track and X2 prototype; the committed real-state resolver and current voice/audio boundaries remain unchanged pending owner review.
+- **Owner-authorized Xeno overlay:** [Extraterrestrial UI/UX](EXTRATERRESTRIAL_UI_UX.md) records the X0–X7 track and X2 prototype. The real-state resolver remains the policy boundary; `x3_x7_owner` authorizes incremental X3–X6 implementation, while X7 still requires final-head CI and named-device acceptance.
 
 ## 1. Product information architecture
 
@@ -33,7 +33,7 @@ Agents, automation, hosting, packages, NPU/DSP/ISP and other capabilities remain
 
 The Command Center is a task surface, not a decorative dashboard:
 
-1. **Assistant presence:** original geometric core with an accessible real state and a direct link to text chat.
+1. **Assistant presence:** layered Xeno entity with an accessible real state and a direct link to text chat; idle and reduced-motion presentations remain static.
 2. **Current activity:** generation/model loading/confirmation/pause/offline state only when the corresponding UI state exists.
 3. **System snapshot:** shell state, loaded model/backend, captured graphics label, RAM/thermal snapshot, power-save/low-memory signals and quick hardware access from existing `MainUiState` values. Checking/unavailable labels are explicit, captured graphics names do not establish Vulkan compute capability, and there is no inferred compute capability.
 4. **Quick actions:** Terminal, Assistant, Workspace and Self-Test. Each action retains its existing authorization and lifecycle behavior.
@@ -72,7 +72,7 @@ The existing AI screen remains the complete text interface:
 - offline/online consent and privacy explanations;
 - visible text even when a future voice feature speaks an answer.
 
-The new assistant core is a presence/state layer around that interface, not a replacement for the composer, transcript or existing safety controls. Model switching confirmation remains explicit; no voice command can bypass it.
+The Xeno assistant presence is a state layer around that interface, not a replacement for the composer, transcript or existing safety controls. Model switching confirmation remains explicit; no voice command can bypass it.
 
 ## 5. Voice interaction contract (design only)
 
@@ -133,4 +133,4 @@ Every existing subsystem must eventually receive the same attention: purpose, cu
 
 ## 8. Verification boundary
 
-Source integration is not device qualification. Required evidence includes unit/Robolectric tests for state resolution, Compose navigation/render tests, EN/BN parity, lint/APK/CPU/GPU CI, and physical-device/emulator checks for responsive layout, large fonts, reduced motion and TalkBack. Voice and sound remain unimplemented until their own authorized slices and acceptance tests exist.
+Source integration is not device qualification. Current static EN/BN checks pass with **537 keys per locale**; historical CI at `941ca8e` does not qualify the Xeno head. Required evidence includes final-head push/PR unit/Robolectric tests for state resolution, Compose navigation/render tests, EN/BN parity, lint/APK/CPU/GPU CI, and physical-device/emulator checks for responsive layout, gestures, large fonts, reduced motion, TalkBack and performance. X7 acceptance follows that evidence. Voice, sound, tool, sensor and invented telemetry states remain unimplemented until their own authorized slices and acceptance tests exist.

@@ -1,13 +1,13 @@
 # DroidNux Extraterrestrial UI/UX Transformation
 
-- **Status:** X0 audit complete; X1 design architecture proposed; X2 interactive Command Center prototype delivered for owner review; X3–X7 **NOT_STARTED**.
-- **Date:** 2026-12-28 (UTC)
-- **Branch / PR:** `arena/17035b9a-droidnux` / PR #44 (open; do not merge as part of this design track).
-- **Existing evidence anchors:** source `941ca8e`; documentation head `a0e7ae8`.
-- **Scope:** application-wide extraterrestrial assistant-workstation UI/UX, while preserving existing business logic, routes, state ownership, persistence, permissions, AI/provider integrations, terminal lifecycle and security controls.
-- **Evidence boundary:** this document and the linked HTML prototype are design artifacts, not Android device screenshots, runtime verification, performance qualification or a claim that the transformation is 100% complete.
+- **Status:** X0 audit and X1 architecture complete; X2 prototype complete; owner-selected **`x3_x7_owner`** authorizes incremental X3–X7 work. X3 assistant, X4 subsystems and X5 interaction/motion source slices are **IN_PROGRESS**; X6 verification is **IN_PROGRESS**; X7 final acceptance is **PENDING**.
+- **Date:** 2026-12-27 (UTC)
+- **Branch / PR:** `arena/17035b9a-droidnux` / PR #44 (open).
+- **Evidence anchors:** historical source CI at `941ca8e`; documentation head `a0e7ae8`. These do not qualify the final Xeno head, whose push/PR CI is pending.
+- **Scope:** application-wide extraterrestrial assistant-workstation UI/UX, implemented incrementally with real `MainUiState` while preserving existing business logic, routes, state ownership, persistence, permissions, AI/provider integrations, terminal lifecycle, callbacks, accessibility and security controls. Voice, tool, sensor and telemetry state must never be fabricated.
+- **Evidence boundary:** the HTML prototype is a design artifact; Compose source and tests are separate implementation evidence. Neither is an Android device screenshot, emulator/physical-device result, performance qualification or X7 owner acceptance.
 
-> **বাংলা সারাংশ:** বর্তমান PR #44-এর উপকারী responsive/components/state কাজ রাখা হবে। লক্ষ্য শুধু dark theme বা রঙ নয়; পুরো অ্যাপকে organic-mechanical, bioluminescent, holographic এবং intelligent assistant workstation হিসেবে গড়ে তোলা। live routes/state/security পরিবর্তন ছাড়া আগে audit, architecture, roadmap এবং high-fidelity Command Center prototype করা হয়েছে। broad subsystem implementation owner review-র আগে শুরু হবে না।
+> **বাংলা সারাংশ:** মালিকের নির্বাচিত `x3_x7_owner` সুযোগ অনুযায়ী X3–X6-এর বাস্তব Android source incrementগুলো রাখা হচ্ছে। target শুধু dark theme বা রঙ নয়; organic-mechanical, bioluminescent, holographic assistant workstation গড়ে তোলা। live routes, state, callbacks, accessibility এবং security সংরক্ষিত থাকবে; voice, tool, sensor বা telemetry state fabricated হবে না। final-head CI ও owner device evidence-এর পর X7 acceptance হবে।
 
 ## 1. X0 — Existing Design Audit
 
@@ -39,10 +39,12 @@ Relevant existing anchors:
 | Assistant state vocabulary | `AssistantVisualState` contains all 11 requested states | Retain the vocabulary, but voice/tool states remain unavailable until real pipelines exist. |
 | Reduced-motion and TalkBack regression coverage | `AssistantCoreAccessibilityTest.kt`, `ResponsiveComponentsTest.kt` | Preserve existing test tags/semantics where possible and add new prototype/production coverage separately. |
 | Navigation routes and adaptive rail/bottom navigation | `DroidNuxDestination.kt`, `DroidNuxApp.kt` | Routes and callbacks remain unchanged; visual shell can evolve without changing destination identity. |
-| EN/BN resource catalog | 523 strings per locale with key/placeholder parity | Parity is necessary but not sufficient; hard-coded screen text must also be audited and localized. |
-| Existing CI evidence | PR #44 source and documentation runs are green | Historical CI evidence does not qualify the new design or any device behavior. |
+| EN/BN resource catalog | Historical audit baseline: 523 strings per locale; current Xeno resources: 537 with key-set and placeholder-multiset parity | Parity is necessary but not sufficient; hard-coded screen text must also be audited and localized. |
+| Existing CI evidence | PR #44 source and documentation runs passed at historical `941ca8e` | Historical CI evidence does not qualify the new Xeno source, final head or any device behavior; fresh CI is pending. |
 
 ### 1.3 Incomplete or generic patterns requiring architectural redesign
+
+This gap report records the **pre-X3 audit baseline**. Subsequent incremental X3–X6 source work is tracked in section 3; it does not retroactively make this audit a device-verification report.
 
 1. **Home is still a card-led page.** `HomeScreen.kt` composes a hero, quick-action cards, snapshot card, storage card and task card in a `LazyColumn`. It does not yet provide a dominant spatial assistant presence, an active-operation constellation or a coherent hardware/runtime environment.
 2. **The assistant is still a circular orbital icon.** `AssistantCore.kt` clips a Canvas to `CircleShape` and draws arcs/ticks around a central node. It has real-state gating and reduced-motion handling, but not the requested volumetric, organic, multi-system spatial entity.
@@ -98,7 +100,7 @@ The proposed identity is **DroidNux Xeno Workstation**: an organic-mechanical in
 
 ### 2.3 Central token contract
 
-The existing `DroidNuxDesignTokens` remains the compatibility source. The new tokens below are the proposed extension and will be centralized before X3 production implementation.
+The existing `DroidNuxDesignTokens` remains the compatibility source. The proposed extension below is now partially centralized in the X3 source slice; final-head compilation and device/layout verification remain pending.
 
 | Token role | Dark proposal | Light proposal | Purpose |
 |---|---|---|---|
@@ -114,7 +116,7 @@ The existing `DroidNuxDesignTokens` remains the compatibility source. The new to
 | Amber | `#F2C14E` | `#8A5A00` | Confirmation/attention only |
 | Danger | `#FF8A80` | `#B3261E` | Error/failure only |
 
-Additional token groups to define in code before broad implementation:
+Token groups centralized in the incremental Xeno source:
 
 - **Spacing:** 4 / 8 / 12 / 16 / 24 / 32 dp, with compact and expanded spatial variants.
 - **Geometry:** asymmetric aperture, clipped-corner and organic radii; pills only for genuinely compact status controls.
@@ -208,37 +210,37 @@ Performance requirements for later verification on the reference Redmi Turbo 4 P
 | X0 Audit | PR #44/source audit, screen gap report, rendering constraints | **COMPLETE — design audit only** | This document reviewed; no runtime claim. |
 | X1 Architecture | Token contract, component architecture, state/motion/rendering policy | **COMPLETE — proposed architecture** | Owner review of visual grammar and technical boundaries. |
 | X2 Prototype | Interactive high-fidelity Command Center prototype | **COMPLETE — design artifact awaiting review** | Owner reviews [HTML prototype](../design/extraterrestrial-command-center-prototype.html); no live app wiring. |
-| X3 Assistant Experience | Compose spatial entity, real-state motion and assistant integration | **NOT_STARTED** | Compose/Robolectric tests, EN/BN semantics and reduced-motion coverage. |
-| X4 Subsystem Transformation | Home, AI, Runtime/Capabilities, Terminal, Workspace, Diagnostics, Settings/About | **NOT_STARTED** | One coherent design language; existing behavior and routes preserved; screen tests. |
-| X5 Interaction & Motion | Spatial transitions, expansion/collapse, meaningful gestures and optional feedback | **NOT_STARTED** | No decorative continuous rendering; reduced-motion and interaction tests. |
-| X6 Verification | Builds, unit/Compose/instrumentation/lint/APK and visual captures | **NOT_STARTED** | Compact/normal phone, large font, light/dark and reduced-motion evidence; reference-device run where available. |
-| X7 Final Acceptance | Owner review and final qualification | **NOT_STARTED** | All acceptance criteria supported by actual CI and named device evidence. |
+| X3 Assistant Experience | Compose spatial entity, real-state motion and assistant integration | **IN_PROGRESS — source slice present** | Final-head Compose/Robolectric tests, EN/BN semantics and reduced-motion coverage; owner device review pending. |
+| X4 Subsystem Transformation | Home, AI, Runtime/Capabilities, Terminal, Workspace, Diagnostics, Settings/About | **IN_PROGRESS — incremental source integrations present** | One coherent design language; final-head regression/screen tests and device review pending; existing behavior/routes preserved by constraint. |
+| X5 Interaction & Motion | Spatial transitions, expansion/collapse, meaningful gestures and optional feedback | **IN_PROGRESS — source policy present** | No decorative continuous rendering or input blocking; final-head reduced-motion/interaction tests and device gesture/performance checks pending. |
+| X6 Verification | Static checks, builds, unit/Compose/instrumentation/lint/APK and visual captures | **IN_PROGRESS** | Static/hygiene checks passed; final-head CI and compact/normal phone, large-font, light/dark, reduced-motion and reference-device evidence pending. |
+| X7 Final Acceptance | Owner review and final qualification | **PENDING / NOT_STARTED** | All acceptance criteria supported by actual final-head CI and named device evidence; owner testing follows CI. |
 
 ## 4. Acceptance Criteria and Evidence Status
 
 | Criterion | Current status |
 |---|---|
-| Recognizable original alien-tech identity | **Prototype direction only — final app pending** |
-| No generic Material dashboard appearance | **Gap identified; broad conversion pending** |
-| Immersive sophisticated Command Center | **X2 prototype delivered; production integration pending** |
-| Distinctive meaningful assistant presence | **Current orbital core audited; spatial entity pending** |
-| Useful integrated animation | **Architecture defined; implementation pending** |
-| Coherent design across major subsystems | **Gap report complete; conversion pending** |
-| Functional rather than decorative interactions | **Prototype interactions are design-only; app behavior unchanged** |
-| Existing functionality preserved | **Required constraint; no broad implementation yet** |
+| Recognizable original alien-tech identity | **X2 prototype and X3–X6 source direction present — final app/device review pending** |
+| No generic Material dashboard appearance | **Incremental conversion present; full visual review pending** |
+| Immersive sophisticated Command Center | **X2 prototype and production source integration present; final-head CI/device evidence pending** |
+| Distinctive meaningful assistant presence | **Compose spatial entity and real-state resolver present; final-head CI/device evidence pending** |
+| Useful integrated animation | **State-driven source policy present; final-head and reduced-motion/device checks pending** |
+| Coherent design across major subsystems | **Incremental integrations present; complete visual review pending** |
+| Functional rather than decorative interactions | **Existing callbacks preserved and pointer consumption removed; gesture/device verification pending** |
+| Existing functionality preserved | **Required source constraint; regression CI and device verification pending** |
 | Reference-hardware performance | **NOT_MEASURED** |
-| Accessibility, localization, privacy and offline-first | **Constraints documented; full verification pending** |
-| Evidence-supported claims | **Only audit/design artifacts claimed; no device verification** |
+| Accessibility, localization, privacy and offline-first | **Constraints and source tests present; full final-head/device verification pending** |
+| Evidence-supported claims | **Static checks plus historical source CI only; final-head CI/device verification pending** |
 
 ## 5. Prototype Use and Review Boundary
 
 Open [`docs/design/extraterrestrial-command-center-prototype.html`](../design/extraterrestrial-command-center-prototype.html) in a browser. It is self-contained and supports dark/light presentation, reduced motion, EN/BN prototype labels, compact/expanded responsive layouts and expandable provenance regions.
 
-The prototype intentionally shows **no live telemetry**: measurements are `NOT SAMPLED`, operations are `NONE`, and model/runtime values are not connected to Android state. Its purpose is to review visual grammar, spatial hierarchy and interaction ideas before X3/X4 implementation. It is not a screenshot, an Android emulator capture, a physical-device test or proof of performance.
+The prototype intentionally shows **no live telemetry**: measurements are `NOT SAMPLED`, operations are `NONE`, and model/runtime values are not connected to Android state. Its purpose remains a visual reference for the owner-authorized X3/X4 implementation; it is not a screenshot, an Android emulator capture, a physical-device test or proof of performance.
 
-Broad implementation remains gated on owner review of X2. PR #44 stays open and existing work is not discarded.
+The owner-selected `x3_x7_owner` scope authorizes incremental implementation. X7 remains gated on final-head CI and actual named-device evidence. PR #44 stays open and existing work is not discarded.
 
-### X2 static and interaction checks (2026-12-28)
+### X2 static and interaction checks (2026-12-27)
 
 The following checks were executed against the design artifact; they are **not** Android compilation, visual device capture, accessibility qualification or performance evidence:
 
