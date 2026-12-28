@@ -90,8 +90,16 @@ class AssistantCoreAccessibilityTest {
             }
             composeRule.waitForIdle()
 
-            composeRule.onNodeWithTag("assistant_core_visual_reduced_motion").assertIsDisplayed()
-            composeRule.onNodeWithTag("assistant_core_visual_motion").assertDoesNotExist()
+            // The assistant row merges descendants for TalkBack. Inspect the unmerged tree so
+            // these assertions observe the visual itself and cannot pass against the parent row.
+            composeRule.onNodeWithTag(
+                "assistant_core_visual_reduced_motion",
+                useUnmergedTree = true,
+            ).assertIsDisplayed()
+            composeRule.onNodeWithTag(
+                "assistant_core_visual_motion",
+                useUnmergedTree = true,
+            ).assertDoesNotExist()
         } finally {
             Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, originalScale)
         }
