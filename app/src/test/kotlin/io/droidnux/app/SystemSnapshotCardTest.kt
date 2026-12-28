@@ -3,6 +3,7 @@ package io.droidnux.app
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -49,10 +50,10 @@ class SystemSnapshotCardTest {
             .assertIsDisplayed()
         composeRule.onNodeWithText("Compute GPU", substring = true).assertDoesNotExist()
 
-        composeRule.onNodeWithText(context.getString(R.string.home_pulse_refresh))
+        composeRule.onNodeWithTag("system_snapshot_refresh_button")
             .assertIsDisplayed()
             .performClick()
-        composeRule.onNodeWithText(context.getString(R.string.home_open_hardware))
+        composeRule.onNodeWithTag("system_snapshot_hardware_button")
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
