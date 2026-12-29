@@ -1,5 +1,7 @@
 package io.droidnux.core.diagnostics
 
+import io.droidnux.core.audit.AuditEvent
+import io.droidnux.core.audit.AuditOutcome
 import io.droidnux.core.capability.CapabilityDescriptor
 import io.droidnux.core.capability.CapabilityDomain
 import io.droidnux.core.capability.CapabilityProviderType
@@ -345,5 +347,101 @@ class DiagnosticBundleBuilderTest {
             ErrorCode.DIAGNOSTIC_SCHEMA_INVALID,
             DiagnosticSchemaValidator.validate(badRows, "{}").errorOrNull()?.code,
         )
+    }
+
+    /**
+     * Canary regression (SEC-01/M1-SEC-06 defense in depth): sentinel credentials planted in
+     * every free-text surface that reaches an export — log tag/message, capability
+     * title/detail/limitations, checklist note/hint/auto-evidence and audit fields — must not
+     * appear in any ZIP entry, the plain-text summary, or the full agent report. Before the
+     * capability-redaction fix, `capabilities.json` was encoded raw, so an `sk-…` sentinel in a
+     * capability detail shipped verbatim (the schema validator only blocks PEM/GitHub/AKIA).
+     */
+    @Test
+    fun canaryCredentialsNeverReachAnyExportSurface() {
+        val apiKeyCanary = "sk-CANARYAPIKEY0001abcdef"
+        val githubCanary = "ghp_" + "CANARYGITHUBTOKEN123456"
+        val bearerCanary = "CANARYBEARERTOKEN123456"
+
+        val poisonedCapability = sampleCap.copy(
+            title = "Workspace $apiKeyCanary",
+            detail = "provider key $apiKeyCanary ready",
+            limitations = "last failure used Bearer $bearerCanary",
+        )
+        val poisonedLog = LogEntry(
+            timestampIso = "2026-12-23T20:00:00Z",
+            level = LogLevel.ERROR,
+            tag = "test-$apiKeyCanary",
+            message = "failed key=$apiKeyCanary github=$githubCanary bearer=Bearer $bearerCanary",
+            errorCode = ErrorCode.WORKSPACE_IO_ERROR.name,
+            redacted = false,
+        )
+        val poisonedChecklist = QualificationCheckItem(
+            definition = QualificationCheckDefinition(
+                id = "CANARY-01",
+                featureId = "SEC-02",
+                title = "Canary checklist item",
+                instructions = "synthetic",
+            ),
+            status = QualificationCheckStatus.PENDING,
+            note = "note $apiKeyCanary",
+            observedHint = "hint $githubCanary",
+            autoVerified = true,
+            autoEvidence = "auto Bearer $bearerCanary",
+        )
+        val poisonedAudit = AuditEvent(
+            id = "audit-canary",
+            timestampIso = "2026-12-23T20:00:00Z",
+            actor = "actor-$apiKeyCanary",
+            domain = CapabilityDomain.ANDROID_NATIVE,
+            capabilityId = "android.app_private_workspace",
+            action = "check-$githubCanary",
+            riskTier = RiskTier.R1,
+            outcome = AuditOutcome.FAILED,
+            detail = "detail Bearer $bearerCanary",
+        )
+
+        val builder = DiagnosticBundleBuilder(clock = Clock { 1_766_520_000_000L })
+        val input = DiagnosticBundleInput(
+            buildInfo = sampleBuildInfo,
+            deviceProfile = sampleDevice,
+            capabilities = listOf(poisonedCapability),
+            workspaceSnapshot = null,
+            taskSnapshot = TaskSnapshot(),
+            logs = listOf(poisonedLog),
+            redactionRulesApplied = emptySet(),
+            checklistItems = listOf(poisonedChecklist),
+            auditEvents = listOf(poisonedAudit),
+        )
+
+        val preview = builder.buildPreview(input)
+        assertTrue(preview.redactionsApplied.contains("api_key_prefix"))
+        assertTrue(preview.redactionsApplied.contains("github_token"))
+        assertTrue(preview.redactionsApplied.contains("bearer_token"))
+
+        val sentinels = listOf(apiKeyCanary, githubCanary, bearerCanary)
+
+        val bundle = builder.buildBundle(input).getOrNull()
+        assertNotNull("bundle with redacted canaries must pass the privacy validator", bundle)
+        val zipTexts = mutableListOf<String>()
+        ZipInputStream(ByteArrayInputStream(bundle!!.zipBytes)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                zipTexts += zip.readBytes().decodeToString()
+                zip.closeEntry()
+            }
+        }
+        val bundleSurface = (zipTexts + listOf(bundle.plainTextSummary, bundle.sanitizedLogsText))
+            .joinToString("\n")
+        sentinels.forEach { sentinel ->
+            assertFalse("canary leaked into bundle surface: $sentinel", bundleSurface.contains(sentinel))
+        }
+        assertTrue(bundleSurface.contains("[REDACTED_API_KEY]"))
+
+        val report = builder.buildFullAgentReport(input).getOrNull()
+        assertNotNull(report)
+        sentinels.forEach { sentinel ->
+            assertFalse("canary leaked into full report: $sentinel", report!!.text.contains(sentinel))
+        }
     }
 }

@@ -21,6 +21,12 @@ class DroidNuxInstrumentationSmokeTest {
     @Test
     fun appLaunchesAndNavigatesTopLevelDestinations() {
         composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
+        // Home is a LazyColumn: the Quick Actions header is an off-screen lazy item and
+        // is not composed (let alone displayed) until scrolled into view — asserting
+        // visibility without scrolling fails on real device/emulator viewports
+        // (observed on API 36 emulator CI; same scroll-aware pattern as settings_list below).
+        composeRule.onNodeWithTag("home_list")
+            .performScrollToNode(hasText("Quick Actions"))
         composeRule.onNodeWithText("Quick Actions").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_terminal").performClick()
         composeRule.onNodeWithTag("terminal_env_button").assertIsDisplayed()

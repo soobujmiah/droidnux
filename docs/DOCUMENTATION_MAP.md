@@ -2,9 +2,9 @@
 
 Single navigation hub connecting every authoritative document in `soobujmiah/droidnux`. **One topic = one authoritative home.** Secondary docs summarize and link back rather than duplicating full tables.
 
-> **Current reconciliation (2026-12-27):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`**. `AI-16` is active M1-SEC-06 source work, not verified. PR #44 is open with incremental Xeno source work; source CI passed at `4e6a76b` (push `52352706117`, PR `52352712058`), while emulator/physical-device qualification remains pending. EN/BN currently contains **537 keys per locale**. The old product roadmap is retained as a labelled legacy appendix.
+> **Current reconciliation (2026-12-29):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`** (unchanged). `AI-16` is active M1-SEC-06 source work, not verified. The 2026-12-29 master engineering audit ([`research/MASTER_ENGINEERING_AUDIT_2026-12-29.md`](research/MASTER_ENGINEERING_AUDIT_2026-12-29.md)) is the current audit record. PR #44 (Xeno design system) merged 2026-12-29 (`6df6e8c`, source CI green at `f07232d`); emulator/physical-device qualification and X7 acceptance remain pending. EN/BN currently contains **537 keys per locale**. The old product roadmap is retained as a labelled legacy appendix.
 >
-> **Owner-authorized Xeno overlay (2026-12-27):** [`architecture/EXTRATERRESTRIAL_UI_UX.md`](architecture/EXTRATERRESTRIAL_UI_UX.md) records the **X0–X7** extraterrestrial design track, and [`design/extraterrestrial-command-center-prototype.html`](design/extraterrestrial-command-center-prototype.html) is the self-contained X2 design prototype. The owner-selected **`x3_x7_owner`** scope authorizes incremental X3–X6 implementation using real `MainUiState`; those source slices are **IN_PROGRESS**, while X7 final acceptance is **PENDING** owner CI/device review. This overlay does not replace the historical M0–M8 roadmap or promote feature statuses. It does not fabricate voice, tool, sensor or telemetry state.
+> **Owner-authorized Xeno overlay (2026-12-27):** [`architecture/EXTRATERRESTRIAL_UI_UX.md`](architecture/EXTRATERRESTRIAL_UI_UX.md) records the **X0–X7** extraterrestrial design track, and [`design/extraterrestrial-command-center-prototype.html`](design/extraterrestrial-command-center-prototype.html) is the self-contained X2 design prototype. The owner-selected **`x3_x7_owner`** scope authorized incremental X3–X6 implementation using real `MainUiState`; that source is merged via PR #44, while X7 final acceptance is **PENDING** owner device review. This overlay does not replace the historical M0–M8 roadmap or promote feature statuses. It does not fabricate voice, tool, sensor or telemetry state.
 
 ## Document Graph (Single Source of Truth)
 
@@ -24,14 +24,15 @@ README.md (public overview & quick links)
  ├── docs/ROADMAP.md          <── current M0/M1 transformation overlay + labelled legacy M0–M8 plan
  ├── docs/PROGRESS.md         <── live counts, current findings, done/not-done queue
  ├── docs/research/
- │    ├── M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md <── current transformation ledger
- │    ├── M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md <── current M1 findings/evidence tiers
+ │    ├── M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md <── transformation ledger (historical)
+ │    ├── M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md <── M1 findings/evidence tiers (historical)
+ │    ├── MASTER_ENGINEERING_AUDIT_2026-12-29.md <── CURRENT master audit + roadmap + first-slice record
  │    ├── FULL_REPOSITORY_AUDIT_2026-12-24.md <── historical AUD-01..10 ledger
  │    ├── M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md
  │    └── M0_*.md / M3_FINAL_HANDOFF_REPORT.md (historical point-in-time records)
  ├── docs/BUILD_RELEASE_DIAGNOSTICS.md (CI artifacts, Schema v5 ZIP & Self-Test v1 spec)
  ├── docs/testing/
- │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── historical PR #43 CI + current M2 design evidence-pending section + consolidated historical digest
+ │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── consolidated CI/device digest (PR #43 historical + PR #44 merged-source CI; 2026-12-29 slice pending CI; device evidence pending)
  │    ├── evidence/README.md                  <── complete raw archive index
  │    ├── evidence/<version>-<date>/          <── verbatim redacted owner exports / change evidence
  │    ├── M{1,2}_OWNER_ACCEPTANCE_CHECKLIST.md (historical milestone checklists)
