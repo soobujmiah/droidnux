@@ -583,6 +583,18 @@ jobs:
         with:
           cache-provider: basic
 
+      # GitHub-hosted ubuntu runners ship /dev/kvm without write permission for the runner
+      # user on current images; without KVM the x86_64 emulator cannot boot in time
+      # ("Timeout waiting for emulator to boot" — both first CI runs, 2026-12-29; tests
+      # never executed, hence no instrumentation artifacts). Grant access and verify.
+      - name: Enable KVM for emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm && echo "KVM accessible"
+
       - name: Run instrumentation tests on emulator (API 36, google_apis, x86_64)
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
