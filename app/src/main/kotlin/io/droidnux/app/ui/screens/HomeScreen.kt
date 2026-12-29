@@ -2,7 +2,6 @@ package io.droidnux.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,28 +15,30 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.components.ActionTileCard
+import io.droidnux.app.ui.components.CommandCenterHeader
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.KeyValueRow
+import io.droidnux.app.ui.components.ResponsiveActionRow
 import io.droidnux.app.ui.components.SectionHeader
-import io.droidnux.app.ui.components.StatusBadge
+import io.droidnux.app.ui.components.ResponsiveTwoColumn
+import io.droidnux.app.ui.components.SystemSnapshotCard
 import io.droidnux.app.ui.components.TaskStatusBadge
+import io.droidnux.app.ui.components.XenoExpandableSection
+import io.droidnux.app.ui.components.XenoTelemetryConstellation
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.execution.ProcessState
 import io.droidnux.core.lifecycle.TaskStatus
@@ -53,11 +54,11 @@ fun HomeScreen(
     onNavigateSettings: () -> Unit,
     onNavigateAi: () -> Unit,
     onNavigateRuntime: () -> Unit,
+    onRefreshSnapshot: () -> Unit = {},
     onDismissNotice: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val device = state.deviceProfile
-    val build = state.buildInfo
     val ws = state.workspaceSnapshot
     val activeSessions = state.terminalSessions.count { it.state == ProcessState.RUNNING }
     val modelsBytes = state.registeredModels.sumOf { it.sizeBytes }
@@ -82,37 +83,11 @@ fun HomeScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            DroidNuxCard(modifier = Modifier.testTag("home_hero_card")) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatusBadge(
-                            label = stringResource(R.string.home_offline_badge),
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        build?.let {
-                            StatusBadge(
-                                label = "v${it.versionName}",
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = stringResource(R.string.home_hero_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            CommandCenterHeader(
+                state = state,
+                onOpenAssistant = onNavigateAi,
+                onOpenRuntime = onNavigateRuntime,
+            )
         }
 
         // E28: status notices live inline on Home (dismissible card in the layout) instead of
@@ -152,139 +127,99 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(stringResource(R.string.home_quick_actions_title))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ActionTileCard(
-                        title = stringResource(R.string.nav_terminal),
-                        subtitle = if (activeSessions > 0) {
-                            stringResource(R.string.home_tile_terminal_active, activeSessions)
-                        } else {
-                            stringResource(R.string.home_tile_terminal_sub)
-                        },
-                        icon = Icons.Filled.PlayArrow,
-                        onClick = onNavigateTerminal,
-                        modifier = Modifier.weight(1f),
-                        accentColor = MaterialTheme.colorScheme.primary,
-                    )
-                    ActionTileCard(
-                        title = stringResource(R.string.nav_ai),
-                        subtitle = state.loadedLlamaModelName
-                            ?: stringResource(R.string.home_tile_ai_sub, state.registeredModels.size),
-                        icon = Icons.Filled.Star,
-                        onClick = onNavigateAi,
-                        modifier = Modifier.weight(1f),
-                        accentColor = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    ActionTileCard(
-                        title = stringResource(R.string.nav_workspace),
-                        subtitle = stringResource(R.string.home_tile_files_sub, formatBytes(wsUsedBytes)),
-                        icon = Icons.AutoMirrored.Filled.List,
-                        onClick = onNavigateWorkspace,
-                        modifier = Modifier.weight(1f),
-                        accentColor = MaterialTheme.colorScheme.tertiary,
-                    )
-                    ActionTileCard(
-                        title = stringResource(R.string.home_tile_selftest_title),
-                        subtitle = state.lastSelfTestReport?.let {
-                            stringResource(R.string.home_tile_selftest_done, it.passedCount, it.steps.size)
-                        } ?: stringResource(R.string.home_tile_selftest_sub),
-                        icon = Icons.Filled.Build,
-                        onClick = onNavigateSettings,
-                        modifier = Modifier.weight(1f),
-                        accentColor = MaterialTheme.colorScheme.primary,
-                    )
-                }
+            DroidNuxCard(modifier = Modifier.testTag("home_telemetry_constellation")) {
+                XenoTelemetryConstellation(state = state)
             }
         }
 
         item {
-            SectionHeader(stringResource(R.string.home_pulse_title))
-            DroidNuxCard {
-                KeyValueRow(
-                    label = stringResource(R.string.home_pulse_shell),
-                    value = if (activeSessions > 0) "Running ($activeSessions)" else "Ready (L0 Bionic)",
-                    monospaceValue = false,
-                )
-                KeyValueRow(
-                    label = stringResource(R.string.home_pulse_ai),
-                    value = when {
-                        state.loadedLlamaModelName != null -> "Loaded: ${state.loadedLlamaModelName}"
-                        state.llamaRuntimeAvailable -> "Ready (CPU llama.cpp)"
-                        else -> "Unavailable"
+            SectionHeader(stringResource(R.string.home_quick_actions_title))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ResponsiveTwoColumn(
+                    spacing = 10.dp,
+                    first = {
+                        ActionTileCard(
+                            title = stringResource(R.string.nav_terminal),
+                            subtitle = if (activeSessions > 0) {
+                                stringResource(R.string.home_tile_terminal_active, activeSessions)
+                            } else {
+                                stringResource(R.string.home_tile_terminal_sub)
+                            },
+                            icon = Icons.Filled.PlayArrow,
+                            onClick = onNavigateTerminal,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                        )
                     },
-                    monospaceValue = false,
+                    second = {
+                        ActionTileCard(
+                            title = stringResource(R.string.nav_ai),
+                            subtitle = state.loadedLlamaModelName
+                                ?: stringResource(R.string.home_tile_ai_sub, state.registeredModels.size),
+                            icon = Icons.Filled.Star,
+                            onClick = onNavigateAi,
+                            accentColor = MaterialTheme.colorScheme.secondary,
+                        )
+                    },
                 )
-                KeyValueRow(
-                    label = stringResource(R.string.home_pulse_hardware),
-                    value = state.hardwareSnapshot?.vulkan?.deviceName
-                        ?: device?.primaryAbi
-                        ?: "Checking…",
-                    monospaceValue = false,
+                ResponsiveTwoColumn(
+                    spacing = 10.dp,
+                    first = {
+                        ActionTileCard(
+                            title = stringResource(R.string.nav_workspace),
+                            subtitle = stringResource(R.string.home_tile_files_sub, formatBytes(wsUsedBytes)),
+                            icon = Icons.AutoMirrored.Filled.List,
+                            onClick = onNavigateWorkspace,
+                            accentColor = MaterialTheme.colorScheme.tertiary,
+                        )
+                    },
+                    second = {
+                        ActionTileCard(
+                            title = stringResource(R.string.home_tile_selftest_title),
+                            subtitle = state.lastSelfTestReport?.let {
+                                stringResource(R.string.home_tile_selftest_done, it.passedCount, it.steps.size)
+                            } ?: stringResource(R.string.home_tile_selftest_sub),
+                            icon = Icons.Filled.Build,
+                            onClick = onNavigateSettings,
+                            accentColor = MaterialTheme.colorScheme.primary,
+                        )
+                    },
                 )
-                device?.let {
-                    KeyValueRow(
-                        label = stringResource(R.string.home_pulse_device),
-                        value = "${it.availableRamMb} / ${it.totalRamMb} MiB • ${it.thermalStatus}",
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    FilledTonalButton(onClick = onNavigateRuntime) {
-                        Text(stringResource(R.string.home_open_hardware))
-                    }
-                }
+            }
+        }
+
+        item {
+            XenoExpandableSection(
+                title = stringResource(R.string.xeno_provenance_title),
+                initiallyExpanded = true,
+            ) {
+                SystemSnapshotCard(
+                    activeSessions = activeSessions,
+                    loadedModelName = state.loadedLlamaModelName,
+                    runtimeAvailable = state.llamaRuntimeAvailable,
+                    device = device,
+                    hardwareSnapshot = state.hardwareSnapshot,
+                    onOpenRuntime = onNavigateRuntime,
+                    onRefresh = onRefreshSnapshot,
+                )
             }
         }
 
         item {
             SectionHeader(stringResource(R.string.home_storage_title))
             DroidNuxCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_storage_workspace),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = "${formatBytes(wsUsedBytes)} / ${formatBytes(state.effectiveQuotaBytes)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                KeyValueRow(
+                    label = stringResource(R.string.home_storage_workspace),
+                    value = "${formatBytes(wsUsedBytes)} / ${formatBytes(state.effectiveQuotaBytes)}",
+                )
                 LinearProgressIndicator(
                     progress = { wsRatio },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_storage_models),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = "${formatBytes(modelsBytes)} / ${formatBytes(state.effectiveModelQuotaBytes)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                KeyValueRow(
+                    label = stringResource(R.string.home_storage_models),
+                    value = "${formatBytes(modelsBytes)} / ${formatBytes(state.effectiveModelQuotaBytes)}",
+                )
                 LinearProgressIndicator(
                     progress = { modelRatio },
                     modifier = Modifier.fillMaxWidth(),
@@ -296,18 +231,19 @@ fun HomeScreen(
         item {
             SectionHeader(stringResource(R.string.home_task_title))
             DroidNuxCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_task_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TaskStatusBadge(state.taskSnapshot.status)
-                }
+                ResponsiveTwoColumn(
+                    spacing = 8.dp,
+                    first = {
+                        Text(
+                            text = stringResource(R.string.home_task_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    second = {
+                        TaskStatusBadge(state.taskSnapshot.status)
+                    },
+                )
                 if (state.taskSnapshot.status == TaskStatus.RUNNING || state.taskSnapshot.status == TaskStatus.ENQUEUED) {
                     LinearProgressIndicator(
                         progress = { (state.taskSnapshot.progressPercent / 100f).coerceIn(0f, 1f) },
@@ -321,7 +257,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ResponsiveActionRow {
                     Button(
                         onClick = onRunIntegrityCheck,
                         enabled = state.taskSnapshot.status != TaskStatus.RUNNING &&

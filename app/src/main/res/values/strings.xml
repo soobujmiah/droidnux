@@ -8,9 +8,9 @@
     <string name="notification_integrity_done_issues">Completed with %1$d issue(s). Open DroidNux Diagnostics for details.</string>
 
     <!-- Navigation -->
-    <string name="nav_home">Home</string>
+    <string name="nav_home">Command</string>
     <string name="nav_terminal">Terminal</string>
-    <string name="nav_workspace">Files</string>
+    <string name="nav_workspace">Workspace</string>
     <string name="nav_capabilities">Capabilities</string>
     <string name="nav_diagnostics">Diagnostics</string>
     <string name="nav_settings">Settings</string>
@@ -224,7 +224,7 @@
     <string name="terminal_keys_save">Save</string>
 
     <!-- M4 Local AI & Model Platform -->
-    <string name="nav_ai">AI</string>
+    <string name="nav_ai">Assistant</string>
     <string name="home_quick_ai">Local AI Platform (M4)</string>
     <string name="runtime_test_fallback_synthetic">Test Fallback (Synthetic)</string>
     <string name="ai_title">Local AI &amp; Model Platform</string>
@@ -276,8 +276,22 @@
     <string name="home_pulse_title">System Pulse</string>
     <string name="home_pulse_shell">Shell Engine</string>
     <string name="home_pulse_ai">Local AI</string>
-    <string name="home_pulse_hardware">Compute GPU</string>
+    <string name="home_pulse_hardware">Graphics / Vulkan</string>
     <string name="home_pulse_device">RAM &amp; Thermal</string>
+    <string name="home_pulse_device_signals_label">Device Signals</string>
+    <string name="home_pulse_shell_ready">Ready</string>
+    <string name="home_pulse_shell_running">Running (%1$d)</string>
+    <string name="home_pulse_ai_ready">Ready (CPU llama.cpp)</string>
+    <string name="home_pulse_ai_loaded">Loaded: %1$s</string>
+    <string name="home_pulse_ai_unavailable">Unavailable</string>
+    <string name="home_pulse_checking">Checking…</string>
+    <string name="home_pulse_ram_thermal">%1$d / %2$d MiB • Thermal %3$s</string>
+    <string name="home_pulse_device_signals">Power saver %1$s • Low memory %2$s</string>
+    <string name="home_pulse_on">On</string>
+    <string name="home_pulse_off">Off</string>
+    <string name="home_pulse_yes">Yes</string>
+    <string name="home_pulse_no">No</string>
+    <string name="home_pulse_refresh">Refresh snapshot</string>
     <string name="home_open_hardware">Hardware Details</string>
     <string name="home_storage_title">Storage Usage</string>
     <string name="home_storage_workspace">Workspace</string>
@@ -494,4 +508,65 @@
     <string name="runtime_benchmark_history_title">Benchmark history</string>
     <string name="runtime_benchmark_history_empty">Finished extended benchmarks will be listed here (newest 20, kept on this device).</string>
     <string name="runtime_benchmark_history_clear">Clear history</string>
+
+    <!-- Original DroidNux design system / Command Center / assistant presence -->
+    <string name="assistant_eyebrow">DROIDNUX CORE</string>
+    <string name="assistant_state_idle">IDLE — READY</string>
+    <string name="assistant_state_listening">LISTENING</string>
+    <string name="assistant_state_transcribing">TRANSCRIBING</string>
+    <string name="assistant_state_processing">PROCESSING</string>
+    <string name="assistant_state_generating">GENERATING</string>
+    <string name="assistant_state_speaking">SPEAKING</string>
+    <string name="assistant_state_tool_executing">TOOL EXECUTING</string>
+    <string name="assistant_state_awaiting_confirmation">AWAITING CONFIRMATION</string>
+    <string name="assistant_state_paused">PAUSED</string>
+    <string name="assistant_state_offline">OFFLINE</string>
+    <string name="assistant_state_error">ERROR</string>
+    <string name="assistant_detail_local_ready">Local model ready. Text chat is available.</string>
+    <string name="assistant_detail_no_model">Choose a local model or configure an opt-in provider.</string>
+    <string name="assistant_detail_remote_ready">Opt-in provider ready. Text chat is available.</string>
+    <string name="assistant_detail_model_loading">Loading the selected model…</string>
+    <string name="assistant_detail_remote_loading">Fetching provider models…</string>
+    <string name="assistant_detail_generating_local">Generating on the active local backend…</string>
+    <string name="assistant_detail_generating_remote">Waiting for the opt-in provider…</string>
+    <string name="assistant_detail_confirmation">Review the model switch before continuing.</string>
+    <string name="assistant_detail_agents_paused">Agent actions are paused. Text chat remains available.</string>
+    <string name="assistant_detail_offline_local">Offline Mode is on. The loaded local model remains available.</string>
+    <string name="assistant_detail_offline_no_runtime">Offline Mode is on. Local model or opt-in provider setup is still needed.</string>
+    <string name="assistant_detail_error">The latest assistant response needs attention.</string>
+    <string name="assistant_detail_voice_unavailable">Voice input/output is not implemented in this build.</string>
+    <string name="assistant_detail_tool_unavailable">Unified assistant tool execution is not available in this build.</string>
+    <string name="assistant_open">Open assistant</string>
+    <string name="assistant_cancel">Stop generation</string>
+    <string name="assistant_system_status">System status</string>
+    <string name="home_command_eyebrow">DROIDNUX / PERSONAL AI SYSTEM</string>
+    <string name="home_command_title">Your system. One calm interface.</string>
+    <string name="home_command_body">Offline-first AI, terminal and workspace—without dashboard noise.</string>
+    <string name="home_snapshot_note">Measured values only; unavailable sensors stay unavailable.</string>
+    <string name="home_local_first_badge">LOCAL FIRST</string>
+    <string name="home_network_opt_in_badge">NETWORK OPT-IN</string>
+    <string name="home_offline_mode_badge">OFFLINE MODE</string>
+    <string name="terminal_subtitle_active">%1$s • %2$s • %3$d×%4$d</string>
+    <string name="terminal_subtitle_idle">L0 Bionic • APP_SANDBOX_ONLY • page %1$d B</string>
+    <string name="ai_subtitle">Local and opt-in remote text, models, retrieval and privacy controls</string>
+    <string name="runtime_subtitle">Captured hardware state, backend policy and benchmark evidence</string>
+    <string name="capabilities_subtitle">Permission and capability state by domain</string>
+    <string name="diagnostics_subtitle">Redacted logs, qualification checks and local exports</string>
+    <string name="settings_subtitle">Appearance, storage, privacy and system checks</string>
+    <string name="about_subtitle">Build provenance, SDK pins and security invariants</string>
+    <!-- Xeno workstation (X3–X5) -->
+    <string name="xeno_subsystem_eyebrow">XENO WORKSTATION / REAL-STATE INTERFACE</string>
+    <string name="xeno_current_operation">CURRENT OPERATION</string>
+    <string name="xeno_operation_generating">Assistant generation in progress</string>
+    <string name="xeno_operation_loading">Model or provider operation in progress</string>
+    <string name="xeno_operation_runtime">Runtime or self-test operation in progress</string>
+    <string name="xeno_operation_maintenance">Maintenance %1$s</string>
+    <string name="xeno_operation_terminal">%1$d terminal session(s) running</string>
+    <string name="xeno_operation_none">No active operation</string>
+    <string name="xeno_telemetry_constellation">MEASURED EVIDENCE / CURRENT SNAPSHOT</string>
+    <string name="xeno_not_sampled">NOT SAMPLED</string>
+    <string name="xeno_memory_available">%1$d / %2$d MiB available</string>
+    <string name="xeno_provenance_title">Evidence &amp; provenance</string>
+    <string name="xeno_expanded">Expanded</string>
+    <string name="xeno_collapsed">Collapsed</string>
 </resources>

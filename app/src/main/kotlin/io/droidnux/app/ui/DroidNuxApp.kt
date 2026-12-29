@@ -3,6 +3,9 @@ package io.droidnux.app.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -44,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +68,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import io.droidnux.app.R
+import io.droidnux.app.ui.components.XenoCommandBackdrop
 import io.droidnux.app.ui.navigation.DroidNuxDestination
 import io.droidnux.app.ui.screens.AboutScreen
 import io.droidnux.app.ui.screens.AiPlatformScreen
@@ -73,6 +79,8 @@ import io.droidnux.app.ui.screens.RuntimeScreen
 import io.droidnux.app.ui.screens.SettingsScreen
 import io.droidnux.app.ui.screens.TerminalScreen
 import io.droidnux.app.ui.screens.WorkspaceScreen
+import io.droidnux.app.ui.theme.DroidNuxDesignTokens
+import io.droidnux.app.ui.theme.rememberXenoMotionTiming
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,6 +106,8 @@ fun DroidNuxApp(
         else -> currentRoute
     }
     val context = LocalContext.current
+    val motionTiming = rememberXenoMotionTiming()
+    val reducedMotion = motionTiming.standardMs == 0
     val shareChooserTitle = stringResource(R.string.diagnostics_share_chooser)
     val copyToClipboard: (String, String) -> Unit = { label, text ->
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -158,6 +168,7 @@ fun DroidNuxApp(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = if (currentRoute == DroidNuxDestination.ABOUT.route) {
                 systemAndCutout
             } else {
@@ -169,6 +180,12 @@ fun DroidNuxApp(
                     val isSubPage = dest != null && !dest.topLevel
                     TopAppBar(
                         expandedHeight = 48.dp,
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                            navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         windowInsets = WindowInsets.statusBars
                             .union(WindowInsets.displayCutout)
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -196,6 +213,7 @@ fun DroidNuxApp(
             bottomBar = {
                 if (showBottomBar) {
                     NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         windowInsets = systemAndCutout.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                     ) {
                         topLevelDestinations.forEach { dest ->
@@ -227,7 +245,10 @@ fun DroidNuxApp(
                     .imePadding(),
             ) {
                 if (useNavigationRail && currentRoute != DroidNuxDestination.ABOUT.route) {
-                    NavigationRail(windowInsets = WindowInsets(0, 0, 0, 0)) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        windowInsets = WindowInsets(0, 0, 0, 0),
+                    ) {
                         topLevelDestinations.forEach { dest ->
                             val label = stringResource(dest.labelRes)
                             NavigationRailItem(
@@ -246,14 +267,41 @@ fun DroidNuxApp(
                             )
                         }
                     }
-                    VerticalDivider()
+                    VerticalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                        thickness = DroidNuxDesignTokens.BorderWidth,
+                    )
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = 1200.dp)
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .align(Alignment.Center),
+                    ) {
+                    XenoCommandBackdrop(modifier = Modifier.fillMaxSize())
                     NavHost(
                         navController = navController,
                         startDestination = DroidNuxDestination.HOME.route,
                         modifier = Modifier.fillMaxSize(),
+                        enterTransition = {
+                            if (reducedMotion) {
+                                EnterTransition.None
+                            } else {
+                                fadeIn(animationSpec = tween(motionTiming.standardMs)) +
+                                    slideInVertically(animationSpec = tween(motionTiming.standardMs)) { it / 8 }
+                            }
+                        },
+                        exitTransition = {
+                            if (reducedMotion) {
+                                ExitTransition.None
+                            } else {
+                                fadeOut(animationSpec = tween(motionTiming.standardMs)) +
+                                    slideOutVertically(animationSpec = tween(motionTiming.standardMs)) { it / 8 }
+                            }
+                        },
                     ) {
                     composable(DroidNuxDestination.HOME.route) {
                         HomeScreen(
@@ -267,6 +315,7 @@ fun DroidNuxApp(
                             onNavigateSettings = { navigateTo(DroidNuxDestination.SETTINGS) },
                             onNavigateAi = { navigateTo(DroidNuxDestination.AI) },
                             onNavigateRuntime = { navigateTo(DroidNuxDestination.RUNTIME) },
+                            onRefreshSnapshot = viewModel::refreshAll,
                         )
                     }
                     composable(DroidNuxDestination.TERMINAL.route) {
@@ -444,6 +493,7 @@ fun DroidNuxApp(
                             state = state,
                             onBack = { navController.popBackStack() },
                         )
+                    }
                     }
                     }
 

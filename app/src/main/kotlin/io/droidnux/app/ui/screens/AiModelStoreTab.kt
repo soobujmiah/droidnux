@@ -1,6 +1,5 @@
 package io.droidnux.app.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
@@ -38,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.MainUiState
+import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.ai.CompatibilityVerdict
 import io.droidnux.core.ai.ModelCompatibility
@@ -147,12 +147,7 @@ fun AiModelStoreTab(
         }
 
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            ResponsiveActionRow(spacing = 6.dp) {
                 FilterChip(
                     selected = selectedFilter == "ALL",
                     onClick = { selectedFilter = "ALL" },
@@ -261,7 +256,9 @@ fun AiModelStoreTab(
                         customSha256 = ""
                     },
                     enabled = optIn && customUrl.isNotBlank() && customSha256.isNotBlank() && download == null,
-                    modifier = Modifier.testTag("ai_store_custom_download"),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("ai_store_custom_download"),
                 ) {
                     Text(stringResource(R.string.ai_store_custom_download))
                 }
@@ -332,19 +329,26 @@ private fun StoreEntryCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = entry.displayName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = entry.sizeLabel(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            ResponsiveTwoColumn(
+                minColumnWidth = 180.dp,
+                spacing = 6.dp,
+                first = {
+                    Text(
+                        text = entry.displayName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                second = {
+                    Text(
+                        text = entry.sizeLabel(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+            )
             Text(
                 text = buildString {
                     append(entry.publisher)
@@ -384,10 +388,7 @@ private fun StoreEntryCard(
                 )
             }
             if (recommendation != null || entry.npuSupported || entry.variant.isNotEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
+                ResponsiveActionRow(spacing = 6.dp) {
                     if (recommendation == ModelStoreCatalog.Recommendation.RECOMMENDED) {
                         StoreBadge(
                             text = stringResource(R.string.ai_store_recommended),
@@ -448,23 +449,28 @@ private fun StoreEntryCard(
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.ai_store_downloading, formatBytes(downloadedBytes)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedButton(
-                            onClick = onCancel,
-                            modifier = Modifier.testTag("ai_store_cancel_${entry.id}"),
-                        ) {
-                            Text(stringResource(R.string.ai_store_cancel))
-                        }
-                    }
+                    ResponsiveTwoColumn(
+                        minColumnWidth = 180.dp,
+                        spacing = 6.dp,
+                        first = {
+                            Text(
+                                text = stringResource(R.string.ai_store_downloading, formatBytes(downloadedBytes)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        second = {
+                            OutlinedButton(
+                                onClick = onCancel,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("ai_store_cancel_${entry.id}"),
+                            ) {
+                                Text(stringResource(R.string.ai_store_cancel))
+                            }
+                        },
+                    )
                 }
                 else -> {
                     OutlinedButton(

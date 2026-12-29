@@ -4,9 +4,9 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 
 ## Current State (`2026-12-27`)
 
-- **Branch:** `arena/102a1969-droidnux`; **session base:** `d5ae9dfbd8db838625fe0b5fd623ffad208da534` (PR #42 merged); **original audit baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`.
-- **Baseline version:** `0.6.12-m5`, `versionCode = 31`. M1/E24 source remediation, documentation, and real-device instrumentation coverage are committed on `arena/102a1969-droidnux` for **PR #43**; no new release or version bump is claimed.
-- **Current selected scope:** scoped M0 repository audit is delivered; M1 security/reliability remediation is **IN_PROGRESS**. The latest request does not select a specific M2–M8 transformation milestone.
+- **Branch:** `arena/17035b9a-droidnux`; **session base:** `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged); **original audit baseline:** `9ecfe29b73e880872200bb7994328fb8418e6485`.
+- **Baseline version:** `0.6.12-m5`, `versionCode = 31`. PR #43 source/documentation CI is green and merged; no new release or version bump is claimed.
+- **Current selected scope:** owner-selected **`x3_x7_owner`** authorizes incremental X3–X7 implementation using real `MainUiState`, without fabricating voice, tool, sensor or telemetry state. X3–X6 source slices are **IN_PROGRESS**, source CI passed at `4e6a76b`, and X7 owner-device acceptance is **PENDING**. M1 remediation and later product requirements remain **IN_PROGRESS / PENDING**, not rejected.
 - **Canonical catalog:** **211 unique IDs, 0 duplicates** in [`FEATURE_CATALOG.md`](FEATURE_CATALOG.md).
 
 | Status | Count | Current meaning |
@@ -19,13 +19,22 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 
 `GPU-04` is normalized from `VERIFIED (device)` to `VERIFIED` with its historical E6 device scope stated explicitly. `AI-06/07/08` were downgraded to `NOT_STARTED` because source inspection found only unavailable typed descriptors. `AI-16` moved to `IN_PROGRESS` for the active M1-SEC-06 source slice; no feature was promoted to `VERIFIED`.
 
+### Extraterrestrial X0–X7 Owner-Authorized Increment (`2026-12-27`)
+
+- **X0 audit / X1 architecture:** [EXTRATERRESTRIAL_UI_UX.md](architecture/EXTRATERRESTRIAL_UI_UX.md) records the proposed application-wide design track and real-state/rendering constraints. These remain design artifacts, not standalone Android implementation evidence.
+- **X2 prototype:** [extraterrestrial-command-center-prototype.html](design/extraterrestrial-command-center-prototype.html) is a complete design artifact. Static HTML/SVG, 88 EN/BN text pairs, 9 ARIA pairs, JavaScript syntax and temporary JSDOM interaction checks passed; no real browser render, Android build, emulator, physical-device or performance claim is made.
+- **X3 assistant / X4 subsystems / X5 interaction and motion:** **IN_PROGRESS**. PR #44 contains incremental Compose source integrations under owner-selected `x3_x7_owner`, using real `MainUiState` and preserving existing callbacks/routes. Source CI passed at `4e6a76b`; screen, gesture, accessibility and device verification remain pending.
+- **X6 verification:** **IN_PROGRESS**. Static/hygiene checks and source Gradle/Compose/lint/APK/GPU CI passed at `4e6a76b`; named emulator/physical-device evidence and visual/performance captures remain pending.
+- **X7 final acceptance:** **PENDING / NOT_STARTED**. Owner device testing follows the successful source CI at `4e6a76b`. PR #44 remains open and no feature-catalog status changes are made by this overlay.
+
 ### Transformation Milestone Ledger
 
 | Milestone | Status | Done | Not done / exit gate |
 |---|---|---|---|
 | **M0 — Repository Audit** | **DONE — scoped audit record** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` | Audit completion does not mean all findings are fixed; PR #43 CI is green, while device/runtime gates remain separate. |
 | **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests; encrypted credential write/recovery slice; real Gradle/lint/APK and CPU/GPU CI checks passed; **3 real Android credential instrumentation tests compiled in PR #43** | Execute those tests on emulator/physical device; real Android Keystore/GCM and device DataStore upgrade/corruption drills; canary export/backup; native stress. M1 is not complete. |
-| **M2–M8 — Broader Transformation** | **NOT_STARTED / NOT SELECTED** | — | No later milestone is selected by the latest request. |
+| **M2 — Design System (transformation)** | **IN_PROGRESS** | PR #44 original graphite/teal tokens, shared components, responsive Command Center, real-state assistant core, shared subsystem headers, captured-value system snapshot, EN/BN resources and tests; historical CI passed at `941ca8e`, and incremental Xeno X3–X6 source CI passed at `4e6a76b` | Emulator/physical-device responsive, gesture, large-font, reduced-motion and TalkBack checks; X7 acceptance pending; remaining application-wide capabilities and voice/audio implementation are not complete |
+| **M3–M8 — Broader Transformation** | **NOT_STARTED / PENDING** | — | Full application-wide requirements remain open; no later milestone is rejected, completed or inferred from the design slice. |
 
 ### Current M1 Finding Disposition
 
@@ -46,6 +55,14 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 | `DOC-01` stale/historical claims | **DONE:** documentation-first reconciliation; catalog counts/links/whitespace, XML/string parity, archive index, and hygiene checks passed | Repeat lockstep checks after every later slice; no runtime claim |
 | **`M1-SEC-06` remote credential storage** | **SOURCE SLICE DONE:** versioned Android Keystore AES/GCM envelope; synchronized first-use key creation and non-secret-alias refusal; encrypted legacy/ring writes; strict legacy/unknown snapshots; explicit replacement; blank-recovery safeguards; fake-cipher ciphertext-at-rest/recovery harness; Robolectric credential tests, PR #42 CI, and PR #43 real-device instrumentation compilation passed | **IN_PROGRESS / RUNTIME PENDING:** legacy plaintext is not auto-migrated and requires explicit re-entry; real Android Keystore/GCM/device DataStore execution, canary log/export/backup, emulator and physical-device execution remain open; the three new androidTest cases are compiled but not executed; maps to `SEC-02`/`AI-16`/`NET-05` |
 
+### Current M2 / Xeno X3–X6 Slice — CI Evidence / Pending Gates
+
+- **Source slices present:** centralized tokens/theme, shared components, responsive Command Center, real-state spatial assistant entity/core, compact AI presence, incremental subsystem integrations, a `SystemSnapshotCard` backed by captured `MainUiState`/`DeviceProfile`/`HardwareCapabilitySnapshot` values with explicit checking/unavailable states and no inferred GPU compute, operation/telemetry components, reduced-motion policy, EN/BN strings and state/Compose tests. No voice, tool, sensor or telemetry state is fabricated.
+- **Current static checks passed:** EN/BN XML parsing (**537 strings per locale**), zero duplicate/missing keys, zero placeholder multiset mismatches, `git diff --check`, and `scripts/verify_repo_hygiene.sh`. `home_workspace_usage` has one Bengali placeholder-sequence difference (`%2$s/%1$s/%3$d` versus `%1$s/%2$s/%3$d`) with the same argument mapping; it is not a missing/duplicated placeholder.
+- **Historical PR #44 CI at `941ca8e` passed:** pull-request main job [`161830836238`](https://github.com/soobujmiah/droidnux/actions/runs/52325503804/job/161830836238) (`52325503804`, 10m58s) and push main job [`161830796323`](https://github.com/soobujmiah/droidnux/actions/runs/52325492217/job/161830796323) (`52325492217`, 13m35s); push GPU job [`161830796827`](https://github.com/soobujmiah/droidnux/actions/runs/52325492217/job/161830796827) passed in 5m2s. Exact results: core **270/270**, app/Robolectric/Compose **62/62**, lint **0 errors / 91 warnings**, instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU APK/Vulkan checks. That source had **523 strings per locale** and is separate from the `4e6a76b` Xeno source CI and pending device evidence.
+- **Validation history and current source CI:** `920fa13` failed unit-test Kotlin compilation on the missing `assertCountEquals` import; `c009539` replaced that collection assertion with a direct semantics-node count, then failed the `Quick Actions` initial-viewport assertion after the taller Command Center was introduced. Source commit `4e6a76b` uses scroll-aware visibility checks, removes pointer consumption, and fixes the angle-conversion initializer. Push run `52352706117` and PR run `52352712058` passed; exact numeric test/lint counts and APK hashes were not readable because log/artifact downloads returned `EOF`. Device evidence remains pending.
+- **Not yet evidenced:** emulator/physical-device visual checks, large-font, reduced-motion, TalkBack, gestures and performance; remaining application-wide subsystem/capability and real voice/audio work. X3–X6 remain `IN_PROGRESS`, X7 remains `PENDING`; no catalog status promotion or device qualification is claimed.
+
 ### PR #42 CI Evidence (merged; source commit `445c4f6`)
 
 Both runs below executed source commit `445c4f665c1aa444066c721cfd82ebe36953f1ff`; the documentation-only reconciliation does not change that evidence scope.
@@ -59,7 +76,7 @@ Both runs below executed source commit `445c4f665c1aa444066c721cfd82ebe36953f1ff
 | Android lint | **0 errors, 89 warnings** | Debug lint passed; warnings remain documented by CI |
 | APK artifacts | Debug **61,401,259 B**; unsigned release **20,537,807 B** | Release is unsigned/not installable; no production signing claim |
 
-### Current PR #43 CI Evidence
+### Historical PR #43 CI Evidence (Merged)
 
 Both runs below executed source commit `5ea5abc237c5331227dd694234ae00424d7e47aa`; the documentation-only follow-up does not change that source evidence scope.
 
@@ -87,8 +104,10 @@ Both runs below executed source commit `5ea5abc237c5331227dd694234ae00424d7e47aa
 
 1. **DONE — documentation-first reconciliation:** this report, transformation report, roadmap, full catalog, current-state snapshot, README, documentation map, and evidence digest are synchronized with explicit done/not-done status.
 2. **DONE — `M1-SEC-06` source slice, PR #43 CI, and real-device test coverage:** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, host ciphertext-at-rest tests, real Gradle/Robolectric tests, lint, CPU/GPU APK checks, and **3 compiled androidTest cases** are present. **NOT DONE:** emulator/physical-device execution and real Android Keystore/GCM/device DataStore qualification.
-3. **NEXT — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Preserve the distinction between CI/Robolectric evidence and device evidence.
-4. **LATER — M2–M8:** not selected by the latest request; remain unfinished.
+3. **DONE — owner scope selection for `x3_x7_owner`:** X0–X2 remain design artifacts; incremental X3–X6 implementation is authorized using real `MainUiState`, without fabricating voice, tool, sensor or telemetry state. Do not treat static/JSDOM checks as visual device acceptance.
+4. **IN PROGRESS — X3–X6 source and X6 verification:** source CI passed at `4e6a76b`; obtain emulator/physical-device visual, gesture, large-font, reduced-motion, TalkBack and performance evidence. Complete X7 only through owner review of actual evidence; voice/audio, tool, sensor and invented telemetry states remain unimplemented.
+5. **AFTER THE DESIGN GATE — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Preserve the distinction between CI/Robolectric evidence and device evidence.
+6. **PENDING — transformation M3–M8 and remaining application-wide requirements:** continue as authorized implementation slices; they are unfinished, not rejected or implied complete by M2.
 
 ## Historical Release Ledger (`2026-12-25` onward; superseded for current status)
 

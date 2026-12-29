@@ -3075,7 +3075,15 @@ class DroidNuxViewModel(
                         llamaOutputText = finalText,
                         llamaStatsSummary = res.error,
                         chatMessages = state.chatMessages.map { m ->
-                            if (m.id == assistantMsgId) m.copy(text = finalText.ifEmpty { res.error }, stats = res.error, cancelled = true) else m
+                            if (m.id == assistantMsgId) {
+                                m.copy(
+                                    text = finalText.ifEmpty { res.error },
+                                    stats = res.error,
+                                    cancelled = true,
+                                    qualityOk = false,
+                                    qualityIssues = "GENERATION_ERROR",
+                                )
+                            } else m
                         },
                     )
                 }

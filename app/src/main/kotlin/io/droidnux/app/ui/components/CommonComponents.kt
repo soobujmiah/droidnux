@@ -5,11 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -33,6 +31,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.droidnux.app.ui.theme.DroidNuxDesignTokens
 import io.droidnux.core.capability.CapabilityStatus
 import io.droidnux.core.lifecycle.TaskStatus
 import io.droidnux.core.logging.LogLevel
@@ -48,7 +47,7 @@ fun SectionHeader(
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
-            .padding(top = 8.dp, bottom = 4.dp)
+            .padding(top = DroidNuxDesignTokens.Spacing.S, bottom = DroidNuxDesignTokens.Spacing.Xs)
             .semantics { heading() },
     )
 }
@@ -63,8 +62,8 @@ fun StatusBadge(
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(6.dp),
-        modifier = modifier.semantics { contentDescription = "Status: $label" },
+        shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Pill),
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = label },
     ) {
         Text(
             text = label,
@@ -128,13 +127,13 @@ fun InfoBanner(
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+        shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Medium),
+        border = BorderStroke(DroidNuxDesignTokens.BorderWidth, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(DroidNuxDesignTokens.Spacing.M),
+            verticalArrangement = Arrangement.spacedBy(DroidNuxDesignTokens.Spacing.S),
         ) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(text = body, style = MaterialTheme.typography.bodySmall)
@@ -157,31 +156,34 @@ fun KeyValueRow(
     label: String,
     value: String,
     monospaceValue: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
+    ResponsiveTwoColumn(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.42f),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = if (monospaceValue) FontFamily.Monospace else FontFamily.SansSerif,
-                fontWeight = FontWeight.Medium,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(0.58f),
-        )
-    }
+            .padding(vertical = DroidNuxDesignTokens.Spacing.Xs),
+        minColumnWidth = 170.dp,
+        spacing = DroidNuxDesignTokens.Spacing.S,
+        first = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        second = {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = if (monospaceValue) FontFamily.Monospace else FontFamily.SansSerif,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    )
 }
 
 @Composable
@@ -189,18 +191,8 @@ fun DroidNuxCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            content()
-        }
+    XenoSurface(modifier = modifier.fillMaxWidth()) {
+        content()
     }
 }
 
@@ -214,44 +206,38 @@ fun ActionTileCard(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     accentColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        modifier = modifier.clickable(onClick = onClick),
+    XenoSurface(
+        modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
+        accent = accentColor,
+        containerColor = containerColor,
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Surface(
+            color = accentColor.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Medium),
         ) {
-            Surface(
-                color = accentColor.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(10.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier
-                        .padding(8.dp)
-                        .size(20.dp),
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier
+                    .padding(8.dp)
+                    .size(20.dp),
             )
         }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -273,7 +259,7 @@ fun SettingsNavRow(
     ) {
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(DroidNuxDesignTokens.Radius.Medium),
         ) {
             Icon(
                 imageVector = icon,

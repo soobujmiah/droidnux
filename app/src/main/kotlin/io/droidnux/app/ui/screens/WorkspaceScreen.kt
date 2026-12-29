@@ -3,10 +3,8 @@ package io.droidnux.app.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +37,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -50,7 +47,12 @@ import io.droidnux.app.ui.components.ConfirmActionDialog
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.SectionHeader
+import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTrailingRow
+import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.app.ui.components.StatusBadge
+import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.XenoOperationRibbon
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.workspace.SafGrantRecord
 import io.droidnux.core.workspace.WorkspaceEntry
@@ -96,14 +98,9 @@ fun WorkspaceScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.workspace_title),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                text = stringResource(R.string.workspace_subtitle, ws?.schemaVersion ?: 1),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SubsystemHeader(
+                title = stringResource(R.string.workspace_title),
+                subtitle = stringResource(R.string.workspace_subtitle, ws?.schemaVersion ?: 1),
             )
         }
 
@@ -125,45 +122,41 @@ fun WorkspaceScreen(
                             .fillMaxWidth()
                             .height(6.dp),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = { showCreateDialog = true },
-                            enabled = canWriteHere,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Filled.Add, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.workspace_create_note))
-                        }
-                        OutlinedButton(
-                            onClick = { safLauncher.launch(arrayOf("*/*")) },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.workspace_import_saf))
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = onRunIntegrityCheck,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.workspace_run_check))
-                        }
-                        OutlinedButton(
-                            onClick = onClearCache,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.workspace_clear_cache))
-                        }
-                    }
+                    ResponsiveTwoColumn(
+                        spacing = 8.dp,
+                        first = {
+                            Button(
+                                onClick = { showCreateDialog = true },
+                                enabled = canWriteHere,
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.workspace_create_note))
+                            }
+                        },
+                        second = {
+                            OutlinedButton(
+                                onClick = { safLauncher.launch(arrayOf("*/*")) },
+                            ) {
+                                Text(stringResource(R.string.workspace_import_saf))
+                            }
+                        },
+                    )
+                    ResponsiveTwoColumn(
+                        spacing = 8.dp,
+                        first = {
+                            OutlinedButton(onClick = onRunIntegrityCheck) {
+                                Icon(Icons.Filled.Refresh, contentDescription = null)
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.workspace_run_check))
+                            }
+                        },
+                        second = {
+                            OutlinedButton(onClick = onClearCache) {
+                                Text(stringResource(R.string.workspace_clear_cache))
+                            }
+                        },
+                    )
                 }
             }
 
@@ -194,12 +187,7 @@ fun WorkspaceScreen(
         }
 
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            ResponsiveActionRow {
                 WorkspaceStorageClass.entries.forEach { storageClass ->
                     FilterChip(
                         selected = storageClass == selected,
@@ -209,28 +197,28 @@ fun WorkspaceScreen(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = selected.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                StatusBadge(
-                    label = if (selected.backupIncluded) {
-                        stringResource(R.string.workspace_backup_included)
-                    } else {
-                        stringResource(R.string.workspace_backup_excluded)
-                    },
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            ResponsiveTwoColumn(
+                spacing = 8.dp,
+                first = {
+                    Text(
+                        text = selected.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+                second = {
+                    StatusBadge(
+                        label = if (selected.backupIncluded) {
+                            stringResource(R.string.workspace_backup_included)
+                        } else {
+                            stringResource(R.string.workspace_backup_excluded)
+                        },
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
         }
 
         if (selected == WorkspaceStorageClass.RUNTIME_RESERVED) {
@@ -257,32 +245,34 @@ fun WorkspaceScreen(
                 DroidNuxCard(
                     modifier = Modifier.clickable(enabled = !entry.isDirectory) { onOpenPreview(entry) },
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = entry.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            Text(
-                                text = "${entry.relativePath} • ${formatBytes(entry.sizeBytes)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (!WorkspaceLayout.isProtectedPath(entry.relativePath)) {
-                            IconButton(onClick = { pendingDelete = entry }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Delete,
-                                    contentDescription = stringResource(R.string.action_delete),
-                                    tint = MaterialTheme.colorScheme.error,
+                    ResponsiveTrailingRow(
+                        minLeadingWidth = 150.dp,
+                        minTrailingWidth = 48.dp,
+                        leading = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = entry.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = "${entry.relativePath} • ${formatBytes(entry.sizeBytes)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        }
-                    }
+                        },
+                        trailing = {
+                            if (!WorkspaceLayout.isProtectedPath(entry.relativePath)) {
+                                IconButton(onClick = { pendingDelete = entry }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = stringResource(R.string.action_delete),
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -304,25 +294,27 @@ fun WorkspaceScreen(
         } else {
             items(state.safGrants, key = { it.id }) { grant ->
                 DroidNuxCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(grant.displayName, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                text = "${grant.mimeType} • ${if (grant.active) "ACTIVE" else "REVOKED"}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (grant.active) {
-                            TextButton(onClick = { onRevokeSafGrant(grant) }) {
-                                Text(stringResource(R.string.action_revoke))
+                    ResponsiveTrailingRow(
+                        minLeadingWidth = 150.dp,
+                        minTrailingWidth = 96.dp,
+                        leading = {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(grant.displayName, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = "${grant.mimeType} • ${if (grant.active) "ACTIVE" else "REVOKED"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        }
-                    }
+                        },
+                        trailing = {
+                            if (grant.active) {
+                                TextButton(onClick = { onRevokeSafGrant(grant) }) {
+                                    Text(stringResource(R.string.action_revoke))
+                                }
+                            }
+                        },
+                    )
                 }
             }
         }
