@@ -606,6 +606,33 @@ jobs:
           disable-animations: true
           script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
 
+      # Log/artifact downloads from CI storage can EOF; surface JUnit failures as
+      # workflow annotations (retrievable via the check-runs API) so the failing
+      # test is identifiable without raw logs.
+      - name: Surface instrumentation failures as annotations
+        if: failure()
+        run: |
+          python3 - <<'PYEOF'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          files = sorted(glob.glob("app/build/outputs/androidTest-results/**/*.xml", recursive=True))
+          if not files:
+              print("::error title=Instrumentation::No androidTest result XMLs found - failure occurred before or during test execution (see step log and uploaded artifact)")
+          for path in files:
+              try:
+                  suite = ET.parse(path).getroot()
+              except Exception as exc:
+                  print(f"::error title=Instrumentation::Unparseable result {path}: {exc}")
+                  continue
+              print(f"suite={suite.get('name')} tests={suite.get('tests')} failures={suite.get('failures')} errors={suite.get('errors')} skipped={suite.get('skipped')}")
+              for case in suite.iter("testcase"):
+                  for child in list(case):
+                      if child.tag in ("failure", "error"):
+                          detail = (child.get("message") or child.text or "")[:400].replace("\n", " ").replace("\r", " ")
+                          print(f"::error title={case.get('classname')}::{case.get('name')}: {detail}")
+          PYEOF
+
       - name: Upload instrumentation reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
