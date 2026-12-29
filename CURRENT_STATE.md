@@ -3,23 +3,24 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: "2026-12-29 master audit delivered; M1 runtime/device gates open; first implementation slice on arena/2f0ca539-droidnux (diagnostic redaction + canary test, merged-permission CI gate, emulator instrumentation job) — CI execution pending, no feature promoted"
+status: "2026-12-29 master audit delivered; PR #44 Xeno design system merged (main 6df6e8c, device/X7 gates pending); M1 runtime/device gates open; master-audit slice 1 on arena/2f0ca539-droidnux (diagnostic redaction + canary test, merged-permission CI gate, emulator instrumentation job) — CI pending, no feature promoted"
 documentation_date: 2026-12-29
 active_branch: arena/2f0ca539-droidnux
 current_branch_base: c935c5f2b402f1fe46f67473d5d971c4495f647f
-current_pr: "none yet (slice on arena/2f0ca539-droidnux, branched from main c935c5f)"
-previous_pr: "44 (OPEN design-system PR on arena/17035b9a-droidnux; CI green, device-unproven, not merged)"
-merged_recent: "43 (merged; merge commit c935c5f); 42 (merged; d5ae9df)"
+current_pr: "45 (master-audit slice 1 on arena/2f0ca539-droidnux; branched from main c935c5f; integrates merged PR #44)"
+previous_pr: "44 (merged 2026-12-29; merge commit 6df6e8ca992f4f2c9c2b5458912bc8eed3414fb1) — Xeno design system source; device/X7 acceptance pending"
+merged_recent: "44 (merged; 6df6e8c); 43 (merged; c935c5f); 42 (merged; d5ae9df)"
 baseline_commit: c935c5f2b402f1fe46f67473d5d971c4495f647f
 main_head_at_baseline: c935c5f2b402f1fe46f67473d5d971c4495f647f
 original_audit_baseline_commit: 9ecfe29b73e880872200bb7994328fb8418e6485
 candidate_version: "0.6.12-m5 (versionCode 31); no new version or release claimed"
-working_tree: "Diagnostic capability/checklist redaction fix + canary regression test; CI merged-permission denylist assertion; emulator job executing :app:connectedDebugAndroidTest; documentation lockstep (211-ID, Schema v5, INTERNET opt-in, 20-step Self-Test); no new release or version bump is claimed"
-current_selected_scope: "2026-12-29 master-audit roadmap: P0 M1 runtime validation first (emulator -> device -> canary), then GPU-07-A device acceptance; no later M2–M8 milestone selected"
+working_tree: "Main contains PR #44 Xeno design-source slices (merged 6df6e8c; CI green at f07232d; emulator/physical-device visual/gesture/font-scale/reduced-motion/TalkBack/performance evidence and X7 acceptance pending). This branch (PR #45) adds: diagnostic capability/checklist redaction fix + canary regression test; CI merged-permission denylist assertion; emulator job executing :app:connectedDebugAndroidTest; documentation lockstep (211-ID, Schema v5, INTERNET opt-in, 20-step Self-Test). No new release or version bump is claimed"
+current_selected_scope: "2026-12-29 master-audit roadmap: P0 M1 runtime validation first (emulator -> device -> canary), then GPU-07-A device acceptance; Xeno X3–X6 source merged via PR #44 under owner-selected x3_x7_owner with X7 owner-device acceptance pending; no later M2–M8 transformation milestone selected"
 transformation_m0: "DONE — scoped audit record delivered; audit completion is not remediation completion"
-transformation_m1: "IN_PROGRESS — encrypted credential source slice present; emulator execution added (pending CI), physical-device execution and canary proofs remain open"
-transformation_m2_to_m8: "NOT_STARTED / NOT_SELECTED"
-maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for the current patch. PR #43 has real Gradle/CI evidence and compiled instrumentation coverage but no emulator or physical-device execution; the 2026-12-29 slice wires emulator execution (CI result pending) and adds no device evidence"
+transformation_m1: "IN_PROGRESS — encrypted credential source slice present; emulator execution added by PR #45 (pending CI), physical-device execution and canary proofs remain open"
+transformation_m2: "IN_PROGRESS — Xeno X3–X6 source merged via PR #44 (6df6e8c); emulator/physical-device visual, gesture, large-font, reduced-motion and TalkBack evidence and X7 acceptance remain pending; voice/audio and invented tool/sensor/telemetry states are not implemented"
+transformation_m3_to_m8: "NOT_STARTED / PENDING — full application-wide requirements remain open; no completion or rejection is inferred"
+maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings and selected GPU offload behavior; it is not evidence for PR #43, PR #44 or the PR #45 slice. PR #43 has real Gradle/CI evidence and compiled instrumentation coverage; Xeno source CI is green at f07232d (merged); the 2026-12-29 slice wires emulator execution (CI result pending). Emulator/physical-device execution for the Xeno slices remains unverified; X3–X6 are IN_PROGRESS and X7 awaits owner acceptance"
 feature_counts:
   verified: 39
   in_progress: 4
@@ -73,11 +74,31 @@ active_blockers:
   - "GPU-07 numerics/parity/fast-path speed and current device acceptance remain open"
   - "API 29–35 physical-device coverage remains open under QUAL-01/AND-06"
   - "Production release signing secrets remain unconfigured; unsigned release artifacts are not a signed release"
-next_gate: "Confirm the instrumentation-emulator CI job passes on this branch (E2), then execute RemoteCredentialAndroidTest.kt on a physical device and complete M1-SEC-06 Keystore/GCM and device DataStore legacy recovery, corruption, ciphertext-at-rest, canary export/backup, and native stress validation; do not mark AI-16 VERIFIED without required evidence. Then GPU-07-A (one-run fast tok/s + parity MATCH + coherence PASS)."
+next_gate: "Confirm the instrumentation-emulator CI job passes on this branch (E2); obtain owner emulator/physical-device visual, gesture, large-font, reduced-motion, TalkBack and performance evidence for the merged Xeno slices before X7 acceptance; then execute RemoteCredentialAndroidTest.kt on a physical device and complete M1-SEC-06 Keystore/GCM and device DataStore legacy recovery, corruption, ciphertext-at-rest, canary export/backup, and native stress validation; do not mark AI-16 VERIFIED without required evidence. Then GPU-07-A (one-run fast tok/s + parity MATCH + coherence PASS)"
 owner_device_pending: "The E28/0.6.12-m5 checklist is a pending device test plan, not a passed current device run; see docs/testing/evidence/0.6.12-m5-e28-2026-12-27/"
 prompt_policy: "Existing product decision preserved: AssistantPrompt Policy.OPEN is the default; the agent broker gates actions, not the user's content. Security and permission invariants still apply."
 security_invariants: "Offline-first operation; opt-in/disclosed networking; no hidden telemetry; no secrets in logs/exports/backups/unencrypted storage; no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action; SAF for authorized external documents; preserved Android sandbox boundaries"
-evidence_level: "Current patch (arena/2f0ca539-droidnux, from main c935c5f): real Gradle/JUnit/Robolectric/lint/APK CI plus compiled instrumentation coverage (historical PR #43, E1/E2); emulator execution wired 2026-12-29 (first run pending); physical-device execution remains separate and is not inherited from historical runs."
+evidence_level: "PR #43 (merged): real Gradle/JUnit/Robolectric/lint/APK CI plus compiled instrumentation coverage (E1/E2). Xeno source at f07232d (merged via PR #44): real Gradle/JUnit/Robolectric/Compose CI, lint, APK and GPU evidence. PR #45 slice: emulator execution wired 2026-12-29 (first run pending). Emulator/physical-device execution remains separate and is not inherited from historical runs"
+current_design_evidence: "CURRENT STATIC PASS — 537 EN/BN keys per locale, zero duplicate/missing keys, zero placeholder multiset mismatches, git diff --check and repository hygiene. One Bengali placeholder sequence is reordered with identical argument mapping. SOURCE CI PASS at 4e6a76b — push run 52352706117 and PR run 52352712058; device evidence remains pending"
+extraterrestrial_design_track: "Owner-selected x3_x7_owner: X0 audit and X1 architecture complete; X2 prototype complete; X3 assistant, X4 subsystems and X5 interaction/motion source slices IN_PROGRESS (merged via PR #44); X6 verification IN_PROGRESS; X7 final acceptance PENDING. Separate from historical M0–M8 execution/terminal milestones"
+extraterrestrial_design_artifacts:
+  architecture: "docs/architecture/EXTRATERRESTRIAL_UI_UX.md"
+  prototype: "docs/design/extraterrestrial-command-center-prototype.html"
+extraterrestrial_design_evidence: "2026-12-27 static HTML/SVG validation, 88 EN/BN text pairs, 9 EN/BN ARIA pairs, node JavaScript syntax check, temporary JSDOM interaction smoke, git diff --check and repository hygiene passed. No real browser visual render, emulator, physical-device or performance claim for this design artifact; separate Android CI results are tracked below"
+current_pr_44_ci_evidence:
+  pr: "44"
+  merged: "2026-12-29 as merge commit 6df6e8ca992f4f2c9c2b5458912bc8eed3414fb1 (head f07232d); final-head CI: main run 52355248159 PASS (11m15s), GPU run 52355240579 PASS (5m34s); device/X7 acceptance pending"
+  current_source: "4e6a76b188d44b5a7703db09d9234f86491483af — source CI evidence; documentation-only reconciliation may advance the branch head"
+  current_push_run: "52352706117 — SUCCESS; main job 161924198355 (10m56s); GPU job 161924198014 (7m21s)"
+  current_pull_request_run: "52352712058 — SUCCESS; main job 161924217839 (11m2s); GPU job skipped for pull_request"
+  current_compile_tests_lint_apk_gpu: "PASS at 4e6a76b — repository hygiene, host PTY/CPU/SPIR-V checks, core/app unit and Robolectric/Compose tests, Android lint, instrumentation compilation, debug/release APK, 16 KiB alignment, provenance and artifact uploads; exact numeric test/lint counts and APK hashes were not readable because log/artifact downloads returned EOF"
+  historical_source_commit: "941ca8e47199d9dbed4115926779cc8e3beb92b7"
+  historical_pull_request_run: "52325503804 — SUCCESS (523 strings/locale)"
+  historical_push_run: "52325492217 — SUCCESS, main CPU and GPU jobs (523 strings/locale)"
+  historical_results: "core 270/270; app 62/62; lint 0 errors/91 warnings; instrumentation compilation; debug/release APK; 16 KiB alignment; provenance and GPU checks"
+  failed_current_attempts: "920fa13 failed compileDebugUnitTestKotlin on assertCountEquals; c009539 compiled but failed the Quick Actions initial-viewport assertion; source commit `4e6a76b` uses direct semantics count, scroll-aware navigation visibility checks, and the gesture/initializer correction"
+  device_execution: "PENDING — no emulator or physical-device execution or X7 acceptance claimed"
+  artifact_provenance: "Current APK validation and SHA-256 provenance steps passed; exact current hashes were not readable because artifact download returned EOF. Historical hashes remain in docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md"
 ```
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **211 unique IDs, 1 master table, 0 duplicates**)
@@ -95,6 +116,10 @@ evidence_level: "Current patch (arena/2f0ca539-droidnux, from main c935c5f): rea
 - Current transformation roadmap + labelled legacy plan: [`docs/ROADMAP.md`](docs/ROADMAP.md)
 - Live ledger: [`docs/PROGRESS.md`](docs/PROGRESS.md)
 - Transformation report: [`docs/research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](docs/research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md)
+- Design system: [`docs/architecture/DROIDNUX_DESIGN_SYSTEM.md`](docs/architecture/DROIDNUX_DESIGN_SYSTEM.md)
+- Extraterrestrial X0–X7 design audit/architecture/roadmap: [`docs/architecture/EXTRATERRESTRIAL_UI_UX.md`](docs/architecture/EXTRATERRESTRIAL_UI_UX.md)
+- X2 self-contained Command Center design prototype: [`docs/design/extraterrestrial-command-center-prototype.html`](docs/design/extraterrestrial-command-center-prototype.html)
+- Assistant, navigation, voice and sound contracts: [`docs/architecture/ASSISTANT_EXPERIENCE.md`](docs/architecture/ASSISTANT_EXPERIENCE.md)
 - Refreshed security/reliability audit: [`docs/research/M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md`](docs/research/M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md)
 - Consolidated evidence & current host results: [`docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md)
 - Raw archive index: [`docs/testing/evidence/README.md`](docs/testing/evidence/README.md)

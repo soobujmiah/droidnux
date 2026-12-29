@@ -3,6 +3,7 @@ package io.droidnux.app
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -50,6 +51,9 @@ class DroidNuxComposeNavigationTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("assistant_core").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_list")
+            .performScrollToNode(hasText("Quick Actions"))
         composeRule.onNodeWithText("Quick Actions").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_terminal").performClick()
@@ -61,6 +65,7 @@ class DroidNuxComposeNavigationTest {
 
         composeRule.onNodeWithTag("nav_ai").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("ai_assistant_presence").assertIsDisplayed()
         composeRule.onNodeWithText("Chat").assertIsDisplayed()
         composeRule.onNodeWithText("Models").performClick()
         composeRule.waitForIdle()
@@ -94,6 +99,8 @@ class DroidNuxComposeNavigationTest {
         // Regression test: tapping Home from a nested Settings sub-screen must return directly to Home.
         composeRule.onNodeWithTag("nav_home").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_list")
+            .performScrollToNode(hasTestTag("home_hero_card"))
         composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
     }
 }

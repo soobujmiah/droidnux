@@ -103,3 +103,16 @@ TalkBack, reduced-motion, or performance qualification; X7 acceptance is not cla
 
 Feature counts and `VERIFIED` labels are unchanged. No device, signing, or GPU claim is
 made by this slice; CI/emulator results are recorded in the evidence digest once executed.
+
+## Addendum — same day, later (2026-12-29): PR #44 brought into scope and merged
+
+Owner direction after slice 1 was committed: *"PR 44 o kajer scope e nio"* (include PR #44
+in the work scope). PR #44 (`arena/17035b9a-droidnux` @ `f07232d`) was verified
+`MERGEABLE`/`CLEAN` against `main` with both CI jobs green (main run `52355248159`,
+11m15s; GPU run `52355240579`, 5m34s) and no manifest/CI/diagnostics/gradle files touched,
+then **merged as `6df6e8c`** on 2026-12-29. This is a source merge only: **no** emulator/
+physical-device evidence, TalkBack/reduced-motion/font-scale/performance qualification, or
+X7 owner acceptance is claimed; X3–X6 remain `IN_PROGRESS` with device gates pending.
+PR #45 (this branch) integrated the merged `main`; conflicts were docs-only
+(`CURRENT_STATE.md`, `README.md`, `docs/PROGRESS.md`, `docs/DOCUMENTATION_MAP.md`) and were
+resolved as a union (feature counts unchanged: 39/4/18/150 of 211; EN/BN 537/537 verified).

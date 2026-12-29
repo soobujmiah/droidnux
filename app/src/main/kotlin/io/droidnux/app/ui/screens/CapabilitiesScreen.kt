@@ -6,11 +6,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -43,6 +39,10 @@ import io.droidnux.app.ui.components.ConfirmActionDialog
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.InfoBanner
 import io.droidnux.app.ui.components.SectionHeader
+import io.droidnux.app.ui.components.SubsystemHeader
+import io.droidnux.app.ui.components.XenoOperationRibbon
+import io.droidnux.app.ui.components.ResponsiveActionRow
+import io.droidnux.app.ui.components.ResponsiveTwoColumn
 import io.droidnux.core.capability.CapabilityDescriptor
 import io.droidnux.core.capability.CapabilityDomain
 import io.droidnux.core.capability.CapabilityIds
@@ -78,20 +78,13 @@ fun CapabilitiesScreen(
     ) {
         item {
             Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.capabilities_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onRefresh) {
-                    Text(stringResource(R.string.action_refresh))
-                }
-            }
+            SubsystemHeader(
+                title = stringResource(R.string.capabilities_title),
+                subtitle = stringResource(R.string.capabilities_subtitle),
+                actionLabel = stringResource(R.string.action_refresh),
+                onAction = onRefresh,
+            )
+            XenoOperationRibbon(state = state)
             InfoBanner(
                 title = stringResource(
                     if (selectedDomain == CapabilityDomain.ANDROID_NATIVE) {
@@ -103,12 +96,7 @@ fun CapabilitiesScreen(
                 body = stringResource(R.string.capabilities_separation_note),
             )
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            ResponsiveActionRow {
                 FilterChip(
                     selected = selectedDomain == CapabilityDomain.ANDROID_NATIVE,
                     onClick = { selectedDomain = CapabilityDomain.ANDROID_NATIVE },
@@ -149,10 +137,9 @@ fun CapabilitiesScreen(
         }
 
         item {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 SectionHeader(stringResource(R.string.capabilities_audit_title))
                 if (state.auditEvents.isNotEmpty()) {
@@ -176,20 +163,24 @@ fun CapabilitiesScreen(
         } else {
             items(state.auditEvents, key = { it.id }) { event ->
                 DroidNuxCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "${event.action} (${event.riskTier.name})",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = event.outcome.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    ResponsiveTwoColumn(
+                        spacing = 6.dp,
+                        first = {
+                            Text(
+                                text = "${event.action} (${event.riskTier.name})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                        second = {
+                            Text(
+                                text = event.outcome.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
+                    )
                     Text(
                         text = "${event.domain.name} • ${event.capabilityId}",
                         style = MaterialTheme.typography.bodySmall,
@@ -236,21 +227,27 @@ private fun CapabilityCard(
     onOpenAppNotificationSettings: () -> Unit,
 ) {
     DroidNuxCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(capability.title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "${capability.id} • ${capability.riskTier.name} • ${capability.evidenceLevel}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            CapabilityStatusBadge(capability.status)
-        }
+        ResponsiveTwoColumn(
+            spacing = 8.dp,
+            first = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = capability.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "${capability.id} • ${capability.riskTier.name} • ${capability.evidenceLevel}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            second = {
+                CapabilityStatusBadge(capability.status)
+            },
+        )
         Text(capability.detail, style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
         Text(
@@ -259,7 +256,7 @@ private fun CapabilityCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (capability.id == CapabilityIds.ANDROID_NOTIFICATIONS) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ResponsiveActionRow {
                 if (capability.status == CapabilityStatus.PERMISSION_REQUIRED) {
                     Button(onClick = onAuthorizeNotifications) {
                         Text(stringResource(R.string.action_request_permission))

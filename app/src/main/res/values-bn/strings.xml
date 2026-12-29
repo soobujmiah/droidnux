@@ -8,9 +8,9 @@
     <string name="notification_integrity_done_issues">%1$dটি সমস্যাসহ শেষ হয়েছে। বিস্তারিত জানতে ডায়াগনস্টিকস খুলুন।</string>
 
     <!-- Navigation -->
-    <string name="nav_home">হোম</string>
+    <string name="nav_home">কমান্ড</string>
     <string name="nav_terminal">টার্মিনাল</string>
-    <string name="nav_workspace">ফাইল</string>
+    <string name="nav_workspace">ওয়ার্কস্পেস</string>
     <string name="nav_capabilities">সক্ষমতা</string>
     <string name="nav_diagnostics">ডায়াগনস্টিকস</string>
     <string name="nav_settings">সেটিংস</string>
@@ -224,7 +224,7 @@
     <string name="terminal_keys_save">সংরক্ষণ</string>
 
     <!-- M4 Local AI & Model Platform -->
-    <string name="nav_ai">AI</string>
+    <string name="nav_ai">অ্যাসিস্ট্যান্ট</string>
     <string name="home_quick_ai">লোকাল AI প্ল্যাটফর্ম (M4)</string>
     <string name="runtime_test_fallback_synthetic">ফলব্যাক টেস্ট (সিন্থেটিক)</string>
     <string name="ai_title">লোকাল AI ও মডেল প্ল্যাটফর্ম</string>
@@ -276,8 +276,22 @@
     <string name="home_pulse_title">সিস্টেম পালস</string>
     <string name="home_pulse_shell">শেল ইঞ্জিন</string>
     <string name="home_pulse_ai">লোকাল AI</string>
-    <string name="home_pulse_hardware">কম্পিউট GPU</string>
+    <string name="home_pulse_hardware">গ্রাফিক্স / Vulkan</string>
     <string name="home_pulse_device">RAM ও থার্মাল</string>
+    <string name="home_pulse_device_signals_label">ডিভাইস সিগন্যাল</string>
+    <string name="home_pulse_shell_ready">প্রস্তুত</string>
+    <string name="home_pulse_shell_running">চলছে (%1$d)</string>
+    <string name="home_pulse_ai_ready">CPU llama.cpp প্রস্তুত</string>
+    <string name="home_pulse_ai_loaded">লোড হয়েছে: %1$s</string>
+    <string name="home_pulse_ai_unavailable">উপলব্ধ নয়</string>
+    <string name="home_pulse_checking">পরীক্ষা করা হচ্ছে…</string>
+    <string name="home_pulse_ram_thermal">%1$d / %2$d MiB • থার্মাল %3$s</string>
+    <string name="home_pulse_device_signals">পাওয়ার সেভার %1$s • কম মেমোরি %2$s</string>
+    <string name="home_pulse_on">চালু</string>
+    <string name="home_pulse_off">বন্ধ</string>
+    <string name="home_pulse_yes">হ্যাঁ</string>
+    <string name="home_pulse_no">না</string>
+    <string name="home_pulse_refresh">স্ন্যাপশট রিফ্রেশ করুন</string>
     <string name="home_open_hardware">হার্ডওয়্যার বিবরণ</string>
     <string name="home_storage_title">স্টোরেজ ব্যবহার</string>
     <string name="home_storage_workspace">ওয়ার্কস্পেস</string>
@@ -494,4 +508,65 @@
     <string name="runtime_benchmark_history_title">বেঞ্চমার্ক ইতিহাস</string>
     <string name="runtime_benchmark_history_empty">সম্পন্ন এক্সটেন্ডেড বেঞ্চমার্ক এখানে দেখানো হবে (সর্বশেষ ২০টি, এই ডিভাইসেই সংরক্ষিত)।</string>
     <string name="runtime_benchmark_history_clear">ইতিহাস মুছুন</string>
+
+    <!-- Original DroidNux design system / Command Center / assistant presence -->
+    <string name="assistant_eyebrow">DROIDNUX CORE</string>
+    <string name="assistant_state_idle">প্রস্তুত (IDLE)</string>
+    <string name="assistant_state_listening">শুনছে (LISTENING)</string>
+    <string name="assistant_state_transcribing">লিপ্যন্তর (TRANSCRIBING)</string>
+    <string name="assistant_state_processing">প্রক্রিয়াজাত (PROCESSING)</string>
+    <string name="assistant_state_generating">উত্তর তৈরি হচ্ছে (GENERATING)</string>
+    <string name="assistant_state_speaking">বক্তব্য (SPEAKING)</string>
+    <string name="assistant_state_tool_executing">টুল চলছে (TOOL EXECUTING)</string>
+    <string name="assistant_state_awaiting_confirmation">নিশ্চিতকরণ অপেক্ষমাণ (AWAITING CONFIRMATION)</string>
+    <string name="assistant_state_paused">থামানো আছে (PAUSED)</string>
+    <string name="assistant_state_offline">অফলাইন (OFFLINE)</string>
+    <string name="assistant_state_error">সমস্যা (ERROR)</string>
+    <string name="assistant_detail_local_ready">লোকাল মডেল প্রস্তুত। টেক্সট চ্যাট পাওয়া যাচ্ছে।</string>
+    <string name="assistant_detail_no_model">লোকাল মডেল বেছে নিন বা অপ্ট-ইন প্রোভাইডার কনফিগার করুন।</string>
+    <string name="assistant_detail_remote_ready">অপ্ট-ইন প্রোভাইডার প্রস্তুত। টেক্সট চ্যাট পাওয়া যাচ্ছে।</string>
+    <string name="assistant_detail_model_loading">নির্বাচিত মডেল লোড হচ্ছে…</string>
+    <string name="assistant_detail_remote_loading">প্রোভাইডারের মডেল তালিকা আনা হচ্ছে…</string>
+    <string name="assistant_detail_generating_local">সক্রিয় লোকাল ব্যাকএন্ডে উত্তর তৈরি হচ্ছে…</string>
+    <string name="assistant_detail_generating_remote">অপ্ট-ইন প্রোভাইডারের অপেক্ষায়…</string>
+    <string name="assistant_detail_confirmation">এগোনোর আগে মডেল পরিবর্তন পর্যালোচনা করুন।</string>
+    <string name="assistant_detail_agents_paused">এজেন্ট কার্যক্রম থামানো আছে। টেক্সট চ্যাট পাওয়া যাচ্ছে।</string>
+    <string name="assistant_detail_offline_local">অফলাইন মোড চালু। লোড করা লোকাল মডেল পাওয়া যাবে।</string>
+    <string name="assistant_detail_offline_no_runtime">অফলাইন মোড চালু। লোকাল মডেল বা অপ্ট-ইন প্রোভাইডার সেটআপ প্রয়োজন।</string>
+    <string name="assistant_detail_error">সর্বশেষ অ্যাসিস্ট্যান্ট উত্তরের দিকে মনোযোগ প্রয়োজন।</string>
+    <string name="assistant_detail_voice_unavailable">এই বিল্ডে ভয়েস ইনপুট/আউটপুট implemented নয়।</string>
+    <string name="assistant_detail_tool_unavailable">এই বিল্ডে unified অ্যাসিস্ট্যান্ট টুল এক্সিকিউশন পাওয়া যাচ্ছে না।</string>
+    <string name="assistant_open">অ্যাসিস্ট্যান্ট খুলুন</string>
+    <string name="assistant_cancel">উত্তর তৈরি বন্ধ করুন</string>
+    <string name="assistant_system_status">সিস্টেমের অবস্থা</string>
+    <string name="home_command_eyebrow">DROIDNUX / ব্যক্তিগত AI সিস্টেম</string>
+    <string name="home_command_title">আপনার সিস্টেম। একটি শান্ত ইন্টারফেস।</string>
+    <string name="home_command_body">ড্যাশবোর্ডের কোলাহল ছাড়া অফলাইন-first AI, টার্মিনাল ও ওয়ার্কস্পেস।</string>
+    <string name="home_snapshot_note">শুধু পরিমাপিত মান; unavailable sensor unavailableই থাকবে।</string>
+    <string name="home_local_first_badge">প্রথমে লোকাল</string>
+    <string name="home_network_opt_in_badge">নেটওয়ার্ক অপ্ট-ইন</string>
+    <string name="home_offline_mode_badge">অফলাইন মোড</string>
+    <string name="terminal_subtitle_active">%1$s • %2$s • %3$d×%4$d</string>
+    <string name="terminal_subtitle_idle">L0 Bionic • APP_SANDBOX_ONLY • পৃষ্ঠার আকার %1$d B</string>
+    <string name="ai_subtitle">লোকাল ও অপ্ট-ইন রিমোট টেক্সট, মডেল, রিট্রিভাল ও প্রাইভেসি নিয়ন্ত্রণ</string>
+    <string name="runtime_subtitle">ধারণকৃত হার্ডওয়্যার অবস্থা, ব্যাকএন্ড নীতি ও বেঞ্চমার্ক প্রমাণ</string>
+    <string name="capabilities_subtitle">ডোমেইন অনুযায়ী অনুমতি ও capability-এর অবস্থা</string>
+    <string name="diagnostics_subtitle">রেড্যাক্টেড লগ, যোগ্যতা যাচাই ও লোকাল এক্সপোর্ট</string>
+    <string name="settings_subtitle">থিম, স্টোরেজ, প্রাইভেসি ও সিস্টেম যাচাই</string>
+    <string name="about_subtitle">বিল্ড প্রোভেন্যান্স, SDK পিন ও সিকিউরিটি invariant</string>
+    <!-- Xeno workstation (X3–X5) -->
+    <string name="xeno_subsystem_eyebrow">জেনো ওয়ার্কস্টেশন / বাস্তব অবস্থার ইন্টারফেস</string>
+    <string name="xeno_current_operation">বর্তমান কার্যক্রম</string>
+    <string name="xeno_operation_generating">অ্যাসিস্ট্যান্টের উত্তর তৈরি হচ্ছে</string>
+    <string name="xeno_operation_loading">মডেল বা প্রোভাইডারের কার্যক্রম চলছে</string>
+    <string name="xeno_operation_runtime">রUNTIME বা self-test কার্যক্রম চলছে</string>
+    <string name="xeno_operation_maintenance">রক্ষণাবেক্ষণ %1$s</string>
+    <string name="xeno_operation_terminal">%1$dটি টার্মিনাল সেশন চলছে</string>
+    <string name="xeno_operation_none">কোনো সক্রিয় কার্যক্রম নেই</string>
+    <string name="xeno_telemetry_constellation">পরিমাপিত প্রমাণ / বর্তমান স্ন্যাপশট</string>
+    <string name="xeno_not_sampled">পরিমাপ করা হয়নি</string>
+    <string name="xeno_memory_available">%1$d / %2$d MiB উপলব্ধ</string>
+    <string name="xeno_provenance_title">প্রমাণ ও প্রোভেন্যান্স</string>
+    <string name="xeno_expanded">সম্প্রসারিত</string>
+    <string name="xeno_collapsed">সংকুচিত</string>
 </resources>

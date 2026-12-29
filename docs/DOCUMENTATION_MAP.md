@@ -2,7 +2,9 @@
 
 Single navigation hub connecting every authoritative document in `soobujmiah/droidnux`. **One topic = one authoritative home.** Secondary docs summarize and link back rather than duplicating full tables.
 
-> **Current reconciliation (2026-12-29):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`** (unchanged). `AI-16` is active M1-SEC-06 source work, not verified. The 2026-12-29 master engineering audit ([`research/MASTER_ENGINEERING_AUDIT_2026-12-29.md`](research/MASTER_ENGINEERING_AUDIT_2026-12-29.md)) is the current audit record; PR #44 (design system) remains open/unmerged and device-unproven. The old product roadmap is retained as a labelled legacy appendix.
+> **Current reconciliation (2026-12-29):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`** (unchanged). `AI-16` is active M1-SEC-06 source work, not verified. The 2026-12-29 master engineering audit ([`research/MASTER_ENGINEERING_AUDIT_2026-12-29.md`](research/MASTER_ENGINEERING_AUDIT_2026-12-29.md)) is the current audit record. PR #44 (Xeno design system) merged 2026-12-29 (`6df6e8c`, source CI green at `f07232d`); emulator/physical-device qualification and X7 acceptance remain pending. EN/BN currently contains **537 keys per locale**. The old product roadmap is retained as a labelled legacy appendix.
+>
+> **Owner-authorized Xeno overlay (2026-12-27):** [`architecture/EXTRATERRESTRIAL_UI_UX.md`](architecture/EXTRATERRESTRIAL_UI_UX.md) records the **X0–X7** extraterrestrial design track, and [`design/extraterrestrial-command-center-prototype.html`](design/extraterrestrial-command-center-prototype.html) is the self-contained X2 design prototype. The owner-selected **`x3_x7_owner`** scope authorized incremental X3–X6 implementation using real `MainUiState`; that source is merged via PR #44, while X7 final acceptance is **PENDING** owner device review. This overlay does not replace the historical M0–M8 roadmap or promote feature statuses. It does not fabricate voice, tool, sensor or telemetry state.
 
 ## Document Graph (Single Source of Truth)
 
@@ -12,6 +14,12 @@ README.md (public overview & quick links)
  ├── AI_ASSISTANT.md (engineering & safety contract for agents)
  ├── docs/DOCUMENTATION_MAP.md (this file — doc graph & update rules)
  ├── docs/PRODUCT_BLUEPRINT.md (vision, boundaries, invariants)
+ ├── docs/architecture/
+ │    ├── DROIDNUX_DESIGN_SYSTEM.md <── authoritative tokens, visual language, motion & accessibility
+ │    ├── ASSISTANT_EXPERIENCE.md <── navigation, real assistant states, voice/sound design-only contracts
+ │    └── EXTRATERRESTRIAL_UI_UX.md <── owner-authorized X0–X7 audit/architecture/roadmap overlay (2026-12-27)
+ ├── docs/design/
+ │    └── extraterrestrial-command-center-prototype.html <── self-contained X2 design prototype; not live app state
  ├── docs/FEATURE_CATALOG.md  <── SINGLE canonical table (211 unique IDs, 0 duplicates)
  ├── docs/ROADMAP.md          <── current M0/M1 transformation overlay + labelled legacy M0–M8 plan
  ├── docs/PROGRESS.md         <── live counts, current findings, done/not-done queue
@@ -24,7 +32,7 @@ README.md (public overview & quick links)
  │    └── M0_*.md / M3_FINAL_HANDOFF_REPORT.md (historical point-in-time records)
  ├── docs/BUILD_RELEASE_DIAGNOSTICS.md (CI artifacts, Schema v5 ZIP & Self-Test v1 spec)
  ├── docs/testing/
- │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── consolidated CI/device digest (PR #43 historical; 2026-12-29 slice pending CI)
+ │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── consolidated CI/device digest (PR #43 historical + PR #44 merged-source CI; 2026-12-29 slice pending CI; device evidence pending)
  │    ├── evidence/README.md                  <── complete raw archive index
  │    ├── evidence/<version>-<date>/          <── verbatim redacted owner exports / change evidence
  │    ├── M{1,2}_OWNER_ACCEPTANCE_CHECKLIST.md (historical milestone checklists)
@@ -50,6 +58,8 @@ README.md (public overview & quick links)
 | When You Change… | Also Update (in the same change) |
 |---|---|
 | **Any implementation slice** | Before coding: update the relevant roadmap/report and ordered queue. After coding: `docs/PROGRESS.md` → relevant audit/report → `CURRENT_STATE.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` with exact executed results and pending gates. |
+| **Design tokens, navigation, assistant presence, motion or sound contract** | `docs/architecture/DROIDNUX_DESIGN_SYSTEM.md` and/or `ASSISTANT_EXPERIENCE.md` → `docs/ROADMAP.md` → `docs/PROGRESS.md` → `CURRENT_STATE.md` → `README.md` → EN/BN string parity and Compose/navigation tests → evidence digest with exact CI/device limits. Voice/audio remains design-only unless its own implementation slice is authorized. |
+| **X0–X7 extraterrestrial design or implementation changes** | `architecture/EXTRATERRESTRIAL_UI_UX.md` and, for X2 changes, `design/extraterrestrial-command-center-prototype.html` → this map → `docs/ROADMAP.md` X-overlay → `docs/PROGRESS.md`, `CURRENT_STATE.md`, `README.md` and the relevant architecture/evidence documents → repeat HTML/SVG, EN/BN/ARIA, Compose, lint/APK/GPU and interaction checks as applicable. Keep X7 `PENDING` until named emulator/physical-device evidence exists; the source CI pass at `4e6a76b` is not device acceptance, and static/JSDOM checks are never a substitute for it. |
 | **Feature added, split, downgraded, or status changed** | `docs/FEATURE_CATALOG.md` (single master table only!) → `docs/PROGRESS.md` (exact counts) → `CURRENT_STATE.md` → `README.md` (if headline verified count changes) → transformation report if a milestone is affected. Downgrades must cite source evidence; promotions require CI + physical-device evidence. |
 | **Milestone code / app version bump (`versionName` / `versionCode`)** | `app/build.gradle.kts` → `docs/PROGRESS.md` → `CURRENT_STATE.md` → `docs/BUILD_RELEASE_DIAGNOSTICS.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` (add pending row + checklist) → `README.md` → transformation report if the milestone changes. |
 | **Owner device diagnostic export received** | Save verbatim redacted files under `docs/testing/evidence/<version>-<date>/` with `checksums.sha256` & `README.md` → `docs/testing/evidence/README.md` → `docs/testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md` → promote eligible IDs in `docs/FEATURE_CATALOG.md` → `docs/PROGRESS.md` → `CURRENT_STATE.md`. |

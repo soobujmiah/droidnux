@@ -2,7 +2,24 @@
 
 Step-by-step engineering blueprint for the owner’s transformation request, with the older product plan preserved below as a historical appendix.
 
-> **Namespace note (2026-12-27):** The current request uses **M0 = repository audit** and **M1 = security/reliability remediation**. The legacy product roadmap below also uses M0–M8 for different product stages. Do not treat the legacy statuses as current transformation status. See [`research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md) for the milestone companion.
+> **Namespace note (2026-12-27):** The current transformation request uses **M0 = repository audit**, **M1 = security/reliability remediation**, and **M2 = Design System** as the current first slice. The full application-wide futuristic design request remains active; later requirements are pending, not rejected. The legacy product roadmap below also uses M0–M8 for different product stages. Do not treat the legacy statuses as current transformation status. See [`research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md`](research/M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md) for the milestone companion.
+
+## Extraterrestrial Owner-Authorized Increment Overlay (`2026-12-27`)
+
+This is a separate **X0–X7** design track, not a renaming of the historical M0–M8 product plan above or below. The owner-selected **`x3_x7_owner`** scope authorizes incremental X3–X7 work using real `MainUiState`; it does not authorize fabricated voice, tool, sensor or telemetry state.
+
+| Track | Status | Artifact / next gate |
+|---|---|---|
+| X0 — Existing design audit | **COMPLETE — design audit only** | [`architecture/EXTRATERRESTRIAL_UI_UX.md`](architecture/EXTRATERRESTRIAL_UI_UX.md) |
+| X1 — Visual/motion/component/rendering architecture | **COMPLETE — proposed architecture** | Token, component, real-state and rendering boundaries in the same document |
+| X2 — High-fidelity Command Center prototype | **COMPLETE — design artifact** | [`design/extraterrestrial-command-center-prototype.html`](design/extraterrestrial-command-center-prototype.html); static/JSDOM checks only, not a device render |
+| X3 — Assistant experience | **IN_PROGRESS — source slice present** | Real-state Compose entity/integration; source CI passed at `4e6a76b`; EN/BN semantics, reduced-motion and device evidence pending |
+| X4 — Subsystem transformation | **IN_PROGRESS — incremental source integrations present** | Home, AI, Runtime/Capabilities, Terminal, Workspace, Diagnostics and Settings/About source CI passed at `4e6a76b`; screen/device verification pending |
+| X5 — Interaction and motion | **IN_PROGRESS — source policy present** | Source interaction/reduced-motion tests passed at `4e6a76b`; device gesture/performance checks pending; no input blocking allowed |
+| X6 — Verification | **IN_PROGRESS** | Static/hygiene and source CI passed at `4e6a76b`; visual captures and named emulator/physical-device evidence pending |
+| X7 — Final acceptance | **PENDING / NOT_STARTED** | Owner review and qualification require actual named-device evidence; source CI at `4e6a76b` is not device acceptance |
+
+PR #44 remains open. Existing routes, state ownership, terminal/SAF behavior, permissions, inference/providers and security controls are preserved; this overlay does not promote feature statuses or claim device acceptance.
 
 ## Current Transformation Roadmap (`2026-12-27`)
 
@@ -10,14 +27,16 @@ Step-by-step engineering blueprint for the owner’s transformation request, wit
 |---|---|---|---|
 | **M0 — Repository Audit** | **DONE — scoped audit record delivered** | 2026-12-24 full-repository ledger + 2026-12-27 security/reliability refresh; 13 technical findings (including `M1-SEC-06`) plus `DOC-01` recorded with evidence tiers | Audit completion is not remediation. PR #43 CI is green; device/runtime gates remain separate. |
 | **M1 — Security & Reliability Remediation** | **IN_PROGRESS** | Source fixes/regression tests; encrypted credential write/recovery slice; real Gradle/lint/APK and CPU/GPU CI checks passed; **3 real Android credential instrumentation tests compiled in PR #43** | Execute those tests on emulator/physical device; `M1-SEC-06` real Android Keystore/GCM and device DataStore upgrade/corruption tests; canary export/backup; native stress. M1 is not complete. |
-| **M2–M8 — Broader Transformation** | **NOT_STARTED / NOT SELECTED** | — | The latest request does not select a specific later milestone. Do not infer a later redesign, voice, Linux, hosting, or release slice. |
+| **M2 — Design System (transformation)** | **IN_PROGRESS** | PR #44 graphite/teal tokens, reusable surfaces, responsive Command Center, real-state assistant core, shared subsystem headers, captured-value snapshot, EN/BN strings, tests and contracts; historical CI passed at `941ca8e`, and Xeno X3–X6 source CI passed at `4e6a76b` | Emulator/physical-device responsive, gesture, large-font, reduced-motion and TalkBack checks; X7 owner acceptance remains pending; voice/audio and invented tool/sensor/telemetry states are not included |
+| **M3–M8 — Broader Transformation** | **NOT_STARTED / PENDING** | — | Full application-wide navigation, voice, telemetry, Linux, hosting and release requirements remain open; none is rejected or inferred complete by this design slice. |
 
 ### Ordered Current Work
 
 1. **DONE — documentation-first reconciliation:** update the transformation report, progress, roadmap, full catalog, current-state snapshot, README, documentation map, and evidence digest; explicitly mark done/not done.
 2. **DONE — M1-SEC-06 source slice, PR #43 CI, and real-device test coverage:** encrypted legacy/ring writes, explicit legacy recovery, blank-recovery safeguards, host ciphertext-at-rest tests, real Gradle/Robolectric tests, lint, CPU/GPU APK checks, and **3 compiled androidTest cases** are present. **NOT DONE:** emulator/physical-device execution and real Android Keystore/GCM/device DataStore qualification.
-3. **NEXT — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Keep CI/Robolectric evidence distinct from device evidence.
-4. **LATER — M2–M8:** not selected by the latest request; remain unfinished.
+3. **IN PROGRESS — transformation M2 plus owner-selected `x3_x7_owner`:** source CI passed at `4e6a76b`; obtain emulator/physical-device visual, gesture, large-font, reduced-motion and TalkBack evidence before X7 acceptance. The assistant, operations and telemetry must reflect real state only; voice/audio, tool, sensor and invented telemetry states remain unimplemented.
+4. **AFTER THE DESIGN GATE — M1 device/runtime validation:** execute `RemoteCredentialAndroidTest.kt` on an emulator/physical device, then run real Android Keystore/GCM and device DataStore legacy upgrade/corruption/recovery drills, canary export/backup, physical-device tests, and native stress. Keep CI/Robolectric evidence distinct from device evidence.
+5. **PENDING — transformation M3–M8 and remaining application-wide requirements:** continue in authorized slices; they remain unfinished, not rejected or implied complete by M2.
 
 For every slice, follow [`DOCUMENTATION_MAP.md`](DOCUMENTATION_MAP.md), update [`PROGRESS.md`](PROGRESS.md), and link exact evidence in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md).
 
