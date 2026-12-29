@@ -2,6 +2,13 @@
 
 **Single consolidated report** summarizing CI builds, artifact provenance, SHA-256 verification, physical-device outcomes, and current host checks. The historical release matrix is preserved below; the [raw archive index](evidence/README.md) links every existing evidence directory. Current PR results are reported separately and are never substituted for device evidence.
 
+## Master-Audit Slice 1 CI Evidence (2026-12-29, PR #45)
+
+- **Source:** `arena/2f0ca539-droidnux` @ `f26035a` (diagnostic redaction fix + canary test, merged-permission CI gate, emulator job + KVM step + annotation diagnostics, smoke-test scroll fix; integrates merged PR #44 `6df6e8c`).
+- **PR run [`52632684384`](https://github.com/soobujmiah/droidnux/actions/runs/52632684384): SUCCESS** — main job PASS (14m36s: core/app unit + Robolectric incl. `canaryCredentialsNeverReachAnyExportSurface`, lint, APK assembly, merged-permission denylist assertion) and instrumentation-emulator job PASS (6m14s).
+- **Emulator execution (E2 only):** `:app:connectedDebugAndroidTest` on API 36 `google_apis` x86_64 executed all 4 instrumentation tests — `RemoteCredentialAndroidTest` **3/3 passed** (production Android Keystore/DataStore credential cipher path) and `DroidNuxInstrumentationSmokeTest` passed after the scroll-aware Quick Actions fix (`f26035a`). Iteration evidence: emulator boot-timeout fixed by the KVM step (`51e9e0c`); smoke failure identified via JUnit-annotation diagnostics (run `52631149138`), where the credential tests already passed.
+- **Boundary:** emulator evidence is E2 only — not physical-device qualification. `AI-16`/`M1-SEC-06` remain IN_PROGRESS pending physical-device Keystore/DataStore drills and canary export/backup proofs. Feature counts unchanged (39/4/18/150 of 211); no promotion.
+
 ## Current Xeno X3–X6 Source — Source CI Passed / Device Evidence Pending
 
 - **Branch/base:** `arena/17035b9a-droidnux` from `c935c5f2b402f1fe46f67473d5d971c4495f647f` (PR #43 merged). PR #44 remains open under owner-selected `x3_x7_owner`.

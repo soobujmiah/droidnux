@@ -116,3 +116,14 @@ X7 owner acceptance is claimed; X3–X6 remain `IN_PROGRESS` with device gates p
 PR #45 (this branch) integrated the merged `main`; conflicts were docs-only
 (`CURRENT_STATE.md`, `README.md`, `docs/PROGRESS.md`, `docs/DOCUMENTATION_MAP.md`) and were
 resolved as a union (feature counts unchanged: 39/4/18/150 of 211; EN/BN 537/537 verified).
+
+## Addendum 2 — CI execution results (2026-12-29, PR #45)
+
+Executed on head `f26035a`, PR run `52632684384`: main job **PASS** (14m36s — core/app
+tests incl. `canaryCredentialsNeverReachAnyExportSurface`, lint, APK, merged-permission
+denylist) and instrumentation-emulator job **PASS** (6m14s). `RemoteCredentialAndroidTest`
+passed 3/3 on the API 36 emulator (E2 evidence for the M1-SEC-06 Keystore/DataStore path);
+the smoke test needed a scroll-aware Quick Actions assertion (`f26035a`), identified via
+JUnit-annotation diagnostics after the KVM boot fix (`51e9e0c`). This closes the
+compile-only instrumentation gap (CI-01) at E2 tier. Physical-device execution remains
+pending; `AI-16` stays `IN_PROGRESS` and no feature was promoted.
