@@ -2,7 +2,7 @@
 
 - Project: DroidNux
 - Delivery model: cloud/GitHub Actions-based builds with owner-run APK acceptance.
-- Status: normative workflow specification; **M1 (`PR #2` `d8a17d1`), M2 (`PR #3` `e19cf6a`), M2.x (`PR #4` `046a50d`), M3 (`PR #5` `15fdfd2`), PR #6 (`7b39afd`), PR #8 (`0.4.1-m4` `7444b28`), PR #9 (`0.4.2-m4` `dde7d8f`), and PR #10 (`0.4.3-m4` `bff76e2`, CI `51662160979` `SUCCESS`) merged on `main`. Current branch (`arena/af9c6d40-droidnux`, `0.5.0-m4`, `versionCode = 9`, PR #11) runs `DroidNux CI` uploading `droidnux-debug-apk` (30d), `droidnux-release-apk` (30d, unsigned R8 check), and `droidnux-reports` (14d), verifies host C11 PTY/CPU/SPIR-V tests + Khronos `spirv-val`, pinned `ggml-org/llama.cpp` `v1.2.0+qcom` (`6530e17a`) offline CPU build (`libdroidnux_llama.so`), `0x4000` (16 KiB) ELF `LOAD` alignment across ALL `.so` libs, Diagnostic Schema v4 ZIP (`hardware_runtime` + `ai_platform`), and the `0.5.0-m4` One-Click 13-step Self-Test report (`schema_version = 1`, Plain Text `.txt` + JSON `.json`).** See [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) for the consolidated build/device ledger.
+- Status: normative workflow specification. **Current baseline:** `main` @ `c935c5f` (PR #43 merged), `0.6.12-m5` (`versionCode = 31`); the 2026-12-29 master-audit implementation slice runs on `arena/2f0ca539-droidnux` (see [`research/MASTER_ENGINEERING_AUDIT_2026-12-29.md`](research/MASTER_ENGINEERING_AUDIT_2026-12-29.md)). Historical merged milestones (M1 PR #2 … PR #43) are recorded in [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md). `DroidNux CI` (`.github/workflows/android-ci.yml`) uploads `droidnux-debug-apk` (30d), `droidnux-release-apk` (30d, signed only when protected secrets are configured; otherwise unsigned R8 check), `droidnux-reports` (14d), and `droidnux-instrumentation-reports` (14d, emulator job), and verifies: host C11 PTY/CPU/SPIR-V/`vk_dispatch` tests; required Khronos `spirv-val` (GPU job); `:core`/`:app` unit + Robolectric tests (with Maven-429 retry hardening); Android Lint; instrumentation **execution** on an API 36 emulator (`instrumentation-emulator` job, added 2026-12-29 — emulator evidence only, never device qualification); a merged-APK permission denylist assertion (forbidden privileged permissions hard-fail; `INTERNET` exactly once, behind the in-app opt-in); pinned `ggml-org/llama.cpp` `v1.2.0+qcom` (`6530e17a`) offline build (`libdroidnux_llama.so`); `0x4000` (16 KiB) ELF `LOAD` alignment across ALL `.so` libs; Diagnostic **Schema v5** ZIP (`hardware_runtime` + `ai_platform` + `benchmarks`); and the One-Click **20-step** Self-Test report (§10, `schema_version = 1`, Plain Text `.txt` + JSON `.json`). See [`testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md`](testing/DEVICE_EVIDENCE_AND_TEST_REPORTS.md) for the consolidated build/device ledger.
 
 ## 1. Milestone delivery
 
@@ -259,25 +259,39 @@ opt-in build compiles the `ggml-vulkan` backend into `libdroidnux_llama.so`:
   offload=opt-in|off`) and every model load logs `backend=CPU` or `backend=GPU(vulkan,gpuLayers=N)`.
 - Acceptance contract: [`architecture/GPU_LLM_VULKAN_OFFLOAD.md`](architecture/GPU_LLM_VULKAN_OFFLOAD.md) §4.
 
-## 10. `0.5.0-m4` One-Click 13-Step Self-Test Report Contract (`schema_version = 1`)
+## 10. One-Click 20-Step Self-Test Report Contract (`schema_version = 1`; steps 1–13 added in `0.5.0-m4`)
 
-Added in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models):
+Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt`; the 20 steps run from `DroidNuxViewModel.runFullSelfTest()` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models). Step IDs below are the ids passed to `runStep(...)` in the ViewModel:
 
-1. Workspace & separate `models/` quota check (`AUD-02`)
-2. `WorkManager` integrity check
-3. L0 Bionic PTY shell smoke (`echo`/`exit`)
-4. CPU native kernel verification
-5. Vulkan GPU compute dispatch
-6. Synthetic GPU→CPU fallback drill
-7. Compute benchmark & cancellation latency
-8. NPU safe refusal (`nnapiExcluded=true`)
-9. GGUF v2/v3 KV parser self-check (`LLM` vs `DIFFUSION_SD` + bounds safety, `AUD-03`/`AI-09`)
-10. Local LLM generation + mid-stream `Stop` cancel (skips honestly if no loadable LLM imported, `AUD-04`)
-11. Lexical + neural embedding check (skips neural if no LLM loaded)
-12. `AgentPolicyBroker` 5-case security suite (`R0`–`R4`, offline lock, prompt injection)
-13. Live merged manifest permission audit (zero `INTERNET`, `SYSTEM_ALERT_WINDOW`, `BIND_ACCESSIBILITY_SERVICE`)
+1. `workspace_rw` — Workspace & separate `models/` quota check (`AUD-02`)
+2. `workmanager_state` — `WorkManager` integrity/scheduler state check
+3. `pty_smoke` — L0 Bionic PTY shell smoke (`echo`/`exit`)
+4. `cpu_kernels` — CPU native kernel verification
+5. `gpu_vulkan` — Vulkan SPIR-V GPU compute dispatch
+6. `broker_fallback` — Synthetic GPU→CPU fallback drill
+7. `hw_benchmarks` — Compute benchmark & cancellation latency
+8. `npu_safe_refusal` — NPU safe refusal (`nnapiExcluded=true`)
+9. `gguf_parser` — GGUF v2/v3 KV parser self-check (`LLM` vs `DIFFUSION_SD` + bounds safety, `AUD-03`/`AI-09`)
+10. `llm_gen_cancel` — Local LLM generation + mid-stream `Stop` cancel (skips honestly if no loadable LLM imported, `AUD-04`)
+11. `embeddings_rerank` — Lexical + neural embedding check (skips neural if no LLM loaded)
+12. `agent_policy_suite` — `AgentPolicyBroker` 5-case security suite (`R0`–`R4`, offline lock, prompt injection)
+13. `manifest_audit` — Live merged-manifest permission audit: `SYSTEM_ALERT_WINDOW` / `BIND_ACCESSIBILITY_SERVICE` are hard failures; `INTERNET` is declared exactly once in the manifest but every network path sits behind the in-app master opt-in (default OFF), and the step reports the current opt-in state. (The pre-E17 "zero INTERNET" wording is superseded.)
+14. `terminal_keys_order` — Shortcut key-bar order/custom-button contract
+15. `terminal_zoom` — Terminal pinch-zoom contract
+16. `terminal_tabs_lock` — Terminal tab rename/reorder/lock/close-all contract
+17. `gpu_backend_status` — GPU offload backend status (build-aware: CPU-only vs ggml-vulkan bundled)
+18. `chat_answer_guard` — Chat answer-quality guard (language/coherence checks)
+19. `log_redaction` — Log redaction rules (sentinel credentials must not survive retention/export)
+20. `checklist_coverage` — Self-test coverage vs qualification checklist (`SelfTestCoverage`: every checklist definition mapped, every declared step run, no dangling ids)
 
 Exports in **Plain Text (`.txt`)** and **JSON (`.json`, `schema_version = 1`)** via Copy, SAF Save, or `FileProvider` Share. All CI APK artifact names uploaded by `.github/workflows/android-ci.yml`:
 - `droidnux-debug-apk` (retention: 30 days, installable debug-signed APK)
-- `droidnux-release-apk` (retention: 30 days, R8-checked **unsigned — not installable**)
+- `droidnux-release-apk` (retention: 30 days, R8-checked; **unsigned — not installable** unless protected signing secrets are configured)
 - `droidnux-reports` (retention: 14 days, Lint/unit/readelf/manifest reports)
+- `droidnux-instrumentation-reports` (retention: 14 days, emulator `connectedDebugAndroidTest` reports; added 2026-12-29)
+- `droidnux-gpu-debug-apk` (retention: 30 days, push runs only, ggml-vulkan build)
+
+Diagnostic exports redact every free-text surface before serialization — logs, capability
+title/detail/limitations/evidence-level, checklist note/hint/auto-evidence, and audit
+actor/action/detail (`DiagnosticBundleBuilder.sanitizedCapabilities`, 2026-12-29; canary
+regression `canaryCredentialsNeverReachAnyExportSurface`).

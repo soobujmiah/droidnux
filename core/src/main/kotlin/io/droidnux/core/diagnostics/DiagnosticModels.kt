@@ -547,7 +547,7 @@ class DiagnosticBundleBuilder(
         val manifestJson = json.encodeToString(DiagnosticManifest.serializer(), manifest)
         val capabilitiesJson = json.encodeToString(
             ListSerializer(CapabilityDescriptor.serializer()),
-            input.capabilities,
+            sanitizedCapabilities(input.capabilities),
         )
         val sanitizedLogs = input.logs.map { entry ->
             entry.copy(
@@ -644,6 +644,7 @@ class DiagnosticBundleBuilder(
             item.copy(
                 note = LogRedactor.redact(item.note).sanitized,
                 observedHint = item.observedHint?.let { LogRedactor.redact(it).sanitized },
+                autoEvidence = LogRedactor.redact(item.autoEvidence).sanitized,
             )
         }
         val sanitizedAudit = input.auditEvents.take(50).map { ev ->
@@ -696,7 +697,7 @@ class DiagnosticBundleBuilder(
         val manifestJson = json.encodeToString(DiagnosticManifest.serializer(), manifest)
         val capabilitiesJson = json.encodeToString(
             ListSerializer(CapabilityDescriptor.serializer()),
-            input.capabilities.sortedBy { it.id },
+            sanitizedCapabilities(input.capabilities).sortedBy { it.id },
         )
         val allLogsJsonl = buildString {
             sanitizedLogs.forEach { entry ->
@@ -938,16 +939,46 @@ class DiagnosticBundleBuilder(
         zip.closeEntry()
     }
 
+    /**
+     * Redacts every free-text capability field before serialization.
+     *
+     * Capability details are probe-generated today, but probes interpolate device/provider
+     * strings; encoding them raw into `capabilities.json` (ZIP bundle and full agent report)
+     * would ship a sentinel credential if one ever reached a detail/limitations/title field.
+     * Structured fields (id, domain, status, risk tier, API level) are untouched.
+     */
+    private fun sanitizedCapabilities(capabilities: List<CapabilityDescriptor>): List<CapabilityDescriptor> =
+        capabilities.map { descriptor ->
+            descriptor.copy(
+                title = LogRedactor.redact(descriptor.title).sanitized,
+                detail = LogRedactor.redact(descriptor.detail).sanitized,
+                limitations = LogRedactor.redact(descriptor.limitations).sanitized,
+                evidenceLevel = LogRedactor.redact(descriptor.evidenceLevel).sanitized,
+            )
+        }
+
     private fun computeAppliedRules(input: DiagnosticBundleInput): List<String> {
         val rules = linkedSetOf<String>()
         rules.addAll(input.redactionRulesApplied)
         input.logs.forEach { entry ->
+            rules.addAll(LogRedactor.redact(entry.tag).appliedRules)
             rules.addAll(LogRedactor.redact(entry.message).appliedRules)
+        }
+        input.capabilities.forEach { descriptor ->
+            rules.addAll(LogRedactor.redact(descriptor.title).appliedRules)
+            rules.addAll(LogRedactor.redact(descriptor.detail).appliedRules)
+            rules.addAll(LogRedactor.redact(descriptor.limitations).appliedRules)
+            rules.addAll(LogRedactor.redact(descriptor.evidenceLevel).appliedRules)
         }
         input.checklistItems.forEach { item ->
             rules.addAll(LogRedactor.redact(item.note).appliedRules)
+            item.observedHint?.let { rules.addAll(LogRedactor.redact(it).appliedRules) }
+            rules.addAll(LogRedactor.redact(item.autoEvidence).appliedRules)
         }
         input.auditEvents.forEach { ev ->
+            rules.addAll(LogRedactor.redact(ev.actor).appliedRules)
+            rules.addAll(LogRedactor.redact(ev.capabilityId).appliedRules)
+            rules.addAll(LogRedactor.redact(ev.action).appliedRules)
             rules.addAll(LogRedactor.redact(ev.detail).appliedRules)
         }
         return rules.sorted()

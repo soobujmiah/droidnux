@@ -3,22 +3,23 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: "M0 scoped audit delivered; M1 source remediation implemented; PR #43 CI green; device/runtime gates open"
-documentation_date: 2026-12-27
-active_branch: arena/102a1969-droidnux
-current_branch_base: d5ae9dfbd8db838625fe0b5fd623ffad208da534
-current_pr: "43"
-previous_pr: "42 (merged; merge commit d5ae9dfbd8db838625fe0b5fd623ffad208da534)"
-baseline_commit: d5ae9dfbd8db838625fe0b5fd623ffad208da534
-main_head_at_baseline: d5ae9dfbd8db838625fe0b5fd623ffad208da534
+status: "2026-12-29 master audit delivered; M1 runtime/device gates open; first implementation slice on arena/2f0ca539-droidnux (diagnostic redaction + canary test, merged-permission CI gate, emulator instrumentation job) — CI execution pending, no feature promoted"
+documentation_date: 2026-12-29
+active_branch: arena/2f0ca539-droidnux
+current_branch_base: c935c5f2b402f1fe46f67473d5d971c4495f647f
+current_pr: "none yet (slice on arena/2f0ca539-droidnux, branched from main c935c5f)"
+previous_pr: "44 (OPEN design-system PR on arena/17035b9a-droidnux; CI green, device-unproven, not merged)"
+merged_recent: "43 (merged; merge commit c935c5f); 42 (merged; d5ae9df)"
+baseline_commit: c935c5f2b402f1fe46f67473d5d971c4495f647f
+main_head_at_baseline: c935c5f2b402f1fe46f67473d5d971c4495f647f
 original_audit_baseline_commit: 9ecfe29b73e880872200bb7994328fb8418e6485
 candidate_version: "0.6.12-m5 (versionCode 31); no new version or release claimed"
-working_tree: "Real-device instrumentation coverage committed on arena/102a1969-droidnux for PR #43; no new release or version bump is claimed"
-current_selected_scope: "M0 repository audit / M1 security-reliability remediation; no later M2–M8 milestone selected"
+working_tree: "Diagnostic capability/checklist redaction fix + canary regression test; CI merged-permission denylist assertion; emulator job executing :app:connectedDebugAndroidTest; documentation lockstep (211-ID, Schema v5, INTERNET opt-in, 20-step Self-Test); no new release or version bump is claimed"
+current_selected_scope: "2026-12-29 master-audit roadmap: P0 M1 runtime validation first (emulator -> device -> canary), then GPU-07-A device acceptance; no later M2–M8 milestone selected"
 transformation_m0: "DONE — scoped audit record delivered; audit completion is not remediation completion"
-transformation_m1: "IN_PROGRESS — encrypted credential source slice and real-device instrumentation coverage are present; legacy re-entry and real Android/device execution remain open"
+transformation_m1: "IN_PROGRESS — encrypted credential source slice present; emulator execution added (pending CI), physical-device execution and canary proofs remain open"
 transformation_m2_to_m8: "NOT_STARTED / NOT_SELECTED"
-maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for the PR #43 patch. PR #43 has real Gradle/CI evidence and compiled instrumentation coverage but no emulator or physical-device execution"
+maturity: "Historical device evidence covers scoped native shell, L0 terminal, CPU/Vulkan runtime, CPU LLM/embeddings, and selected GPU offload behavior; it is not evidence for the current patch. PR #43 has real Gradle/CI evidence and compiled instrumentation coverage but no emulator or physical-device execution; the 2026-12-29 slice wires emulator execution (CI result pending) and adds no device evidence"
 feature_counts:
   verified: 39
   in_progress: 4
@@ -59,18 +60,24 @@ current_pr_43_ci_evidence:
   unit_test_tasks: "PASS: core and app unit-test tasks completed; exact XML reports are in CI"
   lint: "PASS: Android lint task completed"
   apk_gpu: "PASS: debug/release APK tasks and GPU spirv-val/Vulkan linkage checks"
+master_audit_slice_2026_12_29:
+  report: "docs/research/MASTER_ENGINEERING_AUDIT_2026-12-29.md"
+  diagnostic_redaction: "capabilities.json no longer encoded raw; checklist autoEvidence redacted; computeAppliedRules covers capability/checklist/audit free text; canary regression test canaryCredentialsNeverReachAnyExportSurface (execution pending CI)"
+  ci_permission_gate: "merged-APK permission denylist hard-fails CI (17 forbidden permissions + type-specific FOREGROUND_SERVICE_*; INTERNET exactly once)"
+  emulator_job: "instrumentation-emulator job runs :app:connectedDebugAndroidTest on API 36 google_apis x86_64 (E2 evidence only); result pending first CI run on this branch"
+  doc_fixes: "211-ID canonical count (F-DOC-01), CURRENT_STATE/BUILD_RELEASE_DIAGNOSTICS refreshed to 0.6.12-m5/Schema v5/INTERNET opt-in/20-step Self-Test (F-DOC-02)"
 active_blockers:
-  - "M1-SEC-06: encrypted-write/recovery source slice and three real Android instrumentation tests are implemented; PR #43 CI compilation is green; legacy plaintext requires explicit re-entry; real Android Keystore/GCM, device DataStore upgrade/corruption, canary export/backup, emulator and physical-device execution remain pending"
+  - "M1-SEC-06: encrypted-write/recovery source slice and three real Android instrumentation tests are implemented; PR #43 CI compilation is green; legacy plaintext requires explicit re-entry; real Android Keystore/GCM execution, device DataStore upgrade/corruption, canary export/backup, and physical-device execution remain pending (emulator execution wired 2026-12-29, CI result pending)"
   - "Real JNI/NDK stress, physical-GPU correctness/thermal tests, API 29–35 device coverage, and production release signing remain open"
-  - "Emulator instrumentation execution and physical-device validation for the current patch are pending; instrumentation-test compilation passed in CI but is not device execution"
+  - "Emulator instrumentation execution is wired in CI (2026-12-29) but its first run is pending; physical-device validation for the current patch is pending; instrumentation-test compilation passed in CI but is not device execution"
   - "GPU-07 numerics/parity/fast-path speed and current device acceptance remain open"
   - "API 29–35 physical-device coverage remains open under QUAL-01/AND-06"
   - "Production release signing secrets remain unconfigured; unsigned release artifacts are not a signed release"
-next_gate: "Execute RemoteCredentialAndroidTest.kt on a real emulator/physical device, then complete M1-SEC-06 Keystore/GCM and device DataStore legacy recovery, corruption, ciphertext-at-rest, canary export/backup, and native stress validation; do not mark AI-16 VERIFIED without required evidence"
+next_gate: "Confirm the instrumentation-emulator CI job passes on this branch (E2), then execute RemoteCredentialAndroidTest.kt on a physical device and complete M1-SEC-06 Keystore/GCM and device DataStore legacy recovery, corruption, ciphertext-at-rest, canary export/backup, and native stress validation; do not mark AI-16 VERIFIED without required evidence. Then GPU-07-A (one-run fast tok/s + parity MATCH + coherence PASS)."
 owner_device_pending: "The E28/0.6.12-m5 checklist is a pending device test plan, not a passed current device run; see docs/testing/evidence/0.6.12-m5-e28-2026-12-27/"
 prompt_policy: "Existing product decision preserved: AssistantPrompt Policy.OPEN is the default; the agent broker gates actions, not the user's content. Security and permission invariants still apply."
 security_invariants: "Offline-first operation; opt-in/disclosed networking; no hidden telemetry; no secrets in logs/exports/backups/unencrypted storage; no automatic permission escalation/root/SD-card access/reboot/reset/restart/destructive action; SAF for authorized external documents; preserved Android sandbox boundaries"
-evidence_level: "Current PR #43 patch: real Gradle/JUnit/Robolectric/lint/APK CI plus compiled real-device instrumentation coverage (E1/E2). Emulator and physical-device execution remain separate and are not inherited from historical runs."
+evidence_level: "Current patch (arena/2f0ca539-droidnux, from main c935c5f): real Gradle/JUnit/Robolectric/lint/APK CI plus compiled instrumentation coverage (historical PR #43, E1/E2); emulator execution wired 2026-12-29 (first run pending); physical-device execution remains separate and is not inherited from historical runs."
 ```
 
 ## Canonical Feature Inventory (`docs/FEATURE_CATALOG.md`, **211 unique IDs, 1 master table, 0 duplicates**)
@@ -82,6 +89,7 @@ evidence_level: "Current PR #43 patch: real Gradle/JUnit/Robolectric/lint/APK CI
 
 ## Authoritative Entry Points
 
+- 2026-12-29 master engineering audit + first implementation slice: [`docs/research/MASTER_ENGINEERING_AUDIT_2026-12-29.md`](docs/research/MASTER_ENGINEERING_AUDIT_2026-12-29.md)
 - Documentation graph & mandatory update matrix: [`docs/DOCUMENTATION_MAP.md`](docs/DOCUMENTATION_MAP.md)
 - Single master feature table: [`docs/FEATURE_CATALOG.md`](docs/FEATURE_CATALOG.md)
 - Current transformation roadmap + labelled legacy plan: [`docs/ROADMAP.md`](docs/ROADMAP.md)

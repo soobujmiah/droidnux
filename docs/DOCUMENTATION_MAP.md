@@ -2,7 +2,7 @@
 
 Single navigation hub connecting every authoritative document in `soobujmiah/droidnux`. **One topic = one authoritative home.** Secondary docs summarize and link back rather than duplicating full tables.
 
-> **Current reconciliation (2026-12-27):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`**. `AI-16` is active M1-SEC-06 source work, not verified. The current request is M0 audit / M1 remediation; the old product roadmap is retained as a labelled legacy appendix.
+> **Current reconciliation (2026-12-29):** the catalog has **211 unique IDs** and current counts **39 `VERIFIED` / 4 `IN_PROGRESS` / 18 `IMPLEMENTED_UNVERIFIED` / 150 `NOT_STARTED`** (unchanged). `AI-16` is active M1-SEC-06 source work, not verified. The 2026-12-29 master engineering audit ([`research/MASTER_ENGINEERING_AUDIT_2026-12-29.md`](research/MASTER_ENGINEERING_AUDIT_2026-12-29.md)) is the current audit record; PR #44 (design system) remains open/unmerged and device-unproven. The old product roadmap is retained as a labelled legacy appendix.
 
 ## Document Graph (Single Source of Truth)
 
@@ -16,14 +16,15 @@ README.md (public overview & quick links)
  ├── docs/ROADMAP.md          <── current M0/M1 transformation overlay + labelled legacy M0–M8 plan
  ├── docs/PROGRESS.md         <── live counts, current findings, done/not-done queue
  ├── docs/research/
- │    ├── M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md <── current transformation ledger
- │    ├── M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md <── current M1 findings/evidence tiers
+ │    ├── M0_MASTER_SPEC_TRANSFORMATION_REPORT_2026-12-27.md <── transformation ledger (historical)
+ │    ├── M0_SECURITY_RELIABILITY_AUDIT_2026-12-27.md <── M1 findings/evidence tiers (historical)
+ │    ├── MASTER_ENGINEERING_AUDIT_2026-12-29.md <── CURRENT master audit + roadmap + first-slice record
  │    ├── FULL_REPOSITORY_AUDIT_2026-12-24.md <── historical AUD-01..10 ledger
  │    ├── M2_ZPROOT_VS_PROOT_SPIKE_REPORT.md
  │    └── M0_*.md / M3_FINAL_HANDOFF_REPORT.md (historical point-in-time records)
  ├── docs/BUILD_RELEASE_DIAGNOSTICS.md (CI artifacts, Schema v5 ZIP & Self-Test v1 spec)
  ├── docs/testing/
- │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── current PR #43 CI results + compiled real-device instrumentation coverage + supplemental host results + consolidated historical digest
+ │    ├── DEVICE_EVIDENCE_AND_TEST_REPORTS.md <── consolidated CI/device digest (PR #43 historical; 2026-12-29 slice pending CI)
  │    ├── evidence/README.md                  <── complete raw archive index
  │    ├── evidence/<version>-<date>/          <── verbatim redacted owner exports / change evidence
  │    ├── M{1,2}_OWNER_ACCEPTANCE_CHECKLIST.md (historical milestone checklists)

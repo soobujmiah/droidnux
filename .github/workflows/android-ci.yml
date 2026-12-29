@@ -449,6 +449,60 @@ jobs:
           echo "--- merged permissions ---"
           cat "$out_dir/merged-permissions.txt"
 
+      # F-SEC-05 (master audit 2026-12-29): the merged manifest — not just the direct one —
+      # must never gain a privileged permission. Denylist is hard-fail; transitive AndroidX
+      # permissions (WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE,
+      # DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION) are documented in M1_IMPLEMENTATION.md and
+      # remain allowed until a deliberate, reviewed removal. INTERNET must appear exactly once.
+      - name: Assert merged APK permission surface (least-privilege denylist)
+        run: |
+          set -euo pipefail
+          python3 - <<'PYEOF'
+          import re
+          import sys
+          from pathlib import Path
+
+          text = Path("artifacts/merged-permissions.txt").read_text(encoding="utf-8")
+          perms = re.findall(r"name='([^']+)'", text) or [l.strip() for l in text.splitlines() if l.strip()]
+          forbidden = {
+              "android.permission.READ_EXTERNAL_STORAGE",
+              "android.permission.WRITE_EXTERNAL_STORAGE",
+              "android.permission.MANAGE_EXTERNAL_STORAGE",
+              "android.permission.READ_MEDIA_IMAGES",
+              "android.permission.READ_MEDIA_VIDEO",
+              "android.permission.READ_MEDIA_AUDIO",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.CAMERA",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.SYSTEM_ALERT_WINDOW",
+              "android.permission.SCHEDULE_EXACT_ALARM",
+              "android.permission.BIND_ACCESSIBILITY_SERVICE",
+              "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+              "android.permission.BIND_VPN_SERVICE",
+              "android.permission.REQUEST_INSTALL_PACKAGES",
+              "android.permission.QUERY_ALL_PACKAGES",
+          }
+          # Type-specific foreground-service permissions are never granted silently;
+          # the bare FOREGROUND_SERVICE permission merged by WorkManager stays allowed.
+          typed_fgs = [p for p in perms if p.startswith("android.permission.FOREGROUND_SERVICE_")]
+          found = sorted(set(perms) & forbidden)
+          internet_count = perms.count("android.permission.INTERNET")
+          errors = []
+          if found:
+              errors.append(f"forbidden merged permission(s): {found}")
+          if typed_fgs:
+              errors.append(f"type-specific foreground-service permission(s): {sorted(set(typed_fgs))}")
+          if internet_count != 1:
+              errors.append(f"INTERNET must be declared exactly once in merged manifest, found {internet_count}")
+          print(f"Merged permissions ({len(perms)}): {perms}")
+          if errors:
+              for error in errors:
+                  print(f"::error title=Merged Permission Audit::{error}")
+              sys.exit(1)
+          print("::notice title=Merged Permission Audit::PASS (denylist clean, INTERNET exactly once)")
+          PYEOF
+
       - name: Upload Debug APK & provenance metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -488,6 +542,68 @@ jobs:
             app/build/test-results/
             app/build/reports/tests/
             app/build/reports/lint-results-debug.*
+
+  # ---------------------------------------------------------------------------------------------
+  # M1-V1 (master audit 2026-12-29): execute the Android instrumentation tests on an emulator.
+  #
+  # Until now androidTest sources were only compiled ("Compile instrumentation tests" step);
+  # RemoteCredentialAndroidTest exercises the production Android Keystore/DataStore cipher path
+  # for M1-SEC-06 and must execute, not merely compile. This job is emulator evidence (E2):
+  # it does not replace physical-device qualification and never promotes a feature to VERIFIED.
+  # llama.cpp is intentionally not fetched here: CMakeLists skips libdroidnux_llama.so when
+  # third_party/llama.cpp is absent (runtime reports UNAVAILABLE), and none of the
+  # instrumentation tests exercise native LLM inference.
+  # ---------------------------------------------------------------------------------------------
+  instrumentation-emulator:
+    name: Instrumentation (emulator, API 36)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: ${{ env.JDK_VERSION }}
+
+      - name: Set up Android SDK (API 37.2 build / API 36 emulator, NDK, CMake)
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: "platform-tools platforms;android-37.2 build-tools;37.0.0 ndk;29.0.14206865 cmake;3.31.6 emulator"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+
+      - name: Run instrumentation tests on emulator (API 36, google_apis, x86_64)
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+
+      - name: Upload instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: droidnux-instrumentation-reports
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            app/build/outputs/androidTest-results/
+            app/build/reports/androidTests/
 
   # ---------------------------------------------------------------------------------------------
   # GPU-04: opt-in ggml-vulkan LLM offload build.
