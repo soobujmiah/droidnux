@@ -230,3 +230,22 @@ model-limited, said plainly. Extended bench in-run: PASS (verified=30,
 failed=0; unsupported GPU FP32 GEMM and unavailable NPU honest). Persisting the
 last report (diagnostics/selftest_report.json, restored at VM init) makes the
 Command tile survive restarts. Counts unchanged pending re-run.
+
+
+## Addendum 8 — Calibration device-verified; UI slice 2 reactive backdrop (2026-12-30)
+
+Owner-copied Self-Test plain text (run `st-9cf67b93`, build `7c54b5f`): **pass=36
+warn=1 fail=0 skip=2, Overall WARN, 131.9s** — exactly the calibrated expectation.
+Battery 5/8 (en-colour flipped to PASS vs previous run; BN factuals still missed:
+bn-capital/bn-math/bn-water wrong-answer, Qwen2.5-0.5B capability limit),
+`factualMisses=3 healthFail=false`, avg 5.65 tok/s GPU(vulkan). locale_theme PASS
+with `targetFps=0 (0=auto)`; capability_registry PASS with `plannedOptional=1`;
+terminal tabs drill PASSED this run (363ms, no owner shell open); skips honest
+(23 unpinned user model, 34 no rootfs). Bench quick PASS in-run (40s, verified=30,
+failed=0). Verdict semantics now separate app health (FAIL) from model capability
+(WARN) with per-case evidence preserved. UI slice 2 (same PR): backdrop breathes
+only while `isGeneratingText` and warms with real ThermalPolicyLevel; AssistantCore
+label/detail crossfade-slide; entity pulse only while GENERATING; all
+reduced-motion gated. NavHost screen transitions already existed (fade+slide) —
+remaining UI program: staggered intra-screen entrances, shimmer/skeleton states.
+Counts unchanged (39/4/18/150); on-device feel of slice 2 awaits owner APK.

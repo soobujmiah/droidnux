@@ -1,6 +1,19 @@
 package io.droidnux.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +60,7 @@ fun AssistantCore(
     val stateLabel = stringResource(assistantStateLabel(presentation.state))
     val detail = assistantDetailText(state, presentation)
     val accent = assistantAccent(presentation.state)
+    val reducedMotion = rememberXenoReducedMotionEnabled()
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -80,18 +94,55 @@ fun AssistantCore(
                             color = accent,
                         )
                     }
-                    Text(
-                        text = stateLabel,
-                        style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (compact) 2 else 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (reducedMotion) {
+                        Text(
+                            text = stateLabel,
+                            style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (compact) 2 else 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        AnimatedContent(
+                            targetState = presentation.state,
+                            transitionSpec = {
+                                (fadeIn(animationSpec = tween(260)) +
+                                    slideInVertically(animationSpec = tween(260)) { it / 3 }) togetherWith
+                                    (fadeOut(animationSpec = tween(260)) +
+                                        slideOutVertically(animationSpec = tween(260)) { it / 3 })
+                            },
+                            label = "assistantStateLabel",
+                        ) { visualState ->
+                            Text(
+                                text = stringResource(assistantStateLabel(visualState)),
+                                style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        AnimatedContent(
+                            targetState = detail,
+                            transitionSpec = {
+                                (fadeIn(animationSpec = tween(260)) +
+                                    slideInVertically(animationSpec = tween(260)) { it / 4 }) togetherWith
+                                    (fadeOut(animationSpec = tween(260)) +
+                                        slideOutVertically(animationSpec = tween(260)) { it / 4 })
+                            },
+                            label = "assistantDetail",
+                        ) { detailText ->
+                            Text(
+                                text = detailText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = if (compact) 2 else 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             },
         )
@@ -140,9 +191,19 @@ private fun AssistantCoreVisual(
     size: Dp,
 ) {
     val reducedMotion = rememberXenoReducedMotionEnabled()
+    val generating = presentation.state == AssistantVisualState.GENERATING
+    val pulseTransition = rememberInfiniteTransition(label = "entityPulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(animation = tween(900), repeatMode = RepeatMode.Reverse),
+        label = "entityPulseScale",
+    )
+    val entityScale = if (generating && !reducedMotion) pulseScale else 1f
     Box(
         modifier = Modifier
             .size(size)
+            .graphicsLayer { scaleX = entityScale; scaleY = entityScale }
             .testTag(
                 if (reducedMotion) {
                     "assistant_core_visual_reduced_motion"
