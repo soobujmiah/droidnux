@@ -144,6 +144,8 @@ interface AppContainer {
         get() = RemoteChatHttpClient()
     fun loadQualificationChecklist(): List<QualificationCheckEntry> = emptyList()
     fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {}
+    fun loadLastSelfTestReportJson(): String? = null
+    fun saveLastSelfTestReportJson(jsonText: String) {}
     fun inspectManifestPermissions(): List<String> = emptyList()
 }
 
@@ -161,6 +163,13 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override fun saveQualificationChecklist(entries: List<QualificationCheckEntry>) {
         diagnosticsPersistence.saveChecklistAsync(entries)
+    }
+
+    override fun loadLastSelfTestReportJson(): String? =
+        diagnosticsPersistence.loadSelfTestReportJson()
+
+    override fun saveLastSelfTestReportJson(jsonText: String) {
+        diagnosticsPersistence.saveSelfTestReportAsync(jsonText)
     }
 
     @Suppress("DEPRECATION")

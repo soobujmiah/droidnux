@@ -67,6 +67,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -2929,6 +2930,12 @@ private fun AiModelsTab(
                                 onCheckedChange = onToggleGpuOffload,
                                 enabled = state.gpuOffloadState == "ALLOWED" ||
                                     state.gpuOffloadState == "DISABLED_BY_USER",
+                                colors = SwitchDefaults.colors(
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
                             )
                         },
                     )

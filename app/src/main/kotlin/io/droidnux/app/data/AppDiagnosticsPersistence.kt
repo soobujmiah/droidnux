@@ -22,6 +22,7 @@ class AppDiagnosticsPersistence(
     private val logsPath: Path = baseDir.resolve("app_logs.jsonl")
     private val auditPath: Path = baseDir.resolve("audit_events.json")
     private val checklistPath: Path = baseDir.resolve("qualification_checklist.json")
+    private val selfTestPath: Path = baseDir.resolve("selftest_report.json")
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "droidnux-diag-io").apply { isDaemon = true }
     }
@@ -95,6 +96,25 @@ class AppDiagnosticsPersistence(
                 .map { QualificationChecklistCatalog.sanitizeEntry(it) }
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    fun loadSelfTestReportJson(): String? {
+        if (!Files.exists(selfTestPath, LinkOption.NOFOLLOW_LINKS)) return null
+        return try {
+            String(Files.readAllBytes(selfTestPath), Charsets.UTF_8).takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveSelfTestReportAsync(jsonText: String) {
+        executor.execute {
+            try {
+                AtomicFileOps.writeBytesAtomic(selfTestPath, jsonText.toByteArray(Charsets.UTF_8))
+            } catch (_: Exception) {
+                // Never crash the app while persisting the last self-test report.
+            }
         }
     }
 
