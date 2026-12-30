@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
       Strict least-privilege permission surface for M1:
@@ -10,12 +11,21 @@
         providers, model-store downloads) sits behind the in-app "Online features" master
         opt-in (AiChatSettings; default OFF) and never runs telemetry or listening sockets.
       - No AccessibilityService, no BOOT_COMPLETED, no exact alarms, no foreground service.
-      Note: AndroidX WorkManager merges its own library manifest entries (e.g. WAKE_LOCK,
-      RECEIVE_BOOT_COMPLETED, ACCESS_NETWORK_STATE, FOREGROUND_SERVICE). Those are audited
-      in CI via aapt2 dump permissions and documented in docs/architecture/M1_IMPLEMENTATION.md.
+      Note: AndroidX WorkManager merges library entries (WAKE_LOCK, ACCESS_NETWORK_STATE);
+      its BOOT_COMPLETED and bare FOREGROUND_SERVICE permissions are explicitly removed
+      below. The merged surface is asserted in CI (denylist) and at runtime by Self-Test
+      step 13; see docs/architecture/M1_IMPLEMENTATION.md.
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- F-SEC-05 trim (2026-12-29): WorkManager 2.12 merges BOOT_COMPLETED and bare
+         FOREGROUND_SERVICE permissions from its library manifest. DroidNux schedules only
+         one unique OneTimeWork (workspace integrity, on demand): no periodic, expedited or
+         foreground work, and no boot-reschedule reliance. Remove both from the merged
+         manifest. WAKE_LOCK / ACCESS_NETWORK_STATE stay (constraint handling for that job). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
     <application
         android:name=".DroidNuxApplication"

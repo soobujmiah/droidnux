@@ -4916,22 +4916,26 @@ class DroidNuxViewModel(
 
                 // 13. Manifest & least-privilege audit (E17: INTERNET is declared but every
                 // network path sits behind the master opt-in, which defaults OFF; overlay and
-                // accessibility services stay forbidden outright).
+                // accessibility services stay forbidden outright; library-merged
+                // BOOT_COMPLETED and bare FOREGROUND_SERVICE are trimmed (F-SEC-05)
+                // and also hard-fail here if they ever reappear in the merged manifest).
                 runStep("manifest_audit", "Least-Privilege Manifest Audit", "security") {
                     val perms = container.inspectManifestPermissions()
                     val hasInternet = perms.any { it.endsWith(".INTERNET") }
                     val hasSaw = perms.any { it.endsWith(".SYSTEM_ALERT_WINDOW") }
                     val hasA11y = perms.any { it.contains("BIND_ACCESSIBILITY_SERVICE") }
+                    val hasBoot = perms.any { it.endsWith(".RECEIVE_BOOT_COMPLETED") }
+                    val hasFgs = perms.any { it.endsWith(".FOREGROUND_SERVICE") }
                     val optIn = _uiState.value.settings.networkOptIn
-                    val ok = !hasSaw && !hasA11y
+                    val ok = !hasSaw && !hasA11y && !hasBoot && !hasFgs
                     Triple(
                         if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
                         if (ok) {
-                            "No overlay/accessibility; INTERNET only via explicit opt-in (currently ${if (optIn) "ON" else "OFF"})"
+                            "No overlay/accessibility/boot/FGS; INTERNET only via explicit opt-in (currently ${if (optIn) "ON" else "OFF"})"
                         } else {
                             "Unexpected privileged permission found!"
                         },
-                        "declared=${perms.size} internet=$hasInternet overlay=$hasSaw accessibility=$hasA11y networkOptIn=$optIn",
+                        "declared=${perms.size} internet=$hasInternet overlay=$hasSaw accessibility=$hasA11y boot=$hasBoot fgs=$hasFgs networkOptIn=$optIn",
                     )
                 }
 

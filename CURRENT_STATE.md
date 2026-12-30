@@ -64,7 +64,8 @@ current_pr_43_ci_evidence:
 master_audit_slice_2026_12_29:
   report: "docs/research/MASTER_ENGINEERING_AUDIT_2026-12-29.md"
   diagnostic_redaction: "capabilities.json no longer encoded raw; checklist autoEvidence redacted; computeAppliedRules covers capability/checklist/audit free text; canary regression test canaryCredentialsNeverReachAnyExportSurface (executed in core suite, CI run 52632684384)"
-  ci_permission_gate: "merged-APK permission denylist hard-fails CI (17 forbidden permissions + type-specific FOREGROUND_SERVICE_*; INTERNET exactly once)"
+  ci_permission_gate: "merged-APK permission denylist hard-fails CI (19 forbidden permissions + type-specific FOREGROUND_SERVICE_*; INTERNET exactly once)"
+  permission_trim: "F-SEC-05 trim (2026-12-29): RECEIVE_BOOT_COMPLETED + bare FOREGROUND_SERVICE removed via tools:node in app manifest (only unique OneTimeWork scheduled, on demand); asserted absent by CI denylist, Self-Test step 13 hard-fail, hygiene remove-form exception, and WorkManagerTrimAndroidTest enqueue proof on emulator (E2; device execution pending)"
   emulator_job: "instrumentation-emulator job runs :app:connectedDebugAndroidTest on API 36 google_apis x86_64 (E2 evidence only); executed PASS 2026-12-29 (run 52632684384, after KVM boot fix 51e9e0c and smoke-test scroll fix f26035a); RemoteCredentialAndroidTest 3/3 passed on emulator — physical-device execution still pending"
   doc_fixes: "211-ID canonical count (F-DOC-01), CURRENT_STATE/BUILD_RELEASE_DIAGNOSTICS refreshed to 0.6.12-m5/Schema v5/INTERNET opt-in/20-step Self-Test (F-DOC-02)"
 active_blockers:

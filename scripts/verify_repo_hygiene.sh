@@ -44,10 +44,13 @@ for forbidden_perm in \
   "android.permission.WRITE_EXTERNAL_STORAGE" \
   "android.permission.MANAGE_EXTERNAL_STORAGE" \
   "android.permission.RECEIVE_BOOT_COMPLETED" \
+  "android.permission.FOREGROUND_SERVICE" \
   "android.permission.SCHEDULE_EXACT_ALARM" \
   "android.permission.SYSTEM_ALERT_WINDOW" \
   "android.permission.BIND_ACCESSIBILITY_SERVICE"; do
-  if grep -q "$forbidden_perm" "$manifest"; then
+  # A mention inside tools:node="remove" is a library-merge removal, not a declaration;
+  # any other direct declaration of a forbidden permission fails the check.
+  if grep "$forbidden_perm" "$manifest" | grep -qv 'tools:node="remove"'; then
     echo "ERROR: Forbidden M1 permission declared directly in $manifest: $forbidden_perm"
     exit 1
   fi
