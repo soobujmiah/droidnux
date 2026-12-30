@@ -44,6 +44,22 @@ object SelfTestCoverage {
         "workmanager_enqueue",
         "model_pin_verify",
         "backup_exclusion",
+        // Machine-verified platform/ai/core invariants + bounded quick BENCH suite
+        // (2026-12-30 completeness expansion). Like the security steps above, most have
+        // no owner-manual checklist counterpart and stay unmapped; HW-03/AI-01 also map here.
+        "capability_registry",
+        "audit_trail",
+        "logstore_bounds",
+        "settings_persist",
+        "locale_theme",
+        "remote_keyring",
+        "network_gate",
+        "remote_codecs",
+        "prompt_policy",
+        "rootfs_provenance",
+        "diagnostics_persist",
+        "model_store_catalog",
+        "extended_bench_quick",
         "checklist_coverage",
     )
 
@@ -63,10 +79,10 @@ object SelfTestCoverage {
         "GPU-02" to listOf("gpu_vulkan", "broker_fallback"),
         "GPU-02-DRILL" to listOf("broker_fallback"),
         "HW-02" to listOf("broker_fallback"),
-        "HW-03" to listOf("hw_benchmarks"),
+        "HW-03" to listOf("hw_benchmarks", "extended_bench_quick"),
         "NPU-03" to listOf("npu_safe_refusal"),
         "SYS-01" to listOf("terminal_tabs_lock"),
-        "AI-01" to listOf("gguf_parser"),
+        "AI-01" to listOf("gguf_parser", "model_store_catalog"),
         "AI-04" to listOf("llm_gen_cancel", "chat_answer_guard"),
         "AI-05" to listOf("embeddings_rerank"),
         "AI-06" to listOf("gpu_backend_status", "chat_answer_guard"),

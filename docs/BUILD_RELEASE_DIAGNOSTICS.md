@@ -259,9 +259,9 @@ opt-in build compiles the `ggml-vulkan` backend into `libdroidnux_llama.so`:
   offload=opt-in|off`) and every model load logs `backend=CPU` or `backend=GPU(vulkan,gpuLayers=N)`.
 - Acceptance contract: [`architecture/GPU_LLM_VULKAN_OFFLOAD.md`](architecture/GPU_LLM_VULKAN_OFFLOAD.md) §4.
 
-## 10. One-Click 25-Step Self-Test Report Contract (`schema_version = 1`; steps 1–13 added in `0.5.0-m4`, 20–24 added 2026-12-30)
+## 10. One-Click 38-Step Self-Test Report Contract (`schema_version = 1`; steps 1–13 added in `0.5.0-m4`, 20–24 added 2026-12-30 (PR #47), 25–37 added 2026-12-30 completeness expansion)
 
-Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt`; the 25 steps run from `DroidNuxViewModel.runFullSelfTest()` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models). Step IDs below are the ids passed to `runStep(...)` in the ViewModel:
+Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt`; the 38 steps run from `DroidNuxViewModel.runFullSelfTest()` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models). Step IDs below are the ids passed to `runStep(...)` in the ViewModel:
 
 1. `workspace_rw` — Workspace & separate `models/` quota check (`AUD-02`)
 2. `workmanager_state` — `WorkManager` integrity/scheduler state check
@@ -287,7 +287,20 @@ Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTest
 22. `workmanager_enqueue` — Enqueues the production unique workspace-integrity `OneTimeWork` and awaits this run's terminal state (120 s bound; constraint-blocked runs report `WARN`, never a silent pass)
 23. `model_pin_verify` — Recomputes SHA-256 for installed files matching catalog `fileName` pins and compares with upstream `expectedSha256` (`SEC-04`); `SKIPPED` honestly when no pinned model is installed
 24. `backup_exclusion` — Asserts the DataStore file (`datastore/droidnux_settings.preferences_pb`, settings + credential envelopes) lives outside the backup-allowlisted `workspace/metadata/` tree (`SEC-02`)
-25. `checklist_coverage` — Self-test coverage vs qualification checklist (`SelfTestCoverage`: every checklist definition mapped, every declared step run, no dangling ids)
+25. `capability_registry` — Capability registry non-empty and honestly labelled (`NOT_IMPLEMENTED` descriptors report `WARN`, never silent)
+26. `audit_trail` — Synthetic probe event recorded via the production audit store and read back (`AGT-06`/`AND-07` surface)
+27. `logstore_bounds` — Throwaway in-memory `BoundedLogStore`: entry cap, level filtering, fired redaction-rule tracking (nothing persisted)
+28. `settings_persist` — Settings repository loads with sane quotas (values only; no key material)
+29. `locale_theme` — Language/theme/dynamic-color/target-FPS settings in valid ranges
+30. `remote_keyring` — Provider key-ring snapshot is fail-closed (`corrupt`/legacy-plaintext states warn; only entry counts and key lengths reported, never material) (`AI-16` surface)
+31. `network_gate` — Master network opt-in state reported; OFF passes, owner-enabled ON warns for visibility (`NET-05` surface)
+32. `remote_codecs` — Synthetic request-build/response-extract/stream-delta/model-list parse for all three provider shapes; pure parsing, no sockets (`AI-17` surface)
+33. `prompt_policy` — Assistant prompt policy reported; `OPEN` passes, owner-chosen `GUARDED` warns
+34. `rootfs_provenance` — Installed rootfs manifests carry well-formed SHA-256 + non-zero size metadata; `SKIPPED` when none installed (`SEC-07` surface)
+35. `diagnostics_persist` — Persisted `app_logs.jsonl`/`qualification_checklist.json` parse cleanly when present; absent on fresh install warns
+36. `model_store_catalog` — Model Store catalog non-empty, file names unique, at least one SHA-256 pin present (`AI-18` surface)
+37. `extended_bench_quick` — Full extended benchmark suite (`BENCH-01..12`) in bounded quick preset (5-minute budget): incorrect failures `FAIL`, honest fallbacks `WARN`
+38. `checklist_coverage` — Self-test coverage vs qualification checklist (`SelfTestCoverage`: every checklist definition mapped, every declared step run, no dangling ids)
 
 Exports in **Plain Text (`.txt`)** and **JSON (`.json`, `schema_version = 1`)** via Copy, SAF Save, or `FileProvider` Share. All CI APK artifact names uploaded by `.github/workflows/android-ci.yml`:
 - `droidnux-debug-apk` (retention: 30 days, installable debug-signed APK)
