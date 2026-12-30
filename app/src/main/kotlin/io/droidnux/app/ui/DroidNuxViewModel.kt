@@ -53,7 +53,7 @@ import io.droidnux.core.ai.AnswerLanguage
 import io.droidnux.core.ai.RemoteApiShape
 import io.droidnux.core.ai.RemoteChatCodec
 import io.droidnux.core.ai.RemoteChatTurn
-import io.droidnux.core.ai.RemoteProviderCatalog
+import io.droidnux.core.ai.RemoteChatProviders
 import io.droidnux.core.diagnostics.QualificationChecklistCatalog
 import io.droidnux.core.diagnostics.SelfTestCoverage
 import io.droidnux.core.diagnostics.SelfTestReport
@@ -5599,7 +5599,7 @@ class DroidNuxViewModel(
                 runStep("remote_codecs", "Remote Provider Codecs (Synthetic)", "ai") {
                     val checks = mutableListOf<Pair<String, Boolean>>()
                     for (shape in RemoteApiShape.entries) {
-                        val preset = RemoteProviderCatalog.presets.firstOrNull { it.shape == shape }
+                        val preset = RemoteChatProviders.presets.firstOrNull { it.shape == shape }
                         if (preset == null) {
                             checks += ("preset-$shape" to false)
                             continue
