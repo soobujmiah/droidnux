@@ -50,6 +50,7 @@ import io.droidnux.core.diagnostics.QualificationCheckStatus
 import io.droidnux.core.ai.AnswerIssue
 import io.droidnux.core.ai.AnswerQualityGuard
 import io.droidnux.core.ai.AnswerLanguage
+import io.droidnux.core.ai.AssistantPrompt
 import io.droidnux.core.ai.RemoteApiShape
 import io.droidnux.core.ai.RemoteChatCodec
 import io.droidnux.core.ai.RemoteChatTurn
