@@ -37,6 +37,11 @@ class SelfTestCoverageTest {
         assertTrue("gpu_backend_status" in SelfTestCoverage.selfTestStepIds)
         assertTrue("chat_answer_guard" in SelfTestCoverage.selfTestStepIds)
         assertTrue("log_redaction" in SelfTestCoverage.selfTestStepIds)
+        assertTrue("credential_envelope" in SelfTestCoverage.selfTestStepIds)
+        assertTrue("diagnostic_export_canary" in SelfTestCoverage.selfTestStepIds)
+        assertTrue("workmanager_enqueue" in SelfTestCoverage.selfTestStepIds)
+        assertTrue("model_pin_verify" in SelfTestCoverage.selfTestStepIds)
+        assertTrue("backup_exclusion" in SelfTestCoverage.selfTestStepIds)
         assertTrue("checklist_coverage" in SelfTestCoverage.selfTestStepIds)
     }
 

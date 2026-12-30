@@ -36,6 +36,14 @@ object SelfTestCoverage {
         "log_redaction",
         "agent_policy_suite",
         "manifest_audit",
+        // Machine-verified security invariants (2026-12-29 expansion). These steps guard
+        // least-privilege/security behaviour that has no owner-manual checklist counterpart,
+        // so they are deliberately not referenced from [checklistToSteps].
+        "credential_envelope",
+        "diagnostic_export_canary",
+        "workmanager_enqueue",
+        "model_pin_verify",
+        "backup_exclusion",
         "checklist_coverage",
     )
 

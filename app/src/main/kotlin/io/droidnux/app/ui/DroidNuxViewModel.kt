@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.droidnux.app.di.AppContainer
+import io.droidnux.app.data.AndroidKeystoreRemoteCredentialCipher
 import io.droidnux.app.platform.ai.NativeLlamaBridge
 import io.droidnux.core.agent.AgentDecisionOutcome
 import io.droidnux.core.agent.AgentDecisionRecord
@@ -22,20 +23,27 @@ import io.droidnux.core.ai.InferenceSessionSnapshot
 import io.droidnux.core.ai.ModelManifest
 import io.droidnux.core.ai.ModelModality
 import io.droidnux.core.ai.ScoredDocument
+import io.droidnux.core.ai.ModelStoreCatalog
 import io.droidnux.core.audit.AuditEvent
 import io.droidnux.core.audit.AuditOutcome
 import io.droidnux.core.capability.CapabilityDescriptor
+import io.droidnux.core.capability.CapabilityProviderType
+import io.droidnux.core.capability.CapabilityStatus
 import io.droidnux.core.capability.CapabilityDomain
 import io.droidnux.core.capability.CapabilityIds
 import io.droidnux.core.capability.DomainCapabilitySummary
 import io.droidnux.core.capability.RiskTier
 import io.droidnux.core.diagnostics.DiagnosticAiPlatformSection
 import io.droidnux.core.diagnostics.DiagnosticBackendSummary
+import io.droidnux.core.diagnostics.BuiltAgentReport
+import io.droidnux.core.diagnostics.BuiltDiagnosticBundle
+import io.droidnux.core.diagnostics.DiagnosticBundleBuilder
 import io.droidnux.core.diagnostics.DiagnosticBundleInput
 import io.droidnux.core.diagnostics.DiagnosticExecutionSection
 import io.droidnux.core.diagnostics.DiagnosticExportPreview
 import io.droidnux.core.diagnostics.DiagnosticExportResult
 import io.droidnux.core.diagnostics.DiagnosticHardwareRuntimeSection
+import io.droidnux.core.diagnostics.QualificationCheckDefinition
 import io.droidnux.core.diagnostics.QualificationCheckEntry
 import io.droidnux.core.diagnostics.QualificationCheckItem
 import io.droidnux.core.diagnostics.QualificationCheckStatus
@@ -76,6 +84,7 @@ import io.droidnux.core.execution.PtyDimensions
 import io.droidnux.core.execution.RootfsManifest
 import io.droidnux.core.lifecycle.TaskConstraintsSpec
 import io.droidnux.core.lifecycle.TaskSnapshot
+import io.droidnux.core.lifecycle.TaskStatus
 import io.droidnux.core.logging.LogEntry
 import io.droidnux.core.logging.LogLevel
 import io.droidnux.core.logging.LogRedactor
@@ -84,6 +93,8 @@ import io.droidnux.core.model.AppResult
 import io.droidnux.core.model.AppSettings
 import io.droidnux.core.model.BuildInfo
 import io.droidnux.core.model.DeviceProfile
+import io.droidnux.core.model.Clock
+import io.droidnux.core.model.ErrorCode
 import io.droidnux.core.model.Sha256
 import io.droidnux.core.model.SystemClock
 import io.droidnux.core.model.ThemeMode
@@ -98,6 +109,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.util.UUID
+import java.io.ByteArrayInputStream
+import java.util.zip.ZipInputStream
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -107,6 +120,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -5138,7 +5152,261 @@ class DroidNuxViewModel(
                     )
                 }
 
-                // 20. Coverage: every checklist item has a self-test step, and every declared step ran.
+                // 20. Credential envelope: production Keystore cipher round-trip, tamper and
+                // plaintext rejection, at-rest canary absence (M1-SEC-06). In-memory only —
+                // the user's real credentials are never written by this step.
+                runStep("credential_envelope", "Credential Envelope (Keystore AES/GCM)", "security") {
+                    withContext(Dispatchers.IO) {
+                        val cipher = AndroidKeystoreRemoteCredentialCipher()
+                        val canary = "SELFTEST-CANARY-${UUID.randomUUID()}"
+                        val envelope = cipher.encrypt(canary)
+                        val roundTripOk = cipher.isEncrypted(envelope) &&
+                            runCatching { cipher.decrypt(envelope) }.getOrNull() == canary
+                        val tamperRejected = runCatching {
+                            val idx = envelope.length - 3
+                            val flipped = if (envelope[idx] == 'A') 'B' else 'A'
+                            cipher.decrypt(envelope.substring(0, idx) + flipped + envelope.substring(idx + 1))
+                        }.isFailure
+                        val plaintextRejected = runCatching { cipher.decrypt(canary) }.isFailure
+                        val dsFile = container.workspaceRootPath.parent
+                            ?.resolve("datastore/droidnux_settings.preferences_pb")
+                        val dsExists = dsFile?.toFile()?.exists() == true
+                        val atRestClean = if (dsFile == null || !dsFile.toFile().exists()) {
+                            true
+                        } else {
+                            !dsFile.toFile().readBytes().decodeToString().contains(canary)
+                        }
+                        val ok = roundTripOk && tamperRejected && plaintextRejected && atRestClean
+                        Triple(
+                            if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                            if (ok) {
+                                "Keystore envelope round-trips; tamper/plaintext rejected"
+                            } else {
+                                "Credential envelope invariant broken"
+                            },
+                            "roundTrip=$roundTripOk tamperRejected=$tamperRejected plaintextRejected=$plaintextRejected datastorePresent=$dsExists canaryAbsentAtRest=$atRestClean",
+                        )
+                    }
+                }
+
+                // 21. Diagnostic export canary: sentinel credentials planted in every
+                // free-text export surface must not survive bundle/report serialization
+                // (SEC-01) — runtime counterpart of the DiagnosticBundleBuilder canary test.
+                runStep("diagnostic_export_canary", "Diagnostic Export Canary (Redaction)", "security") {
+                    withContext(Dispatchers.IO) {
+                        val apiCanary = "sk-CANARYSELFTEST0001"
+                        val ghCanary = "ghp_" + "CANARYSELFTESTTOKEN1"
+                        val bearerCanary = "CANARYSELFTESTBEARER1"
+                        val input = DiagnosticBundleInput(
+                            buildInfo = container.buildInfoProvider.getBuildInfo(),
+                            deviceProfile = DeviceProfile(
+                                manufacturer = "SelfTest",
+                                model = "Synthetic",
+                                androidRelease = "16",
+                                androidApi = 36,
+                                primaryAbi = "x86_64",
+                                supportedAbis = listOf("x86_64"),
+                                totalRamMb = 4096,
+                                availableRamMb = 2048,
+                                isLowMemory = false,
+                                thermalStatus = "NONE",
+                                isPowerSaveMode = false,
+                                workspacePartitionFreeMb = 1024,
+                            ),
+                            capabilities = listOf(
+                                CapabilityDescriptor(
+                                    id = "android.app_private_workspace",
+                                    domain = CapabilityDomain.ANDROID_NATIVE,
+                                    title = "Workspace $apiCanary",
+                                    provider = CapabilityProviderType.PUBLIC_SDK,
+                                    status = CapabilityStatus.AVAILABLE,
+                                    riskTier = RiskTier.R1,
+                                    requiredApiLevel = 29,
+                                    isOptional = false,
+                                    isUserGrantable = false,
+                                    detail = "provider key $apiCanary ready",
+                                    limitations = "last failure Bearer $bearerCanary",
+                                    evidenceLevel = "E1",
+                                    lastCheckedEpochMillis = 1L,
+                                ),
+                            ),
+                            workspaceSnapshot = null,
+                            taskSnapshot = TaskSnapshot(),
+                            logs = listOf(
+                                LogEntry(
+                                    timestampIso = "2026-12-29T00:00:00Z",
+                                    level = LogLevel.ERROR,
+                                    tag = "selftest-$apiCanary",
+                                    message = "failed key=$apiCanary github=$ghCanary bearer=Bearer $bearerCanary",
+                                    errorCode = ErrorCode.WORKSPACE_IO_ERROR.name,
+                                    redacted = false,
+                                ),
+                            ),
+                            redactionRulesApplied = emptySet(),
+                            checklistItems = listOf(
+                                QualificationCheckItem(
+                                    definition = QualificationCheckDefinition(
+                                        id = "CANARY-01",
+                                        featureId = "SEC-02",
+                                        title = "Canary checklist item",
+                                        instructions = "synthetic self-test canary",
+                                    ),
+                                    status = QualificationCheckStatus.PENDING,
+                                    note = "note $apiCanary",
+                                    observedHint = "hint $ghCanary",
+                                    autoVerified = true,
+                                    autoEvidence = "auto Bearer $bearerCanary",
+                                ),
+                            ),
+                            auditEvents = listOf(
+                                AuditEvent(
+                                    id = "selftest-audit-canary",
+                                    timestampIso = "2026-12-29T00:00:00Z",
+                                    actor = "actor-$apiCanary",
+                                    domain = CapabilityDomain.ANDROID_NATIVE,
+                                    capabilityId = "android.app_private_workspace",
+                                    action = "check-$ghCanary",
+                                    riskTier = RiskTier.R1,
+                                    outcome = AuditOutcome.FAILED,
+                                    detail = "detail Bearer $bearerCanary",
+                                ),
+                            ),
+                        )
+                        val builder = DiagnosticBundleBuilder(clock = Clock { 1_766_520_000_000L })
+                        val bundle = (builder.buildBundle(input) as? AppResult.Success<BuiltDiagnosticBundle>)?.value
+                        val reportText = (builder.buildFullAgentReport(input) as? AppResult.Success<BuiltAgentReport>)?.value?.text
+                        val zipTexts = mutableListOf<String>()
+                        if (bundle != null) {
+                            ZipInputStream(ByteArrayInputStream(bundle.zipBytes)).use { zip ->
+                                while (true) {
+                                    val entry = zip.nextEntry ?: break
+                                    zipTexts += zip.readBytes().decodeToString()
+                                    zip.closeEntry()
+                                }
+                            }
+                        }
+                        val parts = zipTexts.toMutableList()
+                        bundle?.let { built ->
+                            parts += built.plainTextSummary
+                            parts += built.sanitizedLogsText
+                        }
+                        reportText?.let { parts += it }
+                        val leaked = listOf(apiCanary, ghCanary, bearerCanary)
+                            .filter { sentinel -> parts.any { it.contains(sentinel) } }
+                        val ok = bundle != null && reportText != null && leaked.isEmpty()
+                        Triple(
+                            if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                            if (ok) {
+                                "No canary credential in ZIP bundle, summary or full report"
+                            } else {
+                                "Canary leaked into diagnostic export or export failed"
+                            },
+                            "zipEntries=${zipTexts.size} bundleBuilt=${bundle != null} reportBuilt=${reportText != null} leakedSurfaces=${leaked.size}",
+                        )
+                    }
+                }
+
+                // 22. WorkManager real enqueue: schedule the production integrity work and
+                // await this run's terminal state (bounded; constraint-blocked runs WARN).
+                runStep("workmanager_enqueue", "Integrity Work Enqueue & Run", "lifecycle") {
+                    val enqueued = container.taskScheduler.enqueueIntegrityCheck(notifyOnComplete = false)
+                    val workId = (enqueued as? AppResult.Success<String>)?.value
+                    if (workId == null) {
+                        Triple(
+                            SelfTestStatus.FAIL,
+                            "Integrity work enqueue rejected",
+                            enqueued.toString().take(140),
+                        )
+                    } else {
+                        val terminalStatuses = setOf(
+                            TaskStatus.SUCCEEDED,
+                            TaskStatus.FAILED,
+                            TaskStatus.CANCELLED,
+                        )
+                        val terminal = withTimeoutOrNull(120_000L) {
+                            container.taskScheduler.observeIntegrityCheck()
+                                .first { snap -> snap.taskId == workId && snap.status in terminalStatuses }
+                        }
+                        when (terminal?.status) {
+                            TaskStatus.SUCCEEDED -> Triple(
+                                SelfTestStatus.PASS,
+                                "Integrity work ran to SUCCEEDED",
+                                "workId=$workId",
+                            )
+                            TaskStatus.FAILED, TaskStatus.CANCELLED -> Triple(
+                                SelfTestStatus.FAIL,
+                                "Integrity work ended ${terminal?.status}",
+                                terminal?.message?.take(140) ?: "",
+                            )
+                            else -> Triple(
+                                SelfTestStatus.WARN,
+                                "Integrity work still pending after 120s (device constraints?)",
+                                "workId=$workId lastStatus=${terminal?.status} lastMessage=${terminal?.message?.take(80)}",
+                            )
+                        }
+                    }
+                }
+
+                // 23. Model pin verification: recompute SHA-256 of installed catalog
+                // models and compare with upstream pins (SEC-04). Nothing pinned
+                // installed is an honest SKIP, not a silent PASS.
+                runStep("model_pin_verify", "Model Store SHA-256 Pin Verification", "ai") {
+                    withContext(Dispatchers.IO) {
+                        val pins = ModelStoreCatalog.entries
+                            .filter { it.expectedSha256 != null }
+                            .associateBy { it.fileName }
+                        val modelsDir = container.workspaceRootPath.parent?.resolve("models")?.toFile()
+                        val installed = modelsDir?.listFiles()?.filter { it.isFile } ?: emptyList()
+                        var checked = 0
+                        val mismatches = mutableListOf<String>()
+                        for (file in installed) {
+                            val expected = pins[file.name]?.expectedSha256 ?: continue
+                            checked++
+                            val actual = Sha256.digestFileHex(file.toPath())
+                            if (!actual.equals(expected, ignoreCase = true)) mismatches += file.name
+                        }
+                        when {
+                            mismatches.isNotEmpty() -> Triple(
+                                SelfTestStatus.FAIL,
+                                "Installed model hash mismatch vs catalog pin",
+                                "checked=$checked mismatches=${mismatches.joinToString(",").take(140)}",
+                            )
+                            checked == 0 -> Triple(
+                                SelfTestStatus.SKIPPED,
+                                "No catalog-pinned models installed to verify",
+                                "installedFiles=${installed.size} pinnedCatalogEntries=${pins.size}",
+                            )
+                            else -> Triple(
+                                SelfTestStatus.PASS,
+                                "Installed pinned models match upstream SHA-256",
+                                "checked=$checked installedFiles=${installed.size}",
+                            )
+                        }
+                    }
+                }
+
+                // 24. Backup exclusion: the DataStore file (settings + credential
+                // envelopes) must live OUTSIDE the backup-allowlisted tree, which is
+                // only workspace/metadata/ in both backup rule files (SEC-02).
+                runStep("backup_exclusion", "Backup Exclusion (DataStore)", "security") {
+                    val dataStoreFile = container.workspaceRootPath.parent
+                        ?.resolve("datastore/droidnux_settings.preferences_pb")
+                    val allowlistedRoot = container.workspaceRootPath.resolve("metadata")
+                    val excluded = dataStoreFile != null &&
+                        !dataStoreFile.startsWith(allowlistedRoot) &&
+                        !dataStoreFile.startsWith(container.workspaceRootPath)
+                    Triple(
+                        if (excluded) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (excluded) {
+                            "DataStore outside backup-allowlisted tree"
+                        } else {
+                            "DataStore inside backup-allowlisted tree!"
+                        },
+                        "datastore=$dataStoreFile allowlisted=$allowlistedRoot",
+                    )
+                }
+
+                // 25. Coverage: every checklist item has a self-test step, and every declared step ran.
                 runStep("checklist_coverage", "Self-Test Coverage vs Qualification Checklist", "meta") {
                     val definitionIds = QualificationChecklistCatalog.definitions.map { it.id }
                     val ranSoFar = results.map { it.id } + "checklist_coverage"
