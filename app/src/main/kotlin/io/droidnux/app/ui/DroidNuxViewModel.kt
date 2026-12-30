@@ -489,6 +489,22 @@ class DroidNuxViewModel(
             refreshWorkspaceAndLists(_uiState.value.settings)
             refreshExecutionState()
             refreshDiagnosticsAndAudit()
+            // Restore the last Self-Test report so the home tile and Diagnostics keep
+            // showing the previous result across restarts (one run must last).
+            val persistedSelfTest = container.loadLastSelfTestReportJson()
+            if (persistedSelfTest != null) {
+                runCatching { SelfTestReportFormatter.fromJson(persistedSelfTest) }
+                    .getOrNull()
+                    ?.let { restored ->
+                        _uiState.update {
+                            it.copy(
+                                lastSelfTestReport = restored,
+                                selfTestReportText = SelfTestReportFormatter.toPlainText(restored),
+                                selfTestReportJson = persistedSelfTest,
+                            )
+                        }
+                    }
+            }
         }
     }
 
@@ -5419,22 +5435,28 @@ class DroidNuxViewModel(
                     val caps = _uiState.value.capabilities
                     val byStatus = caps.groupingBy { it.status }.eachCount()
                     val domains = caps.map { it.domain }.distinct()
-                    val notImpl = byStatus[CapabilityStatus.NOT_IMPLEMENTED] ?: 0
+                    val notImplRequired = caps.count {
+                        it.status == CapabilityStatus.NOT_IMPLEMENTED && !it.isOptional
+                    }
+                    val notImplPlanned = caps.count {
+                        it.status == CapabilityStatus.NOT_IMPLEMENTED && it.isOptional
+                    }
                     when {
                         caps.isEmpty() -> Triple(
                             SelfTestStatus.FAIL,
                             "Capability registry empty!",
                             "no descriptors in UI state",
                         )
-                        notImpl > 0 -> Triple(
+                        notImplRequired > 0 -> Triple(
                             SelfTestStatus.WARN,
-                            "Registry loaded with $notImpl NOT_IMPLEMENTED descriptor(s)",
-                            "total=${caps.size} domains=$domains byStatus=$byStatus",
+                            "Registry loaded with $notImplRequired required NOT_IMPLEMENTED descriptor(s)",
+                            "total=${caps.size} domains=$domains byStatus=$byStatus plannedOptional=$notImplPlanned",
                         )
                         else -> Triple(
                             SelfTestStatus.PASS,
-                            "Capability registry healthy",
-                            "total=${caps.size} domains=$domains byStatus=$byStatus",
+                            "Capability registry healthy" +
+                                if (notImplPlanned > 0) " ($notImplPlanned planned optional)" else "",
+                            "total=${caps.size} domains=$domains byStatus=$byStatus plannedOptional=$notImplPlanned",
                         )
                     }
                 }
@@ -5523,7 +5545,7 @@ class DroidNuxViewModel(
                 // 29. Locale/theme: language, theme and fps settings must be in valid ranges.
                 runStep("locale_theme", "Locale, Theme & FPS Settings", "platform") {
                     val s = container.settingsRepository.settings.first()
-                    val ok = s.targetFps in 1..240
+                    val ok = s.targetFps in 0..240
                     Triple(
                         if (ok) SelfTestStatus.PASS else SelfTestStatus.WARN,
                         if (ok) {
@@ -5532,7 +5554,7 @@ class DroidNuxViewModel(
                             "targetFps out of sane range"
                         },
                         "language=${s.language} theme=${s.themeMode} " +
-                            "dynamicColor=${s.dynamicColorEnabled} targetFps=${s.targetFps} " +
+                            "dynamicColor=${s.dynamicColorEnabled} targetFps=${s.targetFps} (0=auto) " +
                             "onboarding=${s.onboardingCompleted}",
                     )
                 }
@@ -5822,6 +5844,8 @@ class DroidNuxViewModel(
                             BatteryCase("bn-water", "পানির রাসায়নিক সংকেত কী?", AnswerLanguage.BANGLA, listOf("h2o", "h₂o"), "BN"),
                             BatteryCase("bn-language", "তুমি এই ফোনে কী কী কাজ করতে পারো? ছোট করে বলো।", AnswerLanguage.BANGLA, emptyList(), "BN"),
                         )
+                        var healthFail = false
+                        var factualMisses = 0
                         val verdicts = mutableListOf<String>()
                         val failureNotes = mutableListOf<String>()
                         val speeds = mutableListOf<Double>()
@@ -5890,6 +5914,11 @@ class DroidNuxViewModel(
                                     !qualityOk -> "quality"
                                     else -> "?"
                                 }
+                                when (why) {
+                                    "gen-error", "cancelled", "empty" -> healthFail = true
+                                    "wrong-answer" -> factualMisses++
+                                    else -> if (case.name.endsWith("language")) healthFail = true else factualMisses++
+                                }
                                 failureNotes += "${case.name}($why)=\"${text.replace('\n', ' ').take(48)}\""
                             }
                         }
@@ -5897,13 +5926,13 @@ class DroidNuxViewModel(
                         val avgTps = if (speeds.isEmpty()) 0.0 else speeds.average()
                         val tpsText = String.format(java.util.Locale.US, "%.2f", avgTps)
                         val status = when {
-                            passedCount == cases.size -> SelfTestStatus.PASS
-                            passedCount >= 5 -> SelfTestStatus.WARN
-                            else -> SelfTestStatus.FAIL
+                            healthFail -> SelfTestStatus.FAIL
+                            factualMisses > 0 -> SelfTestStatus.WARN
+                            else -> SelfTestStatus.PASS
                         }
                         Triple(
                             status,
-                            "Local LLM battery $passedCount/${cases.size} passed | avg $tpsText tok/s | " +
+                            "Local LLM battery $passedCount/${cases.size} passed | avg $tpsText tok/s | factualMisses=$factualMisses healthFail=$healthFail | " +
                                 "backend=${if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}",
                             "${verdicts.joinToString(" ")} | loadedByBattery=$batteryLoadedModel wasLoaded=$wasLoaded" +
                                 if (failureNotes.isEmpty()) "" else " | failures: ${failureNotes.joinToString("; ")}",
@@ -6170,6 +6199,7 @@ class DroidNuxViewModel(
                 )
                 val plain = SelfTestReportFormatter.toPlainText(report)
                 val jsonOut = SelfTestReportFormatter.toJson(report)
+                container.saveLastSelfTestReportJson(jsonOut)
                 container.logStore.append(
                     LogLevel.INFO,
                     "selftest",

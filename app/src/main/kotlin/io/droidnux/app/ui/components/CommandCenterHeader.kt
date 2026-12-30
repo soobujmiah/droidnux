@@ -83,7 +83,7 @@ fun CommandCenterHeader(
         AssistantCore(
             state = state,
             onOpenAssistant = onOpenAssistant,
-            entitySize = 176.dp,
+            entitySize = 120.dp,
         )
 
         XenoOperationRibbon(state = state)

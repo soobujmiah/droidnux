@@ -287,11 +287,11 @@ Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTest
 22. `workmanager_enqueue` — Enqueues the production unique workspace-integrity `OneTimeWork` and awaits this run's terminal state (120 s bound; constraint-blocked runs report `WARN`, never a silent pass)
 23. `model_pin_verify` — Recomputes SHA-256 for installed files matching catalog `fileName` pins and compares with upstream `expectedSha256` (`SEC-04`); `SKIPPED` honestly when no pinned model is installed
 24. `backup_exclusion` — Asserts the DataStore file (`datastore/droidnux_settings.preferences_pb`, settings + credential envelopes) lives outside the backup-allowlisted `workspace/metadata/` tree (`SEC-02`)
-25. `capability_registry` — Capability registry non-empty and honestly labelled (`NOT_IMPLEMENTED` descriptors report `WARN`, never silent)
+25. `capability_registry` — Capability registry non-empty and honestly labelled (required `NOT_IMPLEMENTED` descriptors warn; planned optional ones counted, never silent)
 26. `audit_trail` — Synthetic probe event recorded via the production audit store and read back (`AGT-06`/`AND-07` surface)
 27. `logstore_bounds` — Throwaway in-memory `BoundedLogStore`: entry cap, level filtering, fired redaction-rule tracking (nothing persisted)
 28. `settings_persist` — Settings repository loads with sane quotas (values only; no key material)
-29. `locale_theme` — Language/theme/dynamic-color/target-FPS settings in valid ranges
+29. `locale_theme` — Language/theme/dynamic-color/target-FPS settings in valid ranges (`targetFps=0` is the auto sentinel)
 30. `remote_keyring` — Provider key-ring snapshot is fail-closed (`corrupt`/legacy-plaintext states warn; only entry counts and key lengths reported, never material) (`AI-16` surface)
 31. `network_gate` — Master network opt-in state reported; OFF passes, owner-enabled ON warns for visibility (`NET-05` surface)
 32. `remote_codecs` — Synthetic request-build/response-extract/stream-delta/model-list parse for all three provider shapes; pure parsing, no sockets (`AI-17` surface)
@@ -299,7 +299,7 @@ Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTest
 34. `rootfs_provenance` — Installed rootfs manifests carry well-formed SHA-256 + non-zero size metadata; `SKIPPED` when none installed (`SEC-07` surface)
 35. `diagnostics_persist` — Persisted `app_logs.jsonl`/`qualification_checklist.json` parse cleanly when present; absent on fresh install warns
 36. `model_store_catalog` — Model Store catalog non-empty, file names unique, at least one SHA-256 pin present (`AI-18` surface)
-37. `llm_eval_battery` — Local LLM evaluation battery on the real chat path: English + Bangla factual/arithmetic/general cases with expected-answer checks, language-script adherence, `AnswerQualityGuard` on open-ended cases, and per-case decode tok/s; auto-loads the first loadable model when none is loaded (left loaded for step 38, unloaded by the restore block if the battery loaded it) (`AI-04`/`AI-17` surface; `SKIPPED` honestly with no loadable model)
+37. `llm_eval_battery` — Local LLM evaluation battery on the real chat path: English + Bangla factual/arithmetic/general cases with expected-answer checks, language-script adherence, `AnswerQualityGuard` on open-ended cases, and per-case decode tok/s; auto-loads the first loadable model when none is loaded (left loaded for step 38, unloaded by the restore block if the battery loaded it) (`AI-04`/`AI-17` surface; `SKIPPED` honestly with no loadable model; factual misses are model capability ⇒ `WARN`, generation/language-health failures ⇒ `FAIL`)
 38. `extended_bench_quick` — Full extended benchmark suite (`BENCH-01..12`) in bounded quick preset (5-minute budget): incorrect failures `FAIL`, honest fallbacks `WARN`
 39. `checklist_coverage` — Self-test coverage vs qualification checklist (`SelfTestCoverage`: every checklist definition mapped, every declared step run, no dangling ids)
 

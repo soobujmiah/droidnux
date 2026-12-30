@@ -206,3 +206,27 @@ behaviour is deliberately excluded (destructive; stays GPU-07/manual territory),
 CPU-reference parity is claimed without a reference run. Meta step renumbered to 39.
 Still genuinely manual: TalkBack/gesture passes, thermal-soak presets, GPU parity
 acceptance runs, crash/power-loss drills, QUAL-01 multi-API matrix. Counts unchanged.
+
+
+## Addendum 7 — Device verification of 39-step Self-Test + verdict calibration (2026-12-30)
+
+Owner-copied Self-Test plain text (run `st-5f3aa4ef`, build `76d4251`, Xiaomi
+25053RT47C, model pre-loaded on GPU): pass=33 warn=2 fail=1 skip=3, 159s total
+(battery 111.7s + extended bench 43.3s dominate). The single FAIL was
+`llm_eval_battery` at 4/8 under the old `<5 ⇒ FAIL` threshold: en-capital/en-math/
+en-language/bn-language PASS; en-colour, bn-capital, bn-math, bn-water missed on
+expected content while generation health, script adherence and quality guard all
+passed — i.e. Qwen2.5-0.5B BN factual weakness, not an app defect (avg decode
+4.75 tok/s GPU). WARNs: capability_registry (planned-optional local_hosting
+NOT_IMPLEMENTED) and locale_theme (targetFps=0, the valid auto sentinel —
+DEFAULT_TARGET_FPS=0, MainActivity treats ≤0 as auto). SKIPs honest: terminal
+tabs drill refused over owner's open shell, user-imported model not in catalog
+pins, no rootfs installed. Calibration (this slice): battery FAILs only on health
+failures (generation error/empty/cancelled or BN/EN language script+quality),
+factual misses WARN with per-case detail preserved; fps accepts 0; registry
+warns only on required NOT_IMPLEMENTED. Expected same-device result after fix:
+pass=36 warn=1 (battery factual) fail=0 skip=3, Overall WARN — app-healthy,
+model-limited, said plainly. Extended bench in-run: PASS (verified=30,
+failed=0; unsupported GPU FP32 GEMM and unavailable NPU honest). Persisting the
+last report (diagnostics/selftest_report.json, restored at VM init) makes the
+Command tile survive restarts. Counts unchanged pending re-run.
