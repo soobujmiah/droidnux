@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.MainUiState
+import io.droidnux.core.diagnostics.SelfTestCoverage
 import io.droidnux.app.ui.components.ActionTileCard
 import io.droidnux.app.ui.components.CommandCenterHeader
 import io.droidnux.app.ui.components.DroidNuxCard
@@ -119,7 +120,7 @@ fun HomeScreen(
             item {
                 InfoBanner(
                     title = stringResource(R.string.home_onboarding_title),
-                    body = stringResource(R.string.home_onboarding_body),
+                    body = stringResource(R.string.home_onboarding_body, SelfTestCoverage.selfTestStepIds.size),
                     actionLabel = stringResource(R.string.home_onboarding_cta),
                     onAction = onDismissOnboarding,
                 )
@@ -177,7 +178,7 @@ fun HomeScreen(
                             title = stringResource(R.string.home_tile_selftest_title),
                             subtitle = state.lastSelfTestReport?.let {
                                 stringResource(R.string.home_tile_selftest_done, it.passedCount, it.steps.size)
-                            } ?: stringResource(R.string.home_tile_selftest_sub),
+                            } ?: stringResource(R.string.home_tile_selftest_sub, SelfTestCoverage.selfTestStepIds.size),
                             icon = Icons.Filled.Build,
                             onClick = onNavigateSettings,
                             accentColor = MaterialTheme.colorScheme.primary,

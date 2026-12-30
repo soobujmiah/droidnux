@@ -70,7 +70,7 @@
     <!-- Home -->
     <string name="home_subtitle">Offline Linux, Terminal &amp; Local AI Workstation</string>
     <string name="home_onboarding_title">Private, standalone Android foundation</string>
-    <string name="home_onboarding_body">DroidNux runs offline in app-private storage without Termux, PRoot, root access, or Shizuku. Use Terminal for the native L0 Bionic PTY shell, AI for local llama.cpp GGUF chat and embeddings, Files for your quota-managed workspace, and Settings for the 20-step One-Click Self-Test.</string>
+    <string name="home_onboarding_body">DroidNux runs offline in app-private storage without Termux, PRoot, root access, or Shizuku. Use Terminal for the native L0 Bionic PTY shell, AI for local llama.cpp GGUF chat and embeddings, Files for your quota-managed workspace, and Settings for the %1$d-step One-Click Self-Test.</string>
     <string name="home_onboarding_cta">Got it</string>
     <string name="home_milestone_banner_title">Milestone M2 — Execution &amp; Terminal (Awaiting Device Acceptance)</string>
     <string name="home_milestone_banner_body">Build %1$s (%2$s) • Commit %3$s. Capabilities shown below come directly from runtime inspection.</string>
@@ -271,7 +271,7 @@
     <string name="home_tile_ai_sub">%1$d local models</string>
     <string name="home_tile_files_sub">%1$s used</string>
     <string name="home_tile_selftest_title">Self-Test</string>
-    <string name="home_tile_selftest_sub">Run 13 checks</string>
+    <string name="home_tile_selftest_sub">Run %1$d checks</string>
     <string name="home_tile_selftest_done">%1$d/%2$d passed</string>
     <string name="home_pulse_title">System Pulse</string>
     <string name="home_pulse_shell">Shell Engine</string>
@@ -328,7 +328,7 @@
 
     <string name="settings_selftest_section">Diagnostics &amp; Qualification</string>
     <string name="settings_selftest_title">One-Click Full Debug Self-Test</string>
-    <string name="settings_selftest_body">Runs 20 non-destructive checks automatically (storage, workspace, shell, kernels, GPU, benchmarks, AI generation, terminal keys, security policies, manifest audit, and more). Exports Plain Text and JSON reports.</string>
+    <string name="settings_selftest_body">Runs %1$d non-destructive checks automatically (storage, workspace, shell, kernels, GPU, benchmarks, AI generation, terminal keys, security policies, manifest audit, and more). Exports Plain Text and JSON reports.</string>
     <string name="settings_selftest_run_button">Run Full Self-Test</string>
     <string name="settings_selftest_running">Running self-test…</string>
     <string name="settings_selftest_show_steps">Show step breakdown</string>

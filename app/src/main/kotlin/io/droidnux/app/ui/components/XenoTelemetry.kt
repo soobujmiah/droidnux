@@ -1,6 +1,25 @@
 package io.droidnux.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.MainUiState
 import io.droidnux.app.ui.theme.DroidNuxDesignTokens
+import io.droidnux.app.ui.theme.rememberXenoMotionTiming
 import io.droidnux.core.execution.ProcessState
 import io.droidnux.core.lifecycle.TaskStatus
 
@@ -46,9 +66,26 @@ fun XenoOperationRibbon(
         activeSessions > 0 -> stringResource(R.string.xeno_operation_terminal, activeSessions)
         else -> stringResource(R.string.xeno_operation_none)
     }
+    val motionTiming = rememberXenoMotionTiming()
+    val reducedMotion = motionTiming.standardMs == 0
+    val isActiveOperation = operation != stringResource(R.string.xeno_operation_none)
+    val ribbonAlpha by animateFloatAsState(
+        targetValue = if (isActiveOperation) 1f else 0.55f,
+        animationSpec = tween(if (reducedMotion) 0 else motionTiming.standardMs),
+        label = "ribbonAlpha",
+    )
+    val pulseTransition = rememberInfiniteTransition(label = "ribbonPulse")
+    val pulseAlpha by pulseTransition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(1200), repeatMode = RepeatMode.Reverse),
+        label = "ribbonPulseAlpha",
+    )
+    val dotAlpha = if (isActiveOperation && !reducedMotion) pulseAlpha else if (isActiveOperation) 1f else 0.35f
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = ribbonAlpha }
             .testTag("xeno_operation_ribbon"),
         shape = RoundedCornerShape(DroidNuxDesignTokens.Xeno.SurfaceShapeSmall),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -61,14 +98,48 @@ fun XenoOperationRibbon(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            XenoAccentLabel(text = stringResource(R.string.xeno_current_operation))
-            Text(
-                text = operation,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = dotAlpha),
+                            CircleShape,
+                        ),
+                )
+                XenoAccentLabel(text = stringResource(R.string.xeno_current_operation))
+            }
+            if (reducedMotion) {
+                Text(
+                    text = operation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                AnimatedContent(
+                    targetState = operation,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(motionTiming.standardMs)) +
+                            slideInVertically(animationSpec = tween(motionTiming.standardMs)) { it / 2 }) togetherWith
+                            (fadeOut(animationSpec = tween(motionTiming.standardMs)) +
+                                slideOutVertically(animationSpec = tween(motionTiming.standardMs)) { it / 2 })
+                    },
+                    label = "operationText",
+                ) { text ->
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -140,6 +211,12 @@ private fun XenoRadialMeter(
     accent: Color,
 ) {
     val trackColor = MaterialTheme.colorScheme.outlineVariant
+    val motionTiming = rememberXenoMotionTiming()
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction ?: 0f,
+        animationSpec = tween(if (motionTiming.standardMs == 0) 0 else 700),
+        label = "radialFraction",
+    )
     Column(
         modifier = Modifier.widthIn(min = 88.dp, max = 160.dp),
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
@@ -158,7 +235,7 @@ private fun XenoRadialMeter(
                 drawArc(
                     color = accent,
                     startAngle = 135f,
-                    sweepAngle = 270f * fraction,
+                    sweepAngle = 270f * animatedFraction,
                     useCenter = false,
                     style = Stroke(width = stroke, cap = StrokeCap.Round),
                 )
