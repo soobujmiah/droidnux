@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.droidnux.app.R
 import io.droidnux.app.ui.MainUiState
+import io.droidnux.core.diagnostics.SelfTestCoverage
 import io.droidnux.app.ui.components.DroidNuxCard
 import io.droidnux.app.ui.components.SectionHeader
 import io.droidnux.app.ui.components.SettingsNavRow
@@ -149,7 +150,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = stringResource(R.string.settings_selftest_body),
+                    text = stringResource(R.string.settings_selftest_body, SelfTestCoverage.selfTestStepIds.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

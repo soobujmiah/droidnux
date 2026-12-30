@@ -70,7 +70,7 @@
     <!-- Home -->
     <string name="home_subtitle">অফলাইন Linux, টার্মিনাল ও লোকাল AI ওয়ার্কস্টেশন</string>
     <string name="home_onboarding_title">ব্যক্তিগত ও স্বতন্ত্র অ্যান্ড্রয়েড ফাউন্ডেশন</string>
-    <string name="home_onboarding_body">DroidNux কোনো Termux, PRoot, রুট বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। Terminal-এ নেটিভ L0 Bionic PTY শেল, AI-তে লোকাল llama.cpp GGUF চ্যাট ও এমবেডিং, Files-এ কোটা-নিয়ন্ত্রিত ওয়ার্কস্পেস এবং Settings-এ ২০-ধাপের ওয়ান-ক্লিক সেল্ফ-টেস্ট ব্যবহার করুন।</string>
+    <string name="home_onboarding_body">DroidNux কোনো Termux, PRoot, রুট বা Shizuku ছাড়াই অ্যাপ-প্রাইভেট স্টোরেজে অফলাইনে চলে। Terminal-এ নেটিভ L0 Bionic PTY শেল, AI-তে লোকাল llama.cpp GGUF চ্যাট ও এমবেডিং, Files-এ কোটা-নিয়ন্ত্রিত ওয়ার্কস্পেস এবং Settings-এ %1$d-ধাপের ওয়ান-ক্লিক সেল্ফ-টেস্ট ব্যবহার করুন।</string>
     <string name="home_onboarding_cta">বুঝেছি</string>
     <string name="home_milestone_banner_title">মাইলস্টোন M2 — এক্সিকিউশন ও টার্মিনাল (ডিভাইস যাচাইয়ের অপেক্ষায়)</string>
     <string name="home_milestone_banner_body">বিল্ড %1$s (%2$s) • কমিট %3$s। নিচের সব তথ্য সরাসরি রানটাইম পরীক্ষা থেকে নেওয়া।</string>
@@ -271,7 +271,7 @@
     <string name="home_tile_ai_sub">%1$d লোকাল মডেল</string>
     <string name="home_tile_files_sub">%1$s ব্যবহৃত</string>
     <string name="home_tile_selftest_title">সেল্ফ-টেস্ট</string>
-    <string name="home_tile_selftest_sub">১৩টি পরীক্ষা চালান</string>
+    <string name="home_tile_selftest_sub">%1$dটি পরীক্ষা চালান</string>
     <string name="home_tile_selftest_done">%1$d/%2$d সফল</string>
     <string name="home_pulse_title">সিস্টেম পালস</string>
     <string name="home_pulse_shell">শেল ইঞ্জিন</string>
@@ -328,7 +328,7 @@
 
     <string name="settings_selftest_section">ডায়াগনস্টিক্স ও কোয়ালিফিকেশন</string>
     <string name="settings_selftest_title">ওয়ান-ক্লিক ফুল ডিবাগ সেল্ফ-টেস্ট</string>
-    <string name="settings_selftest_body">এক ক্লিকে ২০টি নিরাপদ পরীক্ষা চালায় (স্টোরেজ, ওয়ার্কস্পেস, শেল, কার্নেল, GPU, বেঞ্চমার্ক, AI জেনারেশন, টার্মিনাল কী, নিরাপত্তা নীতি, ম্যানিফেস্ট অডিটসহ আরও): স্টোরেজ ও কোটা, WorkManager, PTY শেল, CPU কার্নেল, Vulkan GPU, ফলব্যাক ড্রিল, বেঞ্চমার্ক, NPU নিরাপদ রিফিউজাল, GGUF পার্সার, LLM জেনারেশন ও বাতিল, এমবেডিং, ৫টি এজেন্ট নিরাপত্তা পরীক্ষা এবং অফলাইন ম্যানিফেস্ট অডিট। প্লেইন টেক্সট ও JSON রিপোর্ট এক্সপোর্ট করে।</string>
+    <string name="settings_selftest_body">এক ক্লিকে %1$dটি নিরাপদ পরীক্ষা চালায় (স্টোরেজ, ওয়ার্কস্পেস, শেল, কার্নেল, GPU, বেঞ্চমার্ক, AI জেনারেশন, টার্মিনাল কী, নিরাপত্তা নীতি, ম্যানিফেস্ট অডিটসহ আরও): স্টোরেজ ও কোটা, WorkManager, PTY শেল, CPU কার্নেল, Vulkan GPU, ফলব্যাক ড্রিল, বেঞ্চমার্ক, NPU নিরাপদ রিফিউজাল, GGUF পার্সার, LLM জেনারেশন ও বাতিল, এমবেডিং, ৫টি এজেন্ট নিরাপত্তা পরীক্ষা এবং অফলাইন ম্যানিফেস্ট অডিট। প্লেইন টেক্সট ও JSON রিপোর্ট এক্সপোর্ট করে।</string>
     <string name="settings_selftest_run_button">ফুল সেল্ফ-টেস্ট চালান</string>
     <string name="settings_selftest_running">সেল্ফ-টেস্ট চলছে…</string>
     <string name="settings_selftest_show_steps">ধাপগুলোর বিবরণ দেখুন</string>
