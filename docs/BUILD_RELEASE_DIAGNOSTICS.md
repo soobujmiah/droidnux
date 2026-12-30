@@ -275,7 +275,7 @@ Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTest
 10. `llm_gen_cancel` — Local LLM generation + mid-stream `Stop` cancel (skips honestly if no loadable LLM imported, `AUD-04`)
 11. `embeddings_rerank` — Lexical + neural embedding check (skips neural if no LLM loaded)
 12. `agent_policy_suite` — `AgentPolicyBroker` 5-case security suite (`R0`–`R4`, offline lock, prompt injection)
-13. `manifest_audit` — Live merged-manifest permission audit: `SYSTEM_ALERT_WINDOW` / `BIND_ACCESSIBILITY_SERVICE` are hard failures; `INTERNET` is declared exactly once in the manifest but every network path sits behind the in-app master opt-in (default OFF), and the step reports the current opt-in state. (The pre-E17 "zero INTERNET" wording is superseded.)
+13. `manifest_audit` — Live merged-manifest permission audit: `SYSTEM_ALERT_WINDOW` / `BIND_ACCESSIBILITY_SERVICE` / `RECEIVE_BOOT_COMPLETED` / bare `FOREGROUND_SERVICE` are hard failures (the latter two are library-merged by WorkManager and trimmed at source via `tools:node="remove"`, F-SEC-05); `INTERNET` is declared exactly once in the manifest but every network path sits behind the in-app master opt-in (default OFF), and the step reports the current opt-in state. (The pre-E17 "zero INTERNET" wording is superseded.)
 14. `terminal_keys_order` — Shortcut key-bar order/custom-button contract
 15. `terminal_zoom` — Terminal pinch-zoom contract
 16. `terminal_tabs_lock` — Terminal tab rename/reorder/lock/close-all contract

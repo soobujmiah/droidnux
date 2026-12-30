@@ -450,10 +450,11 @@ jobs:
           cat "$out_dir/merged-permissions.txt"
 
       # F-SEC-05 (master audit 2026-12-29): the merged manifest — not just the direct one —
-      # must never gain a privileged permission. Denylist is hard-fail; transitive AndroidX
-      # permissions (WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE,
-      # DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION) are documented in M1_IMPLEMENTATION.md and
-      # remain allowed until a deliberate, reviewed removal. INTERNET must appear exactly once.
+      # must never gain a privileged permission. Denylist is hard-fail. WorkManager's
+      # library-merged RECEIVE_BOOT_COMPLETED and bare FOREGROUND_SERVICE are removed at
+      # source (tools:node="remove"; only unique OneTimeWork is scheduled) and asserted
+      # absent here; WAKE_LOCK / ACCESS_NETWORK_STATE / the androidx.core dynamic-receiver
+      # permission remain allowed (documented in M1_IMPLEMENTATION.md). INTERNET exactly once.
       - name: Assert merged APK permission surface (least-privilege denylist)
         run: |
           set -euo pipefail
@@ -477,6 +478,8 @@ jobs:
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.SYSTEM_ALERT_WINDOW",
               "android.permission.SCHEDULE_EXACT_ALARM",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.FOREGROUND_SERVICE",
               "android.permission.BIND_ACCESSIBILITY_SERVICE",
               "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
               "android.permission.BIND_VPN_SERVICE",

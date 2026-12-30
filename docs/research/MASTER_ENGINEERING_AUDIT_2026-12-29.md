@@ -127,3 +127,16 @@ the smoke test needed a scroll-aware Quick Actions assertion (`f26035a`), identi
 JUnit-annotation diagnostics after the KVM boot fix (`51e9e0c`). This closes the
 compile-only instrumentation gap (CI-01) at E2 tier. Physical-device execution remains
 pending; `AI-16` stays `IN_PROGRESS` and no feature was promoted.
+
+## Addendum 3 — F-SEC-05 permission trim (2026-12-29, PR #46)
+
+Slice 2 on `arena/dc057800-droidnux`: WorkManager 2.12's library-merged
+`RECEIVE_BOOT_COMPLETED` and bare `FOREGROUND_SERVICE` permissions are removed from the
+merged manifest with `tools:node="remove"`. Recon basis: the app schedules exactly one
+unique `OneTimeWork` (workspace integrity, on demand via `ExistingWorkPolicy.REPLACE`) —
+no periodic, expedited, foreground, or boot-reschedule usage; `WAKE_LOCK` /
+`ACCESS_NETWORK_STATE` stay for constraint handling. Verified at: CI merged-permission
+denylist (now asserts both absent), Self-Test step 13 hard-fail, repo-hygiene
+remove-form exception, and new `WorkManagerTrimAndroidTest` (installed-package absence +
+enqueue-to-SUCCEEDED on API 36 emulator, E2). Physical-device execution remains pending;
+no feature status changed (counts remain 39/4/18/150 of 211).
