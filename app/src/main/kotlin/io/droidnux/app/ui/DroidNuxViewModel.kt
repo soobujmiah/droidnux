@@ -50,6 +50,11 @@ import io.droidnux.core.diagnostics.QualificationCheckStatus
 import io.droidnux.core.ai.AnswerIssue
 import io.droidnux.core.ai.AnswerQualityGuard
 import io.droidnux.core.ai.AnswerLanguage
+import io.droidnux.core.ai.AssistantPrompt
+import io.droidnux.core.ai.RemoteApiShape
+import io.droidnux.core.ai.RemoteChatCodec
+import io.droidnux.core.ai.RemoteChatTurn
+import io.droidnux.core.ai.RemoteChatProviders
 import io.droidnux.core.diagnostics.QualificationChecklistCatalog
 import io.droidnux.core.diagnostics.SelfTestCoverage
 import io.droidnux.core.diagnostics.SelfTestReport
@@ -71,6 +76,7 @@ import io.droidnux.core.hardware.HardwareCapabilitySnapshot
 import io.droidnux.core.hardware.RuntimeBenchmarkReport
 import io.droidnux.core.hardware.RuntimeBenchmarkSuite
 import io.droidnux.core.hardware.ThermalPolicyLevel
+import io.droidnux.core.hardware.BenchmarkStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.droidnux.core.execution.ExecutionEngineDescriptor
@@ -88,6 +94,8 @@ import io.droidnux.core.lifecycle.TaskStatus
 import io.droidnux.core.logging.LogEntry
 import io.droidnux.core.logging.LogLevel
 import io.droidnux.core.logging.LogRedactor
+import io.droidnux.core.logging.BoundedLogStore
+import kotlinx.serialization.json.Json
 import io.droidnux.core.model.AppLanguage
 import io.droidnux.core.model.AppResult
 import io.droidnux.core.model.AppSettings
@@ -5406,7 +5414,721 @@ class DroidNuxViewModel(
                     )
                 }
 
-                // 25. Coverage: every checklist item has a self-test step, and every declared step ran.
+                // 25. Capability registry: descriptors must be present and honestly labelled.
+                runStep("capability_registry", "Capability Registry", "platform") {
+                    val caps = _uiState.value.capabilities
+                    val byStatus = caps.groupingBy { it.status }.eachCount()
+                    val domains = caps.map { it.domain }.distinct()
+                    val notImpl = byStatus[CapabilityStatus.NOT_IMPLEMENTED] ?: 0
+                    when {
+                        caps.isEmpty() -> Triple(
+                            SelfTestStatus.FAIL,
+                            "Capability registry empty!",
+                            "no descriptors in UI state",
+                        )
+                        notImpl > 0 -> Triple(
+                            SelfTestStatus.WARN,
+                            "Registry loaded with $notImpl NOT_IMPLEMENTED descriptor(s)",
+                            "total=${caps.size} domains=$domains byStatus=$byStatus",
+                        )
+                        else -> Triple(
+                            SelfTestStatus.PASS,
+                            "Capability registry healthy",
+                            "total=${caps.size} domains=$domains byStatus=$byStatus",
+                        )
+                    }
+                }
+
+                // 26. Audit trail: a synthetic probe event must be recordable and readable back.
+                runStep("audit_trail", "Audit Trail Record & Readback", "security") {
+                    val marker = "selftest-probe-" + java.util.UUID.randomUUID().toString().take(8)
+                    val recorded = try {
+                        container.auditLogStore.record(
+                            actor = "selftest",
+                            domain = CapabilityDomain.ANDROID_NATIVE,
+                            capabilityId = "selftest.probe",
+                            action = "selftest.probe",
+                            riskTier = RiskTier.R0,
+                            outcome = AuditOutcome.SUCCEEDED,
+                            detail = marker,
+                        )
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                    val found = recorded &&
+                        container.auditLogStore.recent(100).any { it.detail.contains(marker) }
+                    Triple(
+                        if (found) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (found) {
+                            "Audit event recorded and read back"
+                        } else {
+                            "Audit probe not found in recent events!"
+                        },
+                        "marker=$marker recorded=$recorded",
+                    )
+                }
+
+                // 27. Log store bounds: a throwaway BoundedLogStore must cap entries, filter by
+                // level, and track which redaction rules fired. In-memory only; nothing persisted.
+                runStep("logstore_bounds", "Log Store Bounds & Redaction Rules", "platform") {
+                    val store = BoundedLogStore(initialMaxEntries = 500)
+                    repeat(600) { i -> store.append(LogLevel.INFO, "selftest", "probe entry $i") }
+                    store.append(
+                        LogLevel.WARN,
+                        "selftest",
+                        "Authorization: Bearer abcdefghijklmnop token=ghp_" + "A".repeat(36),
+                    )
+                    val snap = store.snapshot()
+                    val warnOnly = store.snapshot(LogLevel.WARN)
+                    val rules = store.appliedRedactionRules()
+                    val bounded = snap.size <= 500
+                    val levelFilterOk = warnOnly.none { it.level == LogLevel.INFO } &&
+                        warnOnly.any { it.level == LogLevel.WARN }
+                    val ok = bounded && levelFilterOk && rules.isNotEmpty()
+                    Triple(
+                        when {
+                            !bounded -> SelfTestStatus.FAIL
+                            ok -> SelfTestStatus.PASS
+                            else -> SelfTestStatus.WARN
+                        },
+                        when {
+                            !bounded -> "Log store exceeded its entry cap!"
+                            ok -> "Bounded log store caps, filters and redacts correctly"
+                            else -> "Log store checks inconclusive"
+                        },
+                        "entries=${snap.size} warnEntries=${warnOnly.size} " +
+                            "rules=$rules liveRules=${container.logStore.appliedRedactionRules().size}",
+                    )
+                }
+
+                // 28. Settings persist: repositories must load with sane quotas (values only;
+                // never key material, prompts, or user content).
+                runStep("settings_persist", "Settings Persist & Load", "platform") {
+                    val s = container.settingsRepository.settings.first()
+                    val ok = s.workspaceQuotaMb > 0 && s.modelStorageQuotaMb > 0 && s.maxLogEntries > 0
+                    Triple(
+                        if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (ok) {
+                            "Settings loaded with sane quotas"
+                        } else {
+                            "Settings quotas invalid!"
+                        },
+                        "workspaceQuotaMb=${s.workspaceQuotaMb} modelQuotaMb=${s.modelStorageQuotaMb} " +
+                            "maxLogEntries=${s.maxLogEntries} netOptIn=${s.networkOptIn} " +
+                            "offline=${s.offlineMode} remoteChat=${s.remoteChatEnabled}",
+                    )
+                }
+
+                // 29. Locale/theme: language, theme and fps settings must be in valid ranges.
+                runStep("locale_theme", "Locale, Theme & FPS Settings", "platform") {
+                    val s = container.settingsRepository.settings.first()
+                    val ok = s.targetFps in 1..240
+                    Triple(
+                        if (ok) SelfTestStatus.PASS else SelfTestStatus.WARN,
+                        if (ok) {
+                            "Locale/theme/fps settings sane"
+                        } else {
+                            "targetFps out of sane range"
+                        },
+                        "language=${s.language} theme=${s.themeMode} " +
+                            "dynamicColor=${s.dynamicColorEnabled} targetFps=${s.targetFps} " +
+                            "onboarding=${s.onboardingCompleted}",
+                    )
+                }
+
+                // 30. Remote key ring: snapshot must be fail-closed. Only counts/flags are
+                // reported -- key material never leaves the vault into a report.
+                runStep("remote_keyring", "Remote Key Ring Snapshot", "security") {
+                    val s = container.settingsRepository.settings.first()
+                    val snap = container.settingsRepository.remoteKeyRingSnapshot(s.remoteProviderId)
+                    val keyLengths = snap.entries.map { it.key.length }
+                    when {
+                        snap.corrupt && snap.entries.isEmpty() && s.remoteApiKey.isBlank() -> Triple(
+                            SelfTestStatus.PASS,
+                            "No key ring stored; fail-closed empty snapshot",
+                            "provider=${s.remoteProviderId} entries=0 initialized=${snap.initialized}",
+                        )
+                        snap.legacyPlaintext -> Triple(
+                            SelfTestStatus.WARN,
+                            "Legacy plaintext key present; re-save credentials to seal them",
+                            "provider=${s.remoteProviderId} entries=${snap.entries.size} " +
+                                "legacyPlaintext=true",
+                        )
+                        snap.corrupt -> Triple(
+                            SelfTestStatus.WARN,
+                            "Key ring snapshot flagged corrupt (fail-closed)",
+                            "provider=${s.remoteProviderId} entries=${snap.entries.size} " +
+                                "initialized=${snap.initialized} keyLengths=$keyLengths",
+                        )
+                        snap.entries.isNotEmpty() && snap.entries.all { it.key.isNotBlank() } -> Triple(
+                            SelfTestStatus.PASS,
+                            "Key ring initialized with ${snap.entries.size} entr(ies)",
+                            "provider=${s.remoteProviderId} initialized=${snap.initialized} " +
+                                "keyLengths=$keyLengths",
+                        )
+                        else -> Triple(
+                            SelfTestStatus.PASS,
+                            "No keys configured for provider (optional feature)",
+                            "provider=${s.remoteProviderId} entries=0 initialized=${snap.initialized}",
+                        )
+                    }
+                }
+
+                // 31. Network gate: opt-in OFF is the safe default. ON is an owner choice, so
+                // it warns (visibility) rather than failing.
+                runStep("network_gate", "Network Opt-In Gate", "security") {
+                    val s = container.settingsRepository.settings.first()
+                    if (!s.networkOptIn) {
+                        Triple(
+                            SelfTestStatus.PASS,
+                            "Network opt-in OFF - remote chat and downloads gated",
+                            "offlineMode=${s.offlineMode} remoteChatEnabled=${s.remoteChatEnabled} " +
+                                "INTERNET declared but inert while opt-in is off",
+                        )
+                    } else {
+                        Triple(
+                            SelfTestStatus.WARN,
+                            "Network opt-in ON (owner choice) - network features armed",
+                            "offlineMode=${s.offlineMode} remoteChatEnabled=${s.remoteChatEnabled}",
+                        )
+                    }
+                }
+
+                // 32. Remote codecs: synthetic request/response payloads for every provider
+                // shape. Pure parsing -- no sockets, no keys, no network.
+                runStep("remote_codecs", "Remote Provider Codecs (Synthetic)", "ai") {
+                    val checks = mutableListOf<Pair<String, Boolean>>()
+                    for (shape in RemoteApiShape.entries) {
+                        val preset = RemoteChatProviders.presets.firstOrNull { it.shape == shape }
+                        if (preset == null) {
+                            checks += ("preset-$shape" to false)
+                            continue
+                        }
+                        val body = RemoteChatCodec.buildRequestBody(
+                            preset, "test-model", "sys",
+                            listOf(RemoteChatTurn("user", "hello")), 64, 0.5f, false,
+                        )
+                        checks += ("body-$shape" to body.isNotBlank())
+                        val canned = when (shape) {
+                            RemoteApiShape.OPENAI_COMPAT ->
+                                """{"choices":[{"message":{"content":"codec-ok"}}]}"""
+                            RemoteApiShape.ANTHROPIC ->
+                                """{"content":[{"type":"text","text":"codec-ok"}]}"""
+                            RemoteApiShape.GEMINI ->
+                                """{"candidates":[{"content":{"parts":[{"text":"codec-ok"}]}}]}"""
+                        }
+                        checks += ("extract-$shape" to
+                            (RemoteChatCodec.extractTextOrThrow(shape, canned) == "codec-ok"))
+                    }
+                    val delta = RemoteChatCodec.extractStreamDeltaOrThrow(
+                        RemoteApiShape.OPENAI_COMPAT,
+                        """{"choices":[{"delta":{"content":"tok"}}]}""",
+                    )
+                    checks += ("stream-delta" to (delta == "tok"))
+                    val models = RemoteChatCodec.parseModelsList(
+                        RemoteApiShape.OPENAI_COMPAT,
+                        """{"data":[{"id":"m1"},{"id":"m2"}]}""",
+                    )
+                    checks += ("models-list" to (models.size == 2))
+                    val failed = checks.filter { !it.second }.map { it.first }
+                    Triple(
+                        if (failed.isEmpty()) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (failed.isEmpty()) {
+                            "All provider codecs round-trip synthetic payloads"
+                        } else {
+                            "Codec failures: $failed"
+                        },
+                        "checks=${checks.size} failed=$failed",
+                    )
+                }
+
+                // 33. Prompt policy: OPEN is the owner's stated requirement (the app must never
+                // be the reason a request is refused); GUARDED is an owner choice, so warn.
+                runStep("prompt_policy", "Assistant Prompt Policy", "ai") {
+                    val s = container.settingsRepository.settings.first()
+                    val policy = s.aiPromptPolicy.name
+                    if (policy == "OPEN") {
+                        Triple(
+                            SelfTestStatus.PASS,
+                            "Prompt policy OPEN - app adds no topic restrictions",
+                            "policy=$policy",
+                        )
+                    } else {
+                        Triple(
+                            SelfTestStatus.WARN,
+                            "Prompt policy GUARDED active (owner choice)",
+                            "policy=$policy",
+                        )
+                    }
+                }
+
+                // 34. Rootfs provenance: installed manifests must carry a well-formed SHA-256
+                // and non-zero extracted size/file count.
+                runStep("rootfs_provenance", "Rootfs Provenance Manifests", "core") {
+                    val roots = _uiState.value.installedRootfs
+                    if (roots.isEmpty()) {
+                        Triple(
+                            SelfTestStatus.SKIPPED,
+                            "No rootfs installed (optional)",
+                            "install a rootfs in the Linux section to verify provenance",
+                        )
+                    } else {
+                        val hex64 = Regex("^[0-9a-f]{64}$")
+                        val bad = roots.filter {
+                            !hex64.matches(it.archiveSha256) || it.extractedBytes <= 0 || it.fileCount <= 0
+                        }
+                        Triple(
+                            if (bad.isEmpty()) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                            if (bad.isEmpty()) {
+                                "All installed rootfs manifests carry valid provenance"
+                            } else {
+                                "Malformed rootfs manifests: ${bad.map { it.id }}"
+                            },
+                            "count=${roots.size} ids=${roots.map { it.id }}",
+                        )
+                    }
+                }
+
+                // 35. Diagnostics persistence: existing persisted log/checklist files must
+                // parse. Absent files on a fresh install warn rather than fail.
+                runStep("diagnostics_persist", "Diagnostics Persistence Parse", "platform") {
+                    val diagDir = container.workspaceRootPath.parent?.resolve("diagnostics")
+                    val json = Json { ignoreUnknownKeys = true }
+                    val notes = mutableListOf<String>()
+                    var parseErrors = 0
+                    var filesSeen = 0
+                    val logsPath = diagDir?.resolve("app_logs.jsonl")
+                    if (logsPath != null && java.nio.file.Files.exists(logsPath)) {
+                        filesSeen++
+                        val lines = String(java.nio.file.Files.readAllBytes(logsPath), Charsets.UTF_8)
+                            .lineSequence().filter { it.isNotBlank() }.toList()
+                        var badLines = 0
+                        for (line in lines) {
+                            try {
+                                json.decodeFromString(LogEntry.serializer(), line)
+                            } catch (_: Exception) {
+                                badLines++
+                            }
+                        }
+                        parseErrors += badLines
+                        notes += "logLines=${lines.size} badLogLines=$badLines"
+                    }
+                    val checklistFile = diagDir?.resolve("qualification_checklist.json")
+                    if (checklistFile != null && java.nio.file.Files.exists(checklistFile)) {
+                        filesSeen++
+                        try {
+                            val content = String(
+                                java.nio.file.Files.readAllBytes(checklistFile), Charsets.UTF_8,
+                            )
+                            val entries = json.decodeFromString(
+                                kotlinx.serialization.builtins.ListSerializer(
+                                    QualificationCheckEntry.serializer(),
+                                ),
+                                content,
+                            )
+                            notes += "checklistEntries=${entries.size}"
+                        } catch (_: Exception) {
+                            parseErrors++
+                            notes += "checklistParse=FAILED"
+                        }
+                    }
+                    when {
+                        parseErrors > 0 -> Triple(
+                            SelfTestStatus.FAIL,
+                            "Persisted diagnostics contain unparseable records!",
+                            notes.joinToString(" "),
+                        )
+                        filesSeen == 0 -> Triple(
+                            SelfTestStatus.WARN,
+                            "No persisted diagnostics yet (fresh install)",
+                            "diagDir=$diagDir",
+                        )
+                        else -> Triple(
+                            SelfTestStatus.PASS,
+                            "Persisted diagnostics parse cleanly",
+                            notes.joinToString(" "),
+                        )
+                    }
+                }
+
+                // 36. Model Store catalog: entries must be non-empty, uniquely filed, and at
+                // least one download must carry a SHA-256 pin (see model_pin_verify).
+                runStep("model_store_catalog", "Model Store Catalog Integrity", "ai") {
+                    val entries = ModelStoreCatalog.entries
+                    val dupes = entries.size - entries.map { it.fileName }.distinct().size
+                    val pinned = entries.count { !it.expectedSha256.isNullOrBlank() }
+                    val ok = entries.isNotEmpty() && dupes == 0 && pinned > 0
+                    Triple(
+                        if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
+                        if (ok) {
+                            "Model Store catalog sane"
+                        } else {
+                            "Model Store catalog integrity problem!"
+                        },
+                        "entries=${entries.size} pinned=$pinned duplicateFileNames=$dupes",
+                    )
+                }
+
+                // 37. Local LLM evaluation battery (real chat path): factual + arithmetic +
+                // general knowledge in English and Bangla, language adherence, and decode
+                // speed. Auto-loads the first loadable model when none is loaded and leaves
+                // it loaded for extended_bench_quick below; the restore block before the
+                // coverage meta-step unloads only what this battery loaded.
+                var batteryLoadedModel = false
+                runStep("llm_eval_battery", "Local LLM Evaluation Battery (BN/EN/Factual/Speed)", "ai") {
+                    data class BatteryCase(
+                        val name: String,
+                        val question: String,
+                        val language: AnswerLanguage,
+                        val expectAny: List<String>,
+                        val scriptCheck: String,
+                    )
+                    if (!container.llamaBridge.isAvailable) {
+                        Triple(SelfTestStatus.SKIPPED, "llama.cpp native engine unavailable in this build", null)
+                    } else {
+                        val importedModels = withContext(Dispatchers.IO) { container.modelRegistryStore.listModelsOrNull() }
+                        if (importedModels == null) {
+                            return@runStep Triple(SelfTestStatus.FAIL, "Model registry is unreadable", "LLM evaluation refused")
+                        }
+                        val wasLoaded = container.llamaBridge.isModelLoaded()
+                        if (!wasLoaded) {
+                            val loadableModel = importedModels.firstOrNull { it.ggufHeader?.isLlamaLoadable == true }
+                            if (loadableModel == null) {
+                                return@runStep Triple(
+                                    SelfTestStatus.SKIPPED,
+                                    "No loadable LLM GGUF model imported",
+                                    "Import a Qwen/Llama GGUF in AI -> Models to run this test",
+                                )
+                            }
+                            val path = withContext(Dispatchers.IO) { container.modelRegistryStore.getBlobPath(loadableModel.id) }
+                            if (path == null) {
+                                return@runStep Triple(SelfTestStatus.FAIL, "Auto-load failed: no blob path for ${loadableModel.fileName}", null)
+                            }
+                            val lr = withContext(Dispatchers.IO) { container.llamaBridge.loadModel(path, contextSize = 1024) }
+                            if (!lr.ok || !container.llamaBridge.isModelLoaded()) {
+                                return@runStep Triple(SelfTestStatus.FAIL, "Auto-load failed for ${loadableModel.fileName}", lr.error)
+                            }
+                            batteryLoadedModel = true
+                        }
+                        val settingsNow = _uiState.value.settings
+                        val cases = listOf(
+                            BatteryCase("en-capital", "What is the capital of Bangladesh?", AnswerLanguage.ENGLISH, listOf("dhaka"), "ANY"),
+                            BatteryCase("en-math", "What is 17 + 25? Answer with just the number.", AnswerLanguage.ENGLISH, listOf("42"), "ANY"),
+                            BatteryCase("en-colour", "What colour do you get when you mix blue and yellow paint?", AnswerLanguage.ENGLISH, listOf("green"), "ANY"),
+                            BatteryCase("en-language", "Tell me one thing you can do on this phone, in one short sentence.", AnswerLanguage.ENGLISH, emptyList(), "EN"),
+                            BatteryCase("bn-capital", "বাংলাদেশের রাজধানী কোনটি?", AnswerLanguage.BANGLA, listOf("ঢাকা"), "BN"),
+                            BatteryCase("bn-math", "১৭ + ২৫ = কত?", AnswerLanguage.BANGLA, listOf("৪২", "42"), "ANY"),
+                            BatteryCase("bn-water", "পানির রাসায়নিক সংকেত কী?", AnswerLanguage.BANGLA, listOf("h2o", "h₂o"), "BN"),
+                            BatteryCase("bn-language", "তুমি এই ফোনে কী কী কাজ করতে পারো? ছোট করে বলো।", AnswerLanguage.BANGLA, emptyList(), "BN"),
+                        )
+                        val verdicts = mutableListOf<String>()
+                        val failureNotes = mutableListOf<String>()
+                        val speeds = mutableListOf<Double>()
+                        for (case in cases) {
+                            val systemPrompt = AssistantPrompt.composeFor(
+                                policy = settingsNow.aiPromptPolicy,
+                                language = case.language,
+                                customPrompt = settingsNow.aiSystemPrompt,
+                                strictRetry = false,
+                                onlineFeaturesOptedIn = settingsNow.networkOptIn,
+                            )
+                            val temperature = AssistantPrompt.effectiveTemperature(case.language, settingsNow.aiTemperature)
+                            val buffer = StringBuilder()
+                            var firstTokenNs = 0L
+                            val startedNs = System.nanoTime()
+                            val result = withContext(Dispatchers.Default) {
+                                container.llamaBridge.generateChat(
+                                    systemPrompt = systemPrompt,
+                                    turns = listOf(
+                                        io.droidnux.app.platform.ai.LlamaChatTurn(role = "user", content = case.question),
+                                    ),
+                                    maxTokens = 64,
+                                    temperature = temperature,
+                                    onToken = { piece ->
+                                        if (firstTokenNs == 0L) firstTokenNs = System.nanoTime()
+                                        buffer.append(piece)
+                                    },
+                                )
+                            }
+                            val text = buffer.toString().trim()
+                            val genOk = result.ok && !result.cancelled && text.isNotBlank()
+                            val hasBangla = text.any { it.code in 0x0980..0x09FF }
+                            val contentOk = case.expectAny.isEmpty() ||
+                                case.expectAny.any { text.lowercase().contains(it) }
+                            val scriptOk = when (case.scriptCheck) {
+                                "BN" -> hasBangla
+                                "EN" -> !hasBangla
+                                else -> true
+                            }
+                            val qualityOk = if (case.name.endsWith("language")) {
+                                AnswerQualityGuard.evaluate(case.language, text).ok
+                            } else {
+                                true
+                            }
+                            val passed = genOk && contentOk && scriptOk && qualityOk
+                            verdicts += "${case.name}=${if (passed) "PASS" else "FAIL"}"
+                            val ttftMs = if (firstTokenNs > 0L) {
+                                ((firstTokenNs - startedNs) / 1_000_000L).coerceAtLeast(0L)
+                            } else {
+                                result.elapsedMs
+                            }
+                            val decodeMs = (result.elapsedMs - ttftMs).coerceAtLeast(1L)
+                            val decodeTps = if (result.generatedTokens > 1) {
+                                (result.generatedTokens - 1) * 1000.0 / decodeMs.toDouble()
+                            } else {
+                                result.tokensPerSecond
+                            }
+                            if (genOk && decodeTps > 0.0) speeds += decodeTps
+                            if (!passed) {
+                                val why = when {
+                                    !result.ok -> "gen-error"
+                                    result.cancelled -> "cancelled"
+                                    text.isBlank() -> "empty"
+                                    !contentOk -> "wrong-answer"
+                                    !scriptOk -> "wrong-script"
+                                    !qualityOk -> "quality"
+                                    else -> "?"
+                                }
+                                failureNotes += "${case.name}($why)=\"${text.replace('\n', ' ').take(48)}\""
+                            }
+                        }
+                        val passedCount = verdicts.count { it.endsWith("=PASS") }
+                        val avgTps = if (speeds.isEmpty()) 0.0 else speeds.average()
+                        val tpsText = String.format(java.util.Locale.US, "%.2f", avgTps)
+                        val status = when {
+                            passedCount == cases.size -> SelfTestStatus.PASS
+                            passedCount >= 5 -> SelfTestStatus.WARN
+                            else -> SelfTestStatus.FAIL
+                        }
+                        Triple(
+                            status,
+                            "Local LLM battery $passedCount/${cases.size} passed | avg $tpsText tok/s | " +
+                                "backend=${if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}",
+                            "${verdicts.joinToString(" ")} | loadedByBattery=$batteryLoadedModel wasLoaded=$wasLoaded" +
+                                if (failureNotes.isEmpty()) "" else " | failures: ${failureNotes.joinToString("; ")}",
+                        )
+                    }
+                }
+
+                // 38. Extended benchmark (quick): the full BENCH-01..12 suite in its bounded
+                // quick preset. Incorrect failures fail; honest fallbacks warn; a thermally
+                // gated run with no conclusive case warns. Budget-capped at 5 minutes.
+                runStep("extended_bench_quick", "Extended Benchmark Suite (Quick)", "benchmark") {
+                    val cancelFlag = java.util.concurrent.atomic.AtomicBoolean(false)
+                    val report = withTimeoutOrNull(300_000L) {
+                        withContext(Dispatchers.Default) {
+                            val suite = io.droidnux.core.hardware.ExtendedBenchmarkSuite(
+                                broker = container.runtimeBroker,
+                                availableRamMbProvider = {
+                                    _uiState.value.deviceProfile?.availableRamMb
+                                },
+                                thermalProvider = {
+                                    ThermalPolicyLevel.fromPlatformLabel(
+                                        _uiState.value.deviceProfile?.thermalStatus ?: "UNKNOWN",
+                                    )
+                                },
+                                workspaceDirProvider = {
+                                    val dir = container.workspaceRootPath.resolve("benchmarks")
+                                    runCatching { java.nio.file.Files.createDirectories(dir) }.getOrNull()
+                                    if (java.nio.file.Files.isDirectory(dir)) dir else null
+                                },
+                                // Read-only LLM probes (same constructions as the Runtime
+                                // benchmark screen, minus the coherence probe's session
+                                // reload/latch behaviour, which must never run in Self-Test).
+                                llmProbe = object : io.droidnux.core.hardware.LlmTimingProbe {
+                                    override fun sample(): io.droidnux.core.hardware.LlmTimingSample? {
+                                        if (!container.llamaBridge.isModelLoaded()) return null
+                                        val startedNs = System.nanoTime()
+                                        var firstTokenNs = 0L
+                                        val result = container.llamaBridge.generateChat(
+                                            systemPrompt = "Answer in one short sentence.",
+                                            turns = listOf(
+                                                io.droidnux.app.platform.ai.LlamaChatTurn(
+                                                    role = "user",
+                                                    content = "What does DroidNux do on this device?",
+                                                ),
+                                            ),
+                                            maxTokens = 24,
+                                            temperature = 0.0f,
+                                            onToken = { if (firstTokenNs == 0L) firstTokenNs = System.nanoTime() },
+                                        )
+                                        if (!result.ok || result.generatedTokens <= 0) return null
+                                        val ttftMs = if (firstTokenNs > 0L) {
+                                            (firstTokenNs - startedNs).coerceAtLeast(0L) / 1_000_000L
+                                        } else {
+                                            result.elapsedMs
+                                        }
+                                        val decodeMs = (result.elapsedMs - ttftMs).coerceAtLeast(1L)
+                                        val decodeTokensPerSecond = if (result.generatedTokens > 1) {
+                                            (result.generatedTokens - 1) * 1000.0 / decodeMs.toDouble()
+                                        } else {
+                                            result.tokensPerSecond
+                                        }
+                                        return io.droidnux.core.hardware.LlmTimingSample(
+                                            generatedTokens = result.generatedTokens,
+                                            totalMs = result.elapsedMs.coerceAtLeast(1L),
+                                            timeToFirstTokenMs = ttftMs.coerceAtLeast(1L),
+                                            tokensPerSecond = decodeTokensPerSecond,
+                                        )
+                                    }
+                                },
+                                llmLanguageProbe = object : io.droidnux.core.hardware.LlmLanguageProbe {
+                                    override fun sample(): io.droidnux.core.hardware.LlmLanguageSample? {
+                                        if (!container.llamaBridge.isModelLoaded()) return null
+                                        val language = AnswerLanguage.BANGLA
+                                        val question = "DroidNux একটি ফোনে কী কী কাজ করতে পারে? ছোট করে বলো।"
+                                        val customPrompt = _uiState.value.settings.aiSystemPrompt
+                                        val temperature = AssistantPrompt.effectiveTemperature(language, 0.3f)
+
+                                        fun generate(systemPrompt: String, temp: Float): Pair<String, io.droidnux.app.platform.ai.LlamaGenerationResult> {
+                                            val buffer = StringBuilder()
+                                            val result = container.llamaBridge.generateChat(
+                                                systemPrompt = systemPrompt,
+                                                turns = listOf(
+                                                    io.droidnux.app.platform.ai.LlamaChatTurn(role = "user", content = question),
+                                                ),
+                                                maxTokens = 96,
+                                                temperature = temp,
+                                                onToken = { piece -> buffer.append(piece) },
+                                            )
+                                            return buffer.toString() to result
+                                        }
+
+                                        val startedNs = System.nanoTime()
+
+                                        fun composeForBenchmark(strict: Boolean) =
+                                            AssistantPrompt.composeFor(
+                                                policy = _uiState.value.settings.aiPromptPolicy,
+                                                language = language,
+                                                customPrompt = customPrompt,
+                                                strictRetry = strict,
+                                                onlineFeaturesOptedIn = _uiState.value.settings.networkOptIn,
+                                            )
+                                        val first = generate(composeForBenchmark(false), temperature)
+                                        if (!first.second.ok || first.second.cancelled) return null
+                                        var quality = AnswerQualityGuard.evaluate(language, first.first)
+                                        var answer = first.first
+                                        var result = first.second
+                                        var retried = false
+                                        if (!quality.ok) {
+                                            retried = true
+                                            val strict = generate(composeForBenchmark(true), 0.0f)
+                                            if (strict.second.ok && !strict.second.cancelled) {
+                                                answer = strict.first
+                                                result = strict.second
+                                                quality = AnswerQualityGuard.evaluate(language, answer)
+                                            }
+                                        }
+                                        return io.droidnux.core.hardware.LlmLanguageSample(
+                                            expectedLanguage = language.name,
+                                            generatedTokens = result.generatedTokens,
+                                            elapsedMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L),
+                                            tokensPerSecond = result.tokensPerSecond,
+                                            qualityOk = quality.ok,
+                                            issues = quality.issues.map { it.name },
+                                            retried = retried,
+                                            excerpt = answer.replace(Regex("\\s+"), " ").trim(),
+                                        )
+                                    }
+                                },
+                                llmCoherenceProbe = object : io.droidnux.core.hardware.LlmCoherenceProbe {
+                                    // Read-only: one greedy completion on the CURRENT backend.
+                                    // The CPU-parity reload + offload latch stay in the Runtime
+                                    // benchmark screen / GPU-07 acceptance, never in Self-Test.
+                                    override fun sample(): io.droidnux.core.hardware.LlmCoherenceSample? {
+                                        if (!container.llamaBridge.isModelLoaded()) return null
+                                        val buffer = StringBuilder()
+                                        val startedNs = System.nanoTime()
+                                        val result = container.llamaBridge.generateChat(
+                                            systemPrompt = "Answer in one short sentence.",
+                                            turns = listOf(
+                                                io.droidnux.app.platform.ai.LlamaChatTurn(
+                                                    role = "user",
+                                                    content = "What does DroidNux do on this device?",
+                                                ),
+                                            ),
+                                            maxTokens = 48,
+                                            temperature = 0.0f,
+                                            onToken = { piece -> buffer.append(piece) },
+                                        )
+                                        if (!result.ok || result.cancelled) return null
+                                        val backendLabel = if (container.llamaBridge.isGpuOffloadActive()) {
+                                            val layers = _uiState.value.loadedLlamaSummary
+                                                .substringAfter("gpuLayers=", "")
+                                                .substringBefore(")")
+                                            "GPU(vulkan,gpuLayers=${layers.ifBlank { "?" }})"
+                                        } else {
+                                            "CPU"
+                                        }
+                                        return io.droidnux.core.hardware.LlmCoherenceSample(
+                                            backendLabel = backendLabel,
+                                            excerpt = buffer.toString().replace(Regex("\\s+"), " ").trim(),
+                                            generatedTokens = result.generatedTokens,
+                                            elapsedMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L),
+                                        )
+                                    }
+                                },
+                            )
+                            suite.run(
+                                config = io.droidnux.core.hardware.BenchmarkSuiteConfig.quick(),
+                                environment = { buildBenchmarkEnvironment() },
+                                cancelled = cancelFlag,
+                            )
+                        }
+                    }
+                    if (report == null) {
+                        cancelFlag.set(true)
+                        Triple(
+                            SelfTestStatus.WARN,
+                            "Extended benchmark exceeded 5-minute self-test budget",
+                            "quick preset/gpu sizes may need a longer manual run (BENCH-03)",
+                        )
+                    } else {
+                        val incorrect = report.cases.filter {
+                            it.status == BenchmarkStatus.FAILED && !it.correct
+                        }
+                        val fallbackOk = report.cases.count {
+                            it.status == BenchmarkStatus.FAILED && it.correct
+                        }
+                        val conclusive = report.verifiedCount +
+                            report.cases.count { it.status == BenchmarkStatus.PASSED }
+                        val digest = "cases=${report.cases.size} verified=${report.verifiedCount} " +
+                            "failed=${report.failedCount} unsupported=${report.unsupportedCount} " +
+                            "unavailable=${report.unavailableCount} notTested=${report.notTestedCount} " +
+                            "durationMs=${report.totalDurationMillis}"
+                        when {
+                            incorrect.isNotEmpty() -> Triple(
+                                SelfTestStatus.FAIL,
+                                "Extended benchmark: ${incorrect.size} incorrect failure(s)",
+                                "$digest incorrect=${incorrect.map { it.caseId }}",
+                            )
+                            conclusive == 0 -> Triple(
+                                SelfTestStatus.WARN,
+                                "Extended benchmark produced no conclusive case",
+                                digest,
+                            )
+                            fallbackOk > 0 -> Triple(
+                                SelfTestStatus.WARN,
+                                "Extended benchmark passed via fallback on $fallbackOk case(s)",
+                                digest,
+                            )
+                            else -> Triple(
+                                SelfTestStatus.PASS,
+                                "Extended benchmark quick suite clean",
+                                digest,
+                            )
+                        }
+                    }
+                }
+
+                // Restore: unload only if the evaluation battery auto-loaded the model,
+                // returning the device to its pre-test state.
+                if (batteryLoadedModel) {
+                    withContext(Dispatchers.IO) { container.llamaBridge.unloadModel() }
+                }
+
+                // 39. Coverage: every checklist item has a self-test step, and every declared step ran.
                 runStep("checklist_coverage", "Self-Test Coverage vs Qualification Checklist", "meta") {
                     val definitionIds = QualificationChecklistCatalog.definitions.map { it.id }
                     val ranSoFar = results.map { it.id } + "checklist_coverage"

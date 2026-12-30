@@ -160,3 +160,49 @@ network/provider drills (offline-first invariant), destructive corruption drills
 (non-destructive Self-Test contract), and device/owner-gated items (TalkBack, thermal
 soak, GPU parity run). On-device execution of the new steps awaits the owner run;
 counts unchanged (39/4/18/150 of 211), no promotion.
+
+
+## Addendum 5 — Self-Test completeness expansion 25 → 38 steps (2026-12-30)
+
+Owner workflow requirement: the owner must never manually test feature-by-feature. The
+in-app Self-Test is the single manual test; the owner copies its plain-text report to the
+assistant, who verifies pass/warn/skip/fail per step from the text alone (header carries
+app version, source commit, device, API, duration and counts) before the next slice starts.
+
+Re-audit of the 25 steps against all 61 implemented catalog IDs (39 VERIFIED + 4
+IN_PROGRESS + 18 IMPLEMENTED_UNVERIFIED) found the original steps honest but incomplete:
+capability registry state, audit-trail write/readback, log-store bounds, settings/locale
+persistence, the remote key-ring fail-closed snapshot, the network opt-in gate state,
+provider codecs, prompt policy, rootfs provenance manifests, diagnostics-persist parsing,
+Model Store catalog integrity, and the BENCH-01..12 extended suite had no step. Thirteen
+steps were added (25–37; meta step renumbered to 38), all non-destructive and offline:
+`capability_registry`, `audit_trail`, `logstore_bounds`, `settings_persist`,
+`locale_theme`, `remote_keyring`, `network_gate`, `remote_codecs`, `prompt_policy`,
+`rootfs_provenance`, `diagnostics_persist`, `model_store_catalog`,
+`extended_bench_quick` (bounded quick preset, 5-minute budget, incorrect-failure ⇒ FAIL,
+honest fallback ⇒ WARN). `SelfTestCoverage` mappings extended for HW-03 and AI-01.
+
+Deliberately still not steps (cannot be honestly machine-verified in-app): TalkBack and
+gesture passes, thermal soak (BENCH-03 sustained 1/5/10-min is a manual preset), GPU
+numerics parity/fast-path acceptance (GPU-07), crash/power-loss drills, multi-API matrix
+(QUAL-01), and any live provider/network drill (offline-first invariant). On-device
+execution of the new steps awaits the owner run; counts unchanged (39/4/18/150 of 211),
+no promotion.
+
+
+## Addendum 6 — Local LLM evaluation battery + bench probes (2026-12-30, same PR)
+
+Owner refinement: pre-loading a model and pressing Self-Test once must execute the whole
+local-AI evaluation automatically — Bangla answer, English answer, correct answer, token
+speed. Step 37 `llm_eval_battery` now runs eight cases on the exact chat path
+(`AssistantPrompt.composeFor` + `generateChat`): EN/BN capital, EN/BN arithmetic,
+EN colour mixing, BN water formula, and BN/EN open-language adherence with
+`AnswerQualityGuard`; per-case decode tok/s is measured (TTFT split). It auto-loads the
+first loadable GGUF when nothing is loaded, leaves the model loaded for step 38, and a
+restore block unloads only what the battery itself loaded. Step 38's extended suite now
+receives read-only `LlmTimingProbe`/`LlmLanguageProbe`/`LlmCoherenceProbe` constructions
+mirroring the Runtime benchmark screen; the coherence probe's CPU-reload/offload-latch
+behaviour is deliberately excluded (destructive; stays GPU-07/manual territory), and no
+CPU-reference parity is claimed without a reference run. Meta step renumbered to 39.
+Still genuinely manual: TalkBack/gesture passes, thermal-soak presets, GPU parity
+acceptance runs, crash/power-loss drills, QUAL-01 multi-API matrix. Counts unchanged.
