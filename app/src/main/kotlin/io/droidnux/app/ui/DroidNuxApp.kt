@@ -79,6 +79,7 @@ import io.droidnux.app.ui.screens.RuntimeScreen
 import io.droidnux.app.ui.screens.SettingsScreen
 import io.droidnux.app.ui.screens.TerminalScreen
 import io.droidnux.app.ui.screens.WorkspaceScreen
+import io.droidnux.core.hardware.ThermalPolicyLevel
 import io.droidnux.app.ui.theme.DroidNuxDesignTokens
 import io.droidnux.app.ui.theme.rememberXenoMotionTiming
 import kotlinx.coroutines.delay
@@ -281,7 +282,13 @@ fun DroidNuxApp(
                             .fillMaxHeight()
                             .align(Alignment.Center),
                     ) {
-                    XenoCommandBackdrop(modifier = Modifier.fillMaxSize())
+                    XenoCommandBackdrop(
+                        modifier = Modifier.fillMaxSize(),
+                        generating = state.isGeneratingText,
+                        thermalLevel = ThermalPolicyLevel.fromPlatformLabel(
+                            state.deviceProfile?.thermalStatus ?: "UNKNOWN",
+                        ),
+                    )
                     NavHost(
                         navController = navController,
                         startDestination = DroidNuxDestination.HOME.route,
