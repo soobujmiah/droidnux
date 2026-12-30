@@ -78,7 +78,7 @@ fun XenoOperationRibbon(
     val pulseAlpha by pulseTransition.animateFloat(
         initialValue = 0.35f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(1200, RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(animation = tween(1200), repeatMode = RepeatMode.Reverse),
         label = "ribbonPulseAlpha",
     )
     val dotAlpha = if (isActiveOperation && !reducedMotion) pulseAlpha else if (isActiveOperation) 1f else 0.35f
