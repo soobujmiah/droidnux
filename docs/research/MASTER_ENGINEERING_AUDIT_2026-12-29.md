@@ -140,3 +140,23 @@ denylist (now asserts both absent), Self-Test step 13 hard-fail, repo-hygiene
 remove-form exception, and new `WorkManagerTrimAndroidTest` (installed-package absence +
 enqueue-to-SUCCEEDED on API 36 emulator, E2). Physical-device execution remains pending;
 no feature status changed (counts remain 39/4/18/150 of 211).
+
+## Addendum 4 — Self-Test expansion to 25 steps (2026-12-30, branch arena/b8b6a127-droidnux)
+
+Owner asked whether every required test had been auto-added to the in-app Self-Test.
+Answer at the time: no — the P0 security proofs existed as unit/emulator CI tests but not
+as runtime Self-Test steps, and two existing steps were shallow (`workmanager_state` read
+a snapshot without enqueueing; `log_redaction` tested three literal strings only). Five
+steps were added to `DroidNuxViewModel.runFullSelfTest` (renumbering the coverage
+meta-step to 25, with `SelfTestCoverage.selfTestStepIds` extended so it enforces them):
+`credential_envelope` (production Keystore cipher in-memory canary: round-trip, tamper
+and plaintext rejection, at-rest DataStore canary scan), `diagnostic_export_canary`
+(bundle-level sentinel scan over ZIP/summary/full report), `workmanager_enqueue` (real
+unique integrity work awaited to a terminal state, bounded 120 s, constraint-blocked =
+WARN), `model_pin_verify` (installed file SHA-256 vs catalog pins, honest SKIPPED when
+none installed), `backup_exclusion` (DataStore path outside the allowlisted
+`workspace/metadata/` tree). All remain non-destructive. Intentionally still excluded:
+network/provider drills (offline-first invariant), destructive corruption drills
+(non-destructive Self-Test contract), and device/owner-gated items (TalkBack, thermal
+soak, GPU parity run). On-device execution of the new steps awaits the owner run;
+counts unchanged (39/4/18/150 of 211), no promotion.
