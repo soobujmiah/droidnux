@@ -259,9 +259,9 @@ opt-in build compiles the `ggml-vulkan` backend into `libdroidnux_llama.so`:
   offload=opt-in|off`) and every model load logs `backend=CPU` or `backend=GPU(vulkan,gpuLayers=N)`.
 - Acceptance contract: [`architecture/GPU_LLM_VULKAN_OFFLOAD.md`](architecture/GPU_LLM_VULKAN_OFFLOAD.md) §4.
 
-## 10. One-Click 38-Step Self-Test Report Contract (`schema_version = 1`; steps 1–13 added in `0.5.0-m4`, 20–24 added 2026-12-30 (PR #47), 25–37 added 2026-12-30 completeness expansion)
+## 10. One-Click 39-Step Self-Test Report Contract (`schema_version = 1`; steps 1–13 added in `0.5.0-m4`, 20–24 added 2026-12-30 (PR #47), 25–38 added 2026-12-30 completeness expansion)
 
-Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt`; the 38 steps run from `DroidNuxViewModel.runFullSelfTest()` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models). Step IDs below are the ids passed to `runStep(...)` in the ViewModel:
+Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTestSuite.kt`; the 39 steps run from `DroidNuxViewModel.runFullSelfTest()` (`Settings → Run Full Self-Test`). Non-destructive checks (never wipes user data, settings, or imported models). Step IDs below are the ids passed to `runStep(...)` in the ViewModel:
 
 1. `workspace_rw` — Workspace & separate `models/` quota check (`AUD-02`)
 2. `workmanager_state` — `WorkManager` integrity/scheduler state check
@@ -299,8 +299,9 @@ Report types live in `core/src/main/kotlin/io/droidnux/core/diagnostics/SelfTest
 34. `rootfs_provenance` — Installed rootfs manifests carry well-formed SHA-256 + non-zero size metadata; `SKIPPED` when none installed (`SEC-07` surface)
 35. `diagnostics_persist` — Persisted `app_logs.jsonl`/`qualification_checklist.json` parse cleanly when present; absent on fresh install warns
 36. `model_store_catalog` — Model Store catalog non-empty, file names unique, at least one SHA-256 pin present (`AI-18` surface)
-37. `extended_bench_quick` — Full extended benchmark suite (`BENCH-01..12`) in bounded quick preset (5-minute budget): incorrect failures `FAIL`, honest fallbacks `WARN`
-38. `checklist_coverage` — Self-test coverage vs qualification checklist (`SelfTestCoverage`: every checklist definition mapped, every declared step run, no dangling ids)
+37. `llm_eval_battery` — Local LLM evaluation battery on the real chat path: English + Bangla factual/arithmetic/general cases with expected-answer checks, language-script adherence, `AnswerQualityGuard` on open-ended cases, and per-case decode tok/s; auto-loads the first loadable model when none is loaded (left loaded for step 38, unloaded by the restore block if the battery loaded it) (`AI-04`/`AI-17` surface; `SKIPPED` honestly with no loadable model)
+38. `extended_bench_quick` — Full extended benchmark suite (`BENCH-01..12`) in bounded quick preset (5-minute budget): incorrect failures `FAIL`, honest fallbacks `WARN`
+39. `checklist_coverage` — Self-test coverage vs qualification checklist (`SelfTestCoverage`: every checklist definition mapped, every declared step run, no dangling ids)
 
 Exports in **Plain Text (`.txt`)** and **JSON (`.json`, `schema_version = 1`)** via Copy, SAF Save, or `FileProvider` Share. All CI APK artifact names uploaded by `.github/workflows/android-ci.yml`:
 - `droidnux-debug-apk` (retention: 30 days, installable debug-signed APK)

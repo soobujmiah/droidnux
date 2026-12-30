@@ -5769,7 +5769,148 @@ class DroidNuxViewModel(
                     )
                 }
 
-                // 37. Extended benchmark (quick): the full BENCH-01..12 suite in its bounded
+                // 37. Local LLM evaluation battery (real chat path): factual + arithmetic +
+                // general knowledge in English and Bangla, language adherence, and decode
+                // speed. Auto-loads the first loadable model when none is loaded and leaves
+                // it loaded for extended_bench_quick below; the restore block before the
+                // coverage meta-step unloads only what this battery loaded.
+                var batteryLoadedModel = false
+                runStep("llm_eval_battery", "Local LLM Evaluation Battery (BN/EN/Factual/Speed)", "ai") {
+                    data class BatteryCase(
+                        val name: String,
+                        val question: String,
+                        val language: AnswerLanguage,
+                        val expectAny: List<String>,
+                        val scriptCheck: String,
+                    )
+                    if (!container.llamaBridge.isAvailable) {
+                        Triple(SelfTestStatus.SKIPPED, "llama.cpp native engine unavailable in this build", null)
+                    } else {
+                        val importedModels = withContext(Dispatchers.IO) { container.modelRegistryStore.listModelsOrNull() }
+                        if (importedModels == null) {
+                            return@runStep Triple(SelfTestStatus.FAIL, "Model registry is unreadable", "LLM evaluation refused")
+                        }
+                        val wasLoaded = container.llamaBridge.isModelLoaded()
+                        if (!wasLoaded) {
+                            val loadableModel = importedModels.firstOrNull { it.ggufHeader?.isLlamaLoadable == true }
+                            if (loadableModel == null) {
+                                return@runStep Triple(
+                                    SelfTestStatus.SKIPPED,
+                                    "No loadable LLM GGUF model imported",
+                                    "Import a Qwen/Llama GGUF in AI -> Models to run this test",
+                                )
+                            }
+                            val path = withContext(Dispatchers.IO) { container.modelRegistryStore.getBlobPath(loadableModel.id) }
+                            if (path == null) {
+                                return@runStep Triple(SelfTestStatus.FAIL, "Auto-load failed: no blob path for ${loadableModel.fileName}", null)
+                            }
+                            val lr = withContext(Dispatchers.IO) { container.llamaBridge.loadModel(path, contextSize = 1024) }
+                            if (!lr.ok || !container.llamaBridge.isModelLoaded()) {
+                                return@runStep Triple(SelfTestStatus.FAIL, "Auto-load failed for ${loadableModel.fileName}", lr.error)
+                            }
+                            batteryLoadedModel = true
+                        }
+                        val settingsNow = _uiState.value.settings
+                        val cases = listOf(
+                            BatteryCase("en-capital", "What is the capital of Bangladesh?", AnswerLanguage.ENGLISH, listOf("dhaka"), "ANY"),
+                            BatteryCase("en-math", "What is 17 + 25? Answer with just the number.", AnswerLanguage.ENGLISH, listOf("42"), "ANY"),
+                            BatteryCase("en-colour", "What colour do you get when you mix blue and yellow paint?", AnswerLanguage.ENGLISH, listOf("green"), "ANY"),
+                            BatteryCase("en-language", "Tell me one thing you can do on this phone, in one short sentence.", AnswerLanguage.ENGLISH, emptyList(), "EN"),
+                            BatteryCase("bn-capital", "বাংলাদেশের রাজধানী কোনটি?", AnswerLanguage.BANGLA, listOf("ঢাকা"), "BN"),
+                            BatteryCase("bn-math", "১৭ + ২৫ = কত?", AnswerLanguage.BANGLA, listOf("৪২", "42"), "ANY"),
+                            BatteryCase("bn-water", "পানির রাসায়নিক সংকেত কী?", AnswerLanguage.BANGLA, listOf("h2o", "h₂o"), "BN"),
+                            BatteryCase("bn-language", "তুমি এই ফোনে কী কী কাজ করতে পারো? ছোট করে বলো।", AnswerLanguage.BANGLA, emptyList(), "BN"),
+                        )
+                        val verdicts = mutableListOf<String>()
+                        val failureNotes = mutableListOf<String>()
+                        val speeds = mutableListOf<Double>()
+                        for (case in cases) {
+                            val systemPrompt = AssistantPrompt.composeFor(
+                                policy = settingsNow.aiPromptPolicy,
+                                language = case.language,
+                                customPrompt = settingsNow.aiSystemPrompt,
+                                strictRetry = false,
+                                onlineFeaturesOptedIn = settingsNow.networkOptIn,
+                            )
+                            val temperature = AssistantPrompt.effectiveTemperature(case.language, settingsNow.aiTemperature)
+                            val buffer = StringBuilder()
+                            var firstTokenNs = 0L
+                            val startedNs = System.nanoTime()
+                            val result = withContext(Dispatchers.Default) {
+                                container.llamaBridge.generateChat(
+                                    systemPrompt = systemPrompt,
+                                    turns = listOf(
+                                        io.droidnux.app.platform.ai.LlamaChatTurn(role = "user", content = case.question),
+                                    ),
+                                    maxTokens = 64,
+                                    temperature = temperature,
+                                    onToken = { piece ->
+                                        if (firstTokenNs == 0L) firstTokenNs = System.nanoTime()
+                                        buffer.append(piece)
+                                    },
+                                )
+                            }
+                            val text = buffer.toString().trim()
+                            val genOk = result.ok && !result.cancelled && text.isNotBlank()
+                            val hasBangla = text.any { it.code in 0x0980..0x09FF }
+                            val contentOk = case.expectAny.isEmpty() ||
+                                case.expectAny.any { text.lowercase().contains(it) }
+                            val scriptOk = when (case.scriptCheck) {
+                                "BN" -> hasBangla
+                                "EN" -> !hasBangla
+                                else -> true
+                            }
+                            val qualityOk = if (case.name.endsWith("language")) {
+                                AnswerQualityGuard.evaluate(case.language, text).ok
+                            } else {
+                                true
+                            }
+                            val passed = genOk && contentOk && scriptOk && qualityOk
+                            verdicts += "${case.name}=${if (passed) "PASS" else "FAIL"}"
+                            val ttftMs = if (firstTokenNs > 0L) {
+                                ((firstTokenNs - startedNs) / 1_000_000L).coerceAtLeast(0L)
+                            } else {
+                                result.elapsedMs
+                            }
+                            val decodeMs = (result.elapsedMs - ttftMs).coerceAtLeast(1L)
+                            val decodeTps = if (result.generatedTokens > 1) {
+                                (result.generatedTokens - 1) * 1000.0 / decodeMs.toDouble()
+                            } else {
+                                result.tokensPerSecond
+                            }
+                            if (genOk && decodeTps > 0.0) speeds += decodeTps
+                            if (!passed) {
+                                val why = when {
+                                    !result.ok -> "gen-error"
+                                    result.cancelled -> "cancelled"
+                                    text.isBlank() -> "empty"
+                                    !contentOk -> "wrong-answer"
+                                    !scriptOk -> "wrong-script"
+                                    !qualityOk -> "quality"
+                                    else -> "?"
+                                }
+                                failureNotes += "${case.name}($why)=\"${text.replace('\n', ' ').take(48)}\""
+                            }
+                        }
+                        val passedCount = verdicts.count { it.endsWith("=PASS") }
+                        val avgTps = if (speeds.isEmpty()) 0.0 else speeds.average()
+                        val tpsText = String.format(java.util.Locale.US, "%.2f", avgTps)
+                        val status = when {
+                            passedCount == cases.size -> SelfTestStatus.PASS
+                            passedCount >= 5 -> SelfTestStatus.WARN
+                            else -> SelfTestStatus.FAIL
+                        }
+                        Triple(
+                            status,
+                            "Local LLM battery $passedCount/${cases.size} passed | avg $tpsText tok/s | " +
+                                "backend=${if (container.llamaBridge.isGpuOffloadActive()) "GPU(vulkan)" else "CPU"}",
+                            "${verdicts.joinToString(" ")} | loadedByBattery=$batteryLoadedModel wasLoaded=$wasLoaded" +
+                                if (failureNotes.isEmpty()) "" else " | failures: ${failureNotes.joinToString("; ")}",
+                        )
+                    }
+                }
+
+                // 38. Extended benchmark (quick): the full BENCH-01..12 suite in its bounded
                 // quick preset. Incorrect failures fail; honest fallbacks warn; a thermally
                 // gated run with no conclusive case warns. Budget-capped at 5 minutes.
                 runStep("extended_bench_quick", "Extended Benchmark Suite (Quick)", "benchmark") {
@@ -5790,6 +5931,142 @@ class DroidNuxViewModel(
                                     val dir = container.workspaceRootPath.resolve("benchmarks")
                                     runCatching { java.nio.file.Files.createDirectories(dir) }.getOrNull()
                                     if (java.nio.file.Files.isDirectory(dir)) dir else null
+                                },
+                                // Read-only LLM probes (same constructions as the Runtime
+                                // benchmark screen, minus the coherence probe's session
+                                // reload/latch behaviour, which must never run in Self-Test).
+                                llmProbe = object : io.droidnux.core.hardware.LlmTimingProbe {
+                                    override fun sample(): io.droidnux.core.hardware.LlmTimingSample? {
+                                        if (!container.llamaBridge.isModelLoaded()) return null
+                                        val startedNs = System.nanoTime()
+                                        var firstTokenNs = 0L
+                                        val result = container.llamaBridge.generateChat(
+                                            systemPrompt = "Answer in one short sentence.",
+                                            turns = listOf(
+                                                io.droidnux.app.platform.ai.LlamaChatTurn(
+                                                    role = "user",
+                                                    content = "What does DroidNux do on this device?",
+                                                ),
+                                            ),
+                                            maxTokens = 24,
+                                            temperature = 0.0f,
+                                            onToken = { if (firstTokenNs == 0L) firstTokenNs = System.nanoTime() },
+                                        )
+                                        if (!result.ok || result.generatedTokens <= 0) return null
+                                        val ttftMs = if (firstTokenNs > 0L) {
+                                            (firstTokenNs - startedNs).coerceAtLeast(0L) / 1_000_000L
+                                        } else {
+                                            result.elapsedMs
+                                        }
+                                        val decodeMs = (result.elapsedMs - ttftMs).coerceAtLeast(1L)
+                                        val decodeTokensPerSecond = if (result.generatedTokens > 1) {
+                                            (result.generatedTokens - 1) * 1000.0 / decodeMs.toDouble()
+                                        } else {
+                                            result.tokensPerSecond
+                                        }
+                                        return io.droidnux.core.hardware.LlmTimingSample(
+                                            generatedTokens = result.generatedTokens,
+                                            totalMs = result.elapsedMs.coerceAtLeast(1L),
+                                            timeToFirstTokenMs = ttftMs.coerceAtLeast(1L),
+                                            tokensPerSecond = decodeTokensPerSecond,
+                                        )
+                                    }
+                                },
+                                llmLanguageProbe = object : io.droidnux.core.hardware.LlmLanguageProbe {
+                                    override fun sample(): io.droidnux.core.hardware.LlmLanguageSample? {
+                                        if (!container.llamaBridge.isModelLoaded()) return null
+                                        val language = AnswerLanguage.BANGLA
+                                        val question = "DroidNux একটি ফোনে কী কী কাজ করতে পারে? ছোট করে বলো।"
+                                        val customPrompt = _uiState.value.settings.aiSystemPrompt
+                                        val temperature = AssistantPrompt.effectiveTemperature(language, 0.3f)
+
+                                        fun generate(systemPrompt: String, temp: Float): Pair<String, io.droidnux.app.platform.ai.LlamaGenerationResult> {
+                                            val buffer = StringBuilder()
+                                            val result = container.llamaBridge.generateChat(
+                                                systemPrompt = systemPrompt,
+                                                turns = listOf(
+                                                    io.droidnux.app.platform.ai.LlamaChatTurn(role = "user", content = question),
+                                                ),
+                                                maxTokens = 96,
+                                                temperature = temp,
+                                                onToken = { piece -> buffer.append(piece) },
+                                            )
+                                            return buffer.toString() to result
+                                        }
+
+                                        val startedNs = System.nanoTime()
+
+                                        fun composeForBenchmark(strict: Boolean) =
+                                            AssistantPrompt.composeFor(
+                                                policy = _uiState.value.settings.aiPromptPolicy,
+                                                language = language,
+                                                customPrompt = customPrompt,
+                                                strictRetry = strict,
+                                                onlineFeaturesOptedIn = _uiState.value.settings.networkOptIn,
+                                            )
+                                        val first = generate(composeForBenchmark(false), temperature)
+                                        if (!first.second.ok || first.second.cancelled) return null
+                                        var quality = AnswerQualityGuard.evaluate(language, first.first)
+                                        var answer = first.first
+                                        var result = first.second
+                                        var retried = false
+                                        if (!quality.ok) {
+                                            retried = true
+                                            val strict = generate(composeForBenchmark(true), 0.0f)
+                                            if (strict.second.ok && !strict.second.cancelled) {
+                                                answer = strict.first
+                                                result = strict.second
+                                                quality = AnswerQualityGuard.evaluate(language, answer)
+                                            }
+                                        }
+                                        return io.droidnux.core.hardware.LlmLanguageSample(
+                                            expectedLanguage = language.name,
+                                            generatedTokens = result.generatedTokens,
+                                            elapsedMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L),
+                                            tokensPerSecond = result.tokensPerSecond,
+                                            qualityOk = quality.ok,
+                                            issues = quality.issues.map { it.name },
+                                            retried = retried,
+                                            excerpt = answer.replace(Regex("\\s+"), " ").trim(),
+                                        )
+                                    }
+                                },
+                                llmCoherenceProbe = object : io.droidnux.core.hardware.LlmCoherenceProbe {
+                                    // Read-only: one greedy completion on the CURRENT backend.
+                                    // The CPU-parity reload + offload latch stay in the Runtime
+                                    // benchmark screen / GPU-07 acceptance, never in Self-Test.
+                                    override fun sample(): io.droidnux.core.hardware.LlmCoherenceSample? {
+                                        if (!container.llamaBridge.isModelLoaded()) return null
+                                        val buffer = StringBuilder()
+                                        val startedNs = System.nanoTime()
+                                        val result = container.llamaBridge.generateChat(
+                                            systemPrompt = "Answer in one short sentence.",
+                                            turns = listOf(
+                                                io.droidnux.app.platform.ai.LlamaChatTurn(
+                                                    role = "user",
+                                                    content = "What does DroidNux do on this device?",
+                                                ),
+                                            ),
+                                            maxTokens = 48,
+                                            temperature = 0.0f,
+                                            onToken = { piece -> buffer.append(piece) },
+                                        )
+                                        if (!result.ok || result.cancelled) return null
+                                        val backendLabel = if (container.llamaBridge.isGpuOffloadActive()) {
+                                            val layers = _uiState.value.loadedLlamaSummary
+                                                .substringAfter("gpuLayers=", "")
+                                                .substringBefore(")")
+                                            "GPU(vulkan,gpuLayers=${layers.ifBlank { "?" }})"
+                                        } else {
+                                            "CPU"
+                                        }
+                                        return io.droidnux.core.hardware.LlmCoherenceSample(
+                                            backendLabel = backendLabel,
+                                            excerpt = buffer.toString().replace(Regex("\\s+"), " ").trim(),
+                                            generatedTokens = result.generatedTokens,
+                                            elapsedMs = ((System.nanoTime() - startedNs) / 1_000_000L).coerceAtLeast(1L),
+                                        )
+                                    }
                                 },
                             )
                             suite.run(
@@ -5844,7 +6121,13 @@ class DroidNuxViewModel(
                     }
                 }
 
-                // 38. Coverage: every checklist item has a self-test step, and every declared step ran.
+                // Restore: unload only if the evaluation battery auto-loaded the model,
+                // returning the device to its pre-test state.
+                if (batteryLoadedModel) {
+                    withContext(Dispatchers.IO) { container.llamaBridge.unloadModel() }
+                }
+
+                // 39. Coverage: every checklist item has a self-test step, and every declared step ran.
                 runStep("checklist_coverage", "Self-Test Coverage vs Qualification Checklist", "meta") {
                     val definitionIds = QualificationChecklistCatalog.definitions.map { it.id }
                     val ranSoFar = results.map { it.id } + "checklist_coverage"

@@ -54,8 +54,9 @@ class SelfTestCoverageTest {
         assertTrue("rootfs_provenance" in SelfTestCoverage.selfTestStepIds)
         assertTrue("diagnostics_persist" in SelfTestCoverage.selfTestStepIds)
         assertTrue("model_store_catalog" in SelfTestCoverage.selfTestStepIds)
+        assertTrue("llm_eval_battery" in SelfTestCoverage.selfTestStepIds)
         assertTrue("extended_bench_quick" in SelfTestCoverage.selfTestStepIds)
-        assertEquals(38, SelfTestCoverage.selfTestStepIds.size)
+        assertEquals(39, SelfTestCoverage.selfTestStepIds.size)
         assertTrue("checklist_coverage" in SelfTestCoverage.selfTestStepIds)
     }
 

@@ -59,6 +59,7 @@ object SelfTestCoverage {
         "rootfs_provenance",
         "diagnostics_persist",
         "model_store_catalog",
+        "llm_eval_battery",
         "extended_bench_quick",
         "checklist_coverage",
     )
