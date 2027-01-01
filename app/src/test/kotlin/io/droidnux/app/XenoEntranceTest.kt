@@ -6,8 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import io.droidnux.app.ui.components.XENO_STAGGER_MAX_STEPS
 import io.droidnux.app.ui.components.xenoShimmer
 import io.droidnux.app.ui.components.xenoStaggeredEntrance
@@ -82,7 +82,10 @@ class XenoEntranceTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("pending_value").assertIsDisplayed()
         composeRule.onNodeWithTag("captured_value").assertIsDisplayed()
-        assertTrue(composeRule.onNodeWithText("captured value").fetchSemanticsNodes().isNotEmpty())
+        assertEquals(
+            1,
+            composeRule.onAllNodesWithText("captured value").fetchSemanticsNodes().size,
+        )
     }
 
     @Test
