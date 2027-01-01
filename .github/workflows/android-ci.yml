@@ -77,6 +77,13 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror -O2 app/src/main/cpp/vk_dispatch.c app/src/main/cpp/test_vk_dispatch.c -o /tmp/test_vk_dispatch
           /tmp/test_vk_dispatch app/src/main/assets/kernels/vec_transform_i32.spv | tee /tmp/vk-dispatch-host-test.txt
           rm -f /tmp/test_vk_dispatch
+
+          # GPU-03 slice A: persistent pipeline-cache core (FNV-1a SPIR-V key +
+          # approximate-LRU slot selection) is Vulkan-independent by design and
+          # unit-tested on the host with the same strict flags.
+          gcc -std=c11 -Wall -Wextra -Werror -O2 -I app/src/main/cpp app/src/main/cpp/test_vk_pool_core.c -o /tmp/test_vk_pool_core
+          /tmp/test_vk_pool_core | tee /tmp/vk-pool-core-host-test.txt
+          rm -f /tmp/test_vk_pool_core
           echo "::notice title=Host SPIR-V Validator Tests::$(tail -n 1 /tmp/spirv-host-test.txt)"
           rm -f /tmp/test_spirv_validator
 

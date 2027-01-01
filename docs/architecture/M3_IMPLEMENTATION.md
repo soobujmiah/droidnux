@@ -28,3 +28,16 @@ DroidNux M3 implements a modular, evidence-graded Hardware Runtime Platform acro
 - Zero M4–M8 features implemented (no LLM weights, no model downloads, no cron, no hosting).
 - `TERM-01` and `QUAL-01` remain `IN_PROGRESS`; `ADR-0002` (`zproot` vs `PRoot`) remains `PENDING_DEVICE_SPIKE`; release APK remains unsigned (`unsigned-release-not-installable`).
 - Existing M1/M2/M2.x PTY, terminal, workspace, SAF, settings, localization, and diagnostics remain intact.
+
+## 3. GPU-03 Slice A — Persistent Vulkan Compute Context (`2027-01-01`, PR #53)
+
+`runtime_vulkan.c` no longer creates and destroys `VkInstance`/`VkDevice`/shader module/pipeline on every dispatch. Exec now uses a process-wide persistent context, serialized by a `pthread_mutex`:
+
+- **Cached for the process lifetime:** loader handle, instance, physical-device selection, logical device + compute queue, all function pointers, and the command pool.
+- **Pipeline cache:** up to 4 entries keyed by FNV-1a-64 over the SPIR-V bytes; exact-hit reuse, first-empty or approximate-LRU victim on miss (host-testable core in `vk_pool_core.h`; `test_vk_pool_core.c` runs in CI with `-Wall -Wextra -Werror`).
+- **Buffer pool:** one host-visible `HOST_VISIBLE|HOST_COHERENT` buffer pair, persistently mapped, grow-only capacity; uploads/downloads are `memcpy` on the persistent mappings.
+- **Per-call objects (cheap, uncached):** descriptor pool + set, command buffer, fence.
+- **Failure policy (unchanged honesty):** the exec error-code family is identical, so `RuntimeBroker` CPU fallback and all `UNSUPPORTED` reporting behave exactly as before. A Vulkan error on a cached object destroys the context after a confirmed device-idle drain and the next dispatch rebuilds it transparently; unconfirmed GPU completion quarantines the context (never reused, never destroyed) exactly like the pre-pool deliberate-retain policy.
+- **Drill API:** `dn_vulkan_context_reset()` (JNI: `NativeRuntimeBridge.resetVulkanContext()`) destroys an idle context so the rebuild path is testable; quarantined contexts are retained.
+- **Emulator instrumentation:** `VulkanPersistentContextAndroidTest` runs a 33-dispatch soak with varied sizes (including buffer-pool growth), a reset/rebuild drill, and a post-reset probe. It skips honestly (`assumeTrue`) on environments without a Vulkan compute device.
+- **Still open (unchanged):** GPU timestamp queries (transfer vs compute split), the 1M-element/4 MiB cap raise, and reference-device throughput comparison vs the per-dispatch baseline.
