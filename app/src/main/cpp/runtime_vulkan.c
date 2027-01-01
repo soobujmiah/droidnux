@@ -234,6 +234,7 @@ typedef struct DnVkContext {
     uint32_t cmp_qf;
     VkDevice device;
     VkQueue queue;
+    VkCommandPool cpool;
     /* device-level functions */
     PFN_vkDestroyDevice fn_destroy_dev;
     PFN_vkGetDeviceQueue fn_get_queue;
@@ -270,7 +271,6 @@ typedef struct DnVkContext {
     PFN_vkCmdPipelineBarrier fn_cmd_barrier;
     PFN_vkCreateFence fn_create_fence;
     PFN_vkDestroyFence fn_destroy_fence;
-    PFN_vkResetFence fn_reset_fence;
     PFN_vkQueueSubmit fn_submit;
     PFN_vkWaitForFences fn_wait_fences;
     PFN_vkDeviceWaitIdle fn_device_wait_idle;
@@ -456,7 +456,6 @@ static int context_init(DnVkContext *c, char *err_buf, size_t err_cap) {
     DN_LOAD_DEV_FN(CmdPipelineBarrier, fn_cmd_barrier);
     DN_LOAD_DEV_FN(CreateFence, fn_create_fence);
     DN_LOAD_DEV_FN(DestroyFence, fn_destroy_fence);
-    DN_LOAD_DEV_FN(ResetFence, fn_reset_fence);
     DN_LOAD_DEV_FN(QueueSubmit, fn_submit);
     DN_LOAD_DEV_FN(WaitForFences, fn_wait_fences);
     DN_LOAD_DEV_FN(DeviceWaitIdle, fn_device_wait_idle);
@@ -498,8 +497,8 @@ static int buffers_ensure(DnVkContext *c, VkDeviceSize needed_bytes, char *err_b
     if (c->mapped_out) c->fn_unmap_mem(c->device, c->out_mem);
     if (c->in_buf != VK_NULL_HANDLE) c->fn_destroy_buf(c->device, c->in_buf, NULL);
     if (c->out_buf != VK_NULL_HANDLE) c->fn_destroy_buf(c->device, c->out_buf, NULL);
-    if (c->in_mem != VK_NULL_HANDLE) c->fn_free_mem(c->device, c->in_mem);
-    if (c->out_mem != VK_NULL_HANDLE) c->fn_free_mem(c->device, c->out_mem);
+    if (c->in_mem != VK_NULL_HANDLE) c->fn_free_mem(c->device, c->in_mem, NULL);
+    if (c->out_mem != VK_NULL_HANDLE) c->fn_free_mem(c->device, c->out_mem, NULL);
     c->in_buf = VK_NULL_HANDLE;
     c->out_buf = VK_NULL_HANDLE;
     c->in_mem = VK_NULL_HANDLE;
@@ -663,7 +662,7 @@ static int pipeline_for(DnVkContext *c, const uint8_t *spirv_bytes, size_t spirv
     VkComputePipelineCreateInfo cp_ci;
     memset(&cp_ci, 0, sizeof(cp_ci));
     cp_ci.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
-    cp_ci.stage.sType = VK_STRUCTURE_TYPE_SHADER_STAGE_CREATE_INFO;
+    cp_ci.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     cp_ci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
     cp_ci.stage.module = o->shader;
     cp_ci.stage.pName = "main";
