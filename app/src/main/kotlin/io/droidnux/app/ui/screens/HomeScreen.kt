@@ -40,6 +40,8 @@ import io.droidnux.app.ui.components.SystemSnapshotCard
 import io.droidnux.app.ui.components.TaskStatusBadge
 import io.droidnux.app.ui.components.XenoExpandableSection
 import io.droidnux.app.ui.components.XenoTelemetryConstellation
+import io.droidnux.app.ui.components.xenoShimmer
+import io.droidnux.app.ui.components.xenoStaggeredEntrance
 import io.droidnux.app.ui.components.formatBytes
 import io.droidnux.core.execution.ProcessState
 import io.droidnux.core.lifecycle.TaskStatus
@@ -88,6 +90,7 @@ fun HomeScreen(
                 state = state,
                 onOpenAssistant = onNavigateAi,
                 onOpenRuntime = onNavigateRuntime,
+                modifier = Modifier.xenoStaggeredEntrance(0),
             )
         }
 
@@ -128,13 +131,20 @@ fun HomeScreen(
         }
 
         item {
-            DroidNuxCard(modifier = Modifier.testTag("home_telemetry_constellation")) {
+            DroidNuxCard(
+                modifier = Modifier
+                    .testTag("home_telemetry_constellation")
+                    .xenoStaggeredEntrance(1),
+            ) {
                 XenoTelemetryConstellation(state = state)
             }
         }
 
         item {
-            SectionHeader(stringResource(R.string.home_quick_actions_title))
+            SectionHeader(
+                stringResource(R.string.home_quick_actions_title),
+                modifier = Modifier.xenoStaggeredEntrance(2),
+            )
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ResponsiveTwoColumn(
                     spacing = 10.dp,
@@ -192,6 +202,11 @@ fun HomeScreen(
             XenoExpandableSection(
                 title = stringResource(R.string.xeno_provenance_title),
                 initiallyExpanded = true,
+                // The shimmer runs only while the hardware snapshot has genuinely not been
+                // captured yet ("Checking…"); once real values arrive it renders statically.
+                modifier = Modifier
+                    .xenoStaggeredEntrance(3)
+                    .xenoShimmer(state.hardwareSnapshot == null),
             ) {
                 SystemSnapshotCard(
                     activeSessions = activeSessions,
@@ -206,7 +221,10 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(stringResource(R.string.home_storage_title))
+            SectionHeader(
+                stringResource(R.string.home_storage_title),
+                modifier = Modifier.xenoStaggeredEntrance(4),
+            )
             DroidNuxCard {
                 KeyValueRow(
                     label = stringResource(R.string.home_storage_workspace),
@@ -230,7 +248,10 @@ fun HomeScreen(
         }
 
         item {
-            SectionHeader(stringResource(R.string.home_task_title))
+            SectionHeader(
+                stringResource(R.string.home_task_title),
+                modifier = Modifier.xenoStaggeredEntrance(5),
+            )
             DroidNuxCard {
                 ResponsiveTwoColumn(
                     spacing = 8.dp,
