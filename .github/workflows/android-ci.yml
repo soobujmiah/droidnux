@@ -732,17 +732,34 @@ jobs:
           # 2027-01-01: runs 53176625109, 53181285509, 53182080104; passing run 53177640600
           # got a newer stub by chance). Select the highest-API aarch64 stub explicitly and
           # assert the symbol is exported before exporting DROIDNUX_NDK_LIBVULKAN.
-          stub="$(find "$sysroot/usr/lib/aarch64-linux-android" -maxdepth 2 -name 'libvulkan.so' 2>/dev/null | sort -V | tail -n 1 || true)"
-          if [[ -z "$stub" ]]; then
-            stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | grep -m1 'aarch64' || true)"
-          fi
-          if [[ -n "$stub" ]]; then
-            llvm_nm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
-            if [[ -x "$llvm_nm" ]] && ! "$llvm_nm" -D --defined-only "$stub" 2>/dev/null | grep -q 'vkGetPhysicalDeviceFeatures2'; then
-              echo "::error title=NDK Vulkan stub lacks Vulkan 1.1 symbols::stub=$stub"
-              echo "The selected aarch64 libvulkan.so stub does not export vkGetPhysicalDeviceFeatures2 (Vulkan 1.1 core); ggml-vulkan cannot link against it."
+          stub=""
+          llvm_nm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          if [[ -x "$llvm_nm" ]]; then
+            # Scan every aarch64 stub, lowest API first, and keep the highest-API stub
+            # whose dynamic symbol table actually exports vkGetPhysicalDeviceFeatures2
+            # (Vulkan 1.1 core, required by ggml-vulkan). Print the per-stub verdict so a
+            # bad toolchain is diagnosable from annotations instead of a raw link error.
+            while IFS= read -r candidate; do
+              syms="$("$llvm_nm" -D "$candidate" 2>/dev/null || true)"
+              if [[ -n "$syms" ]] && grep -q 'vkGetPhysicalDeviceFeatures2' <<< "$syms"; then
+                stub="$candidate"
+                echo "stub $candidate: exports vkGetPhysicalDeviceFeatures2"
+              else
+                echo "stub $candidate: symbol NOT exported (nm output ${#syms} chars)"
+              fi
+            done < <(find "$sysroot/usr/lib/aarch64-linux-android" -maxdepth 2 -name 'libvulkan.so' 2>/dev/null | sort -V)
+            if [[ -n "$stub" ]]; then
+              echo "::notice title=NDK Vulkan Stub::selected=$stub (highest API exporting Vulkan 1.1 symbols)"
+            else
+              echo "::error title=NDK Vulkan stub lacks Vulkan 1.1 symbols::no aarch64 libvulkan.so stub under $sysroot exports vkGetPhysicalDeviceFeatures2; ggml-vulkan cannot link"
               exit 1
             fi
+          else
+            echo "::warning title=NDK Vulkan stub::llvm-nm not found at $llvm_nm; falling back to arbitrary aarch64 stub"
+            stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | grep -m1 'aarch64' || true)"
+          fi
+          if [[ -z "$stub" ]]; then
+            stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 1)"
           fi
 
           if [[ -z "$header" || -z "$stub" ]]; then

@@ -68,24 +68,24 @@ list(APPEND _dn_vulkan_include_hints
     "${_dn_vulkan_ndk}/sources/third_party/vulkan/include"
 )
 
-# Library hints, most specific first. The build's own platform-level directory is now
-# intentionally ranked ABOVE the DROIDNUX_NDK_LIBVULKAN env hint: an env hint pointing at an
-# older API-level stub directory (which find once picked arbitrarily in CI) exports only
-# Vulkan 1.0 symbols and broke the ggml-vulkan link with "undefined symbol:
-# vkGetPhysicalDeviceFeatures2" nondeterministically on identical sources (2027-01-01).
-# The platform directory matches the ABI/API this library is actually built for, so it is
-# always the correct stub; the env hint remains as a fallback for nonstandard sysroot layouts.
+# Library hints, most specific first. The DROIDNUX_NDK_LIBVULKAN env hint stays FIRST but is
+# now only ever exported by CI after the preflight scan verified (llvm-nm) that the stub
+# actually exports the Vulkan 1.1 symbols ggml-vulkan links against. Before that scan existed,
+# the hint directory was picked by arbitrary `find` traversal order and could point at an
+# old API-level stub carrying only Vulkan 1.0 symbols, which failed the link with
+# "undefined symbol: vkGetPhysicalDeviceFeatures2" nondeterministically on identical sources
+# (2027-01-01, runs 53176625109/53181285509/53182080104). Without the env hint, the build's
+# own platform-level directory is the natural next choice, then the ABI directory, then the
+# plain sysroot lib dir.
 set(_dn_vulkan_lib_hints "")
-if(_dn_vulkan_triple)
-    if(_dn_vulkan_api)
-        list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib/${_dn_vulkan_triple}/${_dn_vulkan_api}")
-    endif()
-endif()
 if(DEFINED ENV{DROIDNUX_NDK_LIBVULKAN} AND EXISTS "$ENV{DROIDNUX_NDK_LIBVULKAN}")
     get_filename_component(_dn_vulkan_lib_dir "$ENV{DROIDNUX_NDK_LIBVULKAN}" DIRECTORY)
     list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_lib_dir}")
 endif()
 if(_dn_vulkan_triple)
+    if(_dn_vulkan_api)
+        list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib/${_dn_vulkan_triple}/${_dn_vulkan_api}")
+    endif()
     list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib/${_dn_vulkan_triple}")
 endif()
 list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib")
