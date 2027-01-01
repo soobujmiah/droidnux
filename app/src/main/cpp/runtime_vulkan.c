@@ -812,6 +812,12 @@ int dn_vulkan_exec_vec_transform_i32(
         return -2;
     }
 
+    /* Failure/drain state for the per-call cleanup path; initialized here because
+     * several early `goto per_call_cleanup` exits occur before the submit/wait
+     * section sets them (clang -Wsometimes-uninitialized correctly flags this). */
+    int poisoned = 0;
+    int quarantine = 0;
+
     pthread_mutex_lock(&g_ctx_lock);
 
     if (g_ctx.quarantined) {
@@ -991,9 +997,6 @@ int dn_vulkan_exec_vec_transform_i32(
     si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     si.commandBufferCount = 1;
     si.pCommandBuffers = &cmd;
-
-    int poisoned = 0;
-    int quarantine = 0;
 
     if (c->fn_submit(c->queue, 1, &si, fence) != VK_SUCCESS) {
         int drained = c->fn_device_wait_idle(c->device) == VK_SUCCESS;
