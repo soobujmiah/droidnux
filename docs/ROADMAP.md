@@ -19,7 +19,7 @@ This is a separate **X0–X7** design track, not a renaming of the historical M0
 | X6 — Verification | **IN_PROGRESS** | Static/hygiene and source CI passed at `4e6a76b`; visual captures and named emulator/physical-device evidence pending |
 | X7 — Final acceptance | **PENDING / NOT_STARTED** | Owner review and qualification require actual named-device evidence; source CI at `4e6a76b` is not device acceptance |
 
-PR #44 remains open. Existing routes, state ownership, terminal/SAF behavior, permissions, inference/providers and security controls are preserved; this overlay does not promote feature statuses or claim device acceptance.
+PR #44 was merged 2026-12-29 (`6df6e8c`); UI motion slices 1–2 followed via PRs #49/#51 (merged, main head `2193ba5`) and slice 3 (staggered entrances + pending-state shimmer) is on PR #52 (2027-01-01). Existing routes, state ownership, terminal/SAF behavior, permissions, inference/providers and security controls are preserved; this overlay does not promote feature statuses or claim device acceptance.
 
 ## Current Transformation Roadmap (`2026-12-27`)
 
