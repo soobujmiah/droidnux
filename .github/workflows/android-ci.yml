@@ -724,9 +724,25 @@ jobs:
           find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 10 || true
 
           header="$(find "$ndk" -path '*/vulkan/vulkan.h' 2>/dev/null | head -n 1)"
-          stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | grep -m1 'aarch64' || true)"
+          # Deterministic aarch64 stub choice. The old `find | grep -m1 aarch64` picked an
+          # ARBITRARY API-level stub directory (find traversal order varies per runner):
+          # an API 24 stub carries only Vulkan 1.0 symbols, so ggml-vulkan's reference to
+          # vkGetPhysicalDeviceFeatures2 (Vulkan 1.1 core, API 27+) intermittently failed
+          # the link with "undefined symbol" on IDENTICAL sources (observed 3x on
+          # 2027-01-01: runs 53176625109, 53181285509, 53182080104; passing run 53177640600
+          # got a newer stub by chance). Select the highest-API aarch64 stub explicitly and
+          # assert the symbol is exported before exporting DROIDNUX_NDK_LIBVULKAN.
+          stub="$(find "$sysroot/usr/lib/aarch64-linux-android" -maxdepth 2 -name 'libvulkan.so' 2>/dev/null | sort -V | tail -n 1 || true)"
           if [[ -z "$stub" ]]; then
-            stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 1)"
+            stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | grep -m1 'aarch64' || true)"
+          fi
+          if [[ -n "$stub" ]]; then
+            llvm_nm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+            if [[ -x "$llvm_nm" ]] && ! "$llvm_nm" -D --defined-only "$stub" 2>/dev/null | grep -q 'vkGetPhysicalDeviceFeatures2'; then
+              echo "::error title=NDK Vulkan stub lacks Vulkan 1.1 symbols::stub=$stub"
+              echo "The selected aarch64 libvulkan.so stub does not export vkGetPhysicalDeviceFeatures2 (Vulkan 1.1 core); ggml-vulkan cannot link against it."
+              exit 1
+            fi
           fi
 
           if [[ -z "$header" || -z "$stub" ]]; then

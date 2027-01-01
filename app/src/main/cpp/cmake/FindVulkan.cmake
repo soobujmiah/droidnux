@@ -68,15 +68,24 @@ list(APPEND _dn_vulkan_include_hints
     "${_dn_vulkan_ndk}/sources/third_party/vulkan/include"
 )
 
+# Library hints, most specific first. The build's own platform-level directory is now
+# intentionally ranked ABOVE the DROIDNUX_NDK_LIBVULKAN env hint: an env hint pointing at an
+# older API-level stub directory (which find once picked arbitrarily in CI) exports only
+# Vulkan 1.0 symbols and broke the ggml-vulkan link with "undefined symbol:
+# vkGetPhysicalDeviceFeatures2" nondeterministically on identical sources (2027-01-01).
+# The platform directory matches the ABI/API this library is actually built for, so it is
+# always the correct stub; the env hint remains as a fallback for nonstandard sysroot layouts.
 set(_dn_vulkan_lib_hints "")
+if(_dn_vulkan_triple)
+    if(_dn_vulkan_api)
+        list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib/${_dn_vulkan_triple}/${_dn_vulkan_api}")
+    endif()
+endif()
 if(DEFINED ENV{DROIDNUX_NDK_LIBVULKAN} AND EXISTS "$ENV{DROIDNUX_NDK_LIBVULKAN}")
     get_filename_component(_dn_vulkan_lib_dir "$ENV{DROIDNUX_NDK_LIBVULKAN}" DIRECTORY)
     list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_lib_dir}")
 endif()
 if(_dn_vulkan_triple)
-    if(_dn_vulkan_api)
-        list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib/${_dn_vulkan_triple}/${_dn_vulkan_api}")
-    endif()
     list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib/${_dn_vulkan_triple}")
 endif()
 list(APPEND _dn_vulkan_lib_hints "${_dn_vulkan_sysroot}/usr/lib")
