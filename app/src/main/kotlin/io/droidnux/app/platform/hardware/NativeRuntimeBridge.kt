@@ -54,9 +54,21 @@ class NativeRuntimeBridge : NativeCpuKernelExecutor {
         return VulkanExecOutcome(out, errOut[0])
     }
 
+    /**
+     * Destroys the persistent Vulkan compute context (GPU-03 slice A) when the
+     * GPU is confirmed idle; the next dispatch rebuilds it. Quarantined
+     * contexts are retained and never reused. No-op when the library is absent.
+     */
+    fun resetVulkanContext() {
+        if (loaded) {
+            nativeVulkanContextReset()
+        }
+    }
+
     private external fun nativeCpuVecTransformI32(input: IntArray): IntArray?
     private external fun nativeCpuVecDotF32(a: FloatArray, b: FloatArray): Float
     private external fun nativeCpuGemmF32(m: Int, n: Int, k: Int, a: FloatArray, b: FloatArray): FloatArray?
+    private external fun nativeVulkanContextReset(): Unit
     private external fun nativeVulkanProbePipeDelimited(): String
     private external fun nativeVulkanExecVecTransformI32(
         spirvBytes: ByteArray,

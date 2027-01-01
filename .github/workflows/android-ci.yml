@@ -77,6 +77,13 @@ jobs:
           gcc -std=c11 -Wall -Wextra -Werror -O2 app/src/main/cpp/vk_dispatch.c app/src/main/cpp/test_vk_dispatch.c -o /tmp/test_vk_dispatch
           /tmp/test_vk_dispatch app/src/main/assets/kernels/vec_transform_i32.spv | tee /tmp/vk-dispatch-host-test.txt
           rm -f /tmp/test_vk_dispatch
+
+          # GPU-03 slice A: persistent pipeline-cache core (FNV-1a SPIR-V key +
+          # approximate-LRU slot selection) is Vulkan-independent by design and
+          # unit-tested on the host with the same strict flags.
+          gcc -std=c11 -Wall -Wextra -Werror -O2 -I app/src/main/cpp app/src/main/cpp/test_vk_pool_core.c -o /tmp/test_vk_pool_core
+          /tmp/test_vk_pool_core | tee /tmp/vk-pool-core-host-test.txt
+          rm -f /tmp/test_vk_pool_core
           echo "::notice title=Host SPIR-V Validator Tests::$(tail -n 1 /tmp/spirv-host-test.txt)"
           rm -f /tmp/test_spirv_validator
 
@@ -717,7 +724,40 @@ jobs:
           find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 10 || true
 
           header="$(find "$ndk" -path '*/vulkan/vulkan.h' 2>/dev/null | head -n 1)"
-          stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | grep -m1 'aarch64' || true)"
+          # Deterministic aarch64 stub choice. The old `find | grep -m1 aarch64` picked an
+          # ARBITRARY API-level stub directory (find traversal order varies per runner):
+          # an API 24 stub carries only Vulkan 1.0 symbols, so ggml-vulkan's reference to
+          # vkGetPhysicalDeviceFeatures2 (Vulkan 1.1 core, API 27+) intermittently failed
+          # the link with "undefined symbol" on IDENTICAL sources (observed 3x on
+          # 2027-01-01: runs 53176625109, 53181285509, 53182080104; passing run 53177640600
+          # got a newer stub by chance). Select the highest-API aarch64 stub explicitly and
+          # assert the symbol is exported before exporting DROIDNUX_NDK_LIBVULKAN.
+          stub=""
+          llvm_nm="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          if [[ -x "$llvm_nm" ]]; then
+            # Scan every aarch64 stub, lowest API first, and keep the highest-API stub
+            # whose dynamic symbol table actually exports vkGetPhysicalDeviceFeatures2
+            # (Vulkan 1.1 core, required by ggml-vulkan). Print the per-stub verdict so a
+            # bad toolchain is diagnosable from annotations instead of a raw link error.
+            while IFS= read -r candidate; do
+              syms="$("$llvm_nm" -D "$candidate" 2>/dev/null || true)"
+              if [[ -n "$syms" ]] && grep -q 'vkGetPhysicalDeviceFeatures2' <<< "$syms"; then
+                stub="$candidate"
+                echo "stub $candidate: exports vkGetPhysicalDeviceFeatures2"
+              else
+                echo "stub $candidate: symbol NOT exported (nm output ${#syms} chars)"
+              fi
+            done < <(find "$sysroot/usr/lib/aarch64-linux-android" -maxdepth 2 -name 'libvulkan.so' 2>/dev/null | sort -V)
+            if [[ -n "$stub" ]]; then
+              echo "::notice title=NDK Vulkan Stub::selected=$stub (highest API exporting Vulkan 1.1 symbols)"
+            else
+              echo "::error title=NDK Vulkan stub lacks Vulkan 1.1 symbols::no aarch64 libvulkan.so stub under $sysroot exports vkGetPhysicalDeviceFeatures2; ggml-vulkan cannot link"
+              exit 1
+            fi
+          else
+            echo "::warning title=NDK Vulkan stub::llvm-nm not found at $llvm_nm; falling back to arbitrary aarch64 stub"
+            stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | grep -m1 'aarch64' || true)"
+          fi
           if [[ -z "$stub" ]]; then
             stub="$(find "$ndk" -name 'libvulkan.so' 2>/dev/null | head -n 1)"
           fi

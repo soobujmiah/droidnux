@@ -3,18 +3,18 @@
 ```yaml
 project: droidnux
 repo: soobujmiah/droidnux
-status: "2027-01-01 documentation-stale audit delivered: PRs #46-#51 all merged (F-SEC-05 permission trim, Self-Test 20->39 steps, UI motion slices 1-2, verdict calibration + report persistence) but CURRENT_STATE/ROADMAP/PROGRESS still described PR #45 as current — this slice reconciles them and adds UI slice 3 (staggered intra-screen entrances + pending-state shimmer, reduced-motion aware); M1 device gates and X7 acceptance remain open; no feature promoted"
+status: "2027-01-01 slice 2: PR #52 (UI slice 3 + doc reconciliation) merged with all-CI-green evidence; GPU-03 slice A (persistent Vulkan compute context + pipeline cache + mapped buffer pool + reset drill + emulator soak test) on PR #53, catalog GPU-03 NOT_STARTED->IMPLEMENTED_UNVERIFIED (counts 39/4/19/149 of 211); M1 device gates and X7 acceptance remain open"
 documentation_date: 2027-01-01
-active_branch: arena/a47e91c2-droidnux
+active_branch: arena/e9c24d15-droidnux
 current_branch_base: 2193ba57c49d73a51e8945b28c15e8a572e5a98a
-current_pr: "52 (UI slice 3 + documentation reconciliation on arena/a47e91c2-droidnux; branched from main 2193ba5, which already contains merged PRs #45-#51)"
-previous_pr: "51 (merged 2026-12-30; merge commit 2193ba5) — UI slice 2 live-reactive backdrop + animated assistant state"
-merged_recent: "51 (merged; 2193ba5); 50 (merged); 49 (merged); 48 (merged); 47 (merged); 46 (merged); 45 (merged); 44 (merged; 6df6e8c)"
+current_pr: "53 (GPU-03 slice A persistent Vulkan pool on arena/e9c24d15-droidnux; branched from main after PR #52 merge)"
+previous_pr: "52 (merged 2027-01-01) — UI slice 3 staggered entrance + pending-state shimmer + PR#46-51 doc reconciliation; CI green run 53177640600 (core 271/271, app 71/71, emulator+GPU jobs PASS)"
+merged_recent: "52 (merged); 51 (merged; 2193ba5); 50 (merged); 49 (merged); 48 (merged); 47 (merged); 46 (merged); 45 (merged)"
 baseline_commit: c935c5f2b402f1fe46f67473d5d971c4495f647f
 main_head_at_baseline: c935c5f2b402f1fe46f67473d5d971c4495f647f
 original_audit_baseline_commit: 9ecfe29b73e880872200bb7994328fb8418e6485
 candidate_version: "0.6.12-m5 (versionCode 31); no new version or release claimed"
-working_tree: "Main (2193ba5) contains merged PRs #45-#51: master-audit slice 1 (redaction + permission gate + emulator job), F-SEC-05 manifest trim, Self-Test expansion 20->39 steps, UI motion slices 1-2, verdict calibration + report persistence; device run st-9cf67b93 verified the calibrated Self-Test. This branch (PR #52) adds UI slice 3: XenoEntrance.kt (xenoStaggeredEntrance capped stagger + xenoShimmer pending-state highlight, both reduced-motion aware) applied to HomeScreen items, with Robolectric/Compose tests; plus this documentation reconciliation of PR #45-era stale state. No new release or version bump is claimed"
+working_tree: "Main (2193ba5) contains merged PRs #45-#51: master-audit slice 1 (redaction + permission gate + emulator job), F-SEC-05 manifest trim, Self-Test expansion 20->39 steps, UI motion slices 1-2, verdict calibration + report persistence; device run st-9cf67b93 verified the calibrated Self-Test. This branch (PR #53) implements GPU-03 slice A: runtime_vulkan.c rewritten around a mutex-serialized persistent context (instance/device/queue/command pool cached for the process), SPIR-V-hash pipeline cache (approx-LRU, host-tested in CI via vk_pool_core.h/test_vk_pool_core.c), persistently-mapped grow-only buffer pool, identical exec error-code family so broker CPU fallback is unchanged, poisoning destroy-or-quarantine policy, dn_vulkan_context_reset() + JNI resetVulkanContext() drill API, and VulkanPersistentContextAndroidTest (33-dispatch soak + reset/rebuild drill + post-reset probe, honest skip without Vulkan compute). GPU timestamps and the 4 MiB cap raise remain open. No new release or version bump is claimed"
 current_selected_scope: "2026-12-29 master-audit roadmap: P0 M1 runtime validation first (emulator -> device -> canary), then GPU-07-A device acceptance; Xeno X3–X6 source merged via PR #44 under owner-selected x3_x7_owner with X7 owner-device acceptance pending; no later M2–M8 transformation milestone selected"
 transformation_m0: "DONE — scoped audit record delivered; audit completion is not remediation completion"
 transformation_m1: "IN_PROGRESS — encrypted credential source slice present; emulator execution by PR #45 executed green on API 36 (run 52632684384, E2 only), physical-device execution and canary proofs remain open"
@@ -24,8 +24,8 @@ maturity: "Historical device evidence covers scoped native shell, L0 terminal, C
 feature_counts:
   verified: 39
   in_progress: 4
-  implemented_unverified: 18
-  not_started: 150
+  implemented_unverified: 19
+  not_started: 149
   total_unique_ids: 211
   duplicates: 0
 verified_scope_note: "39 VERIFIED rows are historical, explicitly scoped CI/device claims. GPU-04 is normalized to VERIFIED only for its recorded build/runtime + E6 device scope; GPU-07 remains IN_PROGRESS."
@@ -115,8 +115,8 @@ current_pr_44_ci_evidence:
 
 - **`VERIFIED`: 39** — historical scoped CI/device evidence; includes `GPU-04` only for its recorded historical GPU build/runtime + E6 device scope.
 - **`IN_PROGRESS`: 4** — `AND-06`, `QUAL-01`, `GPU-07`, `AI-16` (M1-SEC-06 source remediation + real-device instrumentation coverage; execution pending).
-- **`IMPLEMENTED_UNVERIFIED`: 18** — `NPU-01`, `AI-12`, `AI-17`, `AI-18`, `NET-02`, `NET-05`, `BENCH-01..12`.
-- **`NOT_STARTED`: 150** — includes `AI-06`, `AI-07`, `AI-08`; only unavailable typed media descriptors exist.
+- **`IMPLEMENTED_UNVERIFIED`: 19** — `GPU-03` (persistent Vulkan pool, slice A), `NPU-01`, `AI-12`, `AI-17`, `AI-18`, `NET-02`, `NET-05`, `BENCH-01..12`.
+- **`NOT_STARTED`: 149** — includes `AI-06`, `AI-07`, `AI-08`; only unavailable typed media descriptors exist.
 
 ## Authoritative Entry Points
 

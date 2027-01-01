@@ -68,6 +68,15 @@ list(APPEND _dn_vulkan_include_hints
     "${_dn_vulkan_ndk}/sources/third_party/vulkan/include"
 )
 
+# Library hints, most specific first. The DROIDNUX_NDK_LIBVULKAN env hint stays FIRST but is
+# now only ever exported by CI after the preflight scan verified (llvm-nm) that the stub
+# actually exports the Vulkan 1.1 symbols ggml-vulkan links against. Before that scan existed,
+# the hint directory was picked by arbitrary `find` traversal order and could point at an
+# old API-level stub carrying only Vulkan 1.0 symbols, which failed the link with
+# "undefined symbol: vkGetPhysicalDeviceFeatures2" nondeterministically on identical sources
+# (2027-01-01, runs 53176625109/53181285509/53182080104). Without the env hint, the build's
+# own platform-level directory is the natural next choice, then the ABI directory, then the
+# plain sysroot lib dir.
 set(_dn_vulkan_lib_hints "")
 if(DEFINED ENV{DROIDNUX_NDK_LIBVULKAN} AND EXISTS "$ENV{DROIDNUX_NDK_LIBVULKAN}")
     get_filename_component(_dn_vulkan_lib_dir "$ENV{DROIDNUX_NDK_LIBVULKAN}" DIRECTORY)

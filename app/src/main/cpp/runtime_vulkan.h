@@ -29,6 +29,14 @@ typedef struct DnVulkanProbeResult {
 } DnVulkanProbeResult;
 
 /**
+ * Destroys the persistent Vulkan compute context (GPU-03 slice A) if one
+ * exists and the GPU is confirmed idle; the next dispatch rebuilds it.
+ * A quarantined context (unconfirmed GPU completion) is deliberately retained
+ * and never reused. On non-Android host builds this is a no-op.
+ */
+void dn_vulkan_context_reset(void);
+
+/**
  * Dynamically probes libvulkan.so (dlopen, zero mandatory link dependency).
  * Separates graphics queue discovery from compute queue discovery strictly.
  * Returns 0 if loader probe executed (even if Vulkan unavailable); inspects struct fields.

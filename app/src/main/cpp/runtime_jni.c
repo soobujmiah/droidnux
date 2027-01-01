@@ -125,6 +125,18 @@ Java_io_droidnux_app_platform_hardware_NativeRuntimeBridge_nativeVulkanProbePipe
     return (*env)->NewStringUTF(env, out);
 }
 
+JNIEXPORT void JNICALL
+Java_io_droidnux_app_platform_hardware_NativeRuntimeBridge_nativeVulkanContextReset(
+    JNIEnv *env,
+    jobject thiz
+) {
+    (void)env;
+    (void)thiz;
+    /* Destroys the persistent GPU-03 context when the GPU is confirmed idle;
+     * a quarantined context is deliberately retained (see runtime_vulkan.c). */
+    dn_vulkan_context_reset();
+}
+
 JNIEXPORT jintArray JNICALL
 Java_io_droidnux_app_platform_hardware_NativeRuntimeBridge_nativeVulkanExecVecTransformI32(
     JNIEnv *env,

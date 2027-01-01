@@ -13,9 +13,9 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 |---|---:|---|
 | `VERIFIED` | **39** | Historical, explicitly scoped CI/device evidence only; not current-patch qualification. |
 | `IN_PROGRESS` | **4** | `AND-06`, `QUAL-01`, `GPU-07`, `AI-16` (M1-SEC-06 source remediation + real-device instrumentation compiled; execution pending). |
-| `IMPLEMENTED_UNVERIFIED` | **18** | `NPU-01`, `AI-12`, `AI-17`, `AI-18`, `NET-02`, `NET-05`, `BENCH-01..12`. |
-| `NOT_STARTED` | **150** | Includes contract-only `AI-06`, `AI-07`, `AI-08`; no working media pipeline is claimed. |
-| **Total** | **211** | **39 + 4 + 18 + 150 = 211.** |
+| `IMPLEMENTED_UNVERIFIED` | **19** | `GPU-03` (persistent Vulkan pool, slice A), `NPU-01`, `AI-12`, `AI-17`, `AI-18`, `NET-02`, `NET-05`, `BENCH-01..12`. |
+| `NOT_STARTED` | **149** | Includes contract-only `AI-06`, `AI-07`, `AI-08`; no working media pipeline is claimed. |
+| **Total** | **211** | **39 + 4 + 19 + 149 = 211.** |
 
 `GPU-04` is normalized from `VERIFIED (device)` to `VERIFIED` with its historical E6 device scope stated explicitly. `AI-06/07/08` were downgraded to `NOT_STARTED` because source inspection found only unavailable typed descriptors. `AI-16` moved to `IN_PROGRESS` for the active M1-SEC-06 source slice; no feature was promoted to `VERIFIED`.
 
@@ -62,6 +62,14 @@ Human-maintained live ledger of milestone, feature, audit, and build progress. C
 - **Historical PR #44 CI at `941ca8e` passed:** pull-request main job [`161830836238`](https://github.com/soobujmiah/droidnux/actions/runs/52325503804/job/161830836238) (`52325503804`, 10m58s) and push main job [`161830796323`](https://github.com/soobujmiah/droidnux/actions/runs/52325492217/job/161830796323) (`52325492217`, 13m35s); push GPU job [`161830796827`](https://github.com/soobujmiah/droidnux/actions/runs/52325492217/job/161830796827) passed in 5m2s. Exact results: core **270/270**, app/Robolectric/Compose **62/62**, lint **0 errors / 91 warnings**, instrumentation-test compilation, debug/release APK, 16 KiB alignment, provenance and GPU APK/Vulkan checks. That source had **523 strings per locale** and is separate from the `4e6a76b` Xeno source CI and pending device evidence.
 - **Validation history and current source CI:** `920fa13` failed unit-test Kotlin compilation on the missing `assertCountEquals` import; `c009539` replaced that collection assertion with a direct semantics-node count, then failed the `Quick Actions` initial-viewport assertion after the taller Command Center was introduced. Source commit `4e6a76b` uses scroll-aware visibility checks, removes pointer consumption, and fixes the angle-conversion initializer. Push run `52352706117` and PR run `52352712058` passed; exact numeric test/lint counts and APK hashes were not readable because log/artifact downloads returned `EOF`. Device evidence remains pending.
 - **Not yet evidenced:** emulator/physical-device visual checks, large-font, reduced-motion, TalkBack, gestures and performance; remaining application-wide subsystem/capability and real voice/audio work. X3–X6 remain `IN_PROGRESS`, X7 remains `PENDING`; no catalog status promotion or device qualification is claimed.
+
+### GPU-03 Slice A — Persistent Vulkan Compute Context (PR #53, `2027-01-01`)
+
+- **Code:** `runtime_vulkan.c` rewritten around a process-wide, mutex-serialized persistent context: loader/instance/device/queue/command-pool cached for the process lifetime; pipeline cache keyed by FNV-1a-64 over SPIR-V (approx-LRU, max 4, Vulkan-independent core `vk_pool_core.h` host-tested in CI with `-Werror`); persistently-mapped grow-only host-visible buffer pair (per-dispatch `memcpy` upload/download); per-call descriptor pool/set, command buffer and fence only.
+- **Honesty preserved:** the exec error-code family is byte-identical to the pre-pool implementation, so `RuntimeBroker` CPU fallback and `UNSUPPORTED` reporting are unchanged. Poisoning destroys the context only after a confirmed device-idle drain (next dispatch rebuilds transparently); unconfirmed GPU completion quarantines the context (never reused, never destroyed), exactly the old deliberate-retain policy.
+- **Drill API + tests:** `dn_vulkan_context_reset()` / `NativeRuntimeBridge.resetVulkanContext()`; new host unit test `test_vk_pool_core.c` (3 cases) in CI; new emulator instrumentation `VulkanPersistentContextAndroidTest` — 33-dispatch soak with varied sizes (incl. buffer-pool growth 4 KiB→512 KiB and capacity reuse), reset→rebuild drill, post-reset probe; honest `assumeTrue` skip where no Vulkan compute device exists.
+- **Catalog:** `GPU-03` `NOT_STARTED` → `IMPLEMENTED_UNVERIFIED`; counts **39/4/19/149 of 211**.
+- **Not claimed:** GPU timestamps, the 4 MiB cap raise, reference-device throughput vs the old per-dispatch baseline, and any `VERIFIED` promotion — emulator soak is E2 evidence, not device acceptance.
 
 ### PR #42 CI Evidence (merged; source commit `445c4f6`)
 
